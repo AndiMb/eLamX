@@ -654,7 +654,9 @@ fn last_ply_failure_matches_elamx() {
             ] {
                 // "Never happened" is itself a result - eLamX prints `-` for
                 // it, and a port that produced a number here would be wrong in
-                // a way no tolerance could catch.
+                // a way no tolerance could catch. A NaN from eLamX means that a
+                // criterion had no answer; here nothing is reported then.
+                let expected_event = expected_event.filter(|(value, _)| !value.is_nan());
                 report.eq(
                     format!("{label}/{what} vorhanden"),
                     actual.is_some(),

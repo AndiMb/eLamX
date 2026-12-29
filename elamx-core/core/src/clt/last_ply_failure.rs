@@ -316,7 +316,8 @@ pub(crate) fn calculate_observed(
             first_epsilon = Some(LastPlyFailureEvent { reserve_factor, iteration });
         }
 
-        if exceedance_factor.is_none_or(|e| minimal > e.reserve_factor) {
+        // A step without a factor (NaN) has none to offer here either.
+        if !minimal.is_nan() && exceedance_factor.is_none_or(|e| minimal > e.reserve_factor) {
             exceedance_factor = Some(LastPlyFailureEvent {
                 reserve_factor: minimal,
                 iteration,

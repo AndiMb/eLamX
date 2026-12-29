@@ -12,7 +12,7 @@
 //! The LaRC03's three material parameters ARE registered, so every eLamX
 //! material carries them and the file stores them.
 
-use super::{Criterion, CriterionError, Hashin, LayerContext, Parameters, Verdict};
+use super::{quadratic, Criterion, CriterionError, Hashin, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 use std::f64::consts::PI;
 
@@ -100,7 +100,7 @@ impl Criterion for AnsysLarc03 {
         let tension = |sigma: f64, tau: f64| {
             let q = g * (sigma / r_2is) * (sigma / r_2is) + (tau / r_lis) * (tau / r_lis);
             let l = (1.0 - g) * sigma / r_2is;
-            ((l * l + 4.0 * q).sqrt() - l) / (2.0 * q)
+            quadratic::smaller_root(q, l)
         };
         // Compression across the fibres: the worst plane between 0 and alpha_0.
         let compression = |sigma: f64, tau: f64| {

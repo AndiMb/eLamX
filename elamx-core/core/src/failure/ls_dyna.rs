@@ -7,6 +7,7 @@
 //! degree.
 
 use super::{
+    quadratic,
     fibre_or_matrix, solver_hashin, Criterion, CriterionError, LayerContext, Parameters, Verdict,
 };
 use crate::model::{Material, StressStrainState};
@@ -90,7 +91,7 @@ impl Criterion for LsDynaTsaiWu {
         let q = s[1] * s[1] / material.r_nor_ten / material.r_nor_com
             + s[2] * s[2] / material.r_shear / material.r_shear;
         let l = (material.r_nor_com - material.r_nor_ten) * s[1] / (material.r_nor_com * material.r_nor_ten);
-        let matrix = Verdict::matrix(((l * l + 4.0 * q).sqrt() - l) / (2.0 * q), "MatrixFailure");
+        let matrix = Verdict::matrix(quadratic::smaller_root(q, l), "MatrixFailure");
         Ok(fibre_or_matrix(fibre(material, s, beta), matrix, s[2]))
     }
 }
@@ -147,7 +148,7 @@ impl Criterion for LsDynaDaimlerCamanho {
             let g = g1c / g2c;
             let q = g * (s[1] / material.r_nor_ten) * (s[1] / material.r_nor_ten) + (s[2] / r_l) * (s[2] / r_l);
             let l = (1.0 - g) * s[1] / material.r_nor_ten;
-            Verdict::matrix(((l * l + 4.0 * q).sqrt() - l) / (2.0 * q), "MatrixFailureTension")
+            Verdict::matrix(quadratic::smaller_root(q, l), "MatrixFailureTension")
         } else {
             // Two planes are tried - the ply's own and the 53 degree one - and
             // the weaker wins.

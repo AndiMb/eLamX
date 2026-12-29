@@ -8,7 +8,7 @@
 
 use elamx_core::stacking_rules::RuleSettings;
 use elamx_core::clt::{
-    calculate_last_ply_failure, calculate_pressure_vessel, determine_values, get_layer_results,
+    calculate_last_ply_failure, calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal,
     CltLaminate, CltLayer, LastPlyFailureInput, LastPlyFailureResult, LayerContribution, LayerResult, Loads,
     MassMoments, PressureVesselInput, PressureVesselResult, Strains,
 };
@@ -54,6 +54,11 @@ struct CltRequest {
     /// Per-degree-of-freedom flag (order: eps_x, eps_y, gamma_xy, kappa_x,
     /// kappa_y, kappa_xy): `true` prescribes the strain, `false` the load.
     use_strain: [bool; 6],
+    /// Refer the reserve factors to the mechanical load alone and hold the
+    /// temperature and moisture change constant.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    keep_hygrothermal_constant: bool,
 }
 
 /// All of `CltLaminate`'s engineering-constant getters, bundled for the JSON
@@ -232,8 +237,14 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
     determine_values(&clt, &mut loads, &mut strains, &request.use_strain);
 
     let criteria = default_criterion_registry();
-    let layer_results = get_layer_results(&clt, &loads, &strains, &request.materials, &criteria)
-        .map_err(|e| e.to_string())?;
+    let layer_results = if request.keep_hygrothermal_constant {
+        get_layer_results_keeping_hygrothermal(
+            &clt, &loads, &strains, &request.use_strain, &request.materials, &criteria,
+        )
+    } else {
+        get_layer_results(&clt, &loads, &strains, &request.materials, &criteria)
+    }
+    .map_err(|e| e.to_string())?;
 
     let response = CltResponse {
         abd: clt.abd_matrix().clone(),
@@ -1173,6 +1184,24 @@ mod tests {
         assert_eq!(parsed["abd"][0][0], parsed["abd"][1][1]);
         assert_eq!(parsed["tges"].as_f64().unwrap(), 0.4);
         assert!(!parsed["is_symmetric"].as_bool().unwrap());
+    }
+
+    #[test]
+    fn compute_clt_can_hold_the_temperature_constant() {
+        let factor = |keep: Option<bool>| {
+            let mut request: serde_json::Value =
+                serde_json::from_str(&sample_request(100.0, "\"max_stress\"")).unwrap();
+            request["loads"]["delta_t"] = serde_json::json!(-100.0);
+            request["materials"]["mat"]["alpha_t_nor"] = serde_json::json!(3.0e-5);
+            if let Some(keep) = keep {
+                request["keep_hygrothermal_constant"] = serde_json::json!(keep);
+            }
+            let response = compute_clt_impl(&request.to_string()).unwrap();
+            let parsed: serde_json::Value = serde_json::from_str(&response).unwrap();
+            parsed["layer_results"][1]["rr_lower"]["minimal_reserve_factor"].as_f64().unwrap()
+        };
+        assert_eq!(factor(None), factor(Some(false)));
+        assert!((factor(Some(true)) - factor(None)).abs() > 0.01);
     }
 
     #[test]

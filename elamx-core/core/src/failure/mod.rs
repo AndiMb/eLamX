@@ -202,7 +202,8 @@ fn checked<C: Criterion + ?Sized>(
         return Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined));
     }
     let verdict = evaluate(&parameters)?;
-    if verdict.factor.is_nan() {
+    // Negative as well: no load factor is, whatever the formula says.
+    if !(verdict.factor >= 0.0) {
         return Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined));
     }
     Ok(ReserveFactor { note: criterion.remark(material), ..verdict.into() })

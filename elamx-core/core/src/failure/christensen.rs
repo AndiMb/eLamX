@@ -1,7 +1,7 @@
 //! Christensen failure criterion (separate fiber and matrix quadratics).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Christensen.java
 
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{quadratic, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Christensen;
@@ -30,14 +30,14 @@ impl Criterion for Christensen {
         } else {
             let q = f11 * s[0] * s[0];
             let l = f1 * s[0];
-            Verdict::fibre(((l * l + 4.0 * q).sqrt() - l) / (2.0 * q), "FiberFailure")
+            Verdict::fibre(quadratic::smaller_root(q, l), "FiberFailure")
         };
 
         // Matrix failure (inter-fiber fracture). 0/0 without matrix stresses,
         // which the comparison leaves to the fibre.
         let q = f22 * s[1] * s[1] + f66 * s[2] * s[2];
         let l = f2 * s[1];
-        Ok(fibre.or_smaller(Verdict::matrix(((l * l + 4.0 * q).sqrt() - l) / (2.0 * q), "MatrixFailure")))
+        Ok(fibre.or_smaller(Verdict::matrix(quadratic::smaller_root(q, l), "MatrixFailure")))
     }
 }
 

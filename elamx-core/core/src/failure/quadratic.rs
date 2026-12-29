@@ -31,6 +31,17 @@ pub(super) fn is_biaxial_strength_possible(material: &Material, sig_biax: f64) -
     biaxial_f12(material, sig_biax).abs() < normalized_f12(material, 1.0)
 }
 
+/// The load factor from `q rf^2 + l rf = 1`. NaN where that has no positive
+/// solution, instead of the negative one: a load turned round is not this load.
+pub(super) fn smaller_root(q: f64, l: f64) -> f64 {
+    let root = ((l * l + 4.0 * q).sqrt() - l) / (2.0 * q);
+    if root >= 0.0 {
+        root
+    } else {
+        f64::NAN
+    }
+}
+
 /// Solves `Q rf^2 + L rf = 1` for the Tsai-Wu tensor with this `f12`.
 pub(super) fn evaluate(material: &Material, s: [f64; 3], f12: f64) -> Verdict {
     let f1 = 1.0 / material.r_par_ten - 1.0 / material.r_par_com;
@@ -44,7 +55,7 @@ pub(super) fn evaluate(material: &Material, s: [f64; 3], f12: f64) -> Verdict {
     if q == 0.0 && l == 0.0 {
         return Verdict::UNDAMAGED;
     }
-    Verdict::general(((l * l + 4.0 * q).sqrt() - l) / (2.0 * q))
+    Verdict::general(smaller_root(q, l))
 }
 
 /// Tsai-Hill. `interaction` turns `sigma_1 * sigma_2` into the product the
