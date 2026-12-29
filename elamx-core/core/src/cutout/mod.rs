@@ -24,16 +24,17 @@
 //! checks.
 
 pub mod geometry;
+pub mod potential;
 pub mod symmetric;
 pub mod unsymmetric;
 
 use serde::{Deserialize, Serialize};
 
 use crate::clt::CltLaminate;
-use crate::mathtools::Complex;
-
 pub use geometry::{CutoutGeometry, DEFAULT_TERMS, MAX_TERMS};
 pub use symmetric::CutoutError;
+
+use potential::{EdgePoint, Mapping, Potentials};
 
 /// How many points eLamX samples around the hole.
 ///
@@ -77,7 +78,7 @@ impl Default for CutoutInput {
 }
 
 impl CutoutInput {
-    fn loads(&self) -> [f64; 6] {
+    pub(crate) fn loads(&self) -> [f64; 6] {
         [self.n_x, self.n_y, self.n_xy, self.m_x, self.m_y, self.m_xy]
     }
 }
@@ -133,11 +134,14 @@ fn check_input(laminate: &CltLaminate, input: &CutoutInput) -> Result<(), Cutout
     if input.values > MAX_VALUES {
         return Err(CutoutError::TooManyValues { values: input.values, maximum: MAX_VALUES });
     }
-    if input.geometry.a() <= 0.0 || input.geometry.b() <= 0.0 {
+    let (a, b) = (input.geometry.a(), input.geometry.b());
+    if !(a > 0.0 && b > 0.0 && a.is_finite() && b.is_finite()) {
         return Err(CutoutError::NonPositiveGeometry);
     }
-    let ratio =
-        (input.geometry.a() / input.geometry.b()).max(input.geometry.b() / input.geometry.a());
+    if input.loads().iter().any(|load| !load.is_finite()) {
+        return Err(CutoutError::InvalidLoad);
+    }
+    let ratio = (a / b).max(b / a);
     if ratio > input.geometry.max_aspect_ratio() {
         return Err(CutoutError::AspectRatioTooLarge {
             ratio,
@@ -154,21 +158,24 @@ fn sample_angles(values: usize) -> Vec<f64> {
     (0..values).map(|i| i as f64 * step).collect()
 }
 
-/// One point, from its six resultants - including the two tangential ones,
-/// which are the same projection in both solutions.
-fn resultants_at(alpha: f64, nm: [f64; 6]) -> CutoutPoint {
-    let (sin_a, cos_a) = alpha.to_radians().sin_cos();
+/// One point, from its six resultants - including the two along the edge.
+///
+/// They are turned to the direction of the EDGE at that point. It differs from
+/// the direction of the position vector everywhere but on a circle and on the
+/// axes; eLamX used the latter until 3.0.2.
+fn resultants_at(point: &EdgePoint, nm: [f64; 6]) -> CutoutPoint {
+    let (cos, sin) = point.normal;
     let [n_x, n_y, n_xy, m_x, m_y, m_xy] = nm;
     CutoutPoint {
-        alpha,
+        alpha: point.alpha,
         n_x,
         n_y,
         n_xy,
         m_x,
         m_y,
         m_xy,
-        n_theta: n_x * sin_a * sin_a + n_y * cos_a * cos_a - 2.0 * n_xy * sin_a * cos_a,
-        m_theta: m_x * sin_a * sin_a + m_y * cos_a * cos_a - 2.0 * m_xy * sin_a * cos_a,
+        n_theta: n_x * sin * sin + n_y * cos * cos - 2.0 * n_xy * sin * cos,
+        m_theta: m_x * sin * sin + m_y * cos * cos - 2.0 * m_xy * sin * cos,
     }
 }
 
@@ -188,100 +195,118 @@ fn summarise(points: Vec<CutoutPoint>) -> CutoutResult {
     CutoutResult { points, peak_n_theta, peak_n_theta_alpha, peak_m_theta, peak_m_theta_alpha }
 }
 
+/// The potentials of one solution and which of the six resultants they drive.
+#[derive(Debug, Clone)]
+pub(crate) struct Part {
+    pub potentials: Potentials,
+    /// The first resultant the rows of the potentials belong to.
+    pub first: usize,
+    /// The weight of this part in the sum: a half where two are averaged.
+    pub share: f64,
+}
+
+/// The largest force across the free edge a solution may leave, relative to
+/// the largest one along it.
+const MAX_RESIDUAL: f64 = 1.0e-6;
+
+/// Evaluates the potentials along the edge, and checks that it is free.
+fn evaluate(
+    laminate: &CltLaminate,
+    input: &CutoutInput,
+    mapping: &Mapping,
+    parts: &[Part],
+) -> Result<CutoutResult, CutoutError> {
+    let loads = input.loads();
+    let mut across = 0.0f64;
+    // Under moments alone there still has to be a force to compare with.
+    let mut along = loads[..3]
+        .iter()
+        .map(|n| n.abs())
+        .chain(loads[3..].iter().map(|m| m.abs() / laminate.tges()))
+        .fold(0.0f64, f64::max);
+    let mut finite = true;
+    let points: Vec<CutoutPoint> = sample_angles(input.values)
+        .into_iter()
+        .map(|theta| {
+            let edge = mapping.at(theta);
+            let mut nm = loads;
+            for part in parts {
+                part.potentials.add_to(&mut nm[part.first..], &edge, part.share);
+            }
+            let point = resultants_at(&edge, nm);
+            let (cos, sin) = edge.normal;
+            across = across.max((nm[0] * cos + nm[2] * sin).hypot(nm[2] * cos + nm[1] * sin));
+            along = along.max(point.n_theta.abs());
+            finite &= nm.iter().all(|value| value.is_finite()) && edge.alpha.is_finite();
+            point
+        })
+        .collect();
+
+    if !finite || !(across <= MAX_RESIDUAL * along) {
+        return Err(CutoutError::LoadedEdge {
+            residual: if finite && along > 0.0 { across / along } else { f64::NAN },
+        });
+    }
+    Ok(summarise(points))
+}
+
+/// The potentials of a SYMMETRIC laminate: forces and moments on their own.
+pub(crate) fn symmetric_parts(
+    laminate: &CltLaminate,
+    input: &CutoutInput,
+    mapping: &Mapping,
+) -> Result<Vec<Part>, CutoutError> {
+    let loads = input.loads();
+    Ok(vec![
+        Part {
+            potentials: symmetric::force_potentials(laminate.a_matrix(), &loads, mapping)?,
+            first: 0,
+            share: 1.0,
+        },
+        Part {
+            potentials: symmetric::moment_potentials(laminate.d_matrix(), &loads, mapping)?,
+            first: 3,
+            share: 1.0,
+        },
+    ])
+}
+
+/// The potentials of an UNSYMMETRIC laminate: the B matrix couples stretching
+/// to bending, so there is one problem with all six resultants. See
+/// [`unsymmetric`].
+pub(crate) fn unsymmetric_parts(
+    laminate: &CltLaminate,
+    input: &CutoutInput,
+    mapping: &Mapping,
+) -> Result<Vec<Part>, CutoutError> {
+    let sets = unsymmetric::quantities(laminate.abd_matrix())?;
+    let share = 1.0 / sets.len() as f64;
+    sets.iter()
+        .map(|set| {
+            let potentials = unsymmetric::potentials(set, &input.loads(), mapping)?;
+            Ok(Part { potentials, first: 0, share })
+        })
+        .collect()
+}
+
 /// Force and moment resultants around a hole in a SYMMETRIC laminate.
-///
-/// The guards are eLamX's own, from `cutoutui/ControlPanel.checkInput`, plus
-/// the two the original leaves implicit (a real characteristic root, and a
-/// sample count too small to close a contour).
 pub fn calculate_symmetric(
     laminate: &CltLaminate,
     input: &CutoutInput,
 ) -> Result<CutoutResult, CutoutError> {
     check_input(laminate, input)?;
-
-    let loads = input.loads();
-    let thickness = laminate.tges();
-
-    let force = symmetric::force_quantities(laminate.a_matrix(), thickness, &loads)?;
-    let moment = symmetric::moment_quantities(
-        &laminate.normalized_off_axis_flexural_moduli(),
-        thickness,
-        &loads,
-    )?;
-
-    let phi_n = symmetric::StressFunction::new(&force, &input.geometry);
-    let phi_m = symmetric::StressFunction::new(&moment, &input.geometry);
-
-    // The moment resultants come out of the normalised flexural moduli, which
-    // are normalised by t^3/6 - so putting them back into N per mm is this
-    // factor, and it is the only place the thickness enters the moment side.
-    let moment_scale = thickness.powi(3) / 6.0;
-
-    let points = sample_angles(input.values)
-        .into_iter()
-        .map(|theta| {
-            let pn = phi_n.at(theta);
-            let pm = phi_m.at(theta);
-            let s = force.s;
-
-            let m_of = |k: usize| {
-                loads[3 + k] - (moment.p[k] * pm[0] + moment.q[k] * pm[1]).re * moment_scale
-            };
-
-            resultants_at(
-                input.geometry.alpha(theta),
-                [
-                    loads[0] + 2.0 * (s[0].powi(2) * pn[0] + s[1].powi(2) * pn[1]).re * thickness,
-                    loads[1] + 2.0 * (pn[0] + pn[1]).re * thickness,
-                    loads[2] - 2.0 * (s[0] * pn[0] + s[1] * pn[1]).re * thickness,
-                    m_of(0),
-                    m_of(1),
-                    m_of(2),
-                ],
-            )
-        })
-        .collect();
-
-    Ok(summarise(points))
+    let mapping = Mapping::new(&input.geometry);
+    evaluate(laminate, input, &mapping, &symmetric_parts(laminate, input, &mapping)?)
 }
 
 /// Force and moment resultants around a hole in an UNSYMMETRIC laminate.
-///
-/// One problem instead of two: the B matrix couples stretching to bending, so
-/// the far field, the potentials and the six resultants all have to be solved
-/// together. See [`unsymmetric`].
 pub fn calculate_unsymmetric(
     laminate: &CltLaminate,
     input: &CutoutInput,
 ) -> Result<CutoutResult, CutoutError> {
     check_input(laminate, input)?;
-
-    let q = unsymmetric::quantities(
-        laminate.a_matrix(),
-        laminate.b_matrix(),
-        laminate.d_matrix(),
-        laminate.abd_matrix(),
-    )?;
-
-    let angles: Vec<f64> = sample_angles(input.values);
-    let potentials = unsymmetric::Potentials::new(&q, &input.geometry, &input.loads(), &angles)?;
-
-    let points = angles
-        .iter()
-        .enumerate()
-        .map(|(sample, theta)| {
-            let phi = potentials.at(sample);
-            let sum = |row: &[Complex; 4]| {
-                (0..4).fold(0.0, |acc, j| acc + (row[j] * phi[j]).re * 2.0)
-            };
-            resultants_at(
-                input.geometry.alpha(*theta),
-                [sum(&q.c), sum(&q.d), sum(&q.e), sum(&q.f), sum(&q.g), sum(&q.h)],
-            )
-        })
-        .collect();
-
-    Ok(summarise(points))
+    let mapping = Mapping::new(&input.geometry);
+    evaluate(laminate, input, &mapping, &unsymmetric_parts(laminate, input, &mapping)?)
 }
 
 /// Force and moment resultants around a hole, whichever solution applies.
@@ -594,12 +619,6 @@ mod tests {
     /// independent transcription of a different paper, they share only the
     /// hole geometry, and on a nearly symmetric stack they agree to two
     /// percent.
-    ///
-    /// Two percent and not more, and the offset is not driven to zero, for a
-    /// reason worth knowing: the coupled formulation divides by quantities
-    /// that vanish WITH the B matrix, so pushing B towards zero makes it
-    /// worse conditioned rather than more accurate. The symmetric solution is
-    /// the limit, not the fine end of a sequence.
     #[test]
     fn the_two_solutions_meet_where_the_b_matrix_vanishes() {
         let material = Material::new("cfk", "CFK", 141_000.0, 9_340.0, 0.35, 4_500.0, 1.7e-9);
@@ -704,46 +723,32 @@ mod tests {
         }
     }
 
-    /// A quasi-isotropic stack is refused, with the reason, rather than
-    /// answered with a number twelve orders too large.
-    ///
     /// `[0/45/-45/90]` has an isotropic A matrix, and an isotropic plate has
-    /// the DOUBLE characteristic root `i` - which is exactly the case
-    /// Lekhnitskii's formulation cannot represent, because four potentials
-    /// built on two distinct roots are not four independent functions. The
-    /// coupled systems inherit that and run away: eLamX reports a tangential
-    /// force resultant of 4e12 for this laminate under a 100 N/mm load, with no
-    /// indication that anything is wrong.
+    /// the DOUBLE characteristic root `i` - which Lekhnitskii's formulation
+    /// cannot represent. eLamX 3.0.2 answered with a force of -68616 for a load
+    /// of 1; since 2890ebc the double root is pulled apart both ways and the
+    /// two results are averaged.
     ///
-    /// The symmetric path is untouched by this. It is degenerate for an
-    /// isotropic plate too, but the limit it takes there is the right one -
-    /// `a_circular_hole_in_an_isotropic_sheet_gives_kirschs_factor_of_three`
-    /// gets Kirsch to six digits.
+    /// The reference is the same stack with one modulus a little off, whose
+    /// roots are distinct: the averaged answer has to lie on that curve.
     #[test]
-    fn a_quasi_isotropic_unsymmetric_stack_is_refused_rather_than_answered() {
+    fn a_double_root_is_averaged_over_rather_than_divided_by() {
         let plate = stack(&[0.0, 45.0, -45.0, 90.0]);
         assert!(!plate.is_symmetric());
+        assert_eq!(unsymmetric::quantities(plate.abd_matrix()).unwrap().len(), 2);
 
-        match calculate(&plate, &CutoutInput { n_x: 100.0, ..Default::default() }) {
-            Err(CutoutError::DegenerateRoots { separation }) => {
-                assert!(separation < 1e-2, "{separation}");
-            }
-            other => panic!("erwartet wurde DegenerateRoots, kam: {other:?}"),
-        }
+        let input = CutoutInput { n_x: 1.0, ..Default::default() };
+        let result = calculate(&plate, &input).unwrap();
+        let lowest = result.points.iter().fold(f64::INFINITY, |m, p| m.min(p.n_theta));
+        assert!((lowest + 1.032).abs() < 1e-3, "{lowest}");
+        assert!((result.peak_n_theta - 3.0).abs() < 0.2, "{}", result.peak_n_theta);
     }
 
-    /// The laminate that forced the one correction this module makes to the
-    /// original, and the reason it is a correction rather than a preference.
-    ///
-    /// `[30/0/60]s` is symmetric but badly unbalanced: its normalised D16 comes
-    /// out larger than its D22. eLamX builds the bending characteristic quartic
-    /// with 4*D16 at BOTH the cubic and the linear term, and on this stack that
-    /// quartic has real roots - which an elastic plate cannot have, and which
-    /// leaves the complex-potential solution undefined rather than merely
-    /// approximate. With 4*D26 at the cubic term, where the theory puts it, the
-    /// roots are two proper conjugate pairs and the answer is finite.
-    ///
-    /// See the note in `symmetric::moment_quantities`.
+    /// `[30/0/60]s` is symmetric but badly unbalanced: its D16 is larger than
+    /// its D22. With 4*D16 at both odd terms of the bending quartic, as eLamX
+    /// had it until 3.0.2 (corrected in 77adc9e), that quartic has real roots,
+    /// which an elastic plate cannot have. With 4*D26 at the cubic one the
+    /// roots are two conjugate pairs and the answer is finite.
     #[test]
     fn a_twisted_stack_needs_d26_in_the_bending_quartic() {
         let material = Material::new("cfk", "CFK", 141_000.0, 9_340.0, 0.35, 4_500.0, 1.7e-9);
@@ -760,7 +765,7 @@ mod tests {
 
         // The stack really is the awkward one: D16 above D22, and D26 nothing
         // like D16, so the two readings of the quartic are far apart.
-        let d = plate.normalized_off_axis_flexural_moduli();
+        let d = plate.d_matrix();
         assert!(d[0][2] > d[1][1], "D16 {} sollte ueber D22 {} liegen", d[0][2], d[1][1]);
         assert!(d[0][2] > 2.0 * d[1][2], "D16 und D26 sollten weit auseinander liegen");
 
@@ -771,19 +776,11 @@ mod tests {
         assert!(result.peak_m_theta.abs() > 10.0, "{}", result.peak_m_theta);
     }
 
-    /// The other correction, and the one with a number on it.
+    /// The roots of the membrane quartic to full accuracy.
     ///
-    /// Bairstow stops when the deflation remainder falls below an ABSOLUTE
-    /// 1e-6. The membrane quartic is built from compliances, whose coefficients
-    /// are around 1e-5, so that threshold is most of the coefficient and the
-    /// roots come out to about three digits - which shows up as half a percent
-    /// on Kirsch's three. Scaling the polynomial before solving costs nothing,
-    /// changes no root, and buys seven digits. The original does exactly this
-    /// on its unsymmetric path ("damit Koeffizienten des Polynoms nicht zu
-    /// gross") and not on its symmetric one.
-    ///
-    /// This test is the evidence: without the scaling the number below was
-    /// 2.984, which is what eLamX reports.
+    /// Its coefficients are around 1e-5. A convergence bound of an absolute
+    /// 1e-6, as eLamX had until 3.0.2 (corrected in b100fa9), leaves three
+    /// digits of the roots, and the factor below came out as 2.984.
     #[test]
     fn scaling_the_characteristic_polynomial_is_what_makes_kirsch_exact() {
         let plate = isotropic_plate(4, 0.25);
