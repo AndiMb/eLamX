@@ -16,6 +16,7 @@ import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import { atomFamily } from "jotai-family";
 import {
+  DEFAULT_CRITERION_ID,
   DEFAULT_LAMINATE_ID,
   LOAD_FIELDS,
   STRAIN_FIELDS,
@@ -111,6 +112,27 @@ export function defaultLaminateConfig(id: string, name: string, materialId: stri
     invertZ: false,
     offset: 0,
     loadCases: [defaultLoadCase(t("default.loadCaseName", { nr: 1 }))],
+  };
+}
+
+/** The worked example a first start opens with: a quasi-isotropic laminate
+ *  under a tension it withstands, so the first thing on screen is a finished
+ *  calculation to change rather than a form to fill in. */
+export function exampleLaminateConfig(id: string, materialId: string): LaminateConfig {
+  return {
+    ...defaultLaminateConfig(id, t("default.exampleName"), ""),
+    layers: [0, 45, -45, 90].map((angle, i) => ({
+      id: crypto.randomUUID(),
+      name: t("default.layerName", { nr: i + 1 }),
+      angle,
+      thickness: 0.125,
+      materialId,
+      criterionId: DEFAULT_CRITERION_ID,
+    })),
+    symmetric: true,
+    loadCases: [
+      { ...defaultLoadCase(t("default.loadCaseName", { nr: 1 })), dofValues: [200, 0, 0, 0, 0, 0] },
+    ],
   };
 }
 

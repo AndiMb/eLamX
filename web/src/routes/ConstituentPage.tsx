@@ -35,7 +35,7 @@ export function FibrePage() {
 
   return (
     <>
-      <BackLink to="/materials" label={t("nav.materials")} />
+      <BackLink to="/" label={t("tree.title")} />
       <h1 className="visually-hidden">{fibre.name}</h1>
 
       <section className="panel">
@@ -83,7 +83,7 @@ export function MatrixPage() {
 
   return (
     <>
-      <BackLink to="/materials" label={t("nav.materials")} />
+      <BackLink to="/" label={t("tree.title")} />
       <h1 className="visually-hidden">{matrix.name}</h1>
 
       <section className="panel">

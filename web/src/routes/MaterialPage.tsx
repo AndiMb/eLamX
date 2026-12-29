@@ -1,5 +1,6 @@
 import { useAtom } from "jotai";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { modulePath, modulesOfScope } from "../lib/moduleRegistry";
 import { Diamond } from "lucide-react";
 import { materialsAtom } from "../store/materialsAtoms";
 import {
@@ -20,7 +21,6 @@ import { QuantityDisplay } from "../components/QuantityDisplay";
 import { SafeNumberInput } from "../components/SafeNumberInput";
 import { BackLink } from "../components/BackLink";
 import { useT } from "../i18n";
-import { ModuleList } from "../components/ModuleList";
 import { MicroMechanicsPanel } from "../components/MicroMechanicsPanel";
 
 export function MaterialPage() {
@@ -74,7 +74,7 @@ export function MaterialPage() {
 
   return (
     <>
-      <BackLink to="/materials" label={t("nav.materials")} />
+      <BackLink to="/" label={t("tree.title")} />
       {/* As on the laminate page: the visible hierarchy starts at h2, so the
           page's own name is the h1 for heading navigation. */}
       <h1 className="visually-hidden">{material.name}</h1>
@@ -499,8 +499,25 @@ export function MaterialPage() {
 
       {/* Modules that are about the MATERIAL rather than a laminate - the
           scope the registry gained for exactly this. */}
-      <ModuleList scope="material" ownerId={material.id} />
+      <MaterialViews materialId={material.id} />
       </div>
     </>
+  );
+}
+
+/** What can be looked at for a material alone. */
+function MaterialViews({ materialId }: { materialId: string }) {
+  const t = useT();
+  return (
+    <nav className="material-views" aria-label={t("calculation.views")}>
+      {modulesOfScope("material").map((mod) => {
+        const Icon = mod.icon;
+        return (
+          <Link key={mod.id} to={modulePath(mod, materialId)}>
+            <Icon size={16} aria-hidden="true" /> {t(mod.labelKey)}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

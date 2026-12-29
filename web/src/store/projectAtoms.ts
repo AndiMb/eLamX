@@ -96,7 +96,7 @@ export const importNoticesAtom = atom<ImportNotice[]>([]);
  *  never opened the module for. Storage answers the real question: a value is
  *  written when the module is edited, and when a file that had one was opened.
  */
-function hasStoredInput(key: string): boolean {
+export function hasStoredInput(key: string): boolean {
   try {
     return localStorage.getItem(key) !== null;
   } catch {

@@ -4,6 +4,7 @@ import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "../lib/u
 import { formatNumber, parseLocaleNumber } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 import { useEditBuffer } from "./useEditBuffer";
+import { SignButton } from "./SignButton";
 
 interface QuantityProps {
   category: QuantityCategory;
@@ -11,6 +12,8 @@ interface QuantityProps {
   value: number;
   onChange: (canonicalValue: number) => void;
   className?: string;
+  /** The value may be negative: a touch device gets a key for the sign. */
+  signed?: boolean;
   "aria-label"?: string;
 }
 
@@ -22,7 +25,7 @@ interface QuantityProps {
 // full number, and reformats from the (possibly still-previous) canonical
 // value on blur - so a value never gets force-corrected while being typed,
 // and any leftover garbage snaps back once the field loses focus.
-export function Quantity({ category, value, onChange, className, "aria-label": ariaLabel }: QuantityProps) {
+export function Quantity({ category, value, onChange, className, signed = false, "aria-label": ariaLabel }: QuantityProps) {
   const t = useT();
   const locale = useLocale();
   const def = CATEGORY_DEFINITIONS[category];
@@ -38,6 +41,7 @@ export function Quantity({ category, value, onChange, className, "aria-label": a
 
   return (
     <span className="quantity">
+      {signed && <SignButton value={value} onChange={onChange} />}
       <input
         type="text"
         inputMode="decimal"

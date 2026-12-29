@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { FilePlus, FileText, FolderOpen, Save } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { startedAtom } from "../store/workspaceAtoms";
+import { FolderOpen, Save } from "lucide-react";
 import { downloadProject, exportProject, importProject } from "../lib/projectFile";
 import type { ProjectFormat } from "../lib/projectFile";
 import { desktop, type DesktopProject } from "../lib/desktop";
-import { registerCommand, runCommand } from "../lib/commands";
+import { registerCommand } from "../lib/commands";
 import type { ImportNotice } from "../lib/webExtension";
 import { criterionName } from "../lib/types";
 import {
@@ -85,6 +87,8 @@ export function ProjectActions() {
   const snapshot = useAtomValue(projectSnapshotAtom);
   const loadProject = useSetAtom(loadProjectAtom);
   const newProject = useSetAtom(newProjectAtom);
+  const setStarted = useSetAtom(startedAtom);
+  const navigate = useNavigate();
   const [projectName, setProjectName] = useAtom(projectNameAtom);
   const [filePath, setFilePath] = useAtom(projectFilePathAtom);
   const [error, setError] = useState<string | null>(null);
@@ -106,13 +110,16 @@ export function ProjectActions() {
         loadProject(await importProject(project.xml, formatOf(project.name)));
         setProjectName(project.name);
         setFilePath(project.filePath ?? null);
+        // The page may be about a laminate of the project just closed.
+        setStarted(true);
+        navigate("/");
       } catch (e) {
         report(e);
       } finally {
         setBusy(false);
       }
     },
-    [loadProject, setProjectName, setFilePath],
+    [loadProject, setProjectName, setFilePath, setStarted, navigate],
   );
 
   const openFromBrowser = async (file: File) =>
@@ -165,7 +172,9 @@ export function ProjectActions() {
     if (!window.confirm(t("command.newProject.confirm"))) return;
     setError(null);
     newProject();
-  }, [newProject, t]);
+    setStarted(true);
+    navigate("/");
+  }, [newProject, setStarted, navigate, t]);
 
   // The file actions as commands, so a shortcut, the native menu and the
   // buttons all run the same code. In the shell the menu has the accelerators
@@ -246,43 +255,25 @@ export function ProjectActions() {
         />
         <button
           type="button"
-          className="icon-button topbar-new"
-          onClick={() => runCommand("file.new")}
-          disabled={busy}
-          title={t("command.newProject")}
-          aria-label={t("command.newProject")}
-        >
-          <FilePlus size={18} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
+          className="topbar-file"
           onClick={() => void open()}
           disabled={busy}
           title={t("topbar.open.hint")}
           aria-label={t("topbar.open")}
         >
-          <FolderOpen size={18} strokeWidth={1.75} />
+          <FolderOpen size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("topbar.open")}</span>
         </button>
         <button
           type="button"
-          className="icon-button"
+          className="topbar-file"
           onClick={() => void save(false)}
           disabled={busy}
           title={filePath ? t("topbar.save.toFile", { file: filePath }) : t("topbar.save.hint")}
           aria-label={t("topbar.save")}
         >
-          <Save size={18} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => runCommand("report.create")}
-          disabled={busy}
-          title={t("command.report")}
-          aria-label={t("command.report")}
-        >
-          <FileText size={18} strokeWidth={1.75} />
+          <Save size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("topbar.save")}</span>
         </button>
       </div>
       {notices.length > 0 && !error && (

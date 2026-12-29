@@ -343,7 +343,7 @@ export function loadCasesTable(cases: readonly LoadCase[], t: Translate): TableM
       { key: "name", label: t("report.loadCase.name") },
       ...DOF_NAMES.map((d, i) => ({ key: `dof${i}`, label: `${symText(d.load)} | ${symText(d.strain)}` })),
       { key: "dt", label: "ΔT", category: "temperatureDelta" as const },
-      { key: "dh", label: "ΔH", category: "percent" as const },
+      { key: "dh", label: "Δc", category: "percent" as const },
     ],
     rows: cases.map((c) => [
       c.name,

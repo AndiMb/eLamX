@@ -3,8 +3,8 @@
 // Lookup/NetBeans-module plugin mechanism, which existed to let separately
 // deployed .nbm files register new module types at runtime - not a
 // constraint this app has). A new module type is added here as a new entry -
-// the sidebar tree, the module list on the laminate page and the mobile
-// navigation all render from this registry, so a new module needs no UI
+// the project tree, the menus that add a calculation and the touch shell's
+// tabs all render from this registry, so a new module needs no UI
 // changes beyond its own page (see UI-Konzept §7).
 import type { LucideIcon } from "lucide-react";
 import {
@@ -57,10 +57,12 @@ export interface ModuleDefinition {
   scope: ModuleScope;
   labelKey: MessageKey;
   icon: LucideIcon;
-  /** One-line beginner-facing description, shown in the module list. */
+  /** One-line beginner-facing description, shown in the menu that adds one. */
   descriptionKey: MessageKey;
 }
 
+// The order is the order of eLamX's toolbar, so that a list of calculations
+// reads the same in both programs.
 export const MODULE_REGISTRY: Record<ModuleType, ModuleDefinition> = {
   clt: {
     id: "clt",
@@ -68,6 +70,13 @@ export const MODULE_REGISTRY: Record<ModuleType, ModuleDefinition> = {
     labelKey: "module.clt.label",
     icon: Calculator,
     descriptionKey: "module.clt.description",
+  },
+  lastPlyFailure: {
+    id: "lastPlyFailure",
+    scope: "laminate",
+    labelKey: "module.lastPlyFailure.label",
+    icon: Layers2,
+    descriptionKey: "module.lastPlyFailure.description",
   },
   buckling: {
     id: "buckling",
@@ -90,33 +99,12 @@ export const MODULE_REGISTRY: Record<ModuleType, ModuleDefinition> = {
     icon: AudioWaveform,
     descriptionKey: "module.vibration.description",
   },
-  springIn: {
-    id: "springIn",
-    scope: "laminate",
-    labelKey: "module.springIn.label",
-    icon: TriangleRight,
-    descriptionKey: "module.springIn.description",
-  },
   cutout: {
     id: "cutout",
     scope: "laminate",
     labelKey: "module.cutout.label",
     icon: CircleDashed,
     descriptionKey: "module.cutout.description",
-  },
-  export: {
-    id: "export",
-    scope: "laminate",
-    labelKey: "module.export.label",
-    icon: FileOutput,
-    descriptionKey: "module.export.description",
-  },
-  lastPlyFailure: {
-    id: "lastPlyFailure",
-    scope: "laminate",
-    labelKey: "module.lastPlyFailure.label",
-    icon: Layers2,
-    descriptionKey: "module.lastPlyFailure.description",
   },
   pressureVessel: {
     id: "pressureVessel",
@@ -125,12 +113,26 @@ export const MODULE_REGISTRY: Record<ModuleType, ModuleDefinition> = {
     icon: Cylinder,
     descriptionKey: "module.pressureVessel.description",
   },
+  springIn: {
+    id: "springIn",
+    scope: "laminate",
+    labelKey: "module.springIn.label",
+    icon: TriangleRight,
+    descriptionKey: "module.springIn.description",
+  },
   laminateFailure: {
     id: "laminateFailure",
     scope: "laminate",
     labelKey: "module.laminateFailure.label",
     icon: Globe,
     descriptionKey: "module.laminateFailure.description",
+  },
+  export: {
+    id: "export",
+    scope: "laminate",
+    labelKey: "module.export.label",
+    icon: FileOutput,
+    descriptionKey: "module.export.description",
   },
   carpetPlot: {
     id: "carpetPlot",

@@ -701,7 +701,7 @@ function buildRows(
   rows.push({
     key: "hygrothermal",
     group: "compare.group.load",
-    label: "ΔT / ΔH",
+    label: "ΔT / Δc",
     render: (_r, f) => `${formatFixed(f.deltaT, 1, locale)} / ${formatFixed(f.deltaH, 2, locale)}`,
     compare: (_r, f) => `${f.deltaT}/${f.deltaH}`,
   });

@@ -6,7 +6,8 @@ import { ComparePage } from "./ComparePage";
 import { CltModuleContent } from "../components/CltModuleContent";
 import { BucklingModuleContent } from "../components/BucklingModuleContent";
 import { LastPlyFailureModuleContent } from "../components/LastPlyFailureModuleContent";
-import { ModuleContextBar } from "../components/ModuleContextBar";
+import { LaminateHeader } from "../components/LaminateHeader";
+import { StartBanner } from "../components/StartBanner";
 import { PressureVesselModuleContent } from "../components/PressureVesselModuleContent";
 import { DeformationModuleContent } from "../components/DeformationModuleContent";
 import { CutoutModuleContent } from "../components/CutoutModuleContent";
@@ -44,11 +45,12 @@ export function ModulePage() {
       {/* Above every module, not inside each one: the laminate is what all of
           them are about, and it must not disappear when one is opened. */}
       {/* Every page needs a level-one heading; here the visible hierarchy
-          starts at the first panel's h2, and the context bar carries the
+          starts at the first panel's h2, and the header carries the
           laminate. So the module's own name is the h1, for anyone navigating
           by headings. */}
       <h1 className="visually-hidden">{t(MODULE_REGISTRY[moduleId as ModuleType].labelKey)}</h1>
-      <ModuleContextBar laminateId={laminateId} />
+      <LaminateHeader laminateId={laminateId} moduleId={moduleId as ModuleType} />
+      <StartBanner />
       <ModuleBody laminateId={laminateId} moduleId={moduleId as ModuleType} />
     </>
   );

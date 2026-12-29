@@ -1,30 +1,43 @@
 import { Link, useLocation } from "react-router-dom";
-import { Diamond, Layers, Ruler, type LucideIcon } from "lucide-react";
+import { useAtomValue } from "jotai";
+import { Calculator, FileSearch, FolderTree, Layers, type LucideIcon } from "lucide-react";
+import { placeAtom } from "../store/workspaceAtoms";
+import { MODULE_REGISTRY, modulePath } from "../lib/moduleRegistry";
 import { useT, type MessageKey } from "../i18n";
 
-// Custom active-matching (not NavLink's own isActive): the "Laminate" tab
-// must stay highlighted while drilled into a laminate's detail or module
-// screen too, not just at the exact list route "/".
-const TABS: { to: string; labelKey: MessageKey; icon: LucideIcon; match: (p: string) => boolean }[] = [
-  { to: "/", labelKey: "nav.laminates", icon: Layers, match: (p) => p === "/" || p.startsWith("/laminates") },
-  { to: "/materials", labelKey: "nav.materials", icon: Diamond, match: (p) => p.startsWith("/materials") },
-  { to: "/settings/format", labelKey: "nav.settings", icon: Ruler, match: (p) => p.startsWith("/settings") },
-];
-
+/** The path through a calculation as the four things under the thumb:
+ *  the project, the laminate, its calculation, the numbers behind it. */
 export function BottomTabs() {
   const t = useT();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const place = useAtomValue(placeAtom);
+  const layup = place && `/laminates/${place.laminateId}`;
+  const calculation = place && modulePath(MODULE_REGISTRY[place.moduleId], place.laminateId);
+  const raw = new URLSearchParams(search).has("raw");
+  const inModule = pathname.startsWith("/laminates/") && pathname.includes("/modules/");
+  const inLayup = pathname.startsWith("/laminates/") && !inModule;
+
+  const tabs: { labelKey: MessageKey; icon: LucideIcon; to: string | null; active: boolean }[] = [
+    { labelKey: "tab.project", icon: FolderTree, to: "/", active: !inLayup && !inModule },
+    { labelKey: "layers.title", icon: Layers, to: layup, active: inLayup },
+    { labelKey: "module.clt.label", icon: Calculator, to: calculation, active: inModule && !raw },
+    { labelKey: "raw.title", icon: FileSearch, to: calculation && `${calculation}?raw=1`, active: raw },
+  ];
   return (
-    <nav className="bottom-tabs">
-      {TABS.map((tab) => {
-        const Icon = tab.icon;
-        return (
-          <Link key={tab.to} to={tab.to} className={`bottom-tab${tab.match(pathname) ? " active" : ""}`}>
-            <Icon size={20} strokeWidth={1.75} />
-            {t(tab.labelKey)}
+    <nav className="bottom-tabs" aria-label={t("tab.nav")}>
+      {tabs.map(({ labelKey, icon: Icon, to, active }) =>
+        to === null ? (
+          <span key={labelKey} className="bottom-tab" aria-disabled="true">
+            <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+            {t(labelKey)}
+          </span>
+        ) : (
+          <Link key={labelKey} to={to} className={active ? "bottom-tab active" : "bottom-tab"} aria-current={active ? "page" : undefined}>
+            <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
+            {t(labelKey)}
           </Link>
-        );
-      })}
+        ),
+      )}
     </nav>
   );
 }
