@@ -54,9 +54,19 @@ pub fn java_exponential(value: f64, decimals: usize) -> String {
         return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
     }
 
-    let formatted = format!("{value:.*e}", decimals);
-    let (mantissa, exponent) = formatted.split_once('e').expect("{:e} writes an exponent");
-    let exponent: i32 = exponent.parse().expect("{:e} writes an integer exponent");
+    // Rounded like `java_fixed`, on the shortest decimal and half up.
+    let shortest = format!("{value:e}");
+    let (mantissa, exponent) = shortest.split_once('e').expect("{:e} writes an exponent");
+    let mut exponent: i32 = exponent.parse().expect("{:e} writes an integer exponent");
+    let mut mantissa = java_fixed(mantissa.parse().expect("a number"), decimals);
+    if mantissa.trim_start_matches('-').starts_with("10") {
+        mantissa = mantissa.replacen("10", "1", 1);
+        if decimals > 0 {
+            // 9.99996 became 10.0000; one place moves in front of the point.
+            mantissa = java_fixed(mantissa.parse().expect("a number"), decimals);
+        }
+        exponent += 1;
+    }
     let sign = if exponent < 0 { '-' } else { '+' };
     format!("{mantissa}e{sign}{:02}", exponent.abs())
 }
@@ -129,6 +139,18 @@ mod tests {
     /// The switch between plain and scientific notation, at both ends, plus the
     /// cases that made the function necessary in the first place: a density of
     /// 1.6e-9 and a modulus of 141000 have to come out as Java writes them.
+    /// 1.00005 lies just below its own decimal in binary: Java rounds what it
+    /// prints, half up, and so 1.0001 is what its deck says.
+    #[test]
+    fn exponentials_round_the_printed_decimal_half_up() {
+        assert_eq!(java_exponential(1.00005, 4), "1.0001e+00");
+        assert_eq!(java_exponential(-2.00025e-9, 4), "-2.0003e-09");
+        assert_eq!(java_exponential(9.99996, 4), "1.0000e+01");
+        assert_eq!(java_exponential(-9.99996e-11, 4), "-1.0000e-10");
+        assert_eq!(java_exponential(9.6, 0), "1e+01");
+        assert_eq!(java_exponential(0.0, 4), "0.0000e+00");
+    }
+
     #[test]
     fn java_double_switches_notation_where_java_does() {
         for (value, expected) in [
