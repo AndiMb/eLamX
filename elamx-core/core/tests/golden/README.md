@@ -19,6 +19,8 @@ and would stay green even if a formula were mistranscribed.
 | `reduced.txt` | **the expected values for it** | eLamX batch mode |
 | `crosscheck/*.elamx` | a second suite's inputs, which the Rust side reads itself | hand-written |
 | `crosscheck/*.txt` | **their expected values** | eLamX batch mode |
+| `java/Dump.java`, `java/dump.sh` | prints what the batch mode does not | hand-written |
+| `java/dump.txt` | **the expected values for it**, inputs included | `java/dump.sh` |
 | `with_extension.elamx` | `reference.elamx` plus a `<webExtension>`, to show eLamX ignores it | by hand, see below |
 
 Both input files come from one `CASES` definition, so the Java run and the Rust
@@ -403,6 +405,30 @@ parser in `golden_master.rs` works around all three:
 - Free edges legitimately produce **infinite** buckling factors (rigid-body
   modes). Both implementations report them, and they compare equal only by exact
   equality - their difference is NaN.
+
+## What the batch mode does not print: `java/`
+
+`java/Dump.java` calls eLamX's classes directly and prints inputs and results
+of what no batch output contains; `../java_dump.rs` compares:
+
+- all 27 criteria (LaRC03 included, which eLamX does not register) on random
+  stresses in five materials with random parameters: factor, type and mode,
+- the same with a constant part beside the load (`LoadFactorSearch`),
+- ply results and last ply failure with ΔT and Δc held constant,
+- the laminate failure body of twelve stacks, first ply and final failure.
+
+It needs an eLamX build (`ant build` leaves the cluster in `build/cluster`),
+the View3D cluster, a NetBeans platform and a JDK 25:
+
+```sh
+cd elamx-core/core/tests/golden
+JAVA_HOME=<jdk> sh java/dump.sh <cluster> <view3d> <platform> 30 1 > java/dump.txt
+```
+
+The two numbers are the states per material and the seed. Another run can be
+compared without keeping it: `ELAMX_JAVA_DUMP=<file> cargo test --release
+--test java_dump -- --nocapture`. With 1000 states and seeds 2 to 7, 810 000
+criterion results each way were equal to 2e-14.
 
 ## Not covered by the batch mode
 
