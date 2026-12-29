@@ -1,6 +1,8 @@
 //! A small random generator and random projects, for the robustness tests.
 //! Seeded, so a failure names the seed that reproduces it.
 
+#![allow(dead_code)] // each test target uses a different part of this.
+
 use elamx_core::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
 use elamx_core::cutout::{CutoutGeometry, CutoutInput};
 use elamx_core::micromechanics::{self, Fibre, MatrixMaterial, MicroMechanics, Model};

@@ -222,12 +222,10 @@ fn foreign_elements_are_kept_or_reported() {
     let one = format!("<material uuid=\"m\" name=\"A\">{MATERIAL}</material>");
     let section = "<sandwiches a='1'><!-- bleibt --><sandwich name=\"S\"><![CDATA[a<b]]> c &amp; d</sandwich></sandwiches>";
     let module = "<neu>\n  <calculation>x</calculation>\n</neu>";
-    let field = "<buckling name=\"b\"><kommt_neu>1</kommt_neu></buckling>";
     let buckling = golden("reference.elamx");
     let start = buckling.find("<buckling ").unwrap();
     let end = start + buckling[start..].find("</buckling>").unwrap();
     let known = format!("{}<kommt_neu>1</kommt_neu></buckling>", &buckling[start..end]);
-    let _ = field;
 
     let xml = file(
         &one,
@@ -366,4 +364,39 @@ fn the_reduced_input_reads_the_new_fields_and_refuses_gaps() {
         assert!(matches!(result, Err(ReadError::Missing { .. })), "ohne {gone}: {result:?}");
     }
     assert!(read_elamxb(&xml.replace(">true<", ">ja<")).is_err());
+}
+
+/// What eLamX 3.3 writes that its predecessors did not, by name: a rename on
+/// either side would otherwise survive a round trip through this crate alone.
+#[test]
+fn the_names_are_those_of_elamx() {
+    let written = (0..40).map(|seed| write_elamx(&project(seed))).collect::<String>();
+    for element in [
+        "<ansatz>LEGENDRE</ansatz>",
+        "<stiffenerLoad>true</stiffenerLoad>",
+        "<keepHygrothermalConstant>true</keepHygrothermalConstant>",
+        "<Rho_micromechmodel>",
+        "<useStrain0>",
+        "<epsilon_x>",
+        "<deltat>",
+        "<source>Datenblatt &lt;A&gt; &amp; B</source>",
+        "<source>Zeile 1&#10;Zeile 2</source>",
+    ] {
+        assert!(written.contains(element), "{element}");
+    }
+}
+
+/// eLamX moved this class in 3.3 (0fac04c). Files keep the old name; the new
+/// one is understood as well.
+#[test]
+fn a_moved_class_is_read_under_both_names() {
+    let xml = (0..40)
+        .map(|seed| write_elamx(&project(seed)))
+        .find(|xml| xml.contains("de.elamx.clt.optimization.MinimalReserveFactorImplementation"))
+        .expect("ein Projekt mit Optimierung");
+    let moved = xml.replace(
+        "de.elamx.clt.optimization.MinimalReserveFactorImplementation",
+        "de.elamx.clt.reservefactor.MinimalReserveFactorImplementation",
+    );
+    assert_eq!(json(&read_elamx(&moved).unwrap()), json(&read_elamx(&xml).unwrap()));
 }

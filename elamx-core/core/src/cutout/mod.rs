@@ -124,7 +124,7 @@ pub const MAX_VALUES: usize = 3601;
 
 /// The guards both solutions share, from `cutoutui/ControlPanel.checkInput`
 /// plus the ones the original leaves implicit.
-fn check_input(laminate: &CltLaminate, input: &CutoutInput) -> Result<(), CutoutError> {
+pub(crate) fn check_input(laminate: &CltLaminate, input: &CutoutInput) -> Result<(), CutoutError> {
     if laminate.layers().is_empty() || laminate.tges() <= 0.0 {
         return Err(CutoutError::EmptyLaminate);
     }
@@ -153,7 +153,7 @@ fn check_input(laminate: &CltLaminate, input: &CutoutInput) -> Result<(), Cutout
 
 /// The parameter angles the contour is sampled at: a closed loop, first point
 /// repeated at 360 degrees, as the original walks it.
-fn sample_angles(values: usize) -> Vec<f64> {
+pub(crate) fn sample_angles(values: usize) -> Vec<f64> {
     let step = 360.0 / (values - 1) as f64;
     (0..values).map(|i| i as f64 * step).collect()
 }

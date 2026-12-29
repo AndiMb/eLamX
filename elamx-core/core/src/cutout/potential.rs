@@ -17,8 +17,8 @@
 //! and `beta` from one small linear system.
 //!
 //! **Where this is shorter than the papers and the original.** They write the
-//! far field as potentials too - a set of constants chosen by a side condition
-//! - and take the traction on the edge from those. The constants can only enter
+//! far field as potentials too, a set of constants chosen by a side condition,
+//! and take the traction on the edge from those. The constants can only enter
 //! through the resultants they add up to, which are the loads themselves; so
 //! the traction is written down from the loads directly here. Same numbers,
 //! and the side condition's own singularities (a denominator

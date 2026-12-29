@@ -201,6 +201,68 @@ impl Model {
             Model::Hsb3710202 => hsb(gf, gm, phi),
         })
     }
+
+    /// The intermediate values of this model for the stiffness across the
+    /// fibre or, with `shear`, for the shear modulus: name and value. For the
+    /// raw data; empty where the formula has no steps.
+    pub fn steps(
+        &self,
+        fibre: &Fibre,
+        matrix: &MatrixMaterial,
+        phi: f64,
+        shear: bool,
+    ) -> Vec<(&'static str, f64)> {
+        let (f, m) = if shear { (fibre.g, matrix.g()) } else { (fibre.e_nor, matrix.e) };
+        let ratio = f / m;
+        match self {
+            Model::Manual | Model::RuleOfMixture => Vec::new(),
+            Model::Abolinsh if shear => vec![
+                ("G_f/G_m", ratio),
+                ("a1", ratio * (1.0 + phi) + 1.0 - phi),
+                ("a2", ratio * (1.0 - phi) + 1.0 + phi),
+            ],
+            Model::Abolinsh => {
+                let a2 = ratio * matrix.nue - fibre.nue12;
+                vec![
+                    ("E_f/E_m", ratio),
+                    ("a1", ratio * (1.0 + (ratio - 1.0) * phi) * m),
+                    ("a2", a2),
+                    (
+                        "a3",
+                        (phi + ratio * (1.0 - phi)) * (1.0 + (ratio - 1.0) * phi)
+                            - a2 * a2 * phi * (1.0 - phi),
+                    ),
+                ]
+            }
+            Model::Chamis | Model::HopkinsChamis => vec![
+                ("√φ", phi.sqrt()),
+                ("1 − √φ (1 − m/f)", 1.0 - phi.sqrt() * (1.0 - m / f)),
+            ],
+            Model::HalpinTsai => {
+                let eta = if shear { ETA_G } else { ETA_E22 };
+                vec![("f/m", ratio), ("ξ", eta), ("η", (ratio - 1.0) / (ratio + eta))]
+            }
+            Model::Puck if shear => vec![
+                ("1 + 0,4 √φ", 1.0 + 0.4 * phi.sqrt()),
+                ("(1 − φ)^1,45 + φ G_m/G_f", (1.0 - phi).powf(1.45) + phi * (m / f)),
+            ],
+            Model::Puck => {
+                let plane_strain = m / (1.0 - matrix.nue * matrix.nue);
+                vec![
+                    ("E_m/(1 − ν_m²)", plane_strain),
+                    ("1 + 0,85 φ²", 1.0 + 0.85 * phi * phi),
+                    (
+                        "(1 − φ)^1,25 + φ E_m/((1 − ν_m²) E_f)",
+                        (1.0 - phi).powf(1.25) + phi * plane_strain / f,
+                    ),
+                ]
+            }
+            Model::Hsb3710202 => {
+                let (k, s) = (1.0 - m / f, 2.0 * (phi / std::f64::consts::PI).sqrt());
+                vec![("k = 1 − m/f", k), ("s = 2 √(φ/π)", s), ("s k", s * k)]
+            }
+        }
+    }
 }
 
 /// Halpin-Tsai's reinforcing factors, as the Java hard-codes them.
