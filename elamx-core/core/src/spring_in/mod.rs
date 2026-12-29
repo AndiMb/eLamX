@@ -43,9 +43,7 @@ pub enum SpringInModel {
     SimpleRadford,
     /// Thermal contraction plus isothermal cure shrinkage.
     ///
-    /// **The two fields are named for what the formula does with them, not for
-    /// what eLamX's property sheet calls them** - see the note on
-    /// [`SpringInModel::chemical_term`].
+    /// On the file's names for the two see [`SpringInModel::chemical_term`].
     EnhancedRadford {
         /// Cure shrinkage strain around the bend. Stored as `eps_cu`.
         eps_circumferential: f64,
@@ -84,13 +82,9 @@ impl SpringInModel {
     /// and `cu` as chemical-circumferential ("Umfang"), and radial IS the
     /// thickness direction at a bend.
     ///
-    /// eLamX's property sheet labels them the other way round - `eps_cr` is
-    /// shown as the circumferential one, in both languages. That is a bug in
-    /// the labels rather than in the formula: taken at face value the term
-    /// would come out with the wrong sign, and cure shrinkage would RELIEVE
-    /// spring-in, which is neither what it does nor what Radford writes. The
-    /// file's tag names are kept (`eps_cr`, `eps_cu`) so a project round trip
-    /// is exact; the names here and in the UI are the formula's.
+    /// eLamX up to 3.2 labelled them the other way round in its property
+    /// sheet, which 3.3 corrected (91ef433); the formula was right all along.
+    /// The file's tag names are kept, so files from both read the same.
     pub fn chemical_term(&self) -> f64 {
         match *self {
             SpringInModel::SimpleRadford => 0.0,
@@ -226,12 +220,17 @@ pub enum SpringInError {
     DegenerateThermalTerm { alphat_thick: f64, delta_t: f64 },
     /// `1 + eps_thickness` came out zero, for the same reason.
     DegenerateChemicalTerm { eps_thickness: f64 },
+    /// An input is not a finite number, or the result is not.
+    NotFinite,
 }
 
 impl std::fmt::Display for SpringInError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SpringInError::EmptyLaminate => write!(f, "the laminate has no layers"),
+            SpringInError::NotFinite => {
+                write!(f, "the input or the result is not a finite number")
+            }
             SpringInError::UnsymmetricLaminate => write!(
                 f,
                 "spring-in needs a symmetric laminate: an unsymmetric one warps as it cools instead of only shrinking, and a single expansion coefficient no longer describes the corner"
@@ -270,6 +269,9 @@ pub fn calculate(
     }
 
     let thickness = laminate.tges();
+    if !(input.radius.is_finite() && thickness.is_finite()) {
+        return Err(SpringInError::NotFinite);
+    }
     if thickness / 2.0 > input.radius {
         return Err(SpringInError::RadiusTooSmall {
             radius: input.radius,
@@ -307,6 +309,10 @@ pub fn calculate(
     let thermal_angle = (thermal * scale).to_degrees();
     let chemical_angle = (chemical * scale).to_degrees();
     let delta_angle = thermal_angle + chemical_angle;
+
+    if !(input.angle + delta_angle).is_finite() {
+        return Err(SpringInError::NotFinite);
+    }
 
     Ok(SpringInResult {
         delta_angle,
