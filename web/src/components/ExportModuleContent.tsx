@@ -9,7 +9,7 @@ import {
   type SolverSettings,
 } from "../store/exportAtoms";
 import { laminateConfigFamily } from "../store/laminateAtoms";
-import type { ExportOptionsDto, OffsetId, SolverId } from "../lib/types";
+import type { ExportOptionsDto, SolverId } from "../lib/types";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { BackLink } from "./BackLink";
 import { Panel } from "./Panel";
@@ -135,18 +135,6 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
                 </select>
               </label>
             )}
-
-            <label>
-              <span className="field-label">{t("export.offset")}</span>
-              <select
-                value={options.offset}
-                onChange={(e) => updateOption("offset", e.target.value as OffsetId)}
-              >
-                <option value="top">{t("export.offset.top")}</option>
-                <option value="mid">{t("export.offset.mid")}</option>
-                <option value="bot">{t("export.offset.bot")}</option>
-              </select>
-            </label>
           </div>
 
           {/* Two switches of what goes into the file, written the way every

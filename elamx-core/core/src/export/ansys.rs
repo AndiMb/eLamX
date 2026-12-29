@@ -2,7 +2,7 @@
 //! Reference: eLamX2/Export/src/de/elamx/export/Ansys/AnsysExport.java
 
 use super::java_number::java_double;
-use super::{is_isotropic_enough, ExportLayer, ExportOptions, Offset};
+use super::{is_isotropic_enough, layer_order_comment, ExportOptions, Stack};
 use crate::model::Material;
 use serde::{Deserialize, Serialize};
 
@@ -21,7 +21,7 @@ pub enum AnsysLayout {
 }
 
 pub(super) fn export(
-    layers: &[ExportLayer],
+    stack: &Stack,
     materials: &[&Material],
     options: ExportOptions,
     layout: AnsysLayout,
@@ -31,8 +31,8 @@ pub(super) fn export(
         out.push_str(&material_properties(material, index + 1, options));
     }
     out.push_str(&match layout {
-        AnsysLayout::Real => real_constants(layers, options),
-        AnsysLayout::Section => section(layers, options),
+        AnsysLayout::Real => real_constants(stack),
+        AnsysLayout::Section => section(stack),
     });
     out
 }
@@ -112,9 +112,10 @@ fn property(name: &str, number: usize, value: f64) -> String {
     format!("MP, {name},{number},{}\n", java_double(value))
 }
 
-fn real_constants(layers: &[ExportLayer], options: ExportOptions) -> String {
-    let mut out = format!("R,1,{}\n", layers.len());
-    for (index, layer) in layers.iter().enumerate() {
+fn real_constants(stack: &Stack) -> String {
+    let mut out = layer_order_comment("!");
+    out.push_str(&format!("R,1,{}\n", stack.layers.len()));
+    for (index, layer) in stack.layers.iter().enumerate() {
         out.push_str(&format!(
             "RMODIF,1,{},{},{},{}\n",
             13 + 3 * index,
@@ -123,18 +124,21 @@ fn real_constants(layers: &[ExportLayer], options: ExportOptions) -> String {
             java_double(layer.thickness),
         ));
     }
-    // A real constant set has no offset field at all, so the original writes a
-    // reminder instead of a command. Kept: silently dropping the offset would
-    // be the worse answer.
-    if options.offset != Offset::Mid {
-        out.push_str("! Offset must be defined via element KEYOPTS\n");
+    // A real constant set has no field for it, and silently dropping the
+    // offset would be the worse answer.
+    if stack.offset != 0.0 {
+        out.push_str(&format!(
+            "! WARNING: real constants cannot hold the offset {} of the laminate midplane.\n",
+            java_double(stack.offset)
+        ));
     }
     out
 }
 
-fn section(layers: &[ExportLayer], options: ExportOptions) -> String {
-    let mut out = String::from("SECTYPE, 1 , SHELL\n");
-    for layer in layers {
+fn section(stack: &Stack) -> String {
+    let mut out = layer_order_comment("!");
+    out.push_str("SECTYPE, 1 , SHELL\n");
+    for layer in &stack.layers {
         out.push_str(&format!(
             "SECDATA, {} , {}, {}\n",
             java_double(layer.thickness),
@@ -142,13 +146,9 @@ fn section(layers: &[ExportLayer], options: ExportOptions) -> String {
             java_double(layer.angle_deg),
         ));
     }
-    if options.offset != Offset::Mid {
-        let offset = match options.offset {
-            Offset::Top => "TOP",
-            Offset::Bot => "BOT",
-            Offset::Mid => "MID",
-        };
-        out.push_str(&format!("SECOFFSET, {offset}\n"));
+    if stack.offset != 0.0 {
+        // Where the nodes lie relative to the midplane.
+        out.push_str(&format!("SECOFFSET, USER, {}\n", java_double(-stack.offset)));
     }
     out
 }
@@ -156,7 +156,7 @@ fn section(layers: &[ExportLayer], options: ExportOptions) -> String {
 #[cfg(test)]
 mod tests {
     use super::super::tests::laminate_and_materials;
-    use super::super::{export as export_deck, ExportOptions, ExportTarget, Offset};
+    use super::super::{export as export_deck, ExportOptions, ExportTarget};
     use super::*;
 
     fn deck(layout: AnsysLayout, options: ExportOptions) -> String {
@@ -177,6 +177,8 @@ MP, DENS,1,1.7E-9
 MP, EX,2,70000.0
 MP, PRXY,2,0.25
 MP, DENS,2,2.7E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
 R,1,5
 RMODIF,1,13,1,0.0,0.125
 RMODIF,1,16,1,45.0,0.125
@@ -189,21 +191,26 @@ RMODIF,1,25,1,0.0,0.125
 
     #[test]
     fn the_section_layout_carries_the_offset_and_the_real_one_cannot() {
-        let section = deck(
-            AnsysLayout::Section,
-            ExportOptions { offset: Offset::Top, ..Default::default() },
-        );
+        let (mut laminate, materials) = laminate_and_materials();
+        laminate.offset = 0.375;
+        let deck_of = |layout| {
+            export_deck(
+                &laminate,
+                &materials,
+                ExportTarget::Ansys { layout },
+                ExportOptions::default(),
+            )
+            .unwrap()
+        };
+        let section = deck_of(AnsysLayout::Section);
         assert!(section.contains("SECTYPE, 1 , SHELL\n"), "{section}");
         assert!(section.contains("SECDATA, 0.25 , 2, -45.0\n"), "{section}");
-        assert!(section.ends_with("SECOFFSET, TOP\n"), "{section}");
+        assert!(section.ends_with("SECOFFSET, USER, -0.375\n"), "{section}");
 
-        let real = deck(
-            AnsysLayout::Real,
-            ExportOptions { offset: Offset::Top, ..Default::default() },
-        );
-        assert!(real.ends_with("! Offset must be defined via element KEYOPTS\n"), "{real}");
+        let real = deck_of(AnsysLayout::Real);
+        assert!(real.ends_with("cannot hold the offset 0.375 of the laminate midplane.\n"), "{real}");
 
-        // At the middle plane neither writes anything.
+        // Without one neither writes anything.
         let middle = deck(AnsysLayout::Section, ExportOptions::default());
         assert!(!middle.contains("SECOFFSET"), "{middle}");
     }
@@ -212,7 +219,7 @@ RMODIF,1,25,1,0.0,0.125
     fn expansion_and_strength_reach_the_material_properties() {
         let text = deck(
             AnsysLayout::Real,
-            ExportOptions { hygrothermal: true, strength: true, ..Default::default() },
+            ExportOptions { hygrothermal: true, strength: true },
         );
         assert!(text.contains("MP, CTEX,1,1.0E-6\n"), "{text}");
         assert!(text.contains("MP, CTEY,1,3.5E-5\n"), "{text}");

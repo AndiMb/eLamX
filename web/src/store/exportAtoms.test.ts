@@ -113,11 +113,12 @@ describe("der FE-Export", () => {
   it("nimmt die Ausgabeoptionen in das Deck auf", async () => {
     const store = storeWithLaminate();
     store.set(solverSettingsAtom, { ...defaultSolverSettings(), solver: "abaqus" });
-    store.set(exportOptionsAtom, { hygrothermal: true, strength: true, offset: "bot" });
+    store.set(exportOptionsAtom, { hygrothermal: true, strength: true });
 
     const deck = await store.get(deckFamily(ID));
     expect(deck).toContain("*FAIL STRESS");
     expect(deck).toContain("*EXPANSION,TYPE=ORTHO");
-    expect(deck).toContain(" OFFSET=SNEG");
+    // The stack is written from the bottom up.
+    expect(deck).toContain("Layers from bottom to top");
   });
 });

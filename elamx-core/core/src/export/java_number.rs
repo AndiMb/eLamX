@@ -61,6 +61,44 @@ pub fn java_exponential(value: f64, decimals: usize) -> String {
     format!("{mantissa}e{sign}{:02}", exponent.abs())
 }
 
+/// Java's `%.<decimals>f`: it rounds the shortest decimal half up, where Rust
+/// rounds the exact binary value half to even.
+pub fn java_fixed(value: f64, decimals: usize) -> String {
+    let exact = format!("{value}");
+    let digits_after = exact.split_once('.').map_or(0, |(_, after)| after.len());
+    if !value.is_finite() || digits_after <= decimals {
+        return format!("{value:.decimals$}");
+    }
+    let (whole, after) = exact.split_once('.').expect("has decimals");
+    let negative = whole.starts_with('-');
+    let mut digits: Vec<u8> =
+        whole.trim_start_matches('-').bytes().chain(after.bytes().take(decimals)).collect();
+    if after.as_bytes()[decimals] >= b'5' {
+        let mut carry = true;
+        for digit in digits.iter_mut().rev() {
+            if *digit == b'9' {
+                *digit = b'0';
+            } else {
+                *digit += 1;
+                carry = false;
+                break;
+            }
+        }
+        if carry {
+            digits.insert(0, b'1');
+        }
+    }
+    let point = digits.len() - decimals;
+    let mut out = String::from_utf8(digits).expect("only digits");
+    if decimals > 0 {
+        out.insert(point, '.');
+    }
+    if negative {
+        out.insert(0, '-');
+    }
+    out
+}
+
 /// The same, uppercase: Java's `%.<decimals>E`.
 pub fn java_exponential_upper(value: f64, decimals: usize) -> String {
     java_exponential(value, decimals).to_uppercase()
