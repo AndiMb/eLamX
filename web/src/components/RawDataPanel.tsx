@@ -4,6 +4,7 @@ import { Braces, FileSpreadsheet, X } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { formatConfigFamily } from "../store/formatAtoms";
+import { envelopeChoiceFamily, laminateEnvelopeKey } from "../store/laminateEnvelopeAtoms";
 import { tableExportSettingsAtom } from "../store/settingsAtoms";
 import { csvOptions, fileNameOf } from "../lib/export/tableExport";
 import type { TableModel } from "../lib/export/table";
@@ -63,7 +64,10 @@ export function RawDataPanel({
   const [chosen, setChosen] = useState<Tab>("result");
 
   const entry = CALLS[moduleId] ?? "compute_clt";
-  const call = useSyncExternalStore(subscribeLastCalls, () => lastCall(entry, laminateId));
+  const envelope = useAtomValue(envelopeChoiceFamily(laminateId));
+  const slot =
+    entry === "compute_laminate_envelope" ? laminateEnvelopeKey(laminateId, envelope.kind, envelope.resolution) : laminateId;
+  const call = useSyncExternalStore(subscribeLastCalls, () => lastCall(entry, slot));
 
   useEffect(() => {
     const element = dialog.current;

@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { envelopeRayFormula, howProps } from "../lib/formulas";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import {
   ENVELOPE_RESOLUTIONS,
+  envelopeChoiceFamily,
   laminateEnvelopeKey,
   laminateEnvelopeRayKey,
   loadableLaminateEnvelopeFamily,
@@ -47,8 +48,9 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
   const t = useT();
   const locale = useLocale();
   const colors = useChartColors();
-  const [kind, setKind] = useState<LaminateFailureKindId>("first_ply");
-  const [resolution, setResolution] = useState<EnvelopeResolutionId>("coarse");
+  const [{ kind, resolution }, setChoice] = useAtom(envelopeChoiceFamily(laminateId));
+  const setKind = (next: LaminateFailureKindId) => setChoice((c) => ({ ...c, kind: next }));
+  const setResolution = (next: EnvelopeResolutionId) => setChoice((c) => ({ ...c, resolution: next }));
   const plies = useAtomValue(layerContributionsFamily(laminateId));
 
   const state = useAtomValue(
