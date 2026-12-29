@@ -252,5 +252,13 @@ function toMaterial(entry: CatalogMaterial): MaterialDto {
     ...entry.properties,
     g13: 0,
     g23: 0,
+    // Kept with the material, so that a project says where its values are from.
+    notes: Object.fromEntries(
+      Object.entries({
+        source: entry.source,
+        basis: entry.basis,
+        condition: entry.condition,
+      }).filter(([, text]) => text !== ""),
+    ),
   };
 }

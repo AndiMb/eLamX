@@ -1082,7 +1082,7 @@ export const de: Messages = {
   // --- Materialdatenbank ---------------------------------------------------
   "catalog.open": "Aus der Datenbank",
   "catalog.title": "Materialdatenbank",
-  "catalog.intro": "Die mitgelieferte Sammlung aus eLamX: 33 Einzelschichten aus der Literatur, benannt nach Faser und Matrix. Wähle eine oder mehrere aus, um sie als eigene Materialien in dieses Projekt zu übernehmen — danach sind sie ganz normal änderbar.",
+  "catalog.intro": "Die mitgelieferte Sammlung aus eLamX: 33 Einzelschichten aus der Literatur und 23 Mittelwerte aus den öffentlichen NCAMP-Berichten, benannt nach Faser und Matrix. Wähle eine oder mehrere aus, um sie als eigene Materialien in dieses Projekt zu übernehmen — danach sind sie ganz normal änderbar.",
   "catalog.search": "Suche",
   "catalog.search.placeholder": "Faser, Matrix oder Name, z. B. AS4 oder PEEK",
   "catalog.kind": "Halbzeug",

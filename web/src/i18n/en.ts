@@ -1103,7 +1103,7 @@ export const en = {
   // --- Material database ---------------------------------------------------
   "catalog.open": "From the database",
   "catalog.title": "Material database",
-  "catalog.intro": "The collection eLamX ships with: 33 plies from the literature, each named after its fibre and matrix. Pick one or more to adopt them as materials of this project — they are ordinary materials afterwards and can be edited.",
+  "catalog.intro": "The collection eLamX ships with: 33 plies from the literature and 23 mean values from the public NCAMP reports, each named after its fibre and matrix. Pick one or more to adopt them as materials of this project — they are ordinary materials afterwards and can be edited.",
   "catalog.search": "Search",
   "catalog.search.placeholder": "fibre, matrix or name, e.g. AS4 or PEEK",
   "catalog.kind": "Form",
