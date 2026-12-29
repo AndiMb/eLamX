@@ -37,7 +37,12 @@ pub struct ResolvedLayer<'a> {
     pub material_id: &'a str,
     pub criterion_id: Option<&'a str>,
     pub extra_criteria: &'a [String],
+    /// Whether the ply is sandwiched between others rather than sitting at a
+    /// free surface.
     pub embedded: bool,
+    /// Thickness of the block of neighbouring plies of the same angle and
+    /// material this ply belongs to, 0 if the block reaches a free surface.
+    pub embedded_thickness: f64,
 }
 
 impl Laminate {
@@ -109,11 +114,12 @@ impl Laminate {
     /// order, reversed if `invert_z` is set. Matches `getLayers()` in the Java original.
     pub fn layers_in_stacking_order(&self) -> Vec<ResolvedLayer<'_>> {
         let stored_len = self.layers.len();
+        let blocks = self.embedded_thicknesses();
         let mut resolved: Vec<ResolvedLayer> = self
             .layers
             .iter()
             .enumerate()
-            .map(|(i, l)| resolved_from(i, l, stored_len, self.symmetric, i + 1))
+            .map(|(i, l)| resolved_from(i, l, stored_len, self.symmetric, blocks[i], i + 1))
             .collect();
         if self.invert_z {
             resolved.reverse();
@@ -126,11 +132,12 @@ impl Laminate {
     /// is set. Matches `getAllLayers()` in the Java original.
     pub fn all_layers(&self) -> Vec<ResolvedLayer<'_>> {
         let stored_len = self.layers.len();
+        let blocks = self.embedded_thicknesses();
         let mut resolved: Vec<ResolvedLayer> = self
             .layers
             .iter()
             .enumerate()
-            .map(|(i, l)| resolved_from(i, l, stored_len, self.symmetric, 0))
+            .map(|(i, l)| resolved_from(i, l, stored_len, self.symmetric, blocks[i], 0))
             .collect();
 
         if self.symmetric && stored_len > 0 {
@@ -141,7 +148,8 @@ impl Laminate {
             let mut i = start;
             while i >= 0 {
                 let idx = i as usize;
-                resolved.push(resolved_from(idx, &self.layers[idx], stored_len, self.symmetric, 0));
+                let layer = &self.layers[idx];
+                resolved.push(resolved_from(idx, layer, stored_len, self.symmetric, blocks[idx], 0));
                 i -= 1;
             }
         }
@@ -158,6 +166,39 @@ impl Laminate {
         }
 
         resolved
+    }
+
+    /// [`ResolvedLayer::embedded_thickness`] of every stored ply. Matches
+    /// `Laminat.groupEqualLayers()` in the Java original.
+    fn embedded_thicknesses(&self) -> Vec<f64> {
+        let size = self.layers.len();
+        let mut thicknesses = vec![0.0; size];
+        let mut start = 0;
+        while start < size {
+            let mut thickness = self.layers[start].thickness;
+            let mut end = start + 1;
+            while end < size && is_same_ply(&self.layers[start], &self.layers[end]) {
+                thickness += self.layers[end].thickness;
+                end += 1;
+            }
+            let mut embedded = start > 0;
+            if end == size {
+                if self.symmetric {
+                    // The block continues beyond the plane of symmetry.
+                    thickness *= 2.0;
+                    if self.with_middle_layer {
+                        thickness -= self.layers[size - 1].thickness;
+                    }
+                } else {
+                    embedded = false;
+                }
+            }
+            if embedded {
+                thicknesses[start..end].fill(thickness);
+            }
+            start = end;
+        }
+        thicknesses
     }
 
     /// A copy of this laminate with a freshly generated id and freshly generated
@@ -180,6 +221,7 @@ fn resolved_from(
     layer: &Layer,
     stored_len: usize,
     symmetric: bool,
+    embedded_thickness: f64,
     number: usize,
 ) -> ResolvedLayer<'_> {
     ResolvedLayer {
@@ -191,7 +233,15 @@ fn resolved_from(
         criterion_id: layer.criterion_id.as_deref(),
         extra_criteria: &layer.extra_criteria,
         embedded: embedded_at(stored_index, stored_len, symmetric),
+        embedded_thickness,
     }
+}
+
+/// Whether two plies act as one thicker ply. -90 and 90 degrees are the same
+/// direction.
+fn is_same_ply(a: &Layer, b: &Layer) -> bool {
+    let difference = (a.angle() - b.angle()).abs();
+    a.material_id == b.material_id && (difference < 1.0e-9 || (difference - 180.0).abs() < 1.0e-9)
 }
 
 /// Whether the layer at `stored_index` (within the stored half of the stack)

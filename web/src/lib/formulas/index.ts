@@ -192,18 +192,21 @@ export function sheetFormula(
 
 /** Where the load ray meets the laminate's failure surface. */
 export function envelopeRayFormula(
-  ray: { rf: number; failure_load: readonly number[] },
+  ray: { rf: number; failure_load: readonly number[] | null },
   load: readonly number[],
   { t, locale }: FormulaContext,
 ): Formula {
   const fmt = (v: number) => num(formatSignificant(v, 4, locale));
   const [nx, ny, nxy] = load;
-  const [fx, fy, fxy] = ray.failure_load;
   return {
     title: t("laminateFailure.ray.howTitle"),
     tex: `\\vec n_{\\text{${t("laminateFailure.ray.surfaceWord")}}} = RF \\cdot \\vec n, \\qquad \\vec n = (n_x;\\, n_y;\\, n_{xy})`,
     // Semicolons between the components: a German number has a comma.
-    substituted: `(${fmt(fx)};\\; ${fmt(fy)};\\; ${fmt(fxy)}) = ${fmt(ray.rf)} \\cdot (${fmt(nx)};\\; ${fmt(ny)};\\; ${fmt(nxy)})`,
+    // Without a point the surface is open in this direction.
+    substituted:
+      ray.failure_load === null
+        ? "RF = \\infty"
+        : `(${ray.failure_load.map(fmt).join(";\\; ")}) = ${fmt(ray.rf)} \\cdot (${fmt(nx)};\\; ${fmt(ny)};\\; ${fmt(nxy)})`,
     note: t("laminateFailure.ray.howHint"),
   };
 }

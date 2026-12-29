@@ -1226,6 +1226,23 @@ mod tests {
         assert!(result.succeeded);
     }
 
+    /// A cured laminate: the reserve factor on the load alone differs from that
+    /// on load and cooling together, and the search uses the one asked for.
+    #[test]
+    fn the_temperature_change_can_be_held_constant() {
+        let mut materials = carbon();
+        materials.get_mut("cfk").unwrap().alpha_t_nor = 3.0e-5;
+        let mut cold = loads(300.0, 0.0, 100.0);
+        cold.delta_t = -100.0;
+        let factor = |keep| {
+            let mut constraint = load_case(cold);
+            let Constraint::Clt { keep_hygrothermal_constant, .. } = &mut constraint else { unreachable!() };
+            *keep_hygrothermal_constant = keep;
+            worst_case(&[0.0, 90.0, 45.0], &base(vec![constraint]), &materials, true)
+        };
+        assert!((factor(true) - factor(false)).abs() > 0.01, "{} {}", factor(true), factor(false));
+    }
+
     /// Once before the search, not as a search in which every stack fails.
     #[test]
     fn a_plate_that_cannot_be_calculated_is_named() {

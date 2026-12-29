@@ -9,4 +9,9 @@ export type CltRequest = { laminate: Laminate, materials: { [key in string]: Mat
  * Per-degree-of-freedom flag (order: eps_x, eps_y, gamma_xy, kappa_x,
  * kappa_y, kappa_xy): `true` prescribes the strain, `false` the load.
  */
-use_strain: [boolean, boolean, boolean, boolean, boolean, boolean], };
+use_strain: [boolean, boolean, boolean, boolean, boolean, boolean], 
+/**
+ * Refer the reserve factors to the mechanical load alone and hold the
+ * temperature and moisture change constant.
+ */
+keep_hygrothermal_constant?: boolean, };

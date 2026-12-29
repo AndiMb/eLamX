@@ -1,87 +1,36 @@
-//! Hashin failure criterion.
-//! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Hashin.java
+//! Hashin failure criterion, in eLamX's own form and in ANSYS's.
+//! Reference: eLamX2/Laminate/src/de/elamx/laminate/failure/HashinCriterion.java,
+//! eLamX2/AdditionalFailureCriteria/.../Hashin.java and
+//! eLamX2/AdditionalAnsysFailurecriteria/.../AnsysHashin.java
+//!
+//! The original derives both from one base class since 3.3, because they are
+//! the same criterion; here they are one type registered twice.
 
-use super::{non_negative, Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::solver_hashin::{self, Weighting};
+use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Hashin;
 
 impl Criterion for Hashin {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
-        }
-
-        // Exactly one of the two fiber branches below always fires (s[0] is
-        // either >= 0 or < 0), so these are always assigned before use -
-        // matching the Java original's reliance on that same invariant.
-        let mut rf_value = 0.0;
-        let mut name = "";
-        let mut ftype = FailureType::Undamaged;
-        let mut resfac_fiber = 0.0;
-
-        if s[0] >= 0.0 {
-            let f_s = s[0] * s[0] / (material.r_par_ten * material.r_par_ten)
-                + s[2] * s[2] / (material.r_shear * material.r_shear);
-            resfac_fiber = (1.0 / f_s).sqrt();
-            rf_value = resfac_fiber;
-            name = "FiberFailureTension";
-            ftype = FailureType::FiberFailure;
-        }
-        if s[0] < 0.0 {
-            let f_s = s[0].abs() / material.r_par_com;
-            resfac_fiber = 1.0 / f_s;
-            rf_value = resfac_fiber;
-            name = "FiberFailureCompression";
-            ftype = FailureType::FiberFailure;
-        }
-
-        if s[1] >= 0.0 {
-            let m_s = s[1] * s[1] / (material.r_nor_ten * material.r_nor_ten)
-                + s[2] * s[2] / (material.r_shear * material.r_shear);
-            let resfac_matrix = (1.0 / m_s).sqrt();
-            if resfac_matrix < resfac_fiber {
-                rf_value = resfac_matrix;
-                name = "MatrixFailureTension";
-                ftype = FailureType::MatrixFailure;
-            }
-        }
-        if s[1] < 0.0 {
-            let q = 0.25 * s[1] * s[1] / (material.r_shear * material.r_shear)
-                + s[2] * s[2] / (material.r_shear * material.r_shear);
-            let l = (0.25 * material.r_nor_com / (material.r_shear * material.r_shear)
-                - 1.0 / material.r_nor_com)
-                * s[1];
-
-            let d_temp = l * l + 4.0 * q;
-            non_negative(d_temp, "Hashin: matrix compression term")?;
-            let resfac_matrix = (d_temp.sqrt() - l) / (2.0 * q);
-
-            if resfac_matrix < resfac_fiber {
-                rf_value = resfac_matrix;
-                name = "MatrixFailureCompression";
-                ftype = FailureType::MatrixFailure;
-            }
-        }
-
-        Ok(ReserveFactor {
-            failure_name: name.to_string(),
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+    ) -> Result<Verdict, CriterionError> {
+        // The classical weighting of the shear stress, and the in-plane shear
+        // strength standing in for the transverse one.
+        let weighting = Weighting { alpha: 1.0, r23: material.r_shear };
+        solver_hashin::evaluate(material, state.stress, weighting, "Hashin")
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

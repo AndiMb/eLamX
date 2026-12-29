@@ -8,6 +8,8 @@ import {
   TSAI_WU_KEYS,
   PUCK_KEYS,
   FMC_KEYS,
+  ROTEM_KEYS,
+  DEFAULT_ADDITIONAL_VALUES,
   ZTL_KEYS,
   ABAQUS_TSAI_WU_KEYS,
   AUTODESK_TSAI_WU_KEYS,
@@ -313,6 +315,39 @@ export function MaterialPage() {
               <SafeNumberInput
                 value={material.additional_values[PUCK_KEYS.lambdaMin] ?? 0}
                 onChange={(v) => updateAdditionalValue(PUCK_KEYS.lambdaMin, v)}
+              />
+            </label>
+          </div>
+        </details>
+
+        <details className="criterion-params">
+          <summary>{t("criterion.rotem")}</summary>
+          <div className="field-grid">
+            <label>
+              <span className="field-label">
+                E<sub>m</sub>
+              </span>
+              <SafeNumberInput
+                value={material.additional_values[ROTEM_KEYS.em] ?? DEFAULT_ADDITIONAL_VALUES[ROTEM_KEYS.em]}
+                onChange={(v) => updateAdditionalValue(ROTEM_KEYS.em, v)}
+              />
+            </label>
+            <label>
+              <span className="field-label">
+                R<sub>m,t</sub>
+              </span>
+              <SafeNumberInput
+                value={material.additional_values[ROTEM_KEYS.rmt] ?? DEFAULT_ADDITIONAL_VALUES[ROTEM_KEYS.rmt]}
+                onChange={(v) => updateAdditionalValue(ROTEM_KEYS.rmt, v)}
+              />
+            </label>
+            <label>
+              <span className="field-label">
+                R<sub>m,c</sub>
+              </span>
+              <SafeNumberInput
+                value={material.additional_values[ROTEM_KEYS.rmc] ?? DEFAULT_ADDITIONAL_VALUES[ROTEM_KEYS.rmc]}
+                onChange={(v) => updateAdditionalValue(ROTEM_KEYS.rmc, v)}
               />
             </label>
           </div>

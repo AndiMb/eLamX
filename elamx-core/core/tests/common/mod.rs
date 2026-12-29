@@ -220,7 +220,8 @@ impl Report {
         // two infinities can agree, since their difference is NaN. Free edges
         // legitimately produce infinite buckling factors (rigid-body modes),
         // and both implementations report them.
-        if actual == expected {
+        // Likewise a reserve factor neither side can give.
+        if actual == expected || (actual.is_nan() && expected.is_nan()) {
             return;
         }
         let diff = (actual - expected).abs();
@@ -666,8 +667,7 @@ pub fn failure_type_short(t: FailureType) -> &'static str {
         FailureType::FiberFailure => "FF",
         FailureType::MatrixFailure => "IFF",
         FailureType::GeneralMaterialFailure => "GMF",
-        // The handler has no entry for it, so Java prints the map's null.
-        FailureType::Undamaged => "null",
+        FailureType::Undamaged => "-",
     }
 }
 

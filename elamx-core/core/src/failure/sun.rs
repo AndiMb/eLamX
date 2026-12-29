@@ -1,22 +1,22 @@
 //! Sun failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Sun.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Sun;
 
 impl Criterion for Sun {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
         // A ply sandwiched between others has a higher in-situ transverse
@@ -28,48 +28,28 @@ impl Criterion for Sun {
             r_sz *= 1.5;
         }
 
-        let (rf_f, name_f) = if s[0] > 0.0 {
-            (material.r_par_ten / s[0], "FibreFailureTension")
+        let fibre = if s[0] > 0.0 {
+            Verdict::fibre(material.r_par_ten / s[0], "FibreFailureTension")
         } else {
-            // Java computes sqrt((R_par_com/s0)^2). `.abs()` on the same,
-            // un-negated ratio is equivalent without the pointless
-            // square-then-root - and, unlike negating first, it also matches
-            // Java at the s0 == 0.0 boundary (both give +infinity there).
-            ((material.r_par_com / s[0]).abs(), "FibreFailureCompression")
+            // `abs` rather than a minus sign: +infinity at s[0] == 0 too.
+            Verdict::fibre((material.r_par_com / s[0]).abs(), "FibreFailureCompression")
         };
-        let mut rf_value = rf_f;
-        let mut name = name_f.to_string();
-        let mut ftype = FailureType::FiberFailure;
-
-        let (rf_m, name_m) = if s[1] > 0.0 {
-            (
-                (1.0 / ((s[1] / r_sz).powi(2) + (s[2] / r_sp).powi(2))).sqrt(),
-                "MatrixFailureTension",
-            )
+        let with_shear = |strength: f64| {
+            (1.0 / ((s[1] / strength) * (s[1] / strength) + (s[2] / r_sp) * (s[2] / r_sp))).sqrt()
+        };
+        let matrix = if s[1] > 0.0 {
+            Verdict::matrix(with_shear(r_sz), "MatrixFailureTension")
         } else {
-            (
-                (1.0 / ((s[1] / material.r_nor_com).powi(2) + (s[2] / r_sp).powi(2))).sqrt(),
-                "MatrixFailureCompression",
-            )
+            Verdict::matrix(with_shear(material.r_nor_com), "MatrixFailureCompression")
         };
-
-        if rf_m < rf_value {
-            rf_value = rf_m;
-            name = name_m.to_string();
-            ftype = FailureType::MatrixFailure;
-        }
-
-        Ok(ReserveFactor {
-            failure_name: name,
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+        Ok(fibre.or_smaller(matrix))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {
@@ -115,7 +95,7 @@ mod tests {
 
         // Embedded: same nominal stress now only reaches 1/1.5 of the raised
         // effective strength, so the reserve factor should be 1.5.
-        let embedded = LayerContext { angle_deg: 0.0, embedded: true };
+        let embedded = LayerContext { angle_deg: 0.0, embedded: true, embedded_thickness: 0.0 };
         let rf_embedded = Sun
             .reserve_factor(&material(), Some(&embedded), &state_edge)
             .unwrap();

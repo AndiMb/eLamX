@@ -667,8 +667,8 @@ fn read_last_ply_failure(node: Node, parent: &str) -> Result<NamedLastPlyFailure
             m_x: number(node, "m_x", &ctx)?,
             m_y: number(node, "m_y", &ctx)?,
             m_xy: number(node, "m_xy", &ctx)?,
-            // No dT/dc: the format stores none, and the analysis could not use
-            // them (see clt::last_ply_failure).
+            delta_t: optional_number(node, "deltat", &ctx)?.unwrap_or(0.0),
+            delta_h: optional_number(node, "deltah", &ctx)?.unwrap_or(0.0),
             ..Default::default()
         },
         degradation_factor: number(node, "degradationFactor", &ctx)?,
@@ -677,6 +677,8 @@ fn read_last_ply_failure(node: Node, parent: &str) -> Result<NamedLastPlyFailure
         // The Java reader passes this through Boolean.parseBoolean, where
         // anything but "true" means false - including a missing element.
         degrade_all_on_fibre_failure: text(node, "degradeAllOnFibreFailure")
+            .is_some_and(|t| t.eq_ignore_ascii_case("true")),
+        keep_hygrothermal_constant: text(node, "keepHygrothermalConstant")
             .is_some_and(|t| t.eq_ignore_ascii_case("true")),
     };
 

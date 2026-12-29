@@ -243,6 +243,13 @@ export const PUCK_KEYS = {
   lambdaMin: "puck.lambda_min",
 } as const;
 
+/** The matrix by itself: its modulus and its two strengths. */
+export const ROTEM_KEYS = {
+  em: "rotem.em",
+  rmc: "rotem.rmc",
+  rmt: "rotem.rmt",
+} as const;
+
 export const FMC_KEYS = {
   mueSp: "fmc.mue_sp",
   m: "fmc.m",
@@ -309,6 +316,9 @@ export const DEFAULT_ADDITIONAL_VALUES: Record<string, number> = {
   [PUCK_KEYS.pSpz]: 0.35,
   [PUCK_KEYS.a0]: 0.5,
   [PUCK_KEYS.lambdaMin]: 0.5,
+  [ROTEM_KEYS.em]: 4500,
+  [ROTEM_KEYS.rmc]: 50,
+  [ROTEM_KEYS.rmt]: 50,
   [FMC_KEYS.mueSp]: 0.3,
   [FMC_KEYS.m]: 1.5,
   [ZTL_KEYS.f12Star]: -0.5,

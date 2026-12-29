@@ -15,5 +15,6 @@ peak: number,
 /**
  * Where the surface crosses each axis: n_x max/min, n_y max/min,
  * n_xy max/min. The six numbers a reader wants without rotating anything.
+ * `None` where it is open.
  */
-axis_intersections: [number, number, number, number, number, number], };
+axis_intersections: [number | null, number | null, number | null, number | null, number | null, number | null], };

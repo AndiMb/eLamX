@@ -4,11 +4,11 @@ use elamx_core::model::{Laminate, Layer, Material};
 use elamx_core::plate::*;
 use std::time::Instant;
 
-fn median(mut run: impl FnMut()) -> f64 {
+fn median<T>(mut run: impl FnMut() -> T) -> f64 {
     let mut times: Vec<f64> = (0..200)
         .map(|_| {
             let start = Instant::now();
-            run();
+            std::hint::black_box(run());
             start.elapsed().as_secs_f64() * 1e3
         })
         .collect();
@@ -32,10 +32,10 @@ fn main() {
         println!(
             "{:10} {terms:2}x{terms:<2} {:8.3} {:8.3} {:8.3} {:8.3}",
             format!("{ansatz:?}"),
-            median(|| drop(calculate_buckling(&laminate, &input).unwrap())),
-            median(|| drop(problem.critical_mode(&laminate).unwrap())),
-            median(|| drop(problem.withstands(&laminate, 0.9 * factor).unwrap())),
-            median(|| drop(BucklingProblem::new(&input).unwrap())),
+            median(|| calculate_buckling(&laminate, &input).unwrap()),
+            median(|| problem.critical_mode(&laminate).unwrap()),
+            median(|| problem.withstands(&laminate, 0.9 * factor).unwrap()),
+            median(|| BucklingProblem::new(&input).unwrap()),
         );
     }
 }

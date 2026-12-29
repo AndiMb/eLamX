@@ -19,6 +19,8 @@ and would stay green even if a formula were mistranscribed.
 | `reduced.txt` | **the expected values for it** | eLamX batch mode |
 | `crosscheck/*.elamx` | a second suite's inputs, which the Rust side reads itself | hand-written |
 | `crosscheck/*.txt` | **their expected values** | eLamX batch mode |
+| `java/Dump.java`, `java/dump.sh` | prints what the batch mode does not | hand-written |
+| `java/dump.txt` | **the expected values for it**, inputs included | `java/dump.sh` |
 | `with_extension.elamx` | `reference.elamx` plus a `<webExtension>`, to show eLamX ignores it | by hand, see below |
 
 Both input files come from one `CASES` definition, so the Java run and the Rust
@@ -79,11 +81,10 @@ most of this, so the list cannot quietly rot:
   under five load cases (tension, compression, shear, bending, combined) so
   that different branches inside each criterion are reached.
 - **The two isotropic yield criteria**, Tresca and von Mises, on a laminate of
-  their own (`GM-Metall`) made of an exactly isotropic aluminium. Their own
-  laminate for a reason worth knowing before touching this file: eLamX shows a
-  MODAL DIALOG when either meets a non-isotropic material, and a modal dialog
-  in a batch run is a hang rather than a warning. Three loads, because the two
-  agree under uniaxial tension and differ most under shear.
+  their own (`GM-Metall`) made of an exactly isotropic aluminium. Three loads,
+  because the two agree under uniaxial tension and differ most under shear.
+  (eLamX before 3.3 stopped a batch run with a modal dialog on any other
+  material; now both programs compute, and `ReserveFactor::note` says so.)
 - Both branches of `MaxStrain`'s global/local flag (the two materials differ in
   it deliberately).
 - Symmetric stacks **with** and **without** a shared middle layer, a non-zero
@@ -101,7 +102,9 @@ most of this, so the list cannot quietly rot:
   a case that actually reaches an inter-fibre failure (it scales nothing else),
   a load so large that no step ever reaches a reserve factor of 1 (so eLamX
   prints `-` for the strain-based factor), a symmetric stack, an inverted one,
-  and one whose reference-plane offset the analysis is expected to ignore.
+  one with a reference-plane offset, and one with an impossible equibiaxial
+  strength for Abaqus's Tsai-Wu, which ends the analysis at once without a
+  reserve factor.
 - **Plate buckling**: all six edge conditions (SS, CC, CF, FF, SC, SF), all three
   bending-stiffness idealisations (standard D, special orthotropic, D-tilde),
   square and rectangular plates, uniaxial / biaxial / shear loading, asymmetric
@@ -177,7 +180,7 @@ still detects a deliberately introduced fault:
 
 ```sh
 # Should turn the reserve-factor test red.
-sed -i 's/additional_value(material, PSPD)/additional_value(material, PSPZ)/' \
+sed -i 's/p_spz \* material.r_nor_ten/p_spd * material.r_nor_ten/' \
     ../../src/failure/puck.rs
 cargo test --test golden_master
 git checkout -- ../../src/failure/puck.rs
@@ -189,17 +192,18 @@ data (the numbers are the comparisons that failed when they were tried):
 
 | Fault | Failures |
 |---|---|
-| pass the laminate's reference-plane offset through to the working stack | 346 |
-| ignore `degrade_all_on_fibre_failure` and never degrade the matrix with the fibres | 886 |
-| take the ply with the smallest reserve factor on a tie instead of keeping the first | 384 |
+| drop the laminate's reference-plane offset from the working stack | 438 |
+| ignore `degrade_all_on_fibre_failure` and never degrade the matrix with the fibres | 335 |
+| take the last ply with the smallest reserve factor on a tie instead of the first | 384 |
+| leave nue12 as it is when only the fibres are degraded | 50 |
+| evaluate with the default criterion parameters instead of the material's own | 22 |
 | drop the `j_a` knock-down on an inter-fibre failure | 8 |
-| carry the material's own criterion parameters over instead of the defaults | 3 |
 
 The last two are the thin ones, and both only because a single case exercises
 them: `j_a != 1` is only visible where an inter-fibre failure actually happens,
-and the default-parameter quirk only where a material's parameter differs from
-the criterion's default (the MaxStrain global/local flag on `m-gfk`). Adding a
-case that removes either would make the suite quietly weaker.
+and the parameters only where a material's differ from the defaults (the
+MaxStrain global/local flag on `m-gfk`). Adding a case that removes either
+would make the suite quietly weaker.
 
 For the metal criteria, changing von Mises's `3.0 * tau^2` to `2.0 * tau^2`
 turns `layer_results_and_reserve_factors_match_elamx` red on four comparisons -
@@ -401,6 +405,30 @@ parser in `golden_master.rs` works around all three:
 - Free edges legitimately produce **infinite** buckling factors (rigid-body
   modes). Both implementations report them, and they compare equal only by exact
   equality - their difference is NaN.
+
+## What the batch mode does not print: `java/`
+
+`java/Dump.java` calls eLamX's classes directly and prints inputs and results
+of what no batch output contains; `../java_dump.rs` compares:
+
+- all 27 criteria (LaRC03 included, which eLamX does not register) on random
+  stresses in five materials with random parameters: factor, type and mode,
+- the same with a constant part beside the load (`LoadFactorSearch`),
+- ply results and last ply failure with ΔT and Δc held constant,
+- the laminate failure body of twelve stacks, first ply and final failure.
+
+It needs an eLamX build (`ant build` leaves the cluster in `build/cluster`),
+the View3D cluster, a NetBeans platform and a JDK 25:
+
+```sh
+cd elamx-core/core/tests/golden
+JAVA_HOME=<jdk> sh java/dump.sh <cluster> <view3d> <platform> 30 1 > java/dump.txt
+```
+
+The two numbers are the states per material and the seed. Another run can be
+compared without keeping it: `ELAMX_JAVA_DUMP=<file> cargo test --release
+--test java_dump -- --nocapture`. With 1000 states and seeds 2 to 7, 810 000
+criterion results each way were equal to 2e-14.
 
 ## Not covered by the batch mode
 

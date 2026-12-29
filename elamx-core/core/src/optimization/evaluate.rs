@@ -2,7 +2,7 @@
 //! and asked thousands of times.
 
 use super::{Candidate, Constraint, OptimizationError, OptimizationInput};
-use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results, CltLaminate, Loads, PressureVesselInput};
+use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal, CltLaminate, Loads, PressureVesselInput};
 use crate::failure::CriterionRegistry;
 use crate::model::{Laminate, Layer, Material};
 use crate::plate::{
@@ -293,8 +293,12 @@ impl Prepared<'_> {
             Prepared::Clt(Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant }) => {
                 let (mut loads, mut strains): (Loads, _) = (*loads, *strains);
                 determine_values(laminate, &mut loads, &mut strains, use_strain);
-                let _ = keep_hygrothermal_constant;
-                Some(worst(&get_layer_results(laminate, &loads, &strains, materials, criteria).ok()?))
+                let results = if *keep_hygrothermal_constant {
+                    get_layer_results_keeping_hygrothermal(laminate, &loads, &strains, use_strain, materials, criteria)
+                } else {
+                    get_layer_results(laminate, &loads, &strains, materials, criteria)
+                };
+                Some(worst(&results.ok()?))
             }
             Prepared::Clt(_) => unreachable!("prepared from a strength constraint only"),
             Prepared::Buckling { problem, .. } => {

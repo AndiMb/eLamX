@@ -7,5 +7,7 @@ export type LaminateEnvelopeInput = { kind: LaminateFailureKind,
  * 40 401 directions and, for a sixteen-ply stack, over a million
  * criterion evaluations - fine for a desktop thread, not for a browser
  * that recomputes on a keystroke. The caller picks.
+ *
+ * Rounded up to a multiple of four, so that the axes lie on the grid.
  */
 alpha_steps: number, beta_steps: number, };
