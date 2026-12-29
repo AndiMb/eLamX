@@ -16,7 +16,7 @@ use elamx_core::failure::{
     default_criterion_registry, failure_envelope, laminate_envelope, FailureEnvelope,
     laminate_rf_along, LaminateEnvelope, LaminateEnvelopeInput, LaminateFailureKind, DEFAULT_QUALITY,
 };
-use elamx_core::mathtools;
+use elamx_core::mathtools::{self, Vectors};
 use elamx_core::micromechanics::{self, Fibre, MatrixMaterial};
 use elamx_core::model::{Laminate, Material};
 use elamx_core::project::{read_elamx, read_elamxb, write_elamx, Project};
@@ -24,12 +24,13 @@ use elamx_core::carpet::{carpet_plot, CarpetValue};
 use elamx_core::cutout::{calculate as calculate_cutout, CutoutInput};
 use elamx_core::export::{export as export_deck, ExportOptions, ExportTarget};
 use elamx_core::optimization::{
-    exhaustive, genetic, sequential_decision, todoroki, GeneticParameters, OptimizationInput,
+    self, GeneticParameters, Method, Monitor, OptimizationInput, OptimizationProgress,
 };
 use elamx_core::spring_in::{calculate as calculate_spring_in, SpringInInput};
 use elamx_core::clt::LayerPosition;
 use elamx_core::plate::{
-    calculate_buckling, calculate_deformation, calculate_vibration, evaluate_plate_field,
+    buckling_accuracy, calculate_buckling_with_shapes, calculate_deformation,
+    calculate_vibration_with_shapes, evaluate_plate_field,
     mode_surface, vibration_mode_surface, PlateGeometry, BucklingInput, DeformationInput, DeformationResult,
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
@@ -337,6 +338,12 @@ struct BucklingRequest {
     laminate: Laminate,
     materials: HashMap<String, Material>,
     input: BucklingInput,
+    /// How many modes to send the shapes of, counting only those with a positive
+    /// load factor; all by default. The eigenvalues
+    /// always come all.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    shapes: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -390,7 +397,11 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
     let clt = CltLaminate::new(&request.laminate, &request.materials)
         .map_err(|e| e.to_string())?;
 
-    let result = calculate_buckling(&clt, &request.input).map_err(|e| e.to_string())?;
+    let result = calculate_buckling_with_shapes(
+        &clt,
+        &request.input,
+        request.shapes.map_or(Vectors::First(usize::MAX), Vectors::FirstPositive),
+    ).map_err(|e| e.to_string())?;
 
     let modes = result
         .modes
@@ -409,6 +420,33 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
     };
 
     serde_json::to_string(&response).map_err(|e| e.to_string())
+}
+
+/// The critical load factor with twice the terms, to see how much it still
+/// moves. A call of its own, because it takes longer than the result itself.
+#[derive(Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+struct BucklingAccuracyRequest {
+    laminate: Laminate,
+    materials: HashMap<String, Material>,
+    input: BucklingInput,
+    /// From the response to the same input.
+    critical_factor: f64,
+}
+
+/// Returns `BucklingAccuracy` as JSON, or `null` when the series cannot get
+/// finer.
+#[wasm_bindgen]
+pub fn compute_buckling_accuracy(request_json: &str) -> Result<String, JsValue> {
+    compute_buckling_accuracy_impl(request_json).map_err(|e| JsValue::from_str(&e))
+}
+
+fn compute_buckling_accuracy_impl(request_json: &str) -> Result<String, String> {
+    let request: BucklingAccuracyRequest = serde_json::from_str(request_json).map_err(|e| e.to_string())?;
+    let clt = CltLaminate::new(&request.laminate, &request.materials).map_err(|e| e.to_string())?;
+    let accuracy =
+        buckling_accuracy(&clt, &request.input, request.critical_factor).map_err(|e| e.to_string())?;
+    serde_json::to_string(&accuracy).map_err(|e| e.to_string())
 }
 
 /// Samples one buckling mode's displacement field w(x, y) on a square grid,
@@ -706,6 +744,11 @@ struct VibrationRequest {
     laminate: Laminate,
     materials: HashMap<String, Material>,
     input: VibrationInput,
+    /// How many modes to send the shapes of; all by default. The eigenvalues
+    /// always come all.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    shapes: Option<usize>,
 }
 
 #[derive(Deserialize)]
@@ -734,7 +777,11 @@ fn compute_vibration_impl(request_json: &str) -> Result<String, String> {
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let clt = CltLaminate::new(&request.laminate, &request.materials)
         .map_err(|e| e.to_string())?;
-    let result = calculate_vibration(&clt, &request.input).map_err(|e| e.to_string())?;
+    let result = calculate_vibration_with_shapes(
+        &clt,
+        &request.input,
+        Vectors::First(request.shapes.unwrap_or(usize::MAX)),
+    ).map_err(|e| e.to_string())?;
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
@@ -788,48 +835,75 @@ struct OptimizationRequest {
     /// Only the genetic search reads this; the others ignore it.
     #[serde(default)]
     genetic: GeneticParameters,
-    /// The most candidates any search may evaluate.
-    ///
-    /// The exhaustive one needs it (it enumerates every order) and so does the
-    /// genetic one (it runs for a fixed number of generations, which can be
-    /// large). Passing it from the caller rather than fixing it here is the
-    /// point: a browser tab and a batch run want different numbers.
+    /// The most laminates a search may calculate. Passing it from the caller
+    /// rather than fixing it here is the point: a browser tab and a batch run
+    /// want different numbers.
     budget: usize,
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// A JavaScript function that takes a string.
+    #[wasm_bindgen(typescript_type = "((progress: string) => unknown) | undefined")]
+    pub type ProgressCallback;
+
+    #[wasm_bindgen(method, catch, js_name = call)]
+    fn call(this: &ProgressCallback, receiver: &JsValue, progress: &str) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(js_namespace = Date, js_name = now)]
+    fn now() -> f64;
+}
+
+/// Milliseconds between two progress reports.
+const PROGRESS_INTERVAL: f64 = 100.0;
+
+/// A monitor that hands the progress to `callback` ten times a second at most.
+/// The callback ends the calculation by throwing or by returning `false`.
+fn report_to<P: Serialize>(callback: Option<&ProgressCallback>) -> impl FnMut(&dyn Fn() -> P) -> bool + '_ {
+    let mut last = f64::NEG_INFINITY;
+    move |progress| {
+        let Some(callback) = callback else { return true };
+        let time = now();
+        // A clock set back must not silence the reports.
+        if (0.0..PROGRESS_INTERVAL).contains(&(time - last)) {
+            return true;
+        }
+        last = time;
+        let json = serde_json::to_string(&progress()).unwrap_or_default();
+        callback.call(&JsValue::UNDEFINED, &json).is_ok_and(|answer| answer != JsValue::FALSE)
+    }
 }
 
 /// Searches for a stacking sequence that meets every constraint.
 ///
 /// The response is `OptimizationResult` as the core defines it. Slow by the
 /// standards of everything else here - each candidate is a full analysis, and
-/// there are hundreds to thousands of them - so this belongs in the worker
-/// even more than the rest.
+/// there are hundreds to thousands of them - so this belongs in the batch
+/// worker. `on_progress` gets an `OptimizationProgress` as JSON, with the best
+/// stack so far, and can end the search by returning `false`.
 #[wasm_bindgen]
-pub fn optimize(request_json: &str) -> Result<String, JsValue> {
-    optimize_impl(request_json).map_err(|e| JsValue::from_str(&e))
+pub fn optimize(request_json: &str, on_progress: Option<ProgressCallback>) -> Result<String, JsValue> {
+    let mut monitor = report_to::<OptimizationProgress>(on_progress.as_ref());
+    optimize_impl(request_json, &mut monitor).map_err(|e| JsValue::from_str(&e))
 }
 
-fn optimize_impl(request_json: &str) -> Result<String, String> {
+fn optimize_impl(request_json: &str, monitor: &mut Monitor) -> Result<String, String> {
     let request: OptimizationRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
-    let criteria = default_criterion_registry();
-    let result = match request.optimizer {
-        OptimizerKind::Sequential => {
-            sequential_decision(&request.input, &request.materials, &criteria)
-        }
-        OptimizerKind::Exhaustive => {
-            exhaustive(&request.input, &request.materials, &criteria, request.budget)
-        }
-        OptimizerKind::Todoroki => {
-            todoroki(&request.input, &request.materials, &criteria, request.budget)
-        }
-        OptimizerKind::Genetic => genetic(
-            &request.input,
-            &request.materials,
-            &criteria,
-            &request.genetic,
-            request.budget,
-        ),
+    let method = match request.optimizer {
+        OptimizerKind::Sequential => Method::Sequential,
+        OptimizerKind::Exhaustive => Method::BranchAndBound,
+        OptimizerKind::Todoroki => Method::Todoroki,
+        OptimizerKind::Genetic => Method::Genetic(&request.genetic),
     };
+    let result = optimization::optimize(
+        method,
+        &request.input,
+        &request.materials,
+        &default_criterion_registry(),
+        request.budget,
+        monitor,
+    );
     serde_json::to_string(&result.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 

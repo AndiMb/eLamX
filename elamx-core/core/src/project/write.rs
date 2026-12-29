@@ -336,7 +336,7 @@ fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
         // are reused as they are.
         let mut body = String::new();
         match constraint {
-            Constraint::Clt { loads } => write_loads(loads, 16, &mut body),
+            Constraint::Clt { loads, .. } => write_loads(loads, 16, &mut body),
             Constraint::Buckling { input } => write_buckling_input(input, &mut body),
             Constraint::Deformation { input } => write_deformation_input(input, &mut body),
             Constraint::PressureVessel { input } => write_pressure_vessel_input(input, &mut body),

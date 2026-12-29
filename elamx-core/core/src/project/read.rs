@@ -979,7 +979,7 @@ fn read_constraint(node: Node, parent: &str) -> Result<Constraint> {
     let ctx = format!("{parent}, Anforderung '{kind}'");
 
     Ok(match kind {
-        "clt" => Constraint::Clt { loads: read_loads(node, &ctx)? },
+        "clt" => Constraint::Clt { loads: read_loads(node, &ctx)?, strains: Default::default(), use_strain: [false; 6], keep_hygrothermal_constant: false },
         "buckling" => Constraint::Buckling { input: read_buckling_input(node, &ctx)? },
         "deformation" => Constraint::Deformation { input: read_deformation_input(node, &ctx)? },
         _ => Constraint::PressureVessel { input: read_pressure_vessel_input(node, &ctx)? },

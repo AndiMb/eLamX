@@ -18,7 +18,7 @@ pub use complex::Complex;
 pub use dense::SquareMatrix;
 pub use eigen::{
     generalized_symmetric_eigen, smallest_positive_eigenvalue, solve_positive_definite, symmetric_eigen,
-    EigenError, EigenSolution,
+    EigenError, EigenSolution, Vectors,
 };
 pub use polynom::{roots, RootError};
 

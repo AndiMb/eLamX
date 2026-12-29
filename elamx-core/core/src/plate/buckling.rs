@@ -21,7 +21,7 @@ use super::ritz::{assemble, plate_stiffness, surface, transposed, SurfaceScale, 
 use super::stiffener::{load_terms, stiffness_terms, Stiffener};
 use super::system::{shape_rows, PlateError, PlateGeometry, RitzBlocks};
 use crate::clt::CltLaminate;
-use crate::mathtools::{self, EigenError, SquareMatrix};
+use crate::mathtools::{self, EigenError, SquareMatrix, Vectors};
 
 /// Everything the buckling calculation needs besides the laminate itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -289,29 +289,24 @@ pub fn accuracy(
 /// Solves the buckling eigenvalue problem for `laminate` under `input`, with
 /// the shapes of all modes.
 pub fn calculate(laminate: &CltLaminate, input: &BucklingInput) -> Result<BucklingResult, BucklingError> {
-    calculate_with_shapes(laminate, input, usize::MAX)
+    calculate_with_shapes(laminate, input, Vectors::First(usize::MAX))
 }
 
-/// As [`calculate`], with the shapes of only the first `shapes` modes - and
-/// always of the critical one. All eigenvalues come in any case. With 12 x 12
-/// terms the shapes are 20000 numbers, which take longer to hand over than to
-/// calculate.
+/// As [`calculate`], with only the shapes asked for. All eigenvalues come in
+/// any case. With 12 x 12 terms the shapes are 20000 numbers, which take longer
+/// to hand over than to calculate.
 pub fn calculate_with_shapes(
     laminate: &CltLaminate,
     input: &BucklingInput,
-    shapes: usize,
+    shapes: Vectors,
 ) -> Result<BucklingResult, BucklingError> {
     let problem = BucklingProblem::new(input)?;
     let matrices = problem.matrices(laminate);
-    let (kg, k) = (&matrices.geometric_stiffness, &matrices.stiffness);
-    let mut solution = problem.blocks.eigen(kg, k, shapes)?;
+    let solution = problem.blocks.eigen(&matrices.geometric_stiffness, &matrices.stiffness, shapes)?;
 
     // Eigenvalues arrive ordered by ascending magnitude, so the first
     // positive one is the critical load factor.
     let critical = solution.eigenvalues.iter().position(|v| *v >= 0.0 && v.is_finite());
-    if let Some(index) = critical.filter(|index| *index >= shapes) {
-        solution = problem.blocks.eigen(kg, k, index + 1)?;
-    }
     let critical_factor = critical.map(|index| solution.eigenvalues[index]);
     let n_crit = critical_factor.map(|f| [f * input.n_x, f * input.n_y, f * input.n_xy]);
 

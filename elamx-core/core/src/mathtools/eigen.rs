@@ -60,6 +60,29 @@ pub struct EigenSolution {
     pub eigenvectors: Vec<Vec<f64>>,
 }
 
+/// Which eigenvectors to calculate. Those left out are empty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Vectors {
+    /// Those of the first so many eigenvalues.
+    First(usize),
+    /// Those of the first so many positive eigenvalues.
+    FirstPositive(usize),
+}
+
+impl Vectors {
+    pub(crate) fn count(self) -> usize {
+        match self {
+            Vectors::First(count) | Vectors::FirstPositive(count) => count,
+        }
+    }
+
+    /// To be asked for one eigenvalue after the other: whether its vector is
+    /// wanted, with `taken` vectors so far.
+    pub(crate) fn wants(self, eigenvalue: f64, taken: usize) -> bool {
+        taken < self.count() && (matches!(self, Vectors::First(_)) || (eigenvalue > 0.0 && eigenvalue.is_finite()))
+    }
+}
+
 /// More than about two steps per eigenvalue the QL method does not need in
 /// practice.
 const MAX_QL_STEPS: usize = 50;
@@ -128,10 +151,9 @@ pub fn solve_positive_definite(a: &SquareMatrix, b: &[f64]) -> Result<Vec<f64>, 
     }
 }
 
-/// Solves `(K + lambda Kg) x = 0` for all eigenvalues, and for the
-/// eigenvectors of the first `vectors` of them. The remaining eigenvectors are
-/// empty.
-pub fn symmetric_eigen(kg: &SquareMatrix, k: &SquareMatrix, vectors: usize) -> Result<EigenSolution, EigenError> {
+/// Solves `(K + lambda Kg) x = 0` for all eigenvalues, and for the eigenvectors
+/// asked for.
+pub fn symmetric_eigen(kg: &SquareMatrix, k: &SquareMatrix, vectors: Vectors) -> Result<EigenSolution, EigenError> {
     let n = k.size();
     let l = cholesky(k)?;
     let first = first_non_zero(&l);
@@ -139,7 +161,7 @@ pub fn symmetric_eigen(kg: &SquareMatrix, k: &SquareMatrix, vectors: usize) -> R
     let mut diagonal = vec![0.0; n];
     let mut off_diagonal = vec![0.0; n];
     let factors = tridiagonalize(&mut a, &mut diagonal, &mut off_diagonal);
-    let v = solve_tridiagonal(&mut diagonal, &mut off_diagonal, vectors > 0)?;
+    let v = solve_tridiagonal(&mut diagonal, &mut off_diagonal, vectors.count() > 0)?;
 
     let mut order: Vec<usize> = (0..n).collect();
     order.sort_by(|&i, &j| diagonal[j].abs().total_cmp(&diagonal[i].abs()));
@@ -148,13 +170,16 @@ pub fn symmetric_eigen(kg: &SquareMatrix, k: &SquareMatrix, vectors: usize) -> R
         eigenvalues: Vec::with_capacity(n),
         eigenvectors: Vec::with_capacity(n),
     };
-    for (number, &index) in order.iter().enumerate() {
+    let mut taken = 0;
+    for &index in &order {
         // Adding 0.0 turns -0 into 0, so the eigenvalue is always -infinity.
-        solution.eigenvalues.push(-1.0 / (diagonal[index] + 0.0));
-        if number >= vectors {
+        let eigenvalue = -1.0 / (diagonal[index] + 0.0);
+        solution.eigenvalues.push(eigenvalue);
+        if !vectors.wants(eigenvalue, taken) {
             solution.eigenvectors.push(Vec::new());
             continue;
         }
+        taken += 1;
         let mut x = v.row(index).to_vec();
         for i in 1..n {
             if factors[i] != 0.0 {
@@ -452,7 +477,7 @@ pub fn generalized_symmetric_eigen(
     k: &[Vec<f64>],
     count: usize,
 ) -> Result<EigenSolution, EigenError> {
-    let mut solution = symmetric_eigen(&SquareMatrix::from_rows(kg), &SquareMatrix::from_rows(k), count)?;
+    let mut solution = symmetric_eigen(&SquareMatrix::from_rows(kg), &SquareMatrix::from_rows(k), Vectors::First(count))?;
     solution.eigenvalues.truncate(count);
     solution.eigenvectors.truncate(count);
     Ok(solution)
@@ -562,7 +587,7 @@ mod tests {
     fn a_chain_of_every_size_has_its_exact_eigenvalues() {
         for n in [1, 2, 3, 7, 50] {
             let (kg, k, exact) = chain(n);
-            let solution = symmetric_eigen(&kg, &k, n).unwrap();
+            let solution = symmetric_eigen(&kg, &k, Vectors::First(n)).unwrap();
             for (got, want) in solution.eigenvalues.iter().zip(&exact) {
                 assert!((got - want).abs() < 1e-12 * want, "{n}: {got} vs {want}");
             }
@@ -581,7 +606,7 @@ mod tests {
             for i in 0..20 {
                 scaled[(i, i)] *= factor;
             }
-            let solution = symmetric_eigen(&scaled, &k, 0).unwrap();
+            let solution = symmetric_eigen(&scaled, &k, Vectors::First(0)).unwrap();
             for (got, want) in solution.eigenvalues.iter().zip(&exact) {
                 assert!((got * factor / want - 1.0).abs() < 1e-11, "{factor}: {got} vs {want}");
             }

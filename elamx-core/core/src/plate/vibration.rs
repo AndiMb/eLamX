@@ -23,7 +23,7 @@ use super::ritz::{assemble, plate_stiffness, surface, SurfaceScale, Term};
 use super::stiffener::{mass_terms, stiffness_terms, Stiffener};
 use super::system::{shape_rows, PlateError, PlateGeometry, RitzBlocks};
 use crate::clt::{CltLaminate, MassMoments};
-use crate::mathtools::{EigenError, SquareMatrix};
+use crate::mathtools::{EigenError, SquareMatrix, Vectors};
 use serde::{Deserialize, Serialize};
 
 /// Everything the vibration analysis needs besides the laminate.
@@ -205,14 +205,14 @@ pub fn calculate(
     laminate: &CltLaminate,
     input: &VibrationInput,
 ) -> Result<VibrationResult, VibrationError> {
-    calculate_with_shapes(laminate, input, usize::MAX)
+    calculate_with_shapes(laminate, input, Vectors::First(usize::MAX))
 }
 
-/// As [`calculate`], with the shapes of only the first `shapes` modes.
+/// As [`calculate`], with only the shapes asked for.
 pub fn calculate_with_shapes(
     laminate: &CltLaminate,
     input: &VibrationInput,
-    shapes: usize,
+    shapes: Vectors,
 ) -> Result<VibrationResult, VibrationError> {
     let (matrices, blocks) = matrices(laminate, input)?;
     let solution = blocks.vibration_eigen(&matrices.mass, &matrices.stiffness, shapes)?;

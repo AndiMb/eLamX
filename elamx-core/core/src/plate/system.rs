@@ -9,7 +9,7 @@ use super::boundary::{Ansatz, Boundary, BoundaryCondition};
 use super::legendre::min_terms;
 use super::stiffener::{Stiffener, StiffenerDirection};
 use crate::mathtools::{
-    smallest_positive_eigenvalue, solve_positive_definite, symmetric_eigen, EigenError, EigenSolution, SquareMatrix,
+    smallest_positive_eigenvalue, solve_positive_definite, symmetric_eigen, EigenError, EigenSolution, SquareMatrix, Vectors,
 };
 
 /// The part of an input every plate analysis has.
@@ -247,15 +247,14 @@ impl RitzBlocks {
         Ok(smallest)
     }
 
-    /// All eigenvalues by ascending magnitude, with the eigenvectors of the
-    /// first `vectors`.
-    pub fn eigen(&self, kg: &SquareMatrix, k: &SquareMatrix, vectors: usize) -> Result<EigenSolution, EigenError> {
+    /// All eigenvalues by ascending magnitude, with the eigenvectors asked for.
+    pub fn eigen(&self, kg: &SquareMatrix, k: &SquareMatrix, vectors: Vectors) -> Result<EigenSolution, EigenError> {
         if self.blocks.is_empty() {
             return symmetric_eigen(kg, k, vectors);
         }
         let mut all: Vec<(f64, Vec<f64>)> = Vec::with_capacity(self.size);
         for block in &self.blocks {
-            let part = symmetric_eigen(&kg.extract(block), &k.extract(block), vectors.min(block.len()))?;
+            let part = symmetric_eigen(&kg.extract(block), &k.extract(block), vectors)?;
             for (value, vector) in part.eigenvalues.into_iter().zip(part.eigenvectors) {
                 let mut full = Vec::new();
                 if !vector.is_empty() {
@@ -269,8 +268,13 @@ impl RitzBlocks {
         }
         // Stable, so that equal ones keep the order of the blocks.
         all.sort_by(|a, b| a.0.abs().total_cmp(&b.0.abs()));
-        for (_, vector) in all.iter_mut().skip(vectors) {
-            *vector = Vec::new();
+        let mut taken = 0;
+        for (value, vector) in &mut all {
+            if vectors.wants(*value, taken) {
+                taken += 1;
+            } else {
+                *vector = Vec::new();
+            }
         }
         let (eigenvalues, eigenvectors) = all.into_iter().unzip();
         Ok(EigenSolution { eigenvalues, eigenvectors })
@@ -279,7 +283,7 @@ impl RitzBlocks {
     /// Squares of the natural angular frequencies from `(K + lambda M) x = 0`
     /// with the negative mass matrix M. A movable plate is allowed with
     /// polynomials: its motions without deformation have the frequency zero.
-    pub fn vibration_eigen(&self, mass: &SquareMatrix, k: &SquareMatrix, vectors: usize) -> Result<EigenSolution, EigenError> {
+    pub fn vibration_eigen(&self, mass: &SquareMatrix, k: &SquareMatrix, vectors: Vectors) -> Result<EigenSolution, EigenError> {
         if !self.movable {
             return self.eigen(mass, k, vectors);
         }

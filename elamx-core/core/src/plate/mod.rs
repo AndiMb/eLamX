@@ -15,6 +15,7 @@
 //! neither had to change anywhere else.
 
 mod beam_tables;
+pub mod bound;
 pub mod boundary;
 /// The integrals as the original tabulated them, kept as a reference for the
 /// quadrature.

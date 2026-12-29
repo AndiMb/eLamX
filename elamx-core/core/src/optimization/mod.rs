@@ -23,15 +23,18 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::clt::{
-    calculate_pressure_vessel, determine_values, get_layer_results, CltLaminate, Loads,
-    PressureVesselInput, Strains,
-};
+mod evaluate;
+mod genetic;
+mod search;
+
+pub use evaluate::{Monitor, OptimizationProgress};
+pub use genetic::GeneticParameters;
+
+use crate::clt::{Loads, PressureVesselInput, Strains};
 use crate::failure::CriterionRegistry;
-use crate::model::{Laminate, Layer, Material};
-use crate::plate::{
-    calculate_buckling, calculate_deformation, BucklingInput, DeformationInput,
-};
+use crate::model::Material;
+use crate::plate::{BucklingInput, DeformationInput};
+use evaluate::Evaluator;
 use std::collections::HashMap;
 
 /// One requirement the stack has to meet.
@@ -47,7 +50,21 @@ use std::collections::HashMap;
 pub enum Constraint {
     /// A load case the laminate has to carry: the reserve factor is the worst
     /// ply's, over both surfaces.
-    Clt { loads: Loads },
+    Clt {
+        loads: Loads,
+        /// The strains prescribed where `use_strain` says so.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<Strains>"))]
+        strains: Strains,
+        /// Per degree of freedom: `true` prescribes the strain, `false` the load.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<[bool; 6]>"))]
+        use_strain: [bool; 6],
+        /// Whether the reserve factor applies to the mechanical loads only.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+        keep_hygrothermal_constant: bool,
+    },
     /// A plate cut from the laminate has to not buckle under its load: the
     /// reserve factor is the smallest positive eigenvalue.
     Buckling { input: BucklingInput },
@@ -69,63 +86,6 @@ impl Constraint {
         match self {
             Constraint::Clt { .. } | Constraint::PressureVessel { .. } => false,
             Constraint::Buckling { .. } | Constraint::Deformation { .. } => true,
-        }
-    }
-
-    /// The reserve factor this constraint gives a candidate, or `None` if it
-    /// cannot be evaluated on it at all.
-    ///
-    /// `None` is treated as "this candidate fails", not as an error: a search
-    /// walks through stacks that the analyses have nothing to say about (a
-    /// single ply has no bending stiffness worth the name), and stopping the
-    /// whole optimisation for one of them would be the wrong answer to a
-    /// question about a different stack.
-    pub fn reserve_factor(
-        &self,
-        laminate: &CltLaminate,
-        materials: &HashMap<String, Material>,
-        criteria: &CriterionRegistry,
-    ) -> Option<f64> {
-        match self {
-            Constraint::Clt { loads } => {
-                let mut loads = *loads;
-                let mut strains = Strains::default();
-                determine_values(laminate, &mut loads, &mut strains, &[false; 6]);
-                let results =
-                    get_layer_results(laminate, &loads, &strains, materials, criteria).ok()?;
-                let worst = results.iter().fold(f64::INFINITY, |acc, r| {
-                    acc.min(r.rr_lower.minimal_reserve_factor)
-                        .min(r.rr_upper.minimal_reserve_factor)
-                });
-                worst.is_finite().then_some(worst).or(Some(f64::INFINITY))
-            }
-            Constraint::Buckling { input } => {
-                let result = calculate_buckling(laminate, input).ok()?;
-                // A plate with no positive eigenvalue cannot buckle under this
-                // load at all, which the Java reports as infinity rather than
-                // as a failure - and it is right to: nothing constrains it.
-                Some(result.critical_factor.unwrap_or(f64::INFINITY))
-            }
-            Constraint::Deformation { input } => {
-                if input.max_displacement_z <= 0.0 {
-                    // No limit set is no constraint, not a limit of zero.
-                    return Some(f64::INFINITY);
-                }
-                let result = calculate_deformation(laminate, input).ok()?;
-                let peak = result.max_deflection.abs().max(result.min_deflection.abs());
-                if peak == 0.0 {
-                    return Some(f64::INFINITY);
-                }
-                Some(input.max_displacement_z / peak)
-            }
-            Constraint::PressureVessel { input } => {
-                let result = calculate_pressure_vessel(laminate, materials, criteria, input).ok()?;
-                let worst = result.layer_results.iter().fold(f64::INFINITY, |acc, r| {
-                    acc.min(r.rr_lower.minimal_reserve_factor)
-                        .min(r.rr_upper.minimal_reserve_factor)
-                });
-                Some(worst)
-            }
         }
     }
 }
@@ -159,11 +119,9 @@ pub struct OptimizationInput {
     /// How many of the best stacks to report in `candidates` (F4.4); `None`
     /// is one. Not in the file format - the web keeps it as a setting.
     ///
-    /// It changes what is reported, never what is searched: every search
-    /// already has its candidates in hand when it stops - the exhaustive one
-    /// enumerates the whole last level, Todoroki's keeps every survivor, the
-    /// genetic one its population - so none evaluates a laminate more for it,
-    /// and the best stack and every count stay what they were.
+    /// The best stack is the same whatever this says. Only branch and bound
+    /// works longer for more: a branch may be left out only when it cannot
+    /// hold one of the stacks asked for.
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub n_candidates: Option<usize>,
@@ -255,19 +213,27 @@ pub enum OptimizationError {
     NonPositiveThickness,
     /// The material the plies are made of is not in the catalogue.
     UnknownMaterial { id: String },
+    /// The criterion, or one of the extra ones, does not exist.
+    UnknownCriterion { id: String },
+    /// An angle or the thickness is not a finite number.
+    NotFinite,
+    /// A requirement that cannot be evaluated on any stack, and why.
+    BadConstraint { message: String },
     /// A genetic search with no parents or no children.
     EmptyPopulation,
-    /// The exhaustive search spent its evaluation budget.
-    ///
-    /// It has to have one: the original keeps every candidate at every level
-    /// and expands all of them, so the work grows as `angles^layers` and there
-    /// is no point at which it decides to stop.
+    /// The search spent its evaluation budget. Without a bound the number of
+    /// stacks grows as `angles^layers`.
     BudgetSpent { checked: usize },
     /// The search hit `max_layers` without the stack carrying the load.
     ///
     /// Reported as a result rather than thrown, because the stack it got to is
     /// worth seeing - it says how far off the requirement is.
     Exhausted { layers: usize },
+    /// More plies do not help: the reserve factor would stay below 1 even at a
+    /// thousand.
+    NotReachable { reserve_factor: f64, layers: usize },
+    /// The caller ended the search.
+    Cancelled,
 }
 
 impl std::fmt::Display for OptimizationError {
@@ -291,8 +257,22 @@ impl std::fmt::Display for OptimizationError {
             }
             OptimizationError::BudgetSpent { checked } => write!(
                 f,
-                "the exhaustive search looked at {checked} stacking sequences without finding one that carries the load - it enumerates every order, so the work grows as angles^layers"
+                "the search looked at {checked} stacking sequences without coming to an end - the number of sequences grows as angles^layers"
             ),
+            OptimizationError::UnknownCriterion { id } => {
+                write!(f, "failure criterion '{id}' does not exist")
+            }
+            OptimizationError::NotFinite => {
+                write!(f, "the ply angles and the ply thickness must be finite numbers")
+            }
+            OptimizationError::BadConstraint { message } => {
+                write!(f, "a requirement cannot be evaluated: {message}")
+            }
+            OptimizationError::NotReachable { reserve_factor, layers } => write!(
+                f,
+                "more plies do not help: with {layers} plies the reserve factor is {reserve_factor:.3}, and it would stay below 1 even with 1000 plies"
+            ),
+            OptimizationError::Cancelled => write!(f, "the search was cancelled"),
             OptimizationError::Exhausted { layers } => write!(
                 f,
                 "no stack of up to {layers} plies from these angles carries the load"
@@ -303,13 +283,45 @@ impl std::fmt::Display for OptimizationError {
 
 impl std::error::Error for OptimizationError {}
 
+/// Which search to run.
+#[derive(Debug, Clone, Copy)]
+pub enum Method<'p> {
+    Sequential,
+    BranchAndBound,
+    Todoroki,
+    Genetic(&'p GeneticParameters),
+}
+
+/// Runs a search. `budget` limits how many laminates it may calculate,
+/// `monitor` learns about its progress and can end it.
+pub fn optimize(
+    method: Method,
+    input: &OptimizationInput,
+    materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
+    budget: usize,
+    monitor: &mut Monitor,
+) -> Result<OptimizationResult, OptimizationError> {
+    let symmetric = matches!(method, Method::Todoroki);
+    let mut search = Evaluator::new(input, materials, criteria, symmetric, budget, monitor)?;
+    match method {
+        Method::Sequential => {
+            let (angles, factor) = search::sequential(&mut search)?;
+            let candidate = search.candidate(&angles, factor);
+            Ok(search::result(&search, vec![candidate]))
+        }
+        Method::BranchAndBound => search::branch_and_bound(&mut search),
+        Method::Todoroki => search::todoroki(&mut search),
+        Method::Genetic(parameters) => genetic::run(&mut search, parameters),
+    }
+}
+
 /// The sequential decision approach.
 /// Reference: eLamX2/.../optimization/sda/SequentialDecisionApproach.java
 ///
-/// The simplest of eLamX's four optimisers and the one that always terminates:
-/// add a ply in the middle, try it at every allowed angle, keep the angle that
-/// leaves the best worst-case reserve factor, repeat until the stack carries
-/// the load.
+/// The simplest of eLamX's four optimisers: add a ply in the middle, try it at
+/// every allowed angle, keep the angle that leaves the best worst-case reserve
+/// factor, repeat until the stack carries the load.
 ///
 /// It is greedy, so it is not guaranteed to find the thinnest stack - a ply
 /// chosen early is never revisited. What it is guaranteed to do is terminate
@@ -320,195 +332,36 @@ pub fn sequential_decision(
     materials: &HashMap<String, Material>,
     criteria: &CriterionRegistry,
 ) -> Result<OptimizationResult, OptimizationError> {
-    check(input, materials)?;
-
-    let symmetric =
-        input.symmetric || input.constraints.iter().any(Constraint::needs_symmetric_laminate);
-
-    let mut angles: Vec<f64> = Vec::new();
-    let mut checked = 0usize;
-    let mut evaluations = 0usize;
-
-    while angles.len() < input.max_layers {
-        // Where the new ply goes is `getNumberofLayers() / 2` in the Java, and
-        // that count is the WHOLE stack - doubled for a symmetric one. So the
-        // index works out differently in the two cases, and both are right:
-        // a symmetric stack appends to its stored half, which puts the ply at
-        // the mid-plane and leaves the outer ones outer; an unsymmetric one
-        // inserts in the middle of the real sequence.
-        let at = if symmetric { angles.len() } else { angles.len() / 2 };
-        angles.insert(at, input.angles[0]);
-
-        let mut best = f64::NEG_INFINITY;
-        let mut best_angle = input.angles[0];
-        for candidate in &input.angles {
-            angles[at] = *candidate;
-            let worst = worst_case(&angles, input, materials, criteria, symmetric, &mut evaluations);
-            if worst > best {
-                best = worst;
-                best_angle = *candidate;
-            }
-        }
-        angles[at] = best_angle;
-        checked += 1;
-
-        if best >= 1.0 {
-            return Ok(finish(
-                angles.clone(),
-                best,
-                input,
-                materials,
-                symmetric,
-                checked,
-                evaluations,
-            ));
-        }
-    }
-
-    Err(OptimizationError::Exhausted { layers: input.max_layers })
+    optimize(Method::Sequential, input, materials, criteria, usize::MAX, &mut |_| true)
 }
 
-/// The smallest reserve factor this candidate gets from any of its
-/// constraints.
-fn worst_case(
-    angles: &[f64],
-    input: &OptimizationInput,
-    materials: &HashMap<String, Material>,
-    criteria: &CriterionRegistry,
-    symmetric: bool,
-    evaluations: &mut usize,
-) -> f64 {
-    let Some(clt) = build(angles, input, materials, symmetric) else {
-        return f64::NEG_INFINITY;
-    };
-    let mut worst = f64::INFINITY;
-    for constraint in &input.constraints {
-        *evaluations += 1;
-        match constraint.reserve_factor(&clt, materials, criteria) {
-            Some(value) => worst = worst.min(value),
-            // A constraint that cannot judge this candidate rules it out - see
-            // `Constraint::reserve_factor`.
-            None => return f64::NEG_INFINITY,
-        }
-    }
-    worst
-}
-
-/// One candidate as a CLT laminate.
-fn build(
-    angles: &[f64],
-    input: &OptimizationInput,
-    materials: &HashMap<String, Material>,
-    symmetric: bool,
-) -> Option<CltLaminate> {
-    let mut laminate = Laminate::new("opt", "opt");
-    laminate.symmetric = symmetric;
-    for (i, angle) in angles.iter().enumerate() {
-        let mut layer = Layer::new(
-            format!("l{i}"),
-            format!("{}", i + 1),
-            &input.material_id,
-            *angle,
-            input.thickness,
-        );
-        layer.criterion_id = Some(input.criterion_id.clone());
-        layer.extra_criteria = input.extra_criteria.clone();
-        laminate.layers.push(layer);
-    }
-    CltLaminate::new(&laminate, materials).ok()
-}
-
-/// Exhaustive breadth-first search over stacking sequences.
+/// Branch and bound: the true optimum among all stacking sequences.
 /// Reference: eLamX2/.../additionaloptimizers/branchandbound/BranchAndBoundOptimizer.java
 ///
-/// **eLamX calls this "branch and bound" and it is not.** A branch-and-bound
-/// prunes a branch once its best possible outcome cannot beat what is already
-/// in hand; this keeps every candidate at every level and expands all of them,
-/// so it visits `angles^n` stacks to reach depth `n`. With the default four
-/// angles that is a million laminates at ten plies, each one a full CLT solve.
-/// The name is kept because it is the one the file format and the user
-/// interface use; the behaviour is described here so nobody expects pruning
-/// that is not there. [`todoroki`] is the one that actually bounds.
-///
-/// What it does give is the true optimum for its depth: it looks at every
-/// sequence, so nothing is missed by a greedy step. `budget` is what keeps
-/// that from being a promise the machine cannot keep - the original has none
-/// and simply runs until it finds something or the process is killed.
+/// Goes through the ply counts in turn, each one depth first. With a buckling
+/// constraint a branch is left out when even the stiffest imaginable plies
+/// could not make it reach what is needed - see [`crate::plate::bound`]. Other
+/// constraints have no such bound, so there it visits `angles^n` stacks to
+/// reach depth n, and `budget` keeps that from being a promise the machine
+/// cannot keep.
 pub fn exhaustive(
     input: &OptimizationInput,
     materials: &HashMap<String, Material>,
     criteria: &CriterionRegistry,
     budget: usize,
 ) -> Result<OptimizationResult, OptimizationError> {
-    check(input, materials)?;
-    let symmetric =
-        input.symmetric || input.constraints.iter().any(Constraint::needs_symmetric_laminate);
-
-    let mut level: Vec<Vec<f64>> = vec![Vec::new()];
-    let mut checked = 0usize;
-    let mut evaluations = 0usize;
-    let mut best = f64::NEG_INFINITY;
-    let mut best_angles: Vec<f64> = Vec::new();
-
-    while level[0].len() < input.max_layers {
-        // Every candidate at this level, extended by every angle. The ply goes
-        // on the END here, not in the middle as the sequential search puts it
-        // - which is the whole point of enumerating: the ORDER is what is
-        // being searched over, and appending reaches every order.
-        let mut next: Vec<Vec<f64>> = Vec::with_capacity(level.len() * input.angles.len());
-        for candidate in &level {
-            for angle in &input.angles {
-                let mut extended = candidate.clone();
-                extended.push(*angle);
-                next.push(extended);
-            }
-        }
-
-        let mut worsts: Vec<f64> = Vec::with_capacity(next.len());
-        for candidate in &next {
-            let worst =
-                worst_case(candidate, input, materials, criteria, symmetric, &mut evaluations);
-            worsts.push(worst);
-            checked += 1;
-            if worst > best {
-                best = worst;
-                best_angles = candidate.clone();
-            }
-            if checked >= budget {
-                return Err(OptimizationError::BudgetSpent { checked });
-            }
-        }
-
-        if best >= 1.0 {
-            let mut result = finish(best_angles, best, input, materials, symmetric, checked, evaluations);
-            // The whole level is evaluated already: its other feasible stacks
-            // are the runners-up, at no extra cost.
-            let n = input.candidate_count();
-            if n > 1 {
-                let pool = next.iter().cloned().zip(worsts).collect();
-                result.candidates = ranked_candidates(pool, n, input, materials, symmetric);
-            }
-            return Ok(result);
-        }
-        level = next;
-    }
-
-    Err(OptimizationError::Exhausted { layers: input.max_layers })
+    optimize(Method::BranchAndBound, input, materials, criteria, budget, &mut |_| true)
 }
 
 /// Todoroki's approach: bound the ply count first, then fill it in.
 /// Reference: eLamX2/.../additionaloptimizers/todoroki/TodorokiOptimizer.java
-///
-/// The one optimiser here that earns the name the other one carries, and the
-/// idea behind it is worth stating plainly.
 ///
 /// A **super layer** is a ply that does not exist: isotropic, as stiff in
 /// every direction as a real ply is along its fibres, and as strong in every
 /// direction as the real ply is at its best. No real ply can beat it anywhere,
 /// so a stack of `n` super layers that still fails proves that no real stack
 /// of `n` plies can pass. Growing super layers until the stack passes
-/// therefore gives a hard LOWER bound on the ply count - and running the
-/// sequential search first gives an upper one.
+/// therefore gives a hard LOWER bound on the ply count.
 ///
 /// Then the super layers are replaced by real plies one at a time, outside in,
 /// keeping every partial stack that still passes. When the last super layer is
@@ -523,119 +376,28 @@ pub fn todoroki(
     criteria: &CriterionRegistry,
     budget: usize,
 ) -> Result<OptimizationResult, OptimizationError> {
-    check(input, materials)?;
-
-    // The super material and the catalogue it lives in, beside the real one.
-    let real = &materials[&input.material_id];
-    let mut catalogue = materials.clone();
-    let super_id = "__superlayer";
-    catalogue.insert(super_id.to_string(), super_material(real));
-
-    let mut checked = 0usize;
-    let mut evaluations = 0usize;
-
-    // 1. The lower bound: how many super layers it takes.
-    let mut super_count = 0usize;
-    loop {
-        super_count += 1;
-        if super_count > input.max_layers {
-            return Err(OptimizationError::Exhausted { layers: input.max_layers });
-        }
-        let angles = vec![0.0; super_count];
-        let kinds = vec![Ply::Super; super_count];
-        let worst = worst_case_mixed(
-            &angles,
-            &kinds,
-            input,
-            &catalogue,
-            super_id,
-            criteria,
-            &mut evaluations,
-        );
-        checked += 1;
-        if checked >= budget {
-            return Err(OptimizationError::BudgetSpent { checked });
-        }
-        if worst >= 1.0 {
-            break;
-        }
-    }
-
-    // 2. Replace the super layers, outermost first, keeping what still passes.
-    let mut survivors: Vec<Vec<f64>> = vec![vec![0.0; super_count]];
-    let mut replaced = 0usize;
-    loop {
-        if replaced == super_count {
-            break;
-        }
-        let mut next: Vec<Vec<f64>> = Vec::new();
-        for survivor in &survivors {
-            for angle in &input.angles {
-                let mut candidate = survivor.clone();
-                candidate[replaced] = *angle;
-                let kinds: Vec<Ply> = (0..super_count)
-                    .map(|i| if i <= replaced { Ply::Real } else { Ply::Super })
-                    .collect();
-                let worst = worst_case_mixed(
-                    &candidate,
-                    &kinds,
-                    input,
-                    &catalogue,
-                    super_id,
-                    criteria,
-                    &mut evaluations,
-                );
-                checked += 1;
-                if checked >= budget {
-                    return Err(OptimizationError::BudgetSpent { checked });
-                }
-                if worst >= 1.0 {
-                    next.push(candidate);
-                }
-            }
-        }
-
-        if next.is_empty() {
-            // The bound was too optimistic: one more super layer, start over.
-            super_count += 1;
-            if super_count > input.max_layers {
-                return Err(OptimizationError::Exhausted { layers: input.max_layers });
-            }
-            survivors = vec![vec![0.0; super_count]];
-            replaced = 0;
-            continue;
-        }
-
-        survivors = next;
-        replaced += 1;
-    }
-
-    // 3. The best of the survivors - all real plies by now.
-    let mut best = f64::NEG_INFINITY;
-    let mut best_angles = survivors[0].clone();
-    let mut pool: Vec<(Vec<f64>, f64)> = Vec::with_capacity(survivors.len());
-    for survivor in &survivors {
-        let worst = worst_case(survivor, input, materials, criteria, true, &mut evaluations);
-        pool.push((survivor.clone(), worst));
-        if worst > best {
-            best = worst;
-            best_angles = survivor.clone();
-        }
-    }
-
-    let mut result = finish(best_angles, best, input, materials, true, checked, evaluations);
-    let n = input.candidate_count();
-    if n > 1 {
-        result.candidates = ranked_candidates(pool, n, input, materials, true);
-    }
-    Ok(result)
+    optimize(Method::Todoroki, input, materials, criteria, budget, &mut |_| true)
 }
 
-/// Whether a ply in a mixed stack is a real one or a super layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Ply {
-    Real,
-    Super,
+/// The genetic search, see [`GeneticParameters`].
+/// Reference: eLamX2/.../optimization/hauffe/HauffeOptimizer.java and GEP.java
+///
+/// The sequential search gives it a first parent and an upper bound on the ply
+/// count, and a stack of super layers gives it a lower one (the same super
+/// layer [`todoroki`] uses). The population then works between those, and
+/// every time it finds something thinner it rebuilds itself around it.
+///
+/// It is the only one of the four that can return a different answer to the
+/// same question, which is why the seed is an input here and is not in the
+/// original.
+pub fn genetic(
+    input: &OptimizationInput,
+    materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
+    parameters: &GeneticParameters,
+    budget: usize,
+) -> Result<OptimizationResult, OptimizationError> {
+    optimize(Method::Genetic(parameters), input, materials, criteria, budget, &mut |_| true)
 }
 
 /// The ply no real ply can beat.
@@ -658,58 +420,11 @@ fn super_material(real: &Material) -> Material {
     m
 }
 
-/// The worst reserve factor of a stack whose plies are a mix of real and
-/// super ones.
-#[allow(clippy::too_many_arguments)]
-fn worst_case_mixed(
-    angles: &[f64],
-    kinds: &[Ply],
-    input: &OptimizationInput,
-    catalogue: &HashMap<String, Material>,
-    super_id: &str,
-    criteria: &CriterionRegistry,
-    evaluations: &mut usize,
-) -> f64 {
-    let mut laminate = Laminate::new("opt", "opt");
-    laminate.symmetric = true;
-    for (i, angle) in angles.iter().enumerate() {
-        let is_super = kinds[i] == Ply::Super;
-        let mut layer = Layer::new(
-            format!("l{i}"),
-            format!("{}", i + 1),
-            if is_super { super_id } else { &input.material_id },
-            *angle,
-            input.thickness,
-        );
-        // A super layer is judged by max stress, as eLamX judges it - the
-        // criterion has to be one that reads the isotropic strengths it was
-        // given rather than a composite one.
-        layer.criterion_id =
-            Some(if is_super { "max_stress".to_string() } else { input.criterion_id.clone() });
-        if !is_super {
-            layer.extra_criteria = input.extra_criteria.clone();
-        }
-        laminate.layers.push(layer);
-    }
-    let Ok(clt) = CltLaminate::new(&laminate, catalogue) else {
-        return f64::NEG_INFINITY;
-    };
-
-    let mut worst = f64::INFINITY;
-    for constraint in &input.constraints {
-        *evaluations += 1;
-        match constraint.reserve_factor(&clt, catalogue, criteria) {
-            Some(value) => worst = worst.min(value),
-            None => return f64::NEG_INFINITY,
-        }
-    }
-    worst
-}
-
 /// The guards every optimiser shares.
 fn check(
     input: &OptimizationInput,
     materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
 ) -> Result<(), OptimizationError> {
     if input.angles.is_empty() {
         return Err(OptimizationError::NoAngles);
@@ -720,549 +435,27 @@ fn check(
     if input.thickness <= 0.0 {
         return Err(OptimizationError::NonPositiveThickness);
     }
+    if !input.thickness.is_finite() || !input.angles.iter().all(|a| a.is_finite()) {
+        return Err(OptimizationError::NotFinite);
+    }
     if !materials.contains_key(&input.material_id) {
         return Err(OptimizationError::UnknownMaterial { id: input.material_id.clone() });
     }
+    for id in std::iter::once(&input.criterion_id).chain(&input.extra_criteria) {
+        if !criteria.contains_key(id) {
+            return Err(OptimizationError::UnknownCriterion { id: id.clone() });
+        }
+    }
     Ok(())
-}
-
-/// The result, with the layer count and thickness taken from the stack that
-/// was actually built rather than from the stored sequence.
-fn finish(
-    angles: Vec<f64>,
-    min_reserve_factor: f64,
-    input: &OptimizationInput,
-    materials: &HashMap<String, Material>,
-    symmetric: bool,
-    checked: usize,
-    evaluations: usize,
-) -> OptimizationResult {
-    let layer_count =
-        build(&angles, input, materials, symmetric).map_or(angles.len(), |l| l.layers().len());
-    OptimizationResult {
-        angles,
-        symmetric,
-        layer_count,
-        min_reserve_factor,
-        thickness: input.thickness * layer_count as f64,
-        checked_laminates: checked,
-        constraint_evaluations: evaluations,
-        succeeded: min_reserve_factor >= 1.0,
-        last_improvement: None,
-        candidates: Vec::new(),
-    }
-    .with_best_as_candidate()
-}
-
-impl OptimizationResult {
-    /// The result as the only candidate - what a search that reports one
-    /// stack reports.
-    fn with_best_as_candidate(mut self) -> Self {
-        self.candidates = if self.succeeded {
-            vec![Candidate {
-                angles: self.angles.clone(),
-                symmetric: self.symmetric,
-                layer_count: self.layer_count,
-                min_reserve_factor: self.min_reserve_factor,
-                thickness: self.thickness,
-            }]
-        } else {
-            Vec::new()
-        };
-        self
-    }
-}
-
-/// The candidates of a pool, best first: the pool is in the search's own
-/// order, and a stable sort by reserve factor keeps the first of equals
-/// first - which is the one the search itself picked, since every search
-/// here takes the first of equal stacks. Only stacks that carry the load,
-/// each sequence once, at most `n`.
-fn ranked_candidates(
-    pool: Vec<(Vec<f64>, f64)>,
-    n: usize,
-    input: &OptimizationInput,
-    materials: &HashMap<String, Material>,
-    symmetric: bool,
-) -> Vec<Candidate> {
-    let mut pool: Vec<(Vec<f64>, f64)> = pool.into_iter().filter(|(_, rf)| *rf >= 1.0).collect();
-    pool.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    let mut out: Vec<Candidate> = Vec::with_capacity(n);
-    for (angles, rf) in pool {
-        if out.len() >= n {
-            break;
-        }
-        if out.iter().any(|c| c.angles == angles) {
-            continue;
-        }
-        let layer_count = build(&angles, input, materials, symmetric).map_or(angles.len(), |l| l.layers().len());
-        out.push(Candidate {
-            thickness: input.thickness * layer_count as f64,
-            angles,
-            symmetric,
-            layer_count,
-            min_reserve_factor: rf,
-        });
-    }
-    out
-}
-
-/// The knobs of the genetic search.
-/// Reference: eLamX2/.../optimization/hauffe/OptimizationParameter.java
-///
-/// The defaults are the original's, including the ones that look odd:
-/// `stop_after_unchanged` equals `max_generations`, so it never ends the run
-/// early on its own - what does end it is the restart rule below, and running
-/// out of generations.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
-pub struct GeneticParameters {
-    pub parents: usize,
-    pub children: usize,
-    /// Chance that a gene mutates, and that the ply count does.
-    pub mutation_probability: f64,
-    /// Chance that an angle shifts to its neighbour in the allowed list -
-    /// a gentler mutation, which is what makes a sorted angle list matter.
-    pub shift_probability: f64,
-    pub max_generations: usize,
-    /// Generations without an improvement before the population is rebuilt
-    /// around the best individual.
-    pub restart_after_unchanged: usize,
-    /// How many plies of headroom the genome carries above the best found.
-    pub delta_max_layers: usize,
-    /// The seed.
-    ///
-    /// Not in the original, which calls `Math.random()` and therefore answers
-    /// a different laminate every time it is asked the same question. A search
-    /// may be stochastic; a program should still be able to repeat itself.
-    ///
-    /// 32 bits rather than 64 because it crosses a JSON boundary, where a
-    /// 64-bit integer is a `bigint` and every caller would have to care.
-    pub seed: u32,
-}
-
-impl Default for GeneticParameters {
-    fn default() -> Self {
-        GeneticParameters {
-            parents: 60,
-            children: 60,
-            mutation_probability: 0.3,
-            shift_probability: 0.2,
-            max_generations: 6000,
-            restart_after_unchanged: 400,
-            delta_max_layers: 0,
-            seed: 0x5eed_1a11,
-        }
-    }
-}
-
-/// One candidate in the population.
-///
-/// The genome is longer than the laminate: `angles` holds `max_layers` genes
-/// and `layers` says how many of them are built. Mutating the count is
-/// therefore free - the genes are already there - which is the trick that lets
-/// one population search over thicknesses as well as over sequences.
-#[derive(Debug, Clone, PartialEq)]
-struct Individual {
-    layers: usize,
-    angles: Vec<f64>,
-    min_reserve_factor: f64,
-}
-
-/// xorshift64*, so a run can be repeated.
-struct Rng(u64);
-
-impl Rng {
-    fn new(seed: u64) -> Self {
-        // A zero state would stay zero forever.
-        Rng(if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed })
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        let mut x = self.0;
-        x ^= x >> 12;
-        x ^= x << 25;
-        x ^= x >> 27;
-        self.0 = x;
-        x.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    }
-
-    /// In `[0, 1)`.
-    fn unit(&mut self) -> f64 {
-        (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
-    }
-
-    /// In `[0, bound)`, or zero when the bound is.
-    fn below(&mut self, bound: usize) -> usize {
-        if bound == 0 {
-            0
-        } else {
-            (self.unit() * bound as f64) as usize % bound
-        }
-    }
-
-    fn between(&mut self, low: usize, high: usize) -> usize {
-        if high <= low {
-            low
-        } else {
-            low + self.below(high - low)
-        }
-    }
-}
-
-/// The genetic search.
-/// Reference: eLamX2/.../optimization/hauffe/HauffeOptimizer.java and GEP.java
-///
-/// It starts where the other two leave off: the sequential search gives it a
-/// first parent and an upper bound on the ply count, and a stack of super
-/// layers gives it a lower one (the same super layer [`todoroki`] uses). The
-/// population then works between those, and every time it finds something
-/// thinner it rebuilds itself around it.
-///
-/// Five operators make the children, in the proportions the original uses: a
-/// third mutated, and a sixth each of one-point crossover, two-point
-/// crossover, permutation and angle shift. Replacement is by crowding - each
-/// child challenges the parent it most resembles, so the population keeps its
-/// spread instead of collapsing onto one sequence.
-///
-/// It is the only one of the four that can return a different answer to the
-/// same question, which is why the seed is an input here and is not in the
-/// original.
-pub fn genetic(
-    input: &OptimizationInput,
-    materials: &HashMap<String, Material>,
-    criteria: &CriterionRegistry,
-    params: &GeneticParameters,
-    budget: usize,
-) -> Result<OptimizationResult, OptimizationError> {
-    check(input, materials)?;
-    if params.parents == 0 || params.children == 0 {
-        return Err(OptimizationError::EmptyPopulation);
-    }
-
-    let symmetric =
-        input.symmetric || input.constraints.iter().any(Constraint::needs_symmetric_laminate);
-    let mut rng = Rng::new(params.seed as u64);
-    let mut checked = 0usize;
-    let mut evaluations = 0usize;
-
-    // The upper bound, and the individual to start from.
-    let seed_result = sequential_decision(input, materials, criteria)?;
-    checked += seed_result.checked_laminates;
-    evaluations += seed_result.constraint_evaluations;
-
-    // The lower bound, from super layers - the same argument todoroki makes.
-    let mut catalogue = materials.clone();
-    let super_id = "__superlayer";
-    catalogue.insert(super_id.to_string(), super_material(&materials[&input.material_id]));
-    let mut min_layers = 1usize;
-    loop {
-        let kinds = vec![Ply::Super; min_layers];
-        let worst = worst_case_mixed(
-            &vec![0.0; min_layers],
-            &kinds,
-            input,
-            &catalogue,
-            super_id,
-            criteria,
-            &mut evaluations,
-        );
-        checked += 1;
-        if worst >= 1.0 || min_layers >= seed_result.angles.len() {
-            break;
-        }
-        min_layers += 1;
-    }
-    min_layers = min_layers.saturating_sub(1).max(1);
-
-    let mut max_layers = seed_result.angles.len() + params.delta_max_layers;
-    let evaluate = |individual: &mut Individual,
-                        evaluations: &mut usize,
-                        checked: &mut usize| {
-        individual.min_reserve_factor = worst_case(
-            &individual.angles[..individual.layers],
-            input,
-            materials,
-            criteria,
-            symmetric,
-            evaluations,
-        );
-        *checked += 1;
-    };
-
-    // The first parent is the sequential answer, its genome padded out with
-    // random angles so it has room to grow.
-    let mut parents: Vec<Individual> = Vec::with_capacity(params.parents);
-    let mut genome = seed_result.angles.clone();
-    while genome.len() < max_layers {
-        genome.push(input.angles[rng.below(input.angles.len())]);
-    }
-    let mut first = Individual {
-        layers: seed_result.angles.len(),
-        angles: genome,
-        min_reserve_factor: f64::NEG_INFINITY,
-    };
-    evaluate(&mut first, &mut evaluations, &mut checked);
-    parents.push(first);
-    for _ in 1..params.parents {
-        let mut fresh = random_individual(&mut rng, input, min_layers, max_layers);
-        evaluate(&mut fresh, &mut evaluations, &mut checked);
-        parents.push(fresh);
-    }
-
-    let mut best = pick_best(&parents);
-    let mut unchanged = 0usize;
-    let mut generation_of_last_change = 0usize;
-
-    for generation in 0..params.max_generations {
-        let mut children = breed(&mut rng, &parents, input, params, min_layers, max_layers);
-        for child in &mut children {
-            evaluate(child, &mut evaluations, &mut checked);
-            if checked >= budget {
-                return Err(OptimizationError::BudgetSpent { checked });
-            }
-        }
-
-        crowding_replacement(&mut parents, children);
-        let candidate = pick_best(&parents);
-        if candidate == best {
-            unchanged += 1;
-        } else {
-            best = candidate.clone();
-            generation_of_last_change = generation + 1;
-            unchanged = 0;
-        }
-
-        // Rebuild around the best whenever it got thinner, or when nothing has
-        // moved for long enough. The genome shrinks with it, which is what
-        // narrows the search as it converges.
-        if max_layers > best.layers + params.delta_max_layers
-            || unchanged > params.restart_after_unchanged
-        {
-            unchanged = 0;
-            max_layers = best.layers + params.delta_max_layers;
-            min_layers = best.layers.saturating_sub(1).max(1);
-            let mut carried = best.clone();
-            carried.angles.truncate(max_layers.max(carried.layers));
-            parents[0] = carried;
-            for slot in parents.iter_mut().skip(1) {
-                let mut fresh = random_individual(&mut rng, input, min_layers, max_layers);
-                evaluate(&mut fresh, &mut evaluations, &mut checked);
-                *slot = fresh;
-            }
-        }
-    }
-
-    let angles = best.angles[..best.layers].to_vec();
-    let mut result = finish(
-        angles,
-        best.min_reserve_factor,
-        input,
-        materials,
-        symmetric,
-        checked,
-        evaluations,
-    );
-    result.last_improvement = Some(generation_of_last_change);
-    let n = input.candidate_count();
-    if n > 1 && result.succeeded {
-        // The best first, then the rest of the population as `pick_best`
-        // would rank it: carrying the load, thinner, more margin.
-        let mut others: Vec<&Individual> = parents.iter().filter(|p| p.min_reserve_factor >= 1.0).collect();
-        others.sort_by(|a, b| {
-            a.layers
-                .cmp(&b.layers)
-                .then(b.min_reserve_factor.partial_cmp(&a.min_reserve_factor).unwrap_or(std::cmp::Ordering::Equal))
-        });
-        let mut candidates = result.candidates.clone();
-        for other in others {
-            if candidates.len() >= n {
-                break;
-            }
-            let stack = other.angles[..other.layers].to_vec();
-            if candidates.iter().any(|c| c.angles == stack) {
-                continue;
-            }
-            let layer_count = build(&stack, input, materials, symmetric).map_or(stack.len(), |l| l.layers().len());
-            candidates.push(Candidate {
-                thickness: input.thickness * layer_count as f64,
-                angles: stack,
-                symmetric,
-                layer_count,
-                min_reserve_factor: other.min_reserve_factor,
-            });
-        }
-        result.candidates = candidates;
-    }
-    Ok(result)
-}
-
-fn random_individual(
-    rng: &mut Rng,
-    input: &OptimizationInput,
-    min_layers: usize,
-    max_layers: usize,
-) -> Individual {
-    let layers = rng.between(min_layers, max_layers).max(1);
-    let angles = (0..max_layers.max(layers))
-        .map(|_| input.angles[rng.below(input.angles.len())])
-        .collect();
-    Individual { layers, angles, min_reserve_factor: f64::NEG_INFINITY }
-}
-
-/// The five operators, in the original's proportions: a third mutated and a
-/// sixth each of the other four. At the default sixty children that is exactly
-/// the original's 20/10/10/10/10.
-fn breed(
-    rng: &mut Rng,
-    parents: &[Individual],
-    input: &OptimizationInput,
-    params: &GeneticParameters,
-    min_layers: usize,
-    max_layers: usize,
-) -> Vec<Individual> {
-    let n = params.children;
-    let mutated = n / 3;
-    let rest = (n - mutated) / 4;
-    let mut children = Vec::with_capacity(n);
-
-    let pick = |rng: &mut Rng| parents[rng.below(parents.len())].clone();
-
-    for _ in 0..mutated {
-        let mut child = pick(rng);
-        if rng.unit() <= params.mutation_probability {
-            child.layers = rng.between(min_layers, max_layers).max(1);
-        }
-        for gene in child.angles.iter_mut() {
-            if rng.unit() <= params.mutation_probability {
-                *gene = input.angles[rng.below(input.angles.len())];
-            }
-        }
-        children.push(child);
-    }
-
-    // One-point and two-point crossover both produce children in pairs.
-    for _ in 0..rest / 2 {
-        let (mut a, mut b) = (pick(rng), pick(rng));
-        let cut = rng.below(a.angles.len().min(b.angles.len()).max(1));
-        swap_tail(&mut a, &mut b, cut, usize::MAX);
-        children.push(a);
-        children.push(b);
-    }
-    for _ in 0..rest / 2 {
-        let (mut a, mut b) = (pick(rng), pick(rng));
-        let span = a.angles.len().min(b.angles.len()).max(1);
-        let first = rng.below(span);
-        let second = first + rng.below(span - first);
-        swap_tail(&mut a, &mut b, first, second);
-        children.push(a);
-        children.push(b);
-    }
-
-    // Permutation: the same genes in a new order, which keeps the mix and
-    // changes only where each angle sits - the one operator that cannot make a
-    // laminate out of angles it did not already have.
-    for _ in 0..rest {
-        let mut child = pick(rng);
-        let mut pool = child.angles.clone();
-        for slot in child.angles.iter_mut() {
-            *slot = pool.remove(rng.below(pool.len()));
-        }
-        children.push(child);
-    }
-
-    // Angle shift: a gene steps to its neighbour in the allowed list rather
-    // than jumping anywhere, and wraps round at the ends.
-    for _ in 0..(n - children.len()) {
-        let mut child = pick(rng);
-        if rng.unit() <= params.mutation_probability {
-            child.layers = rng.between(min_layers, max_layers).max(1);
-        }
-        for gene in child.angles.iter_mut() {
-            if rng.unit() <= params.shift_probability {
-                if let Some(at) = input.angles.iter().position(|a| a == gene) {
-                    let step = if rng.unit() < 0.5 { 1 } else { input.angles.len() - 1 };
-                    *gene = input.angles[(at + step) % input.angles.len()];
-                }
-            }
-        }
-        children.push(child);
-    }
-
-    children
-}
-
-fn swap_tail(a: &mut Individual, b: &mut Individual, from: usize, to: usize) {
-    let end = to.min(a.angles.len()).min(b.angles.len());
-    for i in from..end {
-        std::mem::swap(&mut a.angles[i], &mut b.angles[i]);
-    }
-}
-
-/// How unlike two individuals are: genes that differ, plus the difference in
-/// ply count.
-fn distance(a: &Individual, b: &Individual) -> usize {
-    let shared = a.layers.min(b.layers);
-    let differing = (0..shared)
-        .filter(|i| a.angles.get(*i) != b.angles.get(*i))
-        .count();
-    differing + a.layers.abs_diff(b.layers)
-}
-
-/// Crowding: each child challenges the parent it most resembles.
-///
-/// Which keeps the population spread out - a child that is better than the
-/// best parent but unlike it replaces its own neighbour instead, so a single
-/// good sequence cannot take over.
-fn crowding_replacement(parents: &mut [Individual], children: Vec<Individual>) {
-    for child in children {
-        let Some(nearest) = (0..parents.len()).min_by_key(|i| distance(&child, &parents[*i])) else {
-            continue;
-        };
-        let parent = &parents[nearest];
-        let better = (parent.min_reserve_factor < 1.0
-            && child.min_reserve_factor > parent.min_reserve_factor)
-            || (child.layers < parent.layers
-                && (child.min_reserve_factor > 1.0
-                    || child.min_reserve_factor > parent.min_reserve_factor))
-            || (child.layers == parent.layers
-                && child.min_reserve_factor > parent.min_reserve_factor);
-        if better {
-            parents[nearest] = child;
-        }
-    }
-}
-
-/// The best of a population: the thinnest that carries the load, and among
-/// equals the one with the most margin.
-fn pick_best(parents: &[Individual]) -> Individual {
-    let mut best = parents[0].clone();
-    if best.min_reserve_factor < 1.0 {
-        if let Some(feasible) = parents.iter().find(|p| p.min_reserve_factor >= 1.0) {
-            best = feasible.clone();
-        }
-    }
-    for candidate in parents {
-        // Thinner and feasible wins; equally thick with more margin wins too.
-        // The two arms do the same thing on purpose - they are two different
-        // reasons, and collapsing them into one condition would hide that the
-        // first requires feasibility and the second does not.
-        let thinner_and_carries =
-            candidate.layers < best.layers && candidate.min_reserve_factor >= 1.0;
-        let same_thickness_more_margin = candidate.layers == best.layers
-            && candidate.min_reserve_factor > best.min_reserve_factor;
-        if thinner_and_carries || same_thickness_more_margin {
-            best = candidate.clone();
-        }
-    }
-    best
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clt::CltLaminate;
+    use crate::model::{Laminate, Layer};
+    use crate::plate::{BoundaryCondition, DMatrixKind};
     use crate::failure::default_criterion_registry;
-    use crate::plate::BoundaryCondition;
 
     fn carbon() -> HashMap<String, Material> {
         let mut material =
@@ -1275,6 +468,47 @@ mod tests {
         let mut materials = HashMap::new();
         materials.insert("cfk".to_string(), material);
         materials
+    }
+
+    fn load_case(loads: Loads) -> Constraint {
+        Constraint::Clt {
+            loads,
+            strains: Strains::default(),
+            use_strain: [false; 6],
+            keep_hygrothermal_constant: false,
+        }
+    }
+
+    /// The stack as the searches build it.
+    fn build(
+        angles: &[f64],
+        input: &OptimizationInput,
+        materials: &HashMap<String, Material>,
+        symmetric: bool,
+    ) -> Option<CltLaminate> {
+        let mut laminate = Laminate::new("opt", "opt");
+        laminate.symmetric = symmetric;
+        for angle in angles {
+            let mut layer = Layer::new("", "", &input.material_id, *angle, input.thickness);
+            layer.criterion_id = Some(input.criterion_id.clone());
+            layer.extra_criteria = input.extra_criteria.clone();
+            laminate.layers.push(layer);
+        }
+        CltLaminate::new(&laminate, materials).ok()
+    }
+
+    fn worst_case(
+        angles: &[f64],
+        input: &OptimizationInput,
+        materials: &HashMap<String, Material>,
+        symmetric: bool,
+    ) -> f64 {
+        let clt = build(angles, input, materials, symmetric).unwrap();
+        input
+            .constraints
+            .iter()
+            .map(|c| c.reserve_factor(&clt, materials, &default_criterion_registry()).unwrap())
+            .fold(f64::INFINITY, f64::min)
     }
 
     fn base(constraints: Vec<Constraint>) -> OptimizationInput {
@@ -1300,7 +534,7 @@ mod tests {
     /// makes this a check on the search rather than on a table.
     #[test]
     fn a_stack_pulled_along_x_comes_out_all_zero_degrees() {
-        let result = run(&base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])).unwrap();
+        let result = run(&base(vec![load_case(loads(400.0, 0.0, 0.0))])).unwrap();
 
         assert!(result.succeeded);
         assert!(result.angles.iter().all(|a| *a == 0.0), "{:?}", result.angles);
@@ -1309,7 +543,7 @@ mod tests {
         // the load, so one ply fewer must not.
         let thinner = OptimizationInput {
             max_layers: result.angles.len() - 1,
-            ..base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])
+            ..base(vec![load_case(loads(400.0, 0.0, 0.0))])
         };
         assert!(matches!(run(&thinner), Err(OptimizationError::Exhausted { .. })));
     }
@@ -1319,7 +553,7 @@ mod tests {
     /// the sign of the shear.
     #[test]
     fn pure_shear_comes_out_at_forty_five_degrees() {
-        let result = run(&base(vec![Constraint::Clt { loads: loads(0.0, 0.0, 200.0) }])).unwrap();
+        let result = run(&base(vec![load_case(loads(0.0, 0.0, 200.0))])).unwrap();
 
         assert!(result.succeeded);
         assert!(
@@ -1336,7 +570,7 @@ mod tests {
     fn a_bigger_load_needs_a_thicker_stack() {
         let mut previous = 0;
         for load in [200.0, 400.0, 800.0, 1600.0] {
-            let result = run(&base(vec![Constraint::Clt { loads: loads(load, 0.0, 0.0) }])).unwrap();
+            let result = run(&base(vec![load_case(loads(load, 0.0, 0.0))])).unwrap();
             assert!(
                 result.angles.len() > previous,
                 "{load} N/mm: {} Lagen nach {previous}",
@@ -1352,11 +586,11 @@ mod tests {
     /// thicker than either alone and mixes the angles they each want.
     #[test]
     fn two_load_cases_produce_a_stack_that_carries_both() {
-        let along = run(&base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])).unwrap();
-        let across = run(&base(vec![Constraint::Clt { loads: loads(0.0, 400.0, 0.0) }])).unwrap();
+        let along = run(&base(vec![load_case(loads(400.0, 0.0, 0.0))])).unwrap();
+        let across = run(&base(vec![load_case(loads(0.0, 400.0, 0.0))])).unwrap();
         let both = run(&base(vec![
-            Constraint::Clt { loads: loads(400.0, 0.0, 0.0) },
-            Constraint::Clt { loads: loads(0.0, 400.0, 0.0) },
+            load_case(loads(400.0, 0.0, 0.0)),
+            load_case(loads(0.0, 400.0, 0.0)),
         ]))
         .unwrap();
 
@@ -1454,7 +688,7 @@ mod tests {
     /// from the three eLamX offers beside it.
     #[test]
     fn the_search_costs_angles_times_layers_and_no_more() {
-        let result = run(&base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])).unwrap();
+        let result = run(&base(vec![load_case(loads(400.0, 0.0, 0.0))])).unwrap();
         let angles = 4;
         assert_eq!(result.checked_laminates, result.angles.len());
         assert_eq!(result.constraint_evaluations, angles * result.angles.len());
@@ -1464,7 +698,7 @@ mod tests {
     /// enough for it to finish it cannot do worse than the greedy one.
     #[test]
     fn the_exhaustive_search_is_never_beaten_by_the_greedy_one() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
         let greedy = run(&input).unwrap();
         let every =
             exhaustive(&input, &carbon(), &default_criterion_registry(), 100_000).unwrap();
@@ -1478,14 +712,16 @@ mod tests {
     /// it needs a budget and the greedy one does not.
     #[test]
     fn the_exhaustive_search_pays_angles_to_the_power_of_layers() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
         let every =
             exhaustive(&input, &carbon(), &default_criterion_registry(), 100_000).unwrap();
 
-        // Every level is fully enumerated, so the count is the sum of a
-        // geometric series in the number of angles.
+        // Without a bound every level is fully enumerated, so the count is the
+        // sum of a geometric series in the number of angles - behind the
+        // sequential search, which comes first.
         let angles = input.angles.len();
-        let expected: usize = (1..=every.angles.len()).map(|n| angles.pow(n as u32)).sum();
+        let greedy = run(&input).unwrap().checked_laminates;
+        let expected: usize = greedy + (1..=every.angles.len()).map(|n| angles.pow(n as u32)).sum::<usize>();
         assert_eq!(every.checked_laminates, expected);
 
         // A budget below that stops rather than running on.
@@ -1502,7 +738,7 @@ mod tests {
     fn todoroki_lands_between_its_two_bounds() {
         let input = OptimizationInput {
             symmetric: true,
-            ..base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])
+            ..base(vec![load_case(loads(400.0, 0.0, 0.0))])
         };
         let greedy = run(&input).unwrap();
         let bounded = todoroki(&input, &carbon(), &default_criterion_registry(), 100_000).unwrap();
@@ -1557,7 +793,7 @@ mod tests {
     fn the_three_searches_agree_on_the_answer_and_not_on_the_price() {
         let input = OptimizationInput {
             symmetric: true,
-            ..base(vec![Constraint::Clt { loads: loads(600.0, 100.0, 0.0) }])
+            ..base(vec![load_case(loads(600.0, 100.0, 0.0))])
         };
         let materials = carbon();
         let criteria = default_criterion_registry();
@@ -1591,7 +827,7 @@ mod tests {
     /// as its first parent and only replaces it with something better.
     #[test]
     fn the_genetic_search_never_does_worse_than_the_start_it_was_given() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
         let materials = carbon();
         let criteria = default_criterion_registry();
 
@@ -1612,7 +848,7 @@ mod tests {
     /// should still be able to repeat itself.
     #[test]
     fn the_same_seed_gives_the_same_answer_and_a_different_one_does_not() {
-        let input = base(vec![Constraint::Clt { loads: loads(500.0, 80.0, 0.0) }]);
+        let input = base(vec![load_case(loads(500.0, 80.0, 0.0))]);
         let materials = carbon();
         let criteria = default_criterion_registry();
 
@@ -1641,7 +877,7 @@ mod tests {
     /// whether the run was long enough.
     #[test]
     fn it_says_when_it_stopped_improving() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
         let bred =
             genetic(&input, &carbon(), &default_criterion_registry(), &quick(), 200_000).unwrap();
         let at = bred.last_improvement.expect("die genetische Suche zaehlt Generationen");
@@ -1658,7 +894,7 @@ mod tests {
     fn the_operators_leave_a_usable_population() {
         let input = OptimizationInput {
             angles: vec![0.0, 30.0, -30.0, 60.0, -60.0, 90.0],
-            ..base(vec![Constraint::Clt { loads: loads(300.0, 0.0, 100.0) }])
+            ..base(vec![load_case(loads(300.0, 0.0, 100.0))])
         };
         let bred = genetic(
             &input,
@@ -1680,7 +916,7 @@ mod tests {
     /// indexed into.
     #[test]
     fn the_genetic_guards_hold() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
         let materials = carbon();
         let criteria = default_criterion_registry();
 
@@ -1704,7 +940,7 @@ mod tests {
     fn the_guards_refuse_what_cannot_be_searched() {
         let materials = carbon();
         let criteria = default_criterion_registry();
-        let ok = base(vec![Constraint::Clt { loads: loads(100.0, 0.0, 0.0) }]);
+        let ok = base(vec![load_case(loads(100.0, 0.0, 0.0))]);
 
         assert_eq!(
             sequential_decision(
@@ -1745,7 +981,7 @@ mod tests {
             sequential_decision(
                 &OptimizationInput {
                     max_layers: 12,
-                    constraints: vec![Constraint::Clt { loads: loads(1.0e7, 0.0, 0.0) }],
+                    constraints: vec![load_case(loads(1.0e7, 0.0, 0.0))],
                     ..ok
                 },
                 &materials,
@@ -1762,7 +998,7 @@ mod tests {
     /// smallest of the single-criterion ones on that same stack.
     #[test]
     fn extra_criteria_can_only_thicken_the_exhaustive_answer() {
-        let constraints = vec![Constraint::Clt { loads: loads(300.0, -120.0, 60.0) }];
+        let constraints = vec![load_case(loads(300.0, -120.0, 60.0))];
         let search = |criterion: &str, extras: &[&str]| {
             let input = OptimizationInput {
                 criterion_id: criterion.to_string(),
@@ -1796,7 +1032,7 @@ mod tests {
         let criteria = default_criterion_registry();
         let input = OptimizationInput {
             angles: vec![0.0, 45.0, -45.0, 90.0],
-            constraints: vec![Constraint::Clt { loads: loads(300.0, 150.0, 60.0) }],
+            constraints: vec![load_case(loads(300.0, 150.0, 60.0))],
             max_layers: 40,
             ..base(vec![])
         };
@@ -1820,14 +1056,17 @@ mod tests {
             assert_eq!(before.candidates[0].angles, before.angles, "{name}");
 
             let ten = search(&with(Some(10)));
-            assert_eq!(OptimizationResult { candidates: before.candidates.clone(), ..ten.clone() }, before, "{name}: same best, same counts");
+            assert_eq!(ten.angles, before.angles, "{name}: same best");
+            if *name != "exhaustive" {
+                assert_eq!(ten.checked_laminates, before.checked_laminates, "{name}: no more work");
+            }
             assert_eq!(ten.candidates[0], before.candidates[0], "{name}");
             assert!(ten.candidates.len() <= 10, "{name}");
             for (i, c) in ten.candidates.iter().enumerate() {
                 assert!(c.min_reserve_factor >= 1.0, "{name}: candidate {i} does not carry the load");
                 assert!(ten.candidates[..i].iter().all(|d| d.angles != c.angles), "{name}: duplicate {:?}", c.angles);
                 // Each candidate's figure is the stack's own.
-                let check = worst_case(&c.angles, &input, &materials, &criteria, c.symmetric, &mut 0);
+                let check = worst_case(&c.angles, &input, &materials, c.symmetric);
                 assert_eq!(check, c.min_reserve_factor, "{name}: candidate {i}");
             }
             if *name == "exhaustive" || *name == "todoroki" {
@@ -1838,5 +1077,161 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn plate(load: [f64; 3], bc: BoundaryCondition, d_matrix: DMatrixKind, terms: usize) -> BucklingInput {
+        BucklingInput {
+            width: 300.0,
+            n_x: load[0],
+            n_y: load[1],
+            n_xy: load[2],
+            bc_x: bc,
+            m: terms,
+            n: terms,
+            d_matrix,
+            ..Default::default()
+        }
+    }
+
+    /// No stack of a branch buckles later than its bound says.
+    #[test]
+    fn no_stack_is_better_than_its_bound() {
+        let materials = carbon();
+        let mut finite = 0;
+        let choices = [0.0, 45.0, -45.0, 90.0, 30.0, -60.0];
+        let mut state = 1u64;
+        let mut random = |n: usize| {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 33) as usize % n
+        };
+        let stiffest = crate::plate::bound::stiffest_material(&materials["cfk"], &choices).unwrap();
+        let mut catalogue = materials.clone();
+        catalogue.insert("stiffest".into(), stiffest);
+        for run in 0..300 {
+            let load = [[-1.0, 0.0, 0.0], [-1.0, -0.5, 0.3], [0.0, 0.0, 1.0], [1.0, -1.0, 0.0]][random(4)];
+            let bc = [
+                BoundaryCondition::SimplySimply,
+                BoundaryCondition::ClampedClamped,
+                BoundaryCondition::ClampedFree,
+                BoundaryCondition::SimplyClamped,
+            ][random(4)];
+            let input = plate(load, bc, DMatrixKind::ALL[random(3)], 4 + random(4));
+            if !crate::plate::bound::applies(&input) {
+                continue;
+            }
+            let path: Vec<f64> = (0..2 + random(5)).map(|_| choices[random(6)]).collect();
+            let fixed = 1 + random(path.len() - 1);
+            let factor = |known: usize| {
+                let mut laminate = Laminate::new("", "");
+                laminate.symmetric = random_symmetry(run);
+                for (i, angle) in path.iter().enumerate() {
+                    let id = if i < known { "cfk" } else { "stiffest" };
+                    laminate.layers.push(Layer::new("", "", id, *angle, 0.25));
+                }
+                let clt = CltLaminate::new(&laminate, &catalogue).unwrap();
+                crate::plate::BucklingProblem::new(&input).unwrap().critical_factor(&clt).unwrap()
+            };
+            if let (Some(bound), Some(exact)) = (factor(fixed), factor(path.len())) {
+                finite += 1;
+                assert!(exact <= bound * (1.0 + 1e-7), "{run}: {exact} > {bound}");
+            }
+        }
+        assert!(finite > 150, "{finite}");
+    }
+
+    fn random_symmetry(run: usize) -> bool {
+        run.is_multiple_of(2)
+    }
+
+    /// Leaving out branches saves work and changes nothing.
+    #[test]
+    fn pruning_finds_what_enumeration_finds() {
+        let materials = carbon();
+        let mut input = base(vec![Constraint::Buckling {
+            input: plate([-40.0, -10.0, 0.0], BoundaryCondition::SimplySimply, DMatrixKind::Standard, 6),
+        }]);
+        input.thickness = 0.25;
+        let found = exhaustive(&input, &materials, &default_criterion_registry(), 100_000).unwrap();
+        let layers = found.angles.len();
+        let count = input.angles.len().pow(layers as u32);
+        let mut best = (Vec::new(), 0.0);
+        for mut number in 0..count {
+            let mut angles = Vec::new();
+            for _ in 0..layers {
+                angles.insert(0, input.angles[number % input.angles.len()]);
+                number /= input.angles.len();
+            }
+            let factor = worst_case(&angles, &input, &materials, true);
+            if factor > best.1 {
+                best = (angles, factor);
+            }
+        }
+        assert_eq!(found.min_reserve_factor, best.1);
+        assert_eq!(found.angles, best.0);
+        assert!(layers >= 3 && found.checked_laminates < count / 2, "{layers} plies, {} of {count}", found.checked_laminates);
+        // With runners-up the best stays the same.
+        input.n_candidates = Some(5);
+        let five = exhaustive(&input, &materials, &default_criterion_registry(), 100_000).unwrap();
+        assert_eq!(five.candidates[0], found.candidates[0]);
+        assert_eq!(five.candidates.len(), 5);
+    }
+
+    /// With a prescribed strain the reserve factor does not depend on the
+    /// number of plies. eLamX 3.0 never came back from this.
+    #[test]
+    fn a_requirement_no_ply_count_can_meet_ends_the_search() {
+        let mut input = base(vec![Constraint::Clt {
+            loads: Loads::default(),
+            strains: Strains { epsilon_x: 0.1, ..Default::default() },
+            use_strain: [true, false, false, false, false, false],
+            keep_hygrothermal_constant: false,
+        }]);
+        input.max_layers = 2000;
+        for method in [Method::Sequential, Method::BranchAndBound, Method::Todoroki, Method::Genetic(&quick())] {
+            let outcome =
+                optimize(method, &input, &carbon(), &default_criterion_registry(), usize::MAX, &mut |_| true);
+            assert!(matches!(outcome, Err(OptimizationError::NotReachable { .. })), "{method:?}: {outcome:?}");
+        }
+    }
+
+    #[test]
+    fn the_caller_sees_the_best_stack_so_far_and_can_stop() {
+        let input = base(vec![load_case(loads(1200.0, 0.0, 0.0))]);
+        let mut seen = Vec::new();
+        let outcome = optimize(
+            Method::BranchAndBound,
+            &input,
+            &carbon(),
+            &default_criterion_registry(),
+            usize::MAX,
+            &mut |progress| {
+                seen.push(progress());
+                seen.len() < 60
+            },
+        );
+        assert_eq!(outcome, Err(OptimizationError::Cancelled));
+        assert_eq!(seen.len(), 60);
+        // The sequential search has long delivered a stack that works.
+        let best = seen[59].best.clone().expect("a stack to show");
+        assert!(best.min_reserve_factor >= 1.0);
+        assert_eq!(best.layer_count, run(&input).unwrap().layer_count);
+        assert!(seen.windows(2).all(|w| w[0].checked_laminates <= w[1].checked_laminates));
+    }
+
+    #[test]
+    fn the_genetic_search_stops_when_nothing_improves() {
+        let params = GeneticParameters { stop_after_unchanged: 20, max_generations: 100_000, ..quick() };
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
+        let result = genetic(&input, &carbon(), &default_criterion_registry(), &params, usize::MAX).unwrap();
+        assert!(result.succeeded);
+    }
+
+    /// Once before the search, not as a search in which every stack fails.
+    #[test]
+    fn a_plate_that_cannot_be_calculated_is_named() {
+        let mut free = plate([-1.0, 0.0, 0.0], BoundaryCondition::FreeFree, DMatrixKind::Standard, 6);
+        free.bc_y = BoundaryCondition::FreeFree;
+        let input = base(vec![Constraint::Buckling { input: free }]);
+        assert!(matches!(run(&input), Err(OptimizationError::BadConstraint { .. })));
     }
 }
