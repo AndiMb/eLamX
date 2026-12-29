@@ -236,10 +236,7 @@ pub fn evaluate(
     } else {
         Vec::new()
     };
-    let context = LayerContext {
-        angle_deg: layer.angle_deg,
-        embedded: layer.embedded,
-    };
+    let context = layer.context();
 
     let mut values = vec![vec![0.0f64; samples]; samples];
     let mut failure: Option<Vec<Vec<Option<FailureType>>>> =

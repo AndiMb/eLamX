@@ -678,13 +678,10 @@ fn last_ply_failure_matches_elamx() {
                 expected.ff_before_iff,
             );
 
-            // The writer stops one short of the last recorded iteration
-            // (`maxIterationNumber = layerResults.length - 1`), so the printed
-            // count pins down the recorded one exactly.
             report.eq(
                 format!("{label}/Iterationen"),
                 expected.iterations.len(),
-                result.iterations.len().saturating_sub(1),
+                result.iterations.len(),
             );
 
             for (index, (actual, expected_iteration)) in
@@ -959,12 +956,9 @@ fn the_reduced_input_file_is_read_the_way_the_original_reads_it() {
             let result =
                 calculate_last_ply_failure(&case.laminate, &materials, &criteria, &analysis.input)
                     .unwrap_or_else(|e| panic!("{label}: {e}"));
-            // The batch prints every iteration but the last: the final one is
-            // the laminate after the last ply failed, which has nothing left to
-            // report. The other golden test counts them the same way.
             report.eq(
                 format!("{label}/Iterationen"),
-                result.iterations.len().saturating_sub(1),
+                result.iterations.len(),
                 expected.iterations.len(),
             );
             for (i, (iteration, expected_iteration)) in

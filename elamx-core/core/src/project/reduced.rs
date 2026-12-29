@@ -42,6 +42,8 @@ struct LoadCase {
     /// The ultimate-load factor. Only the last-ply-failure analysis reads it,
     /// as its `j_a`; a plain calculation ignores it.
     ul_factor: Option<f64>,
+    /// See [`LastPlyFailureInput::keep_hygrothermal_constant`].
+    keep_hygrothermal_constant: bool,
 }
 
 /// What a material contributes beyond itself: the defaults its layers inherit
@@ -350,6 +352,7 @@ fn read_laminate(
                 let analysis_name = child.attribute("name").unwrap_or("").to_string();
                 let case = referenced_case(child, load_cases, &analysis_name)?;
                 let mut input = LastPlyFailureInput {
+                    keep_hygrothermal_constant: case.keep_hygrothermal_constant,
                     loads: case.loads,
                     // The ultimate-load factor is the only place it is read.
                     j_a: case.ul_factor.unwrap_or(1.0),
@@ -358,11 +361,6 @@ fn read_laminate(
                     ),
                     ..Default::default()
                 };
-                // Hygrothermal fields are not part of a last-ply-failure load
-                // in either program - the original copies the six mechanical
-                // components and nothing else.
-                input.loads.delta_t = 0.0;
-                input.loads.delta_h = 0.0;
                 for value_node in child.children().filter(Node::is_element) {
                     let tag = value_node.tag_name().name().to_lowercase();
                     match tag.as_str() {

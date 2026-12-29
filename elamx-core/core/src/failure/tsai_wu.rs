@@ -1,7 +1,7 @@
 //! Tsai-Wu failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/TsaiWu.java
 
-use super::{additional_value, Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{quadratic, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "tsai_wu.f12_star";
@@ -9,44 +9,25 @@ pub const F12_STAR: &str = "tsai_wu.f12_star";
 pub struct TsaiWu;
 
 impl Criterion for TsaiWu {
-    fn reserve_factor(
+    fn parameters(&self) -> &'static [&'static str] {
+        &[F12_STAR]
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        &[f12_star, ..]: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        let f12_star = additional_value(material, F12_STAR)?;
-        let s = state.stress;
-
-        let f1 = 1.0 / material.r_par_ten - 1.0 / material.r_par_com;
-        let f2 = 1.0 / material.r_nor_ten - 1.0 / material.r_nor_com;
-        let f11 = 1.0 / (material.r_par_ten * material.r_par_com);
-        let f22 = 1.0 / (material.r_nor_ten * material.r_nor_com);
-        let f12 = f12_star * (f11 * f22).sqrt();
-        let f66 = 1.0 / (material.r_shear * material.r_shear);
-
-        let q = f11 * s[0] * s[0] + 2.0 * f12 * s[0] * s[1] + f22 * s[1] * s[1] + f66 * s[2] * s[2];
-        let l = f1 * s[0] + f2 * s[1];
-
-        // Matches the Java original: failure_type is unconditionally FiberFailure
-        // even though this is a general quadratic (not fibre-specific) criterion.
-        if q == 0.0 && l == 0.0 {
-            return Ok(ReserveFactor::undamaged());
-        }
-
-        let minimal_reserve_factor = ((l * l + 4.0 * q).sqrt() - l) / (2.0 * q);
-
-        Ok(ReserveFactor {
-            failure_name: "Failure".to_string(),
-            minimal_reserve_factor,
-            failure_type: FailureType::FiberFailure,
-        })
+    ) -> Result<Verdict, CriterionError> {
+        Ok(quadratic::evaluate(material, state.stress, quadratic::normalized_f12(material, f12_star)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
     use std::collections::HashMap;
 

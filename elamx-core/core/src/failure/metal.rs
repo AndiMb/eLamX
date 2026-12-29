@@ -6,28 +6,26 @@
 //! has one: a metal foil in a fibre-metal laminate, a titanium doubler, an
 //! aluminium honeycomb face sheet.
 //!
-//! Both take the yield strength from `r_par_ten`, both report
-//! `GeneralMaterialFailure` - there is no fibre and no matrix to tell apart -
-//! and both assume the material is isotropic without requiring it. The
-//! original checks and shows a dialog, then computes anyway; this crate
-//! exposes the same check as [`is_isotropic`] for a caller that wants to warn,
-//! and the criteria themselves compute regardless. See that function on why the
-//! check is the original's and not a tidier one.
+//! Both take the yield strength from `r_par_ten`, the only strength they need,
+//! both report `GeneralMaterialFailure` - there is no fibre and no matrix to
+//! tell apart - and both assume the material is isotropic without requiring
+//! it. On another material they compute all the same and say so in the result
+//! ([`ReserveFactorNote::NotIsotropic`]), as eLamX does since 3.3; before that
+//! it opened a dialog in the middle of the calculation.
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{
+    Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Strength, Verdict,
+};
 use crate::model::{Material, StressStrainState};
 
 /// Whether a material is isotropic enough for these criteria to mean anything.
 ///
-/// Port of `IsotropCriterion.checkMaterial`, tolerances and all: the strengths
+/// Port of `IsotropCriterion.isIsotropic`, tolerances and all: the strengths
 /// and the two moduli must match EXACTLY, and only the shear modulus is
 /// allowed a one percent band around `E / (2 (1 + nu))`. Exact equality on
 /// floating point is a strange rule, but it is the original's, and a material
 /// typed in as isotropic will satisfy it - the numbers come from the same
 /// fields the user filled in, not from a computation.
-///
-/// Returning a bool rather than refusing: eLamX warns and then computes, so a
-/// port that refused would answer a question the original answers.
 pub fn is_isotropic(material: &Material) -> bool {
     const SHEAR_TOLERANCE: f64 = 0.01;
 
@@ -44,36 +42,40 @@ pub fn is_isotropic(material: &Material) -> bool {
     material.g <= (1.0 + SHEAR_TOLERANCE) * shear && material.g >= (1.0 - SHEAR_TOLERANCE) * shear
 }
 
-/// The name both criteria give their one failure mode. The original resolves
-/// `vonMises.Failure` and `Tresca.Failure` from its bundles, and both say
-/// "Failure": with no mechanisms to distinguish there is nothing else to say.
-const FAILURE: &str = "Failure";
+fn not_isotropic(material: &Material) -> Option<ReserveFactorNote> {
+    (!is_isotropic(material)).then_some(ReserveFactorNote::NotIsotropic)
+}
 
 /// von Mises: the distortion-energy criterion, in plane stress.
 pub struct VonMises;
 
 impl Criterion for VonMises {
-    fn reserve_factor(
+    fn required_strengths(&self) -> &'static [Strength] {
+        &[Strength::ParTen]
+    }
+
+    fn remark(&self, material: &Material) -> Option<ReserveFactorNote> {
+        not_isotropic(material)
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
         let equivalent = s[0] * s[0] + s[1] * s[1] - s[0] * s[1] + 3.0 * s[2] * s[2];
 
         // An unstressed ply cannot yield. The original divides and gets an
         // infinity, which is the same answer told less clearly.
         if equivalent == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+            return Ok(Verdict::UNDAMAGED);
         }
 
         let strength = material.r_par_ten;
-        Ok(ReserveFactor {
-            failure_name: FAILURE.to_string(),
-            minimal_reserve_factor: (strength * strength / equivalent).sqrt(),
-            failure_type: FailureType::GeneralMaterialFailure,
-        })
+        Ok(Verdict::general((strength * strength / equivalent).sqrt()))
     }
 }
 
@@ -81,12 +83,21 @@ impl Criterion for VonMises {
 pub struct Tresca;
 
 impl Criterion for Tresca {
-    fn reserve_factor(
+    fn required_strengths(&self) -> &'static [Strength] {
+        &[Strength::ParTen]
+    }
+
+    fn remark(&self, material: &Material) -> Option<ReserveFactorNote> {
+        not_isotropic(material)
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
 
         // The two in-plane principal stresses. The third is zero - this is
@@ -95,20 +106,16 @@ impl Criterion for Tresca {
         // against that zero third one. The original takes the largest of the
         // three, which is what makes Tresca differ from von Mises at all.
         let mean = (s[0] + s[1]) / 2.0;
-        let radius = (((s[0] - s[1]) / 2.0).powi(2) + s[2] * s[2]).sqrt();
+        let half = (s[0] - s[1]) / 2.0;
+        let radius = (half * half + s[2] * s[2]).sqrt();
         let s1 = mean + radius;
         let s2 = mean - radius;
 
         let governing = s1.abs().max(s2.abs()).max((s1 - s2).abs());
         if governing == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+            return Ok(Verdict::UNDAMAGED);
         }
-
-        Ok(ReserveFactor {
-            failure_name: FAILURE.to_string(),
-            minimal_reserve_factor: material.r_par_ten / governing,
-            failure_type: FailureType::GeneralMaterialFailure,
-        })
+        Ok(Verdict::general(material.r_par_ten / governing))
     }
 }
 

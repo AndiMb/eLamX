@@ -130,6 +130,7 @@ impl CltLaminate {
             layer.zm = zold - t / 2.0;
             layer.number = resolved[i].number;
             layer.embedded = resolved[i].embedded;
+            layer.embedded_thickness = resolved[i].embedded_thickness;
             zold -= t;
         }
 
@@ -181,7 +182,12 @@ impl CltLaminate {
             }
         }
 
-        let abd_inv = mathtools::get_inverse(&abd);
+        let mut abd_inv = mathtools::get_inverse(&abd);
+        // An empty laminate, or a material without stiffness: the compliance is
+        // undefined as a whole, not just where the elimination noticed.
+        if !abd_inv.iter().flatten().all(|v| v.is_finite()) {
+            abd_inv = vec![vec![f64::NAN; 6]; 6];
+        }
 
         let beta_d = (d[0][1] + 2.0 * d[2][2]) / (d[0][0] * d[1][1]).sqrt();
         let nu_d = d[0][1] / (d[0][0] * d[1][1]).sqrt();
@@ -206,6 +212,11 @@ impl CltLaminate {
 
     pub fn layers(&self) -> &[CltLayer] {
         &self.layers
+    }
+    /// For the analyses that rebuild a stack from copies of its plies, whose
+    /// neighbours no longer tell what the original ones were.
+    pub(crate) fn layers_mut(&mut self) -> &mut [CltLayer] {
+        &mut self.layers
     }
 
     pub fn a_matrix(&self) -> &Matrix {
@@ -355,28 +366,12 @@ impl CltLaminate {
         -self.d[0][1] / self.d[1][1]
     }
 
-    /// "Normalized off-axis flexural moduli", Tsai & Hahn (1980), eq. (5.49).
+    /// "Normalized off-axis flexural moduli", Tsai & Hahn (1980): D over the
+    /// second moment of area per unit width, `t^3 / 12`. For a homogeneous
+    /// laminate they equal the moduli of the membrane state.
     pub fn normalized_off_axis_flexural_moduli(&self) -> Matrix {
-        let n = self.layers.len();
-        let nt = (n * n * n) as f64;
-        let halb = n / 2 + n % 2;
-
-        let mut d_norm = vec![vec![0.0; 3]; 3];
-        for i in 0..3 {
-            for j in i..3 {
-                let mut acc = 0.0;
-                for (t, layer) in self.layers.iter().enumerate().take(halb) {
-                    let ht = (halb - t) as f64;
-                    let htmo = ht - 1.0;
-                    acc += layer.q_matrix_global()[i][j] * (ht.powi(3) - htmo.powi(3));
-                }
-                d_norm[i][j] = 8.0 * acc / nt;
-            }
-        }
-        d_norm[1][0] = d_norm[0][1];
-        d_norm[2][0] = d_norm[0][2];
-        d_norm[2][1] = d_norm[1][2];
-        d_norm
+        let inertia = self.tges * self.tges * self.tges / 12.0;
+        self.d.iter().map(|row| row.iter().map(|d| d / inertia).collect()).collect()
     }
 
     /// Per-layer breakdown of the A/B/D matrix build-up, in stacking order.

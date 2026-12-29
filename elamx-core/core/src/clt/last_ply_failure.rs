@@ -16,29 +16,19 @@
 //! (`exceedance_factor`, `EF_LPF` in the original's output) - the last one
 //! being the load factor the laminate ultimately survives.
 //!
-//! ## Three deliberate faithfulnesses
+//! ## Temperature and moisture
 //!
-//! The original does three surprising things here, and this port reproduces
-//! all three. They are not oversights on this side: the golden-master suite
-//! compares against numbers eLamX itself printed, so "fixing" any of them
-//! here would turn a silent difference into a red test - which is the right
-//! place for the decision to be made, but not one this port makes on its own.
+//! The plies keep their expansion coefficients, so `delta_t` and `delta_h` in
+//! the loads act. By default every reserve factor scales them along with the
+//! mechanical load; with
+//! [`keep_hygrothermal_constant`](LastPlyFailureInput::keep_hygrothermal_constant)
+//! it refers to the mechanical load alone.
 //!
-//! 1. **Criterion parameters fall back to their defaults.** Every ply is
-//!    rebuilt on a fresh material, and the copy loop meant to carry the
-//!    parameters over reads them from the copy instead of from the source
-//!    (`mat.putAdditionalValue(key, mat.getAdditionalValue(key))` in
-//!    `getAsDefaultMaterial`). A material's own Puck parameters therefore
-//!    never reach the criterion - it sees
-//!    [`crate::failure::DEFAULT_ADDITIONAL_VALUES`].
-//! 2. **Hygrothermal loads have no effect.** The same fresh material leaves
-//!    the thermal and moisture expansion coefficients at zero, so the
-//!    hygrothermal force vector is identically zero however large dT is.
-//!    Consistently, `LastPlyFailureInput` offers no dT/dc field at all, and
-//!    neither does [`LastPlyFailureInput`] here.
-//! 3. **The reference-plane offset is dropped.** The temporary laminate is
-//!    constructed with a default offset of 0, so an offset laminate is
-//!    analysed about its own mid-plane.
+//! ## No answer
+//!
+//! A ply whose reserve factor cannot be determined - a strength is missing,
+//! say - ends the analysis: which ply fails next is unknown. The step is
+//! recorded, with NaN for its factor and the reason in the ply's results.
 //!
 //! ## Several criteria per ply
 //!
@@ -47,16 +37,17 @@
 //! reserve factor is then the minimum over its list, and the degradation
 //! follows the `failure_type` of the criterion that produced that minimum -
 //! the GOVERNING one of the step. Nothing else changes: the "same mode again
-//! ends the analysis" rule is still per ply, and the three faithfulnesses
-//! above apply to every criterion in the list. A list of one is the original
+//! ends the analysis" rule is still per ply. A list of one is the original
 //! analysis bit for bit, since a later criterion has to be strictly smaller
 //! to take over.
 
-use super::calculator::{determine_values, get_layer_results, LayerResult, LayerResultError};
+use super::calculator::{
+    determine_values, layer_results_of_parts, LayerResult, LayerResultError, StrainParts,
+};
 use super::laminate::CltLaminate;
 use super::loads::Loads;
 use super::strains::Strains;
-use crate::failure::{default_additional_values, CriterionRegistry, FailureType};
+use crate::failure::{is_more_critical, CriterionRegistry, FailureType};
 use crate::model::{Laminate, Layer, Material};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -65,8 +56,8 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct LastPlyFailureInput {
-    /// The applied load, held constant over the whole analysis. Hygrothermal
-    /// fields are not part of it - see the module documentation.
+    /// The applied load including `delta_t` and `delta_h`, held constant over
+    /// the whole analysis.
     pub loads: Loads,
     /// Factor a degraded ply's stiffness is multiplied by (`degFac`). Small
     /// but non-zero: a ply that carried nothing at all would make the ABD
@@ -80,6 +71,11 @@ pub struct LastPlyFailureInput {
     pub j_a: f64,
     /// Whether a fibre failure also degrades the ply's matrix moduli.
     pub degrade_all_on_fibre_failure: bool,
+    /// Whether the reserve factors apply to the mechanical loads only, with
+    /// the thermal and moisture loads held at their value.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub keep_hygrothermal_constant: bool,
 }
 
 impl Default for LastPlyFailureInput {
@@ -91,6 +87,7 @@ impl Default for LastPlyFailureInput {
             epsilon_crit: 0.003,
             j_a: 1.0,
             degrade_all_on_fibre_failure: true,
+            keep_hygrothermal_constant: false,
         }
     }
 }
@@ -187,6 +184,10 @@ pub fn calculate(
 ) -> Result<LastPlyFailureResult, LastPlyFailureError> {
     let (working_laminate, mut working_materials) = expand(laminate, materials)?;
     let layer_count = working_laminate.layers.len();
+    // Every ply has a material of its own here, so the working laminate no
+    // longer recognises blocks of equal plies.
+    let embedded_thicknesses: Vec<f64> =
+        laminate.all_layers().iter().map(|ply| ply.embedded_thickness).collect();
 
     let mut matrix_failed = vec![false; layer_count];
     let mut fibre_failed = vec![false; layer_count];
@@ -203,13 +204,22 @@ pub fn calculate(
 
     // Two per ply is the upper bound: each ply can fail once in each mode.
     for iteration in 0..2 * layer_count {
-        let clt = CltLaminate::new(&working_laminate, &working_materials)
+        let mut clt = CltLaminate::new(&working_laminate, &working_materials)
             .map_err(|e| LastPlyFailureError::MissingMaterial(e.0))?;
+        for (layer, thickness) in clt.layers_mut().iter_mut().zip(&embedded_thicknesses) {
+            layer.embedded_thickness = *thickness;
+        }
 
         // Load control throughout - the Java input never exposes the
         // prescribed-strain flags its Loads/Strains pair would allow.
         determine_values(&clt, &mut loads, &mut strains, &[false; 6]);
-        let layer_results = get_layer_results(&clt, &loads, &strains, &working_materials, criteria)?;
+        let parts = if input.keep_hygrothermal_constant {
+            StrainParts::of(&clt, &loads, &strains, &[false; 6])
+        } else {
+            None
+        };
+        let layer_results =
+            layer_results_of_parts(&clt, &loads, &strains, parts.as_ref(), &working_materials, criteria)?;
 
         let (governing, index, criterion_id) = governing_reserve_factor(&layer_results);
         let failure_type = governing.failure_type;
@@ -246,6 +256,10 @@ pub fn calculate(
                         material.e_nor *= input.degradation_factor;
                         material.g *= input.degradation_factor;
                         matrix_failed[index] = true;
+                    } else {
+                        // Keeps nue21 as it is. Otherwise 1 - nue12 nue21, and
+                        // with it the stiffness, would become negative.
+                        material.nue12 *= input.degradation_factor;
                     }
                     false
                 }
@@ -275,14 +289,17 @@ pub fn calculate(
         // The strain-based reserve factor is taken once, in the first
         // iteration whose laminate actually carries the load.
         if first_epsilon.is_none() && minimal >= 1.0 {
-            let max_abs_strain = layer_results
-                .iter()
-                .map(|r| r.sss_upper.strain[0].abs().max(r.sss_lower.strain[0].abs()))
-                .fold(f64::MIN, f64::max);
-            first_epsilon = Some(LastPlyFailureEvent {
-                reserve_factor: input.epsilon_crit / max_abs_strain,
-                iteration,
-            });
+            let reserve_factor = match &parts {
+                Some(parts) => parts.strain_reserve_factor(&clt, input.epsilon_crit),
+                None => {
+                    let max_abs_strain = layer_results
+                        .iter()
+                        .map(|r| r.sss_upper.strain[0].abs().max(r.sss_lower.strain[0].abs()))
+                        .fold(f64::MIN, f64::max);
+                    input.epsilon_crit / max_abs_strain
+                }
+            };
+            first_epsilon = Some(LastPlyFailureEvent { reserve_factor, iteration });
         }
 
         if exceedance_factor.is_none_or(|e| minimal > e.reserve_factor) {
@@ -320,6 +337,11 @@ pub fn calculate(
             failure_type,
             criterion_id,
         });
+
+        // Which ply fails next is unknown without this one's factor.
+        if minimal.is_nan() {
+            break;
+        }
     }
 
     Ok(LastPlyFailureResult {
@@ -342,9 +364,8 @@ fn material_id(index: usize) -> String {
 /// a material of its own so that degrading one ply does not degrade the others
 /// that happen to share its material.
 ///
-/// The material copies carry only stiffnesses and strengths, and the criterion
-/// parameters come out of [`default_additional_values`] - see the module
-/// documentation for why that is faithful rather than lossy.
+/// The copies are complete, criterion parameters and expansion coefficients
+/// included, and keep the laminate's offset.
 fn expand(
     laminate: &Laminate,
     materials: &HashMap<String, Material>,
@@ -355,6 +376,7 @@ fn expand(
     }
 
     let mut working = Laminate::new("lpf", "");
+    working.offset = laminate.offset;
     let mut working_materials = HashMap::with_capacity(resolved.len());
 
     for (index, ply) in resolved.iter().enumerate() {
@@ -363,21 +385,7 @@ fn expand(
             .ok_or_else(|| LastPlyFailureError::MissingMaterial(ply.material_id.to_string()))?;
 
         let id = material_id(index);
-        let mut material = Material::new(
-            id.clone(),
-            "",
-            source.e_par,
-            source.e_nor,
-            source.nue12,
-            source.g,
-            0.0,
-        );
-        material.r_par_ten = source.r_par_ten;
-        material.set_r_par_com(source.r_par_com);
-        material.r_nor_ten = source.r_nor_ten;
-        material.set_r_nor_com(source.r_nor_com);
-        material.set_r_shear(source.r_shear);
-        material.additional_values = default_additional_values();
+        let material = Material { id: id.clone(), micro: None, ..source.clone() };
         working_materials.insert(id.clone(), material);
 
         let mut layer = Layer::new("", "", id, ply.angle, ply.thickness);
@@ -391,9 +399,9 @@ fn expand(
 
 /// The smallest reserve factor over all plies and both ply surfaces, and the
 /// index of the ply carrying it. Ties keep the ply found first, and the lower
-/// surface wins over the upper one at equal value - both follow from the
-/// original's strictly-greater comparisons, and both matter because the choice
-/// decides which ply gets degraded next.
+/// surface wins over the upper one at equal value; both matter because the
+/// choice decides which ply gets degraded next. A factor that could not be
+/// determined (NaN) takes precedence over every number.
 ///
 /// Also returns the id of the criterion behind that reserve factor - with
 /// several criteria per ply, the surface's own governing one.
@@ -404,12 +412,12 @@ fn governing_reserve_factor(
     let mut criterion = results[0].governing_lower.as_str();
     let mut index = 0;
     for (i, result) in results.iter().enumerate() {
-        if governing.minimal_reserve_factor > result.rr_lower.minimal_reserve_factor {
+        if is_more_critical(result.rr_lower.minimal_reserve_factor, governing.minimal_reserve_factor) {
             governing = &result.rr_lower;
             criterion = &result.governing_lower;
             index = i;
         }
-        if governing.minimal_reserve_factor > result.rr_upper.minimal_reserve_factor {
+        if is_more_critical(result.rr_upper.minimal_reserve_factor, governing.minimal_reserve_factor) {
             governing = &result.rr_upper;
             criterion = &result.governing_upper;
             index = i;
@@ -421,6 +429,7 @@ fn governing_reserve_factor(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::default_additional_values;
     use crate::failure::{default_criterion_registry, MAX_STRESS_ID, TSAI_WU_ID};
 
     fn material() -> Material {
@@ -653,52 +662,113 @@ mod tests {
         assert_eq!(error, LastPlyFailureError::MissingMaterial("nope".into()));
     }
 
-    /// Faithfulness check, not a preference: the analysis must ignore the
-    /// material's own criterion parameters (see the module documentation).
+    /// The criteria see the material the user described, not a copy with the
+    /// default parameters.
     #[test]
-    fn criterion_parameters_come_from_the_defaults_not_from_the_material() {
-        let mut laminate = cross_ply(&[0.0, 90.0, 90.0, 0.0]);
+    fn the_materials_own_criterion_parameters_reach_the_criterion() {
+        let mut laminate = cross_ply(&[10.0, 80.0, 80.0, 10.0]);
         for layer in &mut laminate.layers {
             layer.criterion_id = Some(crate::failure::PUCK_ID.to_string());
         }
-
         let mut exotic = material();
         exotic.additional_values.insert(crate::failure::PSPD.to_string(), 0.9);
-        exotic.additional_values.insert(crate::failure::PSPZ.to_string(), 0.9);
+        exotic.additional_values.insert(crate::failure::PSPZ.to_string(), 0.1);
         let exotic = HashMap::from([("mat".to_string(), exotic)]);
 
         let registry = default_criterion_registry();
         let input = tension(200.0);
-        let with_defaults = calculate(&laminate, &materials(), &registry, &input).unwrap();
-        let with_exotic = calculate(&laminate, &exotic, &registry, &input).unwrap();
-
-        assert_eq!(
-            with_defaults.first_matrix_failure, with_exotic.first_matrix_failure,
-            "the material's own Puck parameters must not reach the criterion"
-        );
+        let default = calculate(&laminate, &materials(), &registry, &input).unwrap();
+        let result = calculate(&laminate, &exotic, &registry, &input).unwrap();
+        assert_ne!(default.first_matrix_failure, result.first_matrix_failure);
+        // And it starts from what the ordinary analysis says.
+        assert!((first_ply(&laminate, &exotic, &input.loads) - result.iterations[0].reserve_factor).abs() < 1e-12);
     }
 
-    /// Same kind of check for the dropped expansion coefficients: a
-    /// temperature difference cannot change anything, because there is no
-    /// input field carrying one into the analysis.
-    #[test]
-    fn a_temperature_load_does_not_reach_the_analysis() {
-        let laminate = cross_ply(&[0.0, 90.0, 90.0, 0.0]);
+    /// Smallest reserve factor of the ordinary ply-by-ply analysis.
+    fn first_ply(laminate: &Laminate, materials: &HashMap<String, Material>, loads: &Loads) -> f64 {
+        let clt = CltLaminate::new(laminate, materials).unwrap();
+        let (mut loads, mut strains) = (*loads, Strains::default());
+        determine_values(&clt, &mut loads, &mut strains, &[false; 6]);
+        let registry = default_criterion_registry();
+        crate::clt::get_layer_results(&clt, &loads, &strains, materials, &registry)
+            .unwrap()
+            .iter()
+            .flat_map(|r| [r.rr_lower.minimal_reserve_factor, r.rr_upper.minimal_reserve_factor])
+            .fold(f64::INFINITY, f64::min)
+    }
 
+    /// Temperature and moisture act, and with `keep_hygrothermal_constant`
+    /// the factor refers to what is left.
+    #[test]
+    fn hygrothermal_loads_act_and_can_be_held_constant() {
+        let laminate = cross_ply(&[0.0, 90.0, 90.0, 0.0]);
         let mut hot = material();
         hot.alpha_t_par = 1.0e-6;
         hot.alpha_t_nor = 3.0e-5;
         let hot = HashMap::from([("mat".to_string(), hot)]);
-
         let registry = default_criterion_registry();
-        let input = tension(200.0);
-        let cold_run = calculate(&laminate, &materials(), &registry, &input).unwrap();
-        let hot_run = calculate(&laminate, &hot, &registry, &input).unwrap();
 
-        assert_eq!(
-            cold_run.exceedance_factor, hot_run.exceedance_factor,
-            "the ply copies carry no expansion coefficients"
-        );
+        let cold = calculate(&laminate, &hot, &registry, &tension(200.0)).unwrap();
+        let mut input = tension(200.0);
+        input.loads.delta_t = -50.0;
+        let scaled = calculate(&laminate, &hot, &registry, &input).unwrap();
+        assert!(scaled.iterations[0].reserve_factor < cold.iterations[0].reserve_factor);
+        assert!((first_ply(&laminate, &hot, &input.loads) - scaled.iterations[0].reserve_factor).abs() < 1e-12);
+
+        input.keep_hygrothermal_constant = true;
+        let kept = calculate(&laminate, &hot, &registry, &input).unwrap();
+        let factor = kept.iterations[0].reserve_factor;
+        assert!(factor < cold.iterations[0].reserve_factor && factor != scaled.iterations[0].reserve_factor);
+        // The mechanical load times the factor, with the temperature as it is,
+        // just fails.
+        let limit = Loads { n_x: 200.0 * factor, delta_t: -50.0, ..Default::default() };
+        assert!((first_ply(&laminate, &hot, &limit) - 1.0).abs() < 1e-12);
+    }
+
+    /// The reference plane the user chose stays: an eccentric load bends.
+    #[test]
+    fn the_offset_of_the_laminate_is_kept() {
+        let mut laminate = cross_ply(&[0.0, 90.0, 90.0, 0.0]);
+        let centred = run(&laminate, &tension(200.0));
+        laminate.offset = 0.5;
+        let eccentric = run(&laminate, &tension(200.0));
+        assert!(eccentric.iterations[0].reserve_factor < 0.8 * centred.iterations[0].reserve_factor);
+        let expected = first_ply(&laminate, &materials(), &tension(200.0).loads);
+        assert!((eccentric.iterations[0].reserve_factor - expected).abs() < 1e-12);
+    }
+
+    /// Fibre failure alone used to leave nue12 as it was; `1 - nue12 nue21`
+    /// became negative and with it the stiffness, and strains and factors came
+    /// out with the wrong sign.
+    #[test]
+    fn a_broken_fibre_leaves_a_positive_stiffness() {
+        let laminate = cross_ply(&[0.0, 90.0, 90.0, 0.0]);
+        let mut input = tension(200.0);
+        input.degrade_all_on_fibre_failure = false;
+        input.degradation_factor = 1.0e-4;
+        let result = run(&laminate, &input);
+        assert!(result.first_fibre_failure.is_some());
+        for step in &result.iterations {
+            for ply in &step.layer_results {
+                let global = ply.sss_upper_global;
+                assert!(global.strain[0] > 0.0, "tension must lengthen: {:?}", global.strain);
+            }
+        }
+    }
+
+    /// Without a strength nobody knows which ply fails next. The step says so
+    /// instead of passing over the ply.
+    #[test]
+    fn a_missing_strength_ends_the_analysis_visibly() {
+        let laminate = cross_ply(&[0.0, 90.0, 90.0, 0.0]);
+        let mut bare = material();
+        bare.r_nor_ten = 0.0;
+        let bare = HashMap::from([("mat".to_string(), bare)]);
+        let result = calculate(&laminate, &bare, &default_criterion_registry(), &tension(200.0)).unwrap();
+        assert_eq!(result.iterations.len(), 1);
+        assert!(result.iterations[0].reserve_factor.is_nan());
+        assert!(result.iterations[0].layer_results[0].rr_lower.note.is_some());
+        assert!(result.first_matrix_failure.is_none() && result.first_fibre_failure.is_none());
     }
 
     // ----- several criteria per ply -------------------------------------
@@ -727,18 +797,18 @@ mod tests {
     ///   fibre 2000 / 96.985 = 20.62, transverse 50 / 3.015 = 16.58,
     ///   shear 70 / 17.101 = 4.093   -> RF 4.093, MatrixFailure (shear)
     ///
-    /// Tsai-Wu (F12* = -0.5, the LPF default - see faithfulness 1):
+    /// Tsai-Wu (F12* = -0.5, the default):
     ///   F1 = 1/2000 - 1/1200, F2 = 1/50 - 1/150, F11 = 1/(2000*1200),
     ///   F22 = 1/(50*150), F12 = -0.5 sqrt(F11 F22), F66 = 1/70^2
     ///   q = F11 s1^2 + 2 F12 s1 s2 + F22 s2^2 + F66 t^2 = 0.06263
     ///   l = F1 s1 + F2 s2 = 0.007877
-    ///   RF = (sqrt(l^2 + 4 q) - l) / (2 q) = 3.933, reported as FiberFailure
+    ///   RF = (sqrt(l^2 + 4 q) - l) / (2 q) = 3.933, a general material failure
     ///
     /// So with [max_stress, tsai_wu] the extra criterion governs (3.933 <
-    /// 4.093) and the ply is degraded as a FIBRE failure: fibre and (with
-    /// degrade_all_on_fibre_failure) matrix flags set, j_a not applied. The
-    /// next step sees the same stresses, Tsai-Wu again says fibre, the ply
-    /// already failed that way, and the analysis ends after one iteration.
+    /// 4.093) and the ply is degraded as a whole: fibre and matrix flags set,
+    /// j_a not applied. The next step sees the same stresses, Tsai-Wu again
+    /// says failure, the ply already failed, and the analysis ends after one
+    /// iteration.
     /// With max stress alone the same ply is a MATRIX failure at 4.093 with
     /// j_a applied - the path the original would take.
     #[test]
@@ -776,18 +846,17 @@ mod tests {
         assert_eq!((step.matrix_failed[0], step.fibre_failed[0]), (true, false));
         assert!(alone.first_fibre_failure.is_none());
 
-        // With Tsai-Wu as extra criterion: Tsai-Wu governs, fibre failure.
+        // With Tsai-Wu as extra criterion: Tsai-Wu governs, general failure.
         let listed = run(&single_ply(10.0, &[MAX_STRESS_ID, TSAI_WU_ID]), &input);
         assert_eq!(listed.iterations.len(), 1);
         let step = &listed.iterations[0];
-        assert_eq!(step.failure_type, FailureType::FiberFailure);
+        assert_eq!(step.failure_type, FailureType::GeneralMaterialFailure);
         assert_eq!(step.criterion_id, TSAI_WU_ID);
         assert!(close(step.reserve_factor, rf_tsai_wu), "{}", step.reserve_factor);
         assert_eq!((step.matrix_failed[0], step.fibre_failed[0]), (true, true));
         assert!(listed.first_matrix_failure.is_none());
-        let first_fibre = listed.first_fibre_failure.expect("fibre failure at step 0");
-        assert!(close(first_fibre.reserve_factor, rf_tsai_wu));
-        assert!(listed.fibre_before_matrix_failure);
+        assert!(listed.first_fibre_failure.is_none());
+        assert!(!listed.fibre_before_matrix_failure);
         assert!(close(listed.exceedance_factor.unwrap().reserve_factor, rf_tsai_wu));
 
         // The layer results of the step carry both criteria, primary first.

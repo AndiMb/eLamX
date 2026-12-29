@@ -79,11 +79,10 @@ most of this, so the list cannot quietly rot:
   under five load cases (tension, compression, shear, bending, combined) so
   that different branches inside each criterion are reached.
 - **The two isotropic yield criteria**, Tresca and von Mises, on a laminate of
-  their own (`GM-Metall`) made of an exactly isotropic aluminium. Their own
-  laminate for a reason worth knowing before touching this file: eLamX shows a
-  MODAL DIALOG when either meets a non-isotropic material, and a modal dialog
-  in a batch run is a hang rather than a warning. Three loads, because the two
-  agree under uniaxial tension and differ most under shear.
+  their own (`GM-Metall`) made of an exactly isotropic aluminium. Three loads,
+  because the two agree under uniaxial tension and differ most under shear.
+  (eLamX before 3.3 stopped a batch run with a modal dialog on any other
+  material; now both programs compute, and `ReserveFactor::note` says so.)
 - Both branches of `MaxStrain`'s global/local flag (the two materials differ in
   it deliberately).
 - Symmetric stacks **with** and **without** a shared middle layer, a non-zero
@@ -101,7 +100,9 @@ most of this, so the list cannot quietly rot:
   a case that actually reaches an inter-fibre failure (it scales nothing else),
   a load so large that no step ever reaches a reserve factor of 1 (so eLamX
   prints `-` for the strain-based factor), a symmetric stack, an inverted one,
-  and one whose reference-plane offset the analysis is expected to ignore.
+  one with a reference-plane offset, and one with an impossible equibiaxial
+  strength for Abaqus's Tsai-Wu, which ends the analysis at once without a
+  reserve factor.
 - **Plate buckling**: all six edge conditions (SS, CC, CF, FF, SC, SF), all three
   bending-stiffness idealisations (standard D, special orthotropic, D-tilde),
   square and rectangular plates, uniaxial / biaxial / shear loading, asymmetric
@@ -177,7 +178,7 @@ still detects a deliberately introduced fault:
 
 ```sh
 # Should turn the reserve-factor test red.
-sed -i 's/additional_value(material, PSPD)/additional_value(material, PSPZ)/' \
+sed -i 's/p_spz \* material.r_nor_ten/p_spd * material.r_nor_ten/' \
     ../../src/failure/puck.rs
 cargo test --test golden_master
 git checkout -- ../../src/failure/puck.rs
@@ -189,17 +190,18 @@ data (the numbers are the comparisons that failed when they were tried):
 
 | Fault | Failures |
 |---|---|
-| pass the laminate's reference-plane offset through to the working stack | 346 |
-| ignore `degrade_all_on_fibre_failure` and never degrade the matrix with the fibres | 886 |
-| take the ply with the smallest reserve factor on a tie instead of keeping the first | 384 |
+| drop the laminate's reference-plane offset from the working stack | 438 |
+| ignore `degrade_all_on_fibre_failure` and never degrade the matrix with the fibres | 335 |
+| take the last ply with the smallest reserve factor on a tie instead of the first | 384 |
+| leave nue12 as it is when only the fibres are degraded | 50 |
+| evaluate with the default criterion parameters instead of the material's own | 22 |
 | drop the `j_a` knock-down on an inter-fibre failure | 8 |
-| carry the material's own criterion parameters over instead of the defaults | 3 |
 
 The last two are the thin ones, and both only because a single case exercises
 them: `j_a != 1` is only visible where an inter-fibre failure actually happens,
-and the default-parameter quirk only where a material's parameter differs from
-the criterion's default (the MaxStrain global/local flag on `m-gfk`). Adding a
-case that removes either would make the suite quietly weaker.
+and the parameters only where a material's differ from the defaults (the
+MaxStrain global/local flag on `m-gfk`). Adding a case that removes either
+would make the suite quietly weaker.
 
 For the metal criteria, changing von Mises's `3.0 * tau^2` to `2.0 * tau^2`
 turns `layer_results_and_reserve_factors_match_elamx` red on four comparisons -

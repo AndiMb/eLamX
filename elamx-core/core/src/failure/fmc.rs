@@ -1,7 +1,7 @@
 //! FMC (Cuntze) failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/FMC.java
 
-use super::{additional_value, Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 /// Shear-friction parameter (Cuntze's "mue_sp").
@@ -12,28 +12,29 @@ pub const M: &str = "fmc.m";
 pub struct Fmc;
 
 impl Criterion for Fmc {
-    fn reserve_factor(
+    fn parameters(&self) -> &'static [&'static str] {
+        &[MUE_SP, M]
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        &[mue_sp, m, ..]: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
-        let mue_sp = additional_value(material, MUE_SP)?;
-        let m = additional_value(material, M)?;
-
-        let (ff, text_f_f) = if s[0] >= 0.0 {
+        let (ff, fibre_mode) = if s[0] >= 0.0 {
             ((s[0] / material.r_par_ten).powf(m), "FiberFailureTension")
         } else {
             ((-s[0] / material.r_par_com).powf(m), "FiberFailureCompression")
         };
 
-        let (iff13, text_f_m) = if s[1] >= 0.0 {
+        let (iff13, matrix_mode) = if s[1] >= 0.0 {
             ((s[1] / material.r_nor_ten).powf(m), "MatrixFailureTension")
         } else {
             ((-s[1] / material.r_nor_com).powf(m), "MatrixFailureCompression")
@@ -47,26 +48,14 @@ impl Criterion for Fmc {
         } else {
             0.0
         };
-        let text_f_sp = "MatrixFailureShear";
 
-        let (name, ftype) = if ff > iff13 {
-            if ff > iff2 {
-                (text_f_f, FailureType::FiberFailure)
-            } else {
-                (text_f_sp, FailureType::MatrixFailure)
-            }
-        } else if iff13 > iff2 {
-            (text_f_m, FailureType::MatrixFailure)
+        let factor = (ff + iff13 + iff2).powf(-1.0 / m);
+        Ok(if ff > iff13 && ff > iff2 {
+            Verdict::fibre(factor, fibre_mode)
+        } else if ff <= iff13 && iff13 > iff2 {
+            Verdict::matrix(factor, matrix_mode)
         } else {
-            (text_f_sp, FailureType::MatrixFailure)
-        };
-
-        let minimal_reserve_factor = (ff + iff13 + iff2).powf(-1.0 / m);
-
-        Ok(ReserveFactor {
-            failure_name: name.to_string(),
-            minimal_reserve_factor,
-            failure_type: ftype,
+            Verdict::matrix(factor, "MatrixFailureShear")
         })
     }
 }
@@ -74,6 +63,7 @@ impl Criterion for Fmc {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
     use std::collections::HashMap;
 

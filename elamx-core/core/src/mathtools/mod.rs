@@ -29,15 +29,21 @@ pub type Matrix = Vec<Vec<f64>>;
 /// strain-based failure criteria - in the Java original this 8-line formula
 /// was duplicated in both `CLT_Layer` and `MaxStrain` rather than shared.
 pub fn strain_transform_glo_to_loc(angle_rad: f64) -> Matrix {
+    strain_transform(angle_rad).iter().map(|row| row.to_vec()).collect()
+}
+
+/// [`strain_transform_glo_to_loc`] without the heap, for the loops that need
+/// one per ply and state.
+pub fn strain_transform(angle_rad: f64) -> [[f64; 3]; 3] {
     let c = angle_rad.cos();
     let c2 = c * c;
     let s = angle_rad.sin();
     let s2 = s * s;
 
-    vec![
-        vec![c2, s2, s * c],
-        vec![s2, c2, -s * c],
-        vec![-2.0 * c * s, 2.0 * c * s, c2 - s2],
+    [
+        [c2, s2, s * c],
+        [s2, c2, -s * c],
+        [-2.0 * c * s, 2.0 * c * s, c2 - s2],
     ]
 }
 

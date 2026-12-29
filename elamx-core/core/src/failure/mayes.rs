@@ -1,68 +1,45 @@
 //! Mayes failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Mayes.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{fibre_or_matrix, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Mayes;
 
 impl Criterion for Mayes {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
-        let (rf_f, name_f) = if s[0] > 0.0 {
-            (
-                (1.0 / ((s[0] / material.r_par_ten).powi(2) + (s[2] / material.r_shear).powi(2))).sqrt(),
-                "FibreFailureTension",
-            )
-        } else {
-            (
-                (1.0 / ((s[0] / material.r_par_com).powi(2) + (s[2] / material.r_shear).powi(2))).sqrt(),
-                "FibreFailureCompression",
-            )
+        let with_shear = |stress: f64, strength: f64| {
+            (1.0 / (stress * stress / strength / strength + s[2] * s[2] / material.r_shear / material.r_shear)).sqrt()
         };
-        let mut rf_value = rf_f;
-        let mut name = name_f.to_string();
-        let mut ftype = FailureType::FiberFailure;
-
-        let (rf_m, name_m) = if s[1] >= 0.0 {
-            (
-                (1.0 / ((s[1] / material.r_nor_ten).powi(2) + (s[2] / material.r_shear).powi(2))).sqrt(),
-                "MatrixFailureTension",
-            )
+        let fibre = if s[0] > 0.0 {
+            Verdict::fibre(with_shear(s[0], material.r_par_ten), "FibreFailureTension")
         } else {
-            (
-                (1.0 / ((s[1] / material.r_nor_com).powi(2) + (s[2] / material.r_shear).powi(2))).sqrt(),
-                "MatrixFailureCompression",
-            )
+            Verdict::fibre(with_shear(s[0], material.r_par_com), "FibreFailureCompression")
         };
-
-        if rf_m < rf_value {
-            rf_value = rf_m;
-            name = name_m.to_string();
-            ftype = FailureType::MatrixFailure;
-        }
-
-        Ok(ReserveFactor {
-            failure_name: name,
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+        let matrix = if s[1] >= 0.0 {
+            Verdict::matrix(with_shear(s[1], material.r_nor_ten), "MatrixFailureTension")
+        } else {
+            Verdict::matrix(with_shear(s[1], material.r_nor_com), "MatrixFailureCompression")
+        };
+        Ok(fibre_or_matrix(fibre, matrix, s[2]))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

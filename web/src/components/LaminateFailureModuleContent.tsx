@@ -72,10 +72,13 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
         stress: rayCase.load,
         reserveFactor: ray.rf,
         label: rayCase.loadCase.name,
-        hull: {
-          point: ray.failure_load as [number, number, number],
-          label: `${t(METRIC_LABEL_KEYS[metric])} = ${shown}`,
-        },
+        // Where the surface is open there is nothing for the ray to meet.
+        ...(ray.failure_load && {
+          hull: {
+            point: ray.failure_load as [number, number, number],
+            label: `${t(METRIC_LABEL_KEYS[metric])} = ${shown}`,
+          },
+        }),
       },
     ];
   }, [rayData, metric, locale, t]);
@@ -111,15 +114,12 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
   const axisRows = useMemo(() => {
     if (!envelope) return [];
     const [nxMax, nxMin, nyMax, nyMin, nxyMax, nxyMin] = envelope.axis_intersections;
+    // `null` where the surface is open: no load in that direction leads to
+    // failure.
     return [
-      { key: "n_x", sub: "x", positive: Math.max(nxMax, nxMin), negative: Math.min(nxMax, nxMin) },
-      { key: "n_y", sub: "y", positive: Math.max(nyMax, nyMin), negative: Math.min(nyMax, nyMin) },
-      {
-        key: "n_xy",
-        sub: "xy",
-        positive: Math.max(nxyMax, nxyMin),
-        negative: Math.min(nxyMax, nxyMin),
-      },
+      { key: "n_x", sub: "x", positive: nxMax, negative: nxMin },
+      { key: "n_y", sub: "y", positive: nyMax, negative: nyMin },
+      { key: "n_xy", sub: "xy", positive: nxyMax, negative: nxyMin },
     ];
   }, [envelope]);
 
@@ -134,14 +134,14 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
       key: "positive",
       label: t("laminateFailure.axes.positive"),
       numeric: true,
-      render: (row) => formatSignificant(row.positive, 5, locale),
+      render: (row) => (row.positive === null ? "∞" : formatSignificant(row.positive, 5, locale)),
       value: (row) => row.positive,
     },
     {
       key: "negative",
       label: t("laminateFailure.axes.negative"),
       numeric: true,
-      render: (row) => formatSignificant(row.negative, 5, locale),
+      render: (row) => (row.negative === null ? "−∞" : formatSignificant(row.negative, 5, locale)),
       value: (row) => row.negative,
     },
   ];

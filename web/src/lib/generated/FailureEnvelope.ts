@@ -5,8 +5,8 @@
  * angle i and azimuth j, in the local system `[sigma_par, sigma_nor, tau]`.
  *
  * `None` marks a direction the criterion could not evaluate (its equations
- * produced an undefined result there). The original throws in that case and
- * loses the whole body; keeping the hole lets the rest still be drawn.
+ * produced an undefined result there) or in which it sees no failure. The
+ * original draws the rest around such a hole, too.
  */
 export type FailureEnvelope = { points: Array<Array<[number, number, number] | null>>, 
 /**
