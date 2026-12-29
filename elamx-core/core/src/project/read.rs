@@ -632,6 +632,8 @@ fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
 /// The tags a `<buckling>` carries, shared with the optimisation constraint.
 fn read_buckling_input(node: Node, ctx: &str) -> Result<BucklingInput> {
     Ok(BucklingInput {
+        ansatz: crate::plate::Ansatz::Beam,
+        stiffeners_carry_load: false,
         length: number(node, "length", ctx)?,
         width: number(node, "width", ctx)?,
         n_x: number(node, "n_x", ctx)?,
@@ -707,6 +709,7 @@ fn read_deformation_input(node: Node, ctx: &str) -> Result<DeformationInput> {
     }
 
     Ok(DeformationInput {
+        ansatz: crate::plate::Ansatz::Beam,
         length: number(node, "length", ctx)?,
         width: number(node, "width", ctx)?,
         bc_x: boundary(node, "bcx", ctx)?,
@@ -764,6 +767,7 @@ fn read_vibration(node: Node, parent: &str) -> Result<NamedVibration> {
     Ok(NamedVibration {
         name,
         input: VibrationInput {
+            ansatz: crate::plate::Ansatz::Beam,
             length: number(node, "length", &ctx)?,
             width: number(node, "width", &ctx)?,
             bc_x: boundary(node, "bcx", &ctx)?,

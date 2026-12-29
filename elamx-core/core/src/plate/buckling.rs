@@ -4,7 +4,7 @@
 //!            Buckling.java, Mechanical/Plate.java, Mechanical/InplaneLoad.java
 //!
 //! Ritz method: the out-of-plane displacement is approximated by a product
-//! series of the two edge pairs' beam shape functions,
+//! series of the two edge pairs' shape functions,
 //!
 //!   w(x, y) = sum_i sum_j  a_ij  X_i(x) Y_j(y),
 //!
@@ -15,13 +15,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::boundary::{Boundary, BoundaryCondition};
-use super::boundary_tables::MAX_TERMS;
+use super::boundary::{Ansatz, Boundary, BoundaryCondition, Product};
 use super::dmatrix::DMatrixKind;
-use super::ritz::{add_plate_stiffness, surface, SurfaceScale};
-use super::stiffener::{add_stiffener_stiffness, Stiffener};
+use super::ritz::{assemble, plate_stiffness, surface, transposed, SurfaceScale, Term};
+use super::stiffener::{load_terms, stiffness_terms, Stiffener};
+use super::system::{shape_rows, PlateError, PlateGeometry, RitzBlocks};
 use crate::clt::CltLaminate;
-use crate::mathtools::{generalized_symmetric_eigen, EigenError};
+use crate::mathtools::{self, EigenError, SquareMatrix};
 
 /// Everything the buckling calculation needs besides the laminate itself.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,24 +41,48 @@ pub struct BucklingInput {
     /// Edge condition of the two edges normal to y.
     pub bc_y: BoundaryCondition,
     /// Ritz terms in x and y. m*n is the size of the eigenvalue problem, so
-    /// cost grows as (m*n)^3 - eLamX2 defaults to 10 and caps at 20.
+    /// cost grows as (m*n)^3. [`Ansatz`] says how many are sensible.
     pub m: usize,
     pub n: usize,
+    /// Which shape functions carry the deflection. Files and requests written
+    /// before there was a choice are calculated with the beam modes they were
+    /// made for.
+    #[serde(default)]
+    pub ansatz: Ansatz,
     /// Which bending stiffness matrix the plate is analysed with.
     pub d_matrix: DMatrixKind,
-    /// Beam stiffeners glued to the plate. They only add to the stiffness
-    /// matrix, never to the geometric one - a stiffener in eLamX carries no
-    /// in-plane load of its own.
+    /// Beam stiffeners glued to the plate.
     ///
     /// Defaulted on deserialisation so that a request or a file written before
     /// stiffeners existed still reads as a plate without any.
     #[serde(default)]
     pub stiffeners: Vec<Stiffener>,
+    /// Whether the stiffeners carry their share of the in-plane load. Then the
+    /// load flows act on the skin alone and each stiffener is strained with it,
+    /// which gives it a force of its own that helps it to buckle. Off, as in
+    /// every file written before the choice existed, the stiffeners only
+    /// stiffen.
+    #[serde(default)]
+    pub stiffeners_carry_load: bool,
+}
+
+impl BucklingInput {
+    pub fn geometry(&self) -> PlateGeometry<'_> {
+        PlateGeometry {
+            length: self.length,
+            width: self.width,
+            bc_x: self.bc_x,
+            bc_y: self.bc_y,
+            ansatz: self.ansatz,
+            stiffeners: &self.stiffeners,
+            point_loads: &[],
+        }
+    }
 }
 
 impl Default for BucklingInput {
     fn default() -> Self {
-        // Mirrors BucklingInput's no-arg Java constructor.
+        // What a new analysis starts with.
         BucklingInput {
             length: 500.0,
             width: 500.0,
@@ -67,10 +91,12 @@ impl Default for BucklingInput {
             n_xy: 0.0,
             bc_x: BoundaryCondition::SimplySimply,
             bc_y: BoundaryCondition::SimplySimply,
-            m: 10,
-            n: 10,
+            m: Ansatz::Legendre.default_terms(),
+            n: Ansatz::Legendre.default_terms(),
+            ansatz: Ansatz::Legendre,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            stiffeners_carry_load: false,
         }
     }
 }
@@ -83,6 +109,7 @@ pub struct BucklingMode {
     pub eigenvalue: f64,
     /// Modal amplitudes a_ij, m rows of n, matching the Ritz series above.
     /// Unit-normalised as a flat vector, so only the SHAPE is meaningful.
+    /// Empty beyond the modes a request asked the shapes of.
     pub shape: Vec<Vec<f64>>,
 }
 
@@ -103,17 +130,14 @@ pub struct BucklingResult {
     pub symmetry_warning: bool,
 }
 
-// No Eq: the degenerate-input variants carry the offending f64s, which is
-// worth more in an error message than deriving a trait nothing needs here.
 #[derive(Debug, Clone, PartialEq)]
 pub enum BucklingError {
-    /// m or n outside 1..=MAX_TERMS.
-    TermCountOutOfRange { m: usize, n: usize, max: usize },
-    /// Plate dimensions must be strictly positive.
-    NonPositiveDimensions { length: f64, width: f64 },
+    Plate(PlateError),
     /// No load at all: the geometric stiffness matrix is identically zero and
     /// there is nothing to scale.
     NoLoad,
+    /// A load flow that is infinite or not a number.
+    LoadNotFinite,
     /// The stiffness matrix was not positive definite.
     Eigen(EigenError),
 }
@@ -121,16 +145,11 @@ pub enum BucklingError {
 impl std::fmt::Display for BucklingError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            BucklingError::TermCountOutOfRange { m, n, max } => {
-                write!(f, "Ritz term counts m={m}, n={n} must each be within 1..={max}")
-            }
-            BucklingError::NonPositiveDimensions { length, width } => write!(
-                f,
-                "plate dimensions must be positive (got length={length}, width={width})"
-            ),
+            BucklingError::Plate(e) => write!(f, "{e}"),
             BucklingError::NoLoad => {
                 write!(f, "all in-plane load flows are zero - nothing to scale")
             }
+            BucklingError::LoadNotFinite => write!(f, "a load flow is not a finite number"),
             BucklingError::Eigen(e) => write!(f, "{e}"),
         }
     }
@@ -144,93 +163,163 @@ impl From<EigenError> for BucklingError {
     }
 }
 
-/// Assembles the geometric stiffness matrix from the in-plane load flows.
-///
-/// Port of Mechanical/InplaneLoad.java `add`. Note this ASSIGNS rather than
-/// accumulates, matching the Java.
-// Eight arguments, and every one of them is a term of the integral being
-// assembled. Bundling them into a struct would move the same list one line up
-// and make the formula harder to read against the Java original.
-#[allow(clippy::too_many_arguments)]
-fn add_geometric_stiffness(
-    kg: &mut [Vec<f64>],
-    n_x: f64,
-    n_y: f64,
-    n_xy: f64,
-    m: usize,
-    n: usize,
-    bx: &Boundary,
-    by: &Boundary,
-) {
-    let mut row = 0;
-    for pp in 0..m {
-        for qq in 0..n {
-            let mut col = 0;
-            for ii in 0..m {
-                for jj in 0..n {
-                    kg[row][col] = n_x * (bx.idxdx(ii, pp) * by.ixx(jj, qq))
-                        + n_xy
-                            * (bx.ixdx(ii, pp) * by.ixdx(qq, jj)
-                                + bx.ixdx(pp, ii) * by.ixdx(jj, qq))
-                        + n_y * (bx.ixx(ii, pp) * by.idxdx(jj, qq));
-                    col += 1;
-                }
-            }
-            row += 1;
-        }
+impl From<PlateError> for BucklingError {
+    fn from(e: PlateError) -> Self {
+        BucklingError::Plate(e)
     }
 }
 
-/// Solves the buckling eigenvalue problem for `laminate` under `input`.
+/// The products of the work the in-plane load flows do. Port of
+/// Mechanical/InplaneLoad.java `add`.
+fn inplane_load(n_x: f64, n_y: f64, n_xy: f64, bx: &Boundary, by: &Boundary) -> Vec<Term> {
+    let mut terms = vec![
+        Term { coefficient: n_x, x: bx.integrals(Product::DxDx), y: by.integrals(Product::XX) },
+        Term { coefficient: n_y, x: bx.integrals(Product::XX), y: by.integrals(Product::DxDx) },
+    ];
+    if n_xy != 0.0 {
+        let (x, y) = (bx.integrals(Product::XDx), by.integrals(Product::XDx));
+        terms.push(Term { coefficient: n_xy, x: transposed(&x, bx.terms()), y: y.clone() });
+        terms.push(Term { coefficient: n_xy, x, y: transposed(&y, by.terms()) });
+    }
+    terms
+}
+
+/// A plate under its loads, ready for one laminate after the other: the shape
+/// functions, their integrals and what they do under the load depend only on
+/// the input. An optimiser asks for thousands of laminates on the same plate.
+pub struct BucklingProblem<'a> {
+    input: &'a BucklingInput,
+    m: usize,
+    n: usize,
+    bx: Boundary,
+    by: Boundary,
+    blocks: RitzBlocks,
+    /// Work of the load on the skin alone.
+    plate_load: SquareMatrix,
+}
+
+/// The matrices of `(K + lambda Kg) x = 0`.
+pub struct BucklingMatrices {
+    pub stiffness: SquareMatrix,
+    pub geometric_stiffness: SquareMatrix,
+}
+
+impl<'a> BucklingProblem<'a> {
+    pub fn new(input: &'a BucklingInput) -> Result<Self, BucklingError> {
+        BucklingProblem::with_terms(input, input.m, input.n)
+    }
+
+    fn with_terms(input: &'a BucklingInput, m: usize, n: usize) -> Result<Self, BucklingError> {
+        let geometry = input.geometry();
+        geometry.check(m, n)?;
+        if geometry.is_movable() {
+            return Err(PlateError::Movable.into());
+        }
+        let loads = [input.n_x, input.n_y, input.n_xy];
+        if !loads.iter().all(|v| v.is_finite()) {
+            return Err(BucklingError::LoadNotFinite);
+        }
+        if loads == [0.0; 3] {
+            return Err(BucklingError::NoLoad);
+        }
+        let (bx, by) = geometry.boundaries(m, n);
+        let blocks = RitzBlocks::new(&geometry, &bx, &by);
+        let plate_load = assemble(&inplane_load(input.n_x, input.n_y, input.n_xy, &bx, &by), m, n);
+        Ok(BucklingProblem { input, m, n, bx, by, blocks, plate_load })
+    }
+
+    pub fn matrices(&self, laminate: &CltLaminate) -> BucklingMatrices {
+        let mut terms = plate_stiffness(&self.input.d_matrix.matrix(laminate), &self.bx, &self.by);
+        terms.extend(stiffness_terms(&self.input.stiffeners, &self.bx, &self.by));
+        let stiffness = assemble(&terms, self.m, self.n);
+        let mut geometric_stiffness = self.plate_load.clone();
+        if self.input.stiffeners_carry_load && !self.input.stiffeners.is_empty() {
+            let i = self.input;
+            let strain = mathtools::mat_vec_mult(
+                &mathtools::get_inverse(laminate.a_matrix()),
+                &[i.n_x, i.n_y, i.n_xy],
+            );
+            let load = assemble(&load_terms(&i.stiffeners, [strain[0], strain[1]], &self.bx, &self.by), self.m, self.n);
+            geometric_stiffness.add(&load);
+        }
+        BucklingMatrices { stiffness, geometric_stiffness }
+    }
+
+    /// Only the critical load factor. Much faster than [`calculate`].
+    pub fn critical_factor(&self, laminate: &CltLaminate) -> Result<Option<f64>, BucklingError> {
+        let matrices = self.matrices(laminate);
+        Ok(self.blocks.smallest_positive_eigenvalue(&matrices.geometric_stiffness, &matrices.stiffness)?)
+    }
+}
+
+/// How far the critical load factor still moves with more terms.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct BucklingAccuracy {
+    /// The critical load factor with the finer series.
+    pub refined_factor: f64,
+    pub m: usize,
+    pub n: usize,
+    /// How much lower it is, relative to itself: the Ritz method can only
+    /// overestimate, so this is the part known to be too much.
+    pub change: f64,
+}
+
+/// Calculates the critical load factor again with twice the terms. `None` when
+/// there is no such factor or when the series is as long as it gets.
+pub fn accuracy(
+    laminate: &CltLaminate,
+    input: &BucklingInput,
+    critical_factor: f64,
+) -> Result<Option<BucklingAccuracy>, BucklingError> {
+    let refined = |terms: usize, condition| terms.max((2 * terms).min(input.ansatz.max_terms(condition)));
+    let (m, n) = (refined(input.m, input.bc_x), refined(input.n, input.bc_y));
+    if (m, n) == (input.m, input.n) {
+        return Ok(None);
+    }
+    let factor = BucklingProblem::with_terms(input, m, n)?.critical_factor(laminate)?;
+    Ok(factor.map(|refined_factor| BucklingAccuracy {
+        refined_factor,
+        m,
+        n,
+        change: (1.0 - refined_factor / critical_factor).max(0.0),
+    }))
+}
+
+/// Solves the buckling eigenvalue problem for `laminate` under `input`, with
+/// the shapes of all modes.
 pub fn calculate(laminate: &CltLaminate, input: &BucklingInput) -> Result<BucklingResult, BucklingError> {
-    if input.m < 1 || input.n < 1 || input.m > MAX_TERMS || input.n > MAX_TERMS {
-        return Err(BucklingError::TermCountOutOfRange {
-            m: input.m,
-            n: input.n,
-            max: MAX_TERMS,
-        });
-    }
-    if !(input.length > 0.0) || !(input.width > 0.0) {
-        return Err(BucklingError::NonPositiveDimensions {
-            length: input.length,
-            width: input.width,
-        });
-    }
-    if input.n_x == 0.0 && input.n_y == 0.0 && input.n_xy == 0.0 {
-        return Err(BucklingError::NoLoad);
-    }
+    calculate_with_shapes(laminate, input, usize::MAX)
+}
 
-    let (m, n) = (input.m, input.n);
-    let size = m * n;
-
-    let bx = Boundary::new(input.bc_x, input.length);
-    let by = Boundary::new(input.bc_y, input.width);
-    let d = input.d_matrix.matrix(laminate);
-
-    let mut k = vec![vec![0.0f64; size]; size];
-    let mut kg = vec![vec![0.0f64; size]; size];
-    add_plate_stiffness(&mut k, &d, m, n, &bx, &by);
-    add_stiffener_stiffness(&mut k, &input.stiffeners, m, n, &bx, &by);
-    add_geometric_stiffness(&mut kg, input.n_x, input.n_y, input.n_xy, m, n, &bx, &by);
-
-    let solution = generalized_symmetric_eigen(&kg, &k, size)?;
+/// As [`calculate`], with the shapes of only the first `shapes` modes - and
+/// always of the critical one. All eigenvalues come in any case. With 12 x 12
+/// terms the shapes are 20000 numbers, which take longer to hand over than to
+/// calculate.
+pub fn calculate_with_shapes(
+    laminate: &CltLaminate,
+    input: &BucklingInput,
+    shapes: usize,
+) -> Result<BucklingResult, BucklingError> {
+    let problem = BucklingProblem::new(input)?;
+    let matrices = problem.matrices(laminate);
+    let (kg, k) = (&matrices.geometric_stiffness, &matrices.stiffness);
+    let mut solution = problem.blocks.eigen(kg, k, shapes)?;
 
     // Eigenvalues arrive ordered by ascending magnitude, so the first
-    // non-negative one is the critical load factor.
-    let critical_factor = solution.eigenvalues.iter().copied().find(|v| *v >= 0.0);
-    let n_crit =
-        critical_factor.map(|f| [f * input.n_x, f * input.n_y, f * input.n_xy]);
+    // positive one is the critical load factor.
+    let critical = solution.eigenvalues.iter().position(|v| *v >= 0.0 && v.is_finite());
+    if let Some(index) = critical.filter(|index| *index >= shapes) {
+        solution = problem.blocks.eigen(kg, k, index + 1)?;
+    }
+    let critical_factor = critical.map(|index| solution.eigenvalues[index]);
+    let n_crit = critical_factor.map(|f| [f * input.n_x, f * input.n_y, f * input.n_xy]);
 
     let modes = solution
         .eigenvalues
         .iter()
-        .zip(solution.eigenvectors.iter())
-        .map(|(&eigenvalue, vector)| BucklingMode {
-            eigenvalue,
-            shape: (0..m)
-                .map(|i| vector[i * n..(i + 1) * n].to_vec())
-                .collect(),
-        })
+        .zip(&solution.eigenvectors)
+        .map(|(&eigenvalue, vector)| BucklingMode { eigenvalue, shape: shape_rows(vector, input.n) })
         .collect();
 
     Ok(BucklingResult {
@@ -252,22 +341,22 @@ pub fn calculate(laminate: &CltLaminate, input: &BucklingInput) -> Result<Buckli
 /// The amplitudes alone are not plottable: turning them back into w(x, y)
 /// needs the shape functions, which live here. Sampling in the core rather
 /// than the frontend also keeps the shape-function definitions in exactly one
-/// place. Note the accuracy caveat on `Boundary::wx` - it applies to this
-/// surface, not to any eigenvalue.
+/// place. The shape must have passed the check of `PlateGeometry`.
 pub fn mode_surface(
     shape: &[Vec<f64>],
     input: &BucklingInput,
     nx_samples: usize,
     ny_samples: usize,
 ) -> Vec<Vec<f64>> {
+    let (bx, by) = input.geometry().boundaries(shape.len(), shape[0].len());
     // Normalised: a buckling mode has a shape but no amplitude, so the peak is
     // scaled to 1 and the view exaggerates it from there.
     surface(
         shape,
         input.length,
         input.width,
-        &Boundary::new(input.bc_x, input.length),
-        &Boundary::new(input.bc_y, input.width),
+        &bx,
+        &by,
         nx_samples,
         ny_samples,
         SurfaceScale::Normalised,
@@ -342,8 +431,10 @@ mod tests {
             bc_y: BoundaryCondition::SimplySimply,
             m: 8,
             n: 8,
+            ansatz: Ansatz::Legendre,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            stiffeners_carry_load: false,
         };
         let result = calculate(&plate, &input).unwrap();
         let factor = result.critical_factor.expect("plate should buckle");
@@ -378,8 +469,10 @@ mod tests {
             bc_y: BoundaryCondition::SimplySimply,
             m: 8,
             n: 8,
+            ansatz: Ansatz::Legendre,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            stiffeners_carry_load: false,
         };
         let factor = calculate(&plate, &input).unwrap().critical_factor.unwrap();
         let expected = 4.0 * std::f64::consts::PI.powi(2) * d_iso / (b * b);
@@ -491,15 +584,15 @@ mod tests {
         let plate = isotropic_plate(0.25, 8);
         assert!(matches!(
             calculate(&plate, &BucklingInput { m: 0, ..Default::default() }),
-            Err(BucklingError::TermCountOutOfRange { .. })
+            Err(BucklingError::Plate(PlateError::TermCountOutOfRange { .. }))
         ));
         assert!(matches!(
-            calculate(&plate, &BucklingInput { m: 21, ..Default::default() }),
-            Err(BucklingError::TermCountOutOfRange { .. })
+            calculate(&plate, &BucklingInput { m: 41, ..Default::default() }),
+            Err(BucklingError::Plate(PlateError::TermCountOutOfRange { .. }))
         ));
         assert!(matches!(
             calculate(&plate, &BucklingInput { length: 0.0, ..Default::default() }),
-            Err(BucklingError::NonPositiveDimensions { .. })
+            Err(BucklingError::Plate(PlateError::NonPositiveDimensions { .. }))
         ));
         assert!(matches!(
             calculate(

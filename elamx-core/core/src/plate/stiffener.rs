@@ -18,7 +18,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::boundary::Boundary;
+use super::boundary::{Boundary, Product};
+use super::ritz::Term;
 
 /// Which way a stiffener runs.
 ///
@@ -212,138 +213,68 @@ pub struct Stiffener {
     pub geometry: StiffenerGeometry,
 }
 
-/// Adds every stiffener's contribution to the Ritz stiffness matrix.
-///
-/// Port of `Stiffenerx.addStiffness` and `Stiffenery.addStiffness`, with the
-/// shape-function evaluations lifted out of the innermost loop: the Java code
-/// calls `wx` inside a quadruple loop, which evaluates the same `m + n` values
-/// (m*n)^2 times over. The arithmetic is identical, only how often it happens
-/// differs.
-pub fn add_stiffener_stiffness(
-    k: &mut [Vec<f64>],
-    stiffeners: &[Stiffener],
-    m: usize,
-    n: usize,
-    bx: &Boundary,
-    by: &Boundary,
-) {
-    for stiffener in stiffeners {
-        let ei = stiffener.geometry.e() * stiffener.geometry.i();
-        let gj = stiffener.geometry.g() * stiffener.geometry.j();
-        if ei == 0.0 && gj == 0.0 {
-            continue;
-        }
-
-        // The direction the beam runs is the one it integrates over; the other
-        // one is only sampled, at the stiffener's line. Naming them "along" and
-        // "across" lets the two directions share the assembly below.
-        let (along, across, runs_along_x) = match stiffener.direction {
-            StiffenerDirection::X => (bx, by, true),
-            StiffenerDirection::Y => (by, bx, false),
+impl Stiffener {
+    /// One product of the matrix: `along` integrated over the beam's run, and
+    /// the value or slope of the functions across it, taken at its line.
+    fn term(&self, coefficient: f64, along: Product, slope: bool, bx: &Boundary, by: &Boundary) -> Term {
+        let (run, across) = match self.direction {
+            StiffenerDirection::X => (bx, by),
+            StiffenerDirection::Y => (by, bx),
         };
-        let t_pos = stiffener.position + across.length() / 2.0;
-
-        let terms_across = if runs_along_x { n } else { m };
-        let w: Vec<f64> = (0..terms_across).map(|i| across.wx(i, t_pos)).collect();
-        let wd: Vec<f64> = (0..terms_across).map(|i| across.wdx(i, t_pos)).collect();
-
-        let mut row = 0;
-        for pp in 0..m {
-            for qq in 0..n {
-                // (pp, qq) is the variation, (ii, jj) the displacement. The
-                // index running along the beam picks the integral, the one
-                // across it the sampled shape function.
-                let (along_var, across_var) = if runs_along_x { (pp, qq) } else { (qq, pp) };
-                let mut col = 0;
-                for ii in 0..m {
-                    for jj in 0..n {
-                        let (along_disp, across_disp) =
-                            if runs_along_x { (ii, jj) } else { (jj, ii) };
-                        k[row][col] += ei
-                            * along.idx2dx2(along_disp, along_var)
-                            * w[across_disp]
-                            * w[across_var]
-                            + gj * along.idxdx(along_disp, along_var)
-                                * wd[across_disp]
-                                * wd[across_var];
-                        col += 1;
-                    }
-                }
-                row += 1;
-            }
+        let position = self.position + across.length() / 2.0;
+        let line: Vec<f64> = (0..across.terms())
+            .map(|i| if slope { across.wdx(i, position) } else { across.wx(i, position) })
+            .collect();
+        let sampled = line.iter().flat_map(|a| line.iter().map(move |b| a * b)).collect();
+        let integrated = run.integrals(along);
+        match self.direction {
+            StiffenerDirection::X => Term { coefficient, x: integrated, y: sampled },
+            StiffenerDirection::Y => Term { coefficient, x: sampled, y: integrated },
         }
     }
 }
 
-/// Adds every stiffener's contribution to the Ritz MASS matrix.
-///
-/// Port of `Stiffenerx.addMass` and `Stiffenery.addMass`. Negative entries,
-/// like the plate's own mass matrix - see `plate::vibration` on why the solver
-/// wants them that way.
-///
-/// **One quirk of the original is reproduced here and is very likely a bug.**
-/// `Stiffenerx.addMass` measures the stiffener's line with
-/// `position + bx.getA()/2`, where every other method in that class - and the
-/// whole of `Stiffenery` - uses the boundary the stiffener is positioned
-/// ACROSS. For an x stiffener that is `by`. On a square plate the two agree
-/// and nothing shows; on a rectangular one the stiffener's mass is placed on a
-/// different line than its stiffness, and if `position + a/2` lands outside
-/// `[0, b]` the shape functions are evaluated beyond their interval.
-///
-/// It is reproduced rather than fixed because the port follows the original
-/// and this analysis has no batch output to check either choice against; the
-/// divergence is real and has been raised. `the_x_stiffeners_mass_sits_on_the_java_line`
-/// pins it, and is the test that will go red if it is ever fixed upstream.
-pub fn add_stiffener_mass(
-    mass: &mut [Vec<f64>],
-    stiffeners: &[Stiffener],
-    m: usize,
-    n: usize,
-    bx: &Boundary,
-    by: &Boundary,
-) {
-    for stiffener in stiffeners {
-        let rho_a = stiffener.geometry.rho() * stiffener.geometry.a();
-        if rho_a == 0.0 {
-            continue;
-        }
-
-        let (along, across, runs_along_x) = match stiffener.direction {
-            StiffenerDirection::X => (bx, by, true),
-            StiffenerDirection::Y => (by, bx, false),
-        };
-        // Always `bx`, for both directions - that is the quirk documented
-        // above, not a simplification.
-        let t_pos = stiffener.position + bx.length() / 2.0;
-
-        let terms_across = if runs_along_x { n } else { m };
-        let w: Vec<f64> = (0..terms_across).map(|i| across.wx(i, t_pos)).collect();
-
-        let mut row = 0;
-        for pp in 0..m {
-            for qq in 0..n {
-                let (along_var, across_var) = if runs_along_x { (pp, qq) } else { (qq, pp) };
-                let mut col = 0;
-                for ii in 0..m {
-                    for jj in 0..n {
-                        let (along_disp, across_disp) =
-                            if runs_along_x { (ii, jj) } else { (jj, ii) };
-                        mass[row][col] -= rho_a
-                            * along.ixx(along_disp, along_var)
-                            * w[across_disp]
-                            * w[across_var];
-                        col += 1;
-                    }
-                }
-                row += 1;
-            }
-        }
+/// Every stiffener's bending and torsion. Port of `Stiffenerx.addStiffness` and
+/// `Stiffenery.addStiffness`.
+pub fn stiffness_terms(stiffeners: &[Stiffener], bx: &Boundary, by: &Boundary) -> Vec<Term> {
+    let mut terms = Vec::new();
+    for s in stiffeners {
+        let g = &s.geometry;
+        terms.push(s.term(g.e() * g.i(), Product::Dx2Dx2, false, bx, by));
+        terms.push(s.term(g.g() * g.j(), Product::DxDx, true, bx, by));
     }
+    terms
+}
+
+/// The work of the force each stiffener carries when it is strained with the
+/// skin: `strain` in x and y. Port of `addLoad`.
+pub fn load_terms(stiffeners: &[Stiffener], strain: [f64; 2], bx: &Boundary, by: &Boundary) -> Vec<Term> {
+    stiffeners
+        .iter()
+        .map(|s| {
+            let along = if s.direction == StiffenerDirection::X { strain[0] } else { strain[1] };
+            s.term(s.geometry.e() * s.geometry.a() * along, Product::DxDx, false, bx, by)
+        })
+        .collect()
+}
+
+/// Every stiffener's mass, negative like the plate's own - see
+/// `plate::vibration`. Port of `addMass`.
+///
+/// Until 3.1 eLamX measured the line of an x stiffener with the plate's length
+/// instead of its width, so that on a rectangular plate its mass sat on another
+/// line than its stiffness.
+pub fn mass_terms(stiffeners: &[Stiffener], bx: &Boundary, by: &Boundary) -> Vec<Term> {
+    stiffeners
+        .iter()
+        .map(|s| s.term(-s.geometry.rho() * s.geometry.a(), Product::XX, false, bx, by))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::super::ritz::assemble;
     use crate::plate::BoundaryCondition;
 
     /// The section properties of the blade, against the textbook values for a
@@ -392,12 +323,11 @@ mod tests {
         assert!((t.height() - 27.0).abs() < 1e-12);
     }
 
-    fn assemble(stiffeners: &[Stiffener], m: usize, n: usize) -> Vec<Vec<f64>> {
-        let bx = Boundary::new(BoundaryCondition::SimplySimply, 400.0);
-        let by = Boundary::new(BoundaryCondition::SimplySimply, 400.0);
-        let mut k = vec![vec![0.0; m * n]; m * n];
-        add_stiffener_stiffness(&mut k, stiffeners, m, n, &bx, &by);
-        k
+    fn stiffness(stiffeners: &[Stiffener], m: usize, n: usize) -> Vec<Vec<f64>> {
+        let bx = Boundary::new(BoundaryCondition::SimplySimply, 400.0, m);
+        let by = Boundary::new(BoundaryCondition::SimplySimply, 400.0, n);
+        let matrix = assemble(&stiffness_terms(stiffeners, &bx, &by), m, n);
+        (0..m * n).map(|i| matrix.row(i).to_vec()).collect()
     }
 
     fn blade(direction: StiffenerDirection, position: f64) -> Stiffener {
@@ -421,7 +351,7 @@ mod tests {
     #[test]
     fn the_contribution_is_symmetric() {
         for direction in StiffenerDirection::ALL {
-            let k = assemble(&[blade(direction, 37.0)], 5, 6);
+            let k = stiffness(&[blade(direction, 37.0)], 5, 6);
             for (r, row) in k.iter().enumerate() {
                 for (c, value) in row.iter().enumerate() {
                     let other = k[c][r];
@@ -441,8 +371,8 @@ mod tests {
     #[test]
     fn the_two_directions_mirror_each_other() {
         let (m, n) = (6, 6);
-        let along_x = assemble(&[blade(StiffenerDirection::X, 55.0)], m, n);
-        let along_y = assemble(&[blade(StiffenerDirection::Y, 55.0)], m, n);
+        let along_x = stiffness(&[blade(StiffenerDirection::X, 55.0)], m, n);
+        let along_y = stiffness(&[blade(StiffenerDirection::Y, 55.0)], m, n);
 
         for pp in 0..m {
             for qq in 0..n {
@@ -475,54 +405,37 @@ mod tests {
             a: 90.0,
             rho: 2.7e-9,
         };
-        let k = assemble(&[s], 4, 4);
+        let k = stiffness(&[s], 4, 4);
         let peak = k.iter().flat_map(|r| r.iter()).fold(0.0f64, |a, v| a.max(v.abs()));
         assert!(peak < 1e-9, "expected no contribution, peak was {peak}");
     }
 
-    /// The mass matrix is symmetric and negative, like the plate's own.
+    /// The mass matrix is negative, like the plate's own: its diagonal is an
+    /// integral of squares, so its sign is decided by the leading minus.
     #[test]
-    fn the_mass_contribution_is_symmetric_and_negative() {
-        let bx = Boundary::new(BoundaryCondition::SimplySimply, 400.0);
-        let by = Boundary::new(BoundaryCondition::SimplySimply, 400.0);
+    fn the_mass_contribution_is_negative() {
+        let bx = Boundary::new(BoundaryCondition::SimplySimply, 400.0, 4);
+        let by = Boundary::new(BoundaryCondition::SimplySimply, 400.0, 5);
         for direction in StiffenerDirection::ALL {
-            let mut mass = vec![vec![0.0; 20]; 20];
-            add_stiffener_mass(&mut mass, &[blade(direction, 30.0)], 4, 5, &bx, &by);
-            for (r, row) in mass.iter().enumerate() {
-                for (c, value) in row.iter().enumerate() {
-                    assert!((value - mass[c][r]).abs() <= 1e-12 * value.abs().max(1.0));
-                }
-            }
-            // The diagonal is an integral of squares, so its sign is decided
-            // entirely by the leading minus.
-            assert!(mass.iter().enumerate().all(|(i, row)| row[i] <= 0.0));
+            let mass = assemble(&mass_terms(&[blade(direction, 30.0)], &bx, &by), 4, 5);
+            assert!((0..20).all(|i| mass[(i, i)] <= 0.0));
+            assert!(mass[(0, 0)] < 0.0);
         }
     }
 
-    /// Where eLamX puts an x stiffener's MASS, which is not where it puts its
-    /// stiffness. See the note on `add_stiffener_mass`: the original measures
-    /// the line with the plate's length instead of its width. Reproduced on
-    /// purpose; this is the test that fails first if it is fixed upstream.
+    /// The mass of an x stiffener sits on the same line as its stiffness, also
+    /// on a plate that is not square. eLamX 3.0 measured with the length.
     #[test]
-    fn the_x_stiffeners_mass_sits_on_the_java_line() {
-        // 400 long, 200 wide, and a stiffener at y = 0 - the centre line. Its
-        // stiffness lands at y = 0 + 200/2 = 100, its mass at 0 + 400/2 = 200,
-        // which is the far EDGE of a simply supported plate, where every shape
-        // function vanishes. So the mass contribution is identically zero.
-        let bx = Boundary::new(BoundaryCondition::SimplySimply, 400.0);
-        let by = Boundary::new(BoundaryCondition::SimplySimply, 200.0);
-        let stiffener = [blade(StiffenerDirection::X, 0.0)];
-
-        let mut mass = vec![vec![0.0; 16]; 16];
-        add_stiffener_mass(&mut mass, &stiffener, 4, 4, &bx, &by);
-        let peak = mass.iter().flat_map(|r| r.iter()).fold(0.0f64, |a, v| a.max(v.abs()));
-        assert!(peak < 1e-9, "eLamX places this mass on the edge; peak was {peak}");
-
-        // The stiffness, on the same input, is anything but zero.
-        let mut k = vec![vec![0.0; 16]; 16];
-        add_stiffener_stiffness(&mut k, &stiffener, 4, 4, &bx, &by);
-        let stiffness_peak = k.iter().flat_map(|r| r.iter()).fold(0.0f64, |a, v| a.max(v.abs()));
-        assert!(stiffness_peak > 1.0, "{stiffness_peak}");
+    fn the_x_stiffeners_mass_sits_on_its_line() {
+        // At y = 0, the centre line, where sin(pi y / b) is one and the second
+        // function zero.
+        let bx = Boundary::new(BoundaryCondition::SimplySimply, 400.0, 2);
+        let by = Boundary::new(BoundaryCondition::SimplySimply, 200.0, 2);
+        let stiffener = blade(StiffenerDirection::X, 0.0);
+        let expected = -stiffener.geometry.rho() * stiffener.geometry.a() * 200.0;
+        let mass = assemble(&mass_terms(&[stiffener], &bx, &by), 2, 2);
+        assert!((mass[(0, 0)] / expected - 1.0).abs() < 1e-12);
+        assert!(mass[(1, 1)].abs() < 1e-12 * expected.abs());
     }
 
     /// Two identical stiffeners at the same place are exactly one of twice the
@@ -530,8 +443,8 @@ mod tests {
     /// the list.
     #[test]
     fn stiffeners_add_up() {
-        let one = assemble(&[blade(StiffenerDirection::Y, -60.0)], 4, 5);
-        let two = assemble(
+        let one = stiffness(&[blade(StiffenerDirection::Y, -60.0)], 4, 5);
+        let two = stiffness(
             &[blade(StiffenerDirection::Y, -60.0), blade(StiffenerDirection::Y, -60.0)],
             4,
             5,

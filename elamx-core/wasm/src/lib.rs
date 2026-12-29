@@ -30,7 +30,7 @@ use elamx_core::spring_in::{calculate as calculate_spring_in, SpringInInput};
 use elamx_core::clt::LayerPosition;
 use elamx_core::plate::{
     calculate_buckling, calculate_deformation, calculate_vibration, evaluate_plate_field,
-    mode_surface, vibration_mode_surface, BucklingInput, DeformationInput, DeformationResult,
+    mode_surface, vibration_mode_surface, PlateGeometry, BucklingInput, DeformationInput, DeformationResult,
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
 use serde::{Deserialize, Serialize};
@@ -241,7 +241,7 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
         tges: clt.tges(),
         is_symmetric: clt.is_symmetric(),
         area_weight: clt.area_weight(),
-        mass_moments: clt.mass_moments().map(MassMomentsDto::from),
+        mass_moments: Some(clt.mass_moments().into()),
         loads,
         strains,
         engineering_constants: EngineeringConstantsDto::from(&clt),
@@ -418,19 +418,15 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
 /// mode in [`compute_buckling`]'s response.
 /// What a mode surface request must satisfy before anything is sampled.
 ///
-/// The shape has to be the m x n the input declares, m and n have to lie
-/// within the tabulated shape functions - term 21 is an index past the end of
-/// the tables, not a finer mode - and the grid has to be a grid without being
-/// a request for gigabytes: the same ceiling the plate field keeps.
-fn check_mode_grid(shape: &[Vec<f64>], m: usize, n: usize, samples: usize) -> Result<(), String> {
+/// The shape has to be the m x n the input declares, for a plate and a number of
+/// terms there are shape functions for, and the grid has to be a grid without
+/// being a request for gigabytes: the same ceiling the plate field keeps.
+fn check_mode_grid(geometry: &PlateGeometry, shape: &[Vec<f64>], m: usize, n: usize, samples: usize) -> Result<(), String> {
     use elamx_core::plate::field::MAX_SAMPLES;
-    use elamx_core::plate::MAX_TERMS;
     if !(2..=MAX_SAMPLES).contains(&samples) {
         return Err(format!("samples must be within 2..={MAX_SAMPLES}, not {samples}"));
     }
-    if !(1..=MAX_TERMS).contains(&m) || !(1..=MAX_TERMS).contains(&n) {
-        return Err(format!("m={m}, n={n}: the terms must be within 1..={MAX_TERMS}"));
-    }
+    geometry.check(m, n).map_err(|e| e.to_string())?;
     if shape.len() != m || shape.iter().any(|row| row.len() != n) {
         return Err(format!(
             "mode shape is {}x{}, but the input declares m={m}, n={n}",
@@ -450,7 +446,7 @@ fn compute_buckling_surface_impl(request_json: &str) -> Result<String, String> {
     let request: BucklingSurfaceRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
 
-    check_mode_grid(&request.shape, request.input.m, request.input.n, request.samples)?;
+    check_mode_grid(&request.input.geometry(), &request.shape, request.input.m, request.input.n, request.samples)?;
 
     let surface = mode_surface(&request.shape, &request.input, request.samples, request.samples);
     serde_json::to_string(&surface).map_err(|e| e.to_string())
@@ -753,7 +749,7 @@ fn compute_vibration_surface_impl(request_json: &str) -> Result<String, String> 
     let request: VibrationSurfaceRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
 
-    check_mode_grid(&request.shape, request.input.m, request.input.n, request.samples)?;
+    check_mode_grid(&request.input.geometry(), &request.shape, request.input.m, request.input.n, request.samples)?;
 
     let surface =
         vibration_mode_surface(&request.shape, &request.input, request.samples, request.samples);
@@ -1207,8 +1203,8 @@ mod tests {
         assert!(contributions[0]["q_global"].is_array());
 
         assert!(parsed["area_weight"].as_f64().unwrap() > 0.0);
-        // Not symmetric, so no mass moments.
-        assert!(parsed["mass_moments"].is_null());
+        // Not symmetric, and still with a mass.
+        assert!(parsed["mass_moments"]["i0"].as_f64().unwrap() > 0.0);
     }
 
     #[test]
@@ -1678,9 +1674,8 @@ mod tests {
         assert!(compute_buckling_surface_impl(too_coarse).is_err());
     }
 
-    /// The shape functions are tabulated for 20 terms, so term 21 was an index
-    /// past the end of the tables - a panic, which in the browser is a trap
-    /// of the whole module - and the sample count had no ceiling at all.
+    /// A term too many would be an index out of bounds - a panic, which in the
+    /// browser is a trap of the whole module.
     #[test]
     fn mode_surfaces_refuse_terms_past_the_tables_and_unbounded_grids() {
         let shape = |m: usize, n: usize| serde_json::to_string(&vec![vec![0.1; n]; m]).unwrap();
@@ -1692,11 +1687,11 @@ mod tests {
                 shape(m, n)
             )
         };
-        assert!(compute_buckling_surface_impl(&request(20, 20, 11)).is_ok());
-        assert!(compute_buckling_surface_impl(&request(21, 20, 11)).is_err());
-        assert!(compute_buckling_surface_impl(&request(20, 21, 11)).is_err());
+        assert!(compute_buckling_surface_impl(&request(40, 40, 11)).is_ok());
+        assert!(compute_buckling_surface_impl(&request(41, 20, 11)).is_err());
+        assert!(compute_buckling_surface_impl(&request(20, 41, 11)).is_err());
         assert!(compute_buckling_surface_impl(&request(6, 6, 1_000_000)).is_err());
-        assert!(compute_vibration_surface_impl(&request(21, 20, 11)).is_err());
+        assert!(compute_vibration_surface_impl(&request(41, 20, 11)).is_err());
         assert!(compute_vibration_surface_impl(&request(6, 6, 1_000_000)).is_err());
     }
 
