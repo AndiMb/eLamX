@@ -164,6 +164,11 @@ impl StrainParts {
         })
     }
 
+    /// The constant and the variable part of strains and curvatures.
+    pub fn mid_plane(&self) -> ([f64; 6], [f64; 6]) {
+        (self.constant, self.variable)
+    }
+
     fn states(&self, layer: &super::CltLayer, position: super::LayerPosition) -> [StressStrainState; 2] {
         [
             layer.stress_state(&self.constant, self.delta_t, self.delta_h, position, false).0,

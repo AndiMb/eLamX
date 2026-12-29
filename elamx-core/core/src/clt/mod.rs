@@ -23,6 +23,7 @@ pub use last_ply_failure::{
     calculate as calculate_last_ply_failure, LastPlyFailureError, LastPlyFailureEvent,
     LastPlyFailureInput, LastPlyFailureIteration, LastPlyFailureResult,
 };
+pub(crate) use last_ply_failure::calculate_observed as calculate_last_ply_failure_observed;
 pub use layer::{CltLayer, LayerPosition};
 pub use pressure_vessel::{
     calculate as calculate_pressure_vessel, PressureVesselError, PressureVesselInput,

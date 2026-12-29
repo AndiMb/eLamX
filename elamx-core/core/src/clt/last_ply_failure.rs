@@ -182,6 +182,19 @@ pub fn calculate(
     criteria: &CriterionRegistry,
     input: &LastPlyFailureInput,
 ) -> Result<LastPlyFailureResult, LastPlyFailureError> {
+    calculate_observed(laminate, materials, criteria, input, |_, _| {})
+}
+
+/// [`calculate`], showing `observe` the laminate and its strains at the start
+/// of every step. The last call may belong to a step that is not in the
+/// result, because it turned out to repeat a failure.
+pub(crate) fn calculate_observed(
+    laminate: &Laminate,
+    materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
+    input: &LastPlyFailureInput,
+    mut observe: impl FnMut(&CltLaminate, &Strains),
+) -> Result<LastPlyFailureResult, LastPlyFailureError> {
     let (working_laminate, mut working_materials) = expand(laminate, materials)?;
     let layer_count = working_laminate.layers.len();
     // Every ply has a material of its own here, so the working laminate no
@@ -213,6 +226,7 @@ pub fn calculate(
         // Load control throughout - the Java input never exposes the
         // prescribed-strain flags its Loads/Strains pair would allow.
         determine_values(&clt, &mut loads, &mut strains, &[false; 6]);
+        observe(&clt, &strains);
         let parts = if input.keep_hygrothermal_constant {
             StrainParts::of(&clt, &loads, &strains, &[false; 6])
         } else {
