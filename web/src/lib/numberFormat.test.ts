@@ -4,6 +4,7 @@ import {
   formatFixed,
   formatMatrixEntry,
   formatNumber,
+  formatRaw,
   formatScientific,
   formatSignificant,
   isFiniteResult,
@@ -11,6 +12,7 @@ import {
   NEGLIGIBLE_FRACTION,
   NO_VALUE,
   parseLocaleNumber,
+  withoutNoise,
 } from "./numberFormat";
 
 describe("formatEditable", () => {
@@ -99,5 +101,21 @@ describe("the matrix zero threshold", () => {
 
   it("passes a non-finite entry through as no value", () => {
     expect(formatMatrixEntry(null, 1, 3, "en")).toBe(NO_VALUE);
+  });
+});
+
+describe("raw values", () => {
+  it("keeps six digits and never hides a small number as a zero", () => {
+    expect(formatRaw(517.74193, "en")).toBe("517.742");
+    expect(formatRaw(0, "en")).toBe("0");
+    expect(formatRaw(8.441451e-16, "en")).toBe("8.44145E-16");
+  });
+});
+
+describe("withoutNoise", () => {
+  it("drops the arithmetic's remainder and nothing else", () => {
+    expect(withoutNoise(8.4e-16, 500)).toBe(0);
+    expect(withoutNoise(-0.42, 500)).toBe(-0.42);
+    expect(withoutNoise(0, 0)).toBe(0);
   });
 });

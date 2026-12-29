@@ -124,6 +124,21 @@ export function matrixScale(matrix: number[][]): number {
   return scale;
 }
 
+/** A raw value: six significant digits, and a power of ten where the zeros of
+ *  the plain form would have to be counted. Nothing is rounded to zero. */
+export function formatRaw(value: number, locale: string): string {
+  const magnitude = Math.abs(value);
+  return magnitude !== 0 && (magnitude < 1e-3 || magnitude >= 1e9)
+    ? formatScientific(value, 5, locale)
+    : formatSignificant(value, 6, locale);
+}
+
+/** A value among others of its kind, for a table column that is read down:
+ *  the arithmetic's noise beside the largest of them is a zero. */
+export function withoutNoise(value: number, scale: number): number {
+  return Math.abs(value) < NEGLIGIBLE_FRACTION * scale ? 0 : value;
+}
+
 /** A matrix entry, with everything below the noise threshold shown as zero. */
 export function formatMatrixEntry(
   value: number | null | undefined,
