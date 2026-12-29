@@ -208,12 +208,12 @@ describe("planning a sweep", () => {
     expect(buckling.laminate.layers[0].angle).toBe(30);
   });
 
-  it("caps plate terms at 12 and says so", () => {
+  it("caps plate terms at 20 and says so", () => {
     const config = laminate([layer("a", 0), layer("b", 90)]);
     const def: SweepDef = { ...defaultSweep(config.id), outputs: ["buckling_factor"] };
-    const plan = planSweep(def, project(config, { bucklings: { lam: { ...defaultBucklingInput(), m: 20, n: 15 } } }), MESSAGES);
-    expect(JSON.parse(plan.points[0].requests.buckling!).input).toMatchObject({ m: 12, n: 12 });
-    expect(plan.problems).toContainEqual({ kind: "termsCapped", max: 12 });
+    const plan = planSweep(def, project(config, { bucklings: { lam: { ...defaultBucklingInput(), m: 30, n: 25 } } }), MESSAGES);
+    expect(JSON.parse(plan.points[0].requests.buckling!).input).toMatchObject({ m: 20, n: 20 });
+    expect(plan.problems).toContainEqual({ kind: "termsCapped", max: 20 });
   });
 
   it("makes gaps with reasons, not errors", async () => {
@@ -230,23 +230,19 @@ describe("planning a sweep", () => {
     expect(evaluatePoint(core, plan.points[2])).toEqual({ ok: false, reason: "too much" });
   });
 
-  it("prices buckling by the stack: a cross-ply's 400 points pass, angled plies' warn", () => {
-    const config = laminate([layer("a", 0), layer("b", 90)]);
+  it("prices buckling by its terms: 400 points pass at twelve and warn at twenty", () => {
+    const config = laminate([layer("a", 0), layer("b", 45)]);
     const plate: SweepDef = {
       ...defaultSweep(config.id),
       x: v("plate", { dim: "b", from: 200, to: 800, steps: 20 }),
       y: v("plate", { from: 200, to: 800, steps: 20 }),
       outputs: ["buckling_factor"],
     };
-    const crossPly = planSweep(plate, project(config), MESSAGES);
-    expect(crossPly.points).toHaveLength(400);
-    expect(crossPly.cost.level).toBe("ok");
-    // Every ply turned: the bend-twist coupling makes each solve ten times
-    // dearer - measured 19 s for these 400 points in a browser.
-    const angled = planSweep({ ...plate, x: v("angle", { from: 0, to: 90, steps: 20 }) }, project(config), MESSAGES);
-    expect(angled.cost.level).toBe("warn");
-    expect(angled.cost.ms).toBeGreaterThan(15_000);
-    expect(angled.cost.ms).toBeLessThan(40_000);
+    const usual = planSweep(plate, project(config), MESSAGES);
+    expect(usual.points).toHaveLength(400);
+    expect(usual.cost.level).toBe("ok");
+    const fine = { ...project(config), bucklings: { [config.id]: { ...defaultBucklingInput(), m: 20, n: 20 } } };
+    expect(planSweep(plate, fine, MESSAGES).cost.level).toBe("warn");
     expect(costLevel(WARN_MS)).toBe("warn");
     expect(costLevel(CONFIRM_MS)).toBe("confirm");
   });

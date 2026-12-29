@@ -3,4 +3,10 @@ import type { BucklingInput } from "./BucklingInput";
 import type { Laminate } from "./Laminate";
 import type { Material } from "./Material";
 
-export type BucklingRequest = { laminate: Laminate, materials: { [key in string]: Material }, input: BucklingInput, };
+export type BucklingRequest = { laminate: Laminate, materials: { [key in string]: Material }, input: BucklingInput, 
+/**
+ * How many modes to send the shapes of, counting only those with a positive
+ * load factor; all by default. The eigenvalues
+ * always come all.
+ */
+shapes?: number, };

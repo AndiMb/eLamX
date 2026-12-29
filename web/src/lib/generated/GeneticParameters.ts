@@ -4,10 +4,7 @@
  * The knobs of the genetic search.
  * Reference: eLamX2/.../optimization/hauffe/OptimizationParameter.java
  *
- * The defaults are the original's, including the ones that look odd:
- * `stop_after_unchanged` equals `max_generations`, so it never ends the run
- * early on its own - what does end it is the restart rule below, and running
- * out of generations.
+ * The defaults are the original's.
  */
 export type GeneticParameters = { parents: number, children: number, 
 /**
@@ -24,6 +21,11 @@ shift_probability: number, max_generations: number,
  * around the best individual.
  */
 restart_after_unchanged: number, 
+/**
+ * Generations without an improvement before the search ends, longer than
+ * two restarts.
+ */
+stop_after_unchanged?: number, 
 /**
  * How many plies of headroom the genome carries above the best found.
  */

@@ -1279,6 +1279,8 @@ export const de: Messages = {
   "report.figure.missing": "Abbildung nicht verfügbar, der Browser bietet keine Zeichenfläche: {caption}",
   "batch.cancel": "Abbrechen",
   "optimization.cancelled": "Suche abgebrochen. Ein früheres Ergebnis bleibt stehen.",
+  "optimization.progress.title": "Bester Aufbau bisher",
+  "optimization.progress.checked": "{checked} Aufbauten gerechnet, zurzeit mit {layers} Lagen.",
   "project.notice.studyLoadCaseDropped": "Die Studie „{study}“ nennt den Lastfall „{loadCase}“, den die Datei nicht mehr hat; sie rechnet ohne ihn weiter.",
   "study.defaultName.matrix": "Matrix {nr}",
   "study.defaultName.sweep": "Parameterstudie {nr}",

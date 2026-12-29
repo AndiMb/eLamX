@@ -346,3 +346,72 @@ fn vibration_does_not_depend_on_the_unit_of_mass() {
         }
     }
 }
+
+/// The short way to the critical load, only the smallest factor with its shape,
+/// against the full solution: every edge condition, both families of shear, loads of mixed sign, and double and almost double modes.
+#[test]
+fn the_critical_mode_alone_is_that_of_the_full_solution() {
+    let mut state = 11u64;
+    let mut random = |n: usize| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (state >> 33) as usize % n
+    };
+    let conditions = [SimplySimply, ClampedClamped, SimplyClamped, ClampedFree, SimplyFree, FreeFree];
+    // sqrt(2) and sqrt(6): one and two half waves, two and three buckle alike.
+    let ratios = [2.0f64.sqrt(), 2.0f64.sqrt() * (1.0 + 1e-10), 6.0f64.sqrt() * (1.0 - 1e-6), 1.0, 0.4, 3.1];
+    let loads =
+        [[-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [-1.0, 0.7, -0.4], [1.0, -0.2, 0.0], [1.0, 0.5, 0.0], [-1.0, -1.0, 2.0]];
+    let (mut buckled, mut safe) = (0, 0);
+    for run in 0..400 {
+        let ansatz = if run % 2 == 0 { Ansatz::Beam } else { Ansatz::Legendre };
+        let size = [1e-6, 1.0, 1e6][random(3)];
+        let load = loads[random(6)].map(|n| n * size);
+        let bc = [conditions[random(6)], conditions[random(4)]];
+        let input = buckling(B * ratios[random(6)], B, load, bc, ansatz, 4 + random(5));
+        let Ok(problem) = BucklingProblem::new(&input) else { continue };
+        let laminate = if random(3) == 0 { isotropic() } else { carbon(true, 0.125, &[[0.0, 45.0, 30.0][random(3)], -45.0, 90.0]) };
+        let full = calculate_buckling(&laminate, &input).unwrap();
+        let Some(mode) = problem.critical_mode(&laminate).unwrap() else {
+            safe += 1;
+            assert!(full.critical_factor.is_none_or(|f| f * size > 1e9), "{run}: {:?}", full.critical_factor);
+            continue;
+        };
+        buckled += 1;
+        let factor = full.critical_factor.unwrap();
+        close(factor, mode.factor, 1e-9);
+        // The shape satisfies (K + factor Kg) a = 0. Which of two equal modes
+        // it is does not matter.
+        let matrices = problem.matrices(&laminate);
+        let a = mode.shape.concat();
+        let largest = (0..a.len()).map(|i| matrices.stiffness[(i, i)]).fold(0.0, f64::max);
+        for i in 0..a.len() {
+            let rest: f64 = (0..a.len())
+                .map(|j| (matrices.stiffness[(i, j)] + mode.factor * matrices.geometric_stiffness[(i, j)]) * a[j])
+                .sum();
+            assert!(rest.abs() < 1e-7 * largest, "{run}: {rest} of {largest}");
+        }
+        assert!(problem.withstands(&laminate, factor * (1.0 - 1e-6)).unwrap());
+        assert!(!problem.withstands(&laminate, factor * (1.0 + 1e-6)).unwrap());
+        let d = input.d_matrix.matrix(&laminate);
+        assert_eq!(problem.critical_mode_for(&d).unwrap().unwrap(), mode);
+    }
+    assert!(buckled > 200 && safe > 5, "{buckled} {safe}");
+}
+
+/// Up to eLamX 3.0 the eigenvalue iteration stopped at an absolute limit, and a
+/// load of 0.001 N/mm gave a critical load up to 5 % too high.
+#[test]
+fn units_and_the_size_of_the_load_do_not_matter() {
+    let angles = [30.0, -45.0, 90.0, 0.0];
+    let input = buckling(400.0, 200.0, [-1.0, 0.0, 0.3], [ClampedClamped; 2], Ansatz::Beam, 6);
+    let expected = calculate_buckling(&carbon(true, 0.125, &angles), &input).unwrap().critical_factor.unwrap();
+    for load in [1e-9, 1e-3, 1e3, 1e9] {
+        let scaled = BucklingInput { n_x: -load, n_xy: 0.3 * load, ..input.clone() };
+        close(expected, load * calculate_buckling(&carbon(true, 0.125, &angles), &scaled).unwrap().critical_factor.unwrap(), 1e-10);
+    }
+    // In m and Pa: N/m is 1000 times N/mm.
+    let material = Material::new("m", "", 140000.0e6, 9000.0e6, 0.3, 4600.0e6, 1600.0);
+    let metres = BucklingInput { length: 0.4, width: 0.2, ..input };
+    let factor = calculate_buckling(&laminate(material, true, 0.125e-3, &angles), &metres).unwrap().critical_factor.unwrap();
+    close(1000.0 * expected, factor, 1e-10);
+}

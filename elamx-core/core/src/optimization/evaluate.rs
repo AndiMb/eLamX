@@ -123,7 +123,7 @@ impl<'a, 'm> Evaluator<'a, 'm> {
         let mut worst = f64::INFINITY;
         for constraint in &self.constraints {
             self.evaluations += 1;
-            match constraint.reserve_factor(&clt, &self.catalogue, self.criteria) {
+            match constraint.reserve_factor(&clt, &self.catalogue, self.criteria, enough) {
                 Some(value) if !value.is_nan() => worst = worst.min(value),
                 _ => return Ok(0.0),
             }
@@ -154,11 +154,9 @@ impl<'a, 'm> Evaluator<'a, 'm> {
         };
         for constraint in self.constraints.iter().filter(|c| bounded(c)) {
             let Prepared::Buckling { problem, .. } = constraint else { continue };
-            if let Ok(Some(bound)) = problem.critical_factor(&clt) {
-                // Room for rounding: equally good laminates are never left out.
-                if bound > 0.0 && bound * (1.0 + 1.0e-6) < required {
-                    return Ok(false);
-                }
+            // Room for rounding: equally good laminates are never left out.
+            if let Ok(false) = problem.withstands(&clt, required / (1.0 + 1.0e-6)) {
+                return Ok(false);
             }
         }
         Ok(true)
@@ -275,11 +273,13 @@ fn prepare(constraint: &Constraint) -> Result<Prepared<'_>, OptimizationError> {
 }
 
 impl Prepared<'_> {
+    /// A reserve factor below `enough` need not be exact.
     fn reserve_factor(
         &self,
         laminate: &CltLaminate,
         materials: &HashMap<String, Material>,
         criteria: &CriterionRegistry,
+        enough: f64,
     ) -> Option<f64> {
         let worst = |results: &[crate::clt::LayerResult]| {
             results.iter().fold(f64::INFINITY, |acc, r| {
@@ -300,6 +300,9 @@ impl Prepared<'_> {
             Prepared::Buckling { problem, .. } => {
                 // A plate with no positive eigenvalue cannot buckle under this
                 // load at all.
+                if let Ok(false) = problem.withstands(laminate, enough * (1.0 - 1.0e-9)) {
+                    return Some(enough);
+                }
                 let factor = problem.critical_factor(laminate).ok()?;
                 Some(factor.map_or(f64::INFINITY, twelve_digits))
             }
@@ -330,6 +333,6 @@ impl Constraint {
         materials: &HashMap<String, Material>,
         criteria: &CriterionRegistry,
     ) -> Option<f64> {
-        prepare(self).ok()?.reserve_factor(laminate, materials, criteria).filter(|v| !v.is_nan())
+        prepare(self).ok()?.reserve_factor(laminate, materials, criteria, f64::NEG_INFINITY).filter(|v| !v.is_nan())
     }
 }

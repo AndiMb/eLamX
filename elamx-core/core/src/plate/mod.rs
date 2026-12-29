@@ -36,7 +36,7 @@ pub use boundary::{Ansatz, Boundary, BoundaryCondition, MAX_TERMS};
 pub use buckling::{
     accuracy as buckling_accuracy, calculate as calculate_buckling,
     calculate_with_shapes as calculate_buckling_with_shapes, mode_surface, BucklingAccuracy,
-    BucklingError, BucklingInput, BucklingMode, BucklingProblem, BucklingResult,
+    BucklingError, BucklingInput, BucklingMode, BucklingProblem, CriticalMode, BucklingResult,
 };
 pub use deformation::{
     calculate as calculate_deformation, DeformationError, DeformationInput, DeformationProblem,

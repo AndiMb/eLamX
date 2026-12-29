@@ -115,6 +115,7 @@ export type GeneticParametersDto = GenGeneticParameters;
 export type NamedLoadDto = GenNamedLoad;
 export type OptimizationInputDto = GenOptimizationInput;
 export type OptimizationResponse = GenOptimizationResult;
+export type { OptimizationProgress } from "./generated/OptimizationProgress";
 export type OptimizerKindId = GenOptimizerKind;
 export type ExportOptionsDto = GenExportOptions;
 export type ExportTargetDto = GenExportTarget;

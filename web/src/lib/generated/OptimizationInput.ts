@@ -37,10 +37,8 @@ max_layers: number,
  * How many of the best stacks to report in `candidates` (F4.4); `None`
  * is one. Not in the file format - the web keeps it as a setting.
  *
- * It changes what is reported, never what is searched: every search
- * already has its candidates in hand when it stops - the exhaustive one
- * enumerates the whole last level, Todoroki's keeps every survivor, the
- * genetic one its population - so none evaluates a laminate more for it,
- * and the best stack and every count stay what they were.
+ * The best stack is the same whatever this says. Only branch and bound
+ * works longer for more: a branch may be left out only when it cannot
+ * hold one of the stacks asked for.
  */
 n_candidates?: number, };

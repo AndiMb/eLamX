@@ -366,10 +366,14 @@ impl JavaRandom {
     }
 }
 
-/// The smallest positive eigenvalue of `(K + lambda Kg) x = 0` with the Lanczos
-/// method, `None` when there is none. Without the other eigenvalues and without
-/// eigenvectors this is much faster than [`symmetric_eigen`] for large matrices.
-pub fn smallest_positive_eigenvalue(kg: &SquareMatrix, k: &SquareMatrix) -> Result<Option<f64>, EigenError> {
+/// The smallest positive eigenvalue of `(K + lambda Kg) x = 0` and its vector of
+/// unit length, `None` when there is none. Without the other eigenvalues this is
+/// much faster than [`symmetric_eigen`].
+///
+/// The Lanczos method finds the value, but only ever approaches it from above -
+/// the unsafe side - and could in principle settle on the second one. So the
+/// value counts only once a factorisation proves that there is none below it.
+pub fn smallest_positive_mode(kg: &SquareMatrix, k: &SquareMatrix) -> Result<Option<(f64, Vec<f64>)>, EigenError> {
     let n = k.size();
     let l = cholesky(k)?;
     let first = first_non_zero(&l);
@@ -388,6 +392,7 @@ pub fn smallest_positive_eigenvalue(kg: &SquareMatrix, k: &SquareMatrix) -> Resu
     let mut v: Vec<f64> = (0..n).map(|_| random.next_double() - 0.5).collect();
     let norm = dot(&v, &v).sqrt();
     scale(&mut v, 1.0 / norm);
+    let start = v.clone();
 
     // Wanted is the largest eigenvalue 1/lambda of -L^-1 Kg L^-t.
     let mut previous = f64::NAN;
@@ -427,7 +432,15 @@ pub fn smallest_positive_eigenvalue(kg: &SquareMatrix, k: &SquareMatrix) -> Resu
             let largest = largest_tridiagonal_eigenvalue(&diagonal, &off_diagonal);
             if complete || (largest - previous).abs() <= 1.0e-9 * largest.abs() {
                 // Smaller values are rounding errors of zero.
-                return Ok((largest > n as f64 * f64::EPSILON * size).then(|| 1.0 / largest));
+                if !(largest > n as f64 * f64::EPSILON * size) {
+                    return Ok(None);
+                }
+                if let Some(mode) = lowest_mode_above((1.0 - PROOF_GAP) / largest, kg, k, &start) {
+                    return Ok(Some(mode));
+                }
+                if complete {
+                    break;
+                }
             }
             previous = largest;
         }
@@ -435,7 +448,69 @@ pub fn smallest_positive_eigenvalue(kg: &SquareMatrix, k: &SquareMatrix) -> Resu
         scale(&mut w, 1.0 / beta);
         v = w;
     }
-    Err(EigenError::NoConvergence)
+    // Not seen in practice: the long way.
+    let all = symmetric_eigen(kg, k, Vectors::FirstPositive(1))?;
+    Ok(all.eigenvalues.into_iter().zip(all.eigenvectors).find(|(value, _)| *value > 0.0 && value.is_finite()))
+}
+
+/// `k + factor kg`
+fn combined(k: &SquareMatrix, factor: f64, kg: &SquareMatrix) -> SquareMatrix {
+    let mut sum = k.clone();
+    for i in 0..k.size() {
+        add_scaled(sum.row_mut(i), factor, kg.row(i));
+    }
+    sum
+}
+
+/// Whether `(K + lambda Kg) x = 0` has no positive eigenvalue up to `limit`.
+///
+/// K + lambda Kg is positive definite at 0 and stops being so at the smallest
+/// positive eigenvalue, never to become so again. One Cholesky factorisation
+/// answers the question, several times faster than the eigenvalue itself.
+pub fn no_eigenvalue_up_to(limit: f64, kg: &SquareMatrix, k: &SquareMatrix) -> Result<bool, EigenError> {
+    if cholesky(&combined(k, limit, kg)).is_ok() {
+        return Ok(true);
+    }
+    cholesky(k).map(|_| false)
+}
+
+/// How far below the value found the proof is made that there is no smaller one.
+const PROOF_GAP: f64 = 1.0e-8;
+
+/// The mode with the smallest positive eigenvalue, if that lies above `shift`;
+/// `None` if there is one below. Inverse iteration: just below the eigenvalue
+/// sought, every step shrinks the other modes by their distance over 1e-8.
+fn lowest_mode_above(shift: f64, kg: &SquareMatrix, k: &SquareMatrix, start: &[f64]) -> Option<(f64, Vec<f64>)> {
+    let l = cholesky(&combined(k, shift, kg)).ok()?;
+    let first = first_non_zero(&l);
+    let times = |a: &SquareMatrix, x: &[f64]| -> Vec<f64> { (0..x.len()).map(|i| dot(a.row(i), x)).collect() };
+    let mut right = times(k, start);
+    let mut previous = f64::NAN;
+    for _ in 0..30 {
+        let mut x = right;
+        solve_lower(&l, &first, &mut x);
+        solve_transposed(&l, &first, &mut x);
+        let largest = x.iter().fold(0.0f64, |m, v| if v.abs() > m.abs() { *v } else { m });
+        let norm = dot(&x, &x).sqrt();
+        scale(&mut x, if largest < 0.0 { -1.0 } else { 1.0 } / norm);
+        right = times(k, &x);
+        // Its error is the square of that of the vector.
+        let value = -dot(&x, &right) / dot(&x, &times(kg, &x));
+        if !(value > 0.0 && value.is_finite()) {
+            return None;
+        }
+        if (value - previous).abs() <= 1.0e-13 * value {
+            return Some((value, x));
+        }
+        previous = value;
+    }
+    // Two eigenvalues closer than the rounding errors: either will do.
+    let mut x = right;
+    solve_lower(&l, &first, &mut x);
+    solve_transposed(&l, &first, &mut x);
+    let norm = dot(&x, &x).sqrt();
+    scale(&mut x, 1.0 / norm);
+    Some((previous, x))
 }
 
 /// Largest eigenvalue of a symmetric tridiagonal matrix by bisection.
@@ -591,8 +666,8 @@ mod tests {
             for (got, want) in solution.eigenvalues.iter().zip(&exact) {
                 assert!((got - want).abs() < 1e-12 * want, "{n}: {got} vs {want}");
             }
-            let smallest = smallest_positive_eigenvalue(&kg, &k).unwrap().unwrap();
-            assert!((smallest - exact[0]).abs() < 1e-9 * exact[0], "{n}: {smallest}");
+            let (smallest, _) = smallest_positive_mode(&kg, &k).unwrap().unwrap();
+            assert!((smallest - exact[0]).abs() < 1e-12 * exact[0], "{n}: {smallest}");
         }
     }
 
@@ -620,7 +695,49 @@ mod tests {
         for i in 0..12 {
             kg[(i, i)] = 1.0;
         }
-        assert_eq!(smallest_positive_eigenvalue(&kg, &k), Ok(None));
-        assert_eq!(smallest_positive_eigenvalue(&SquareMatrix::zeros(12), &k), Ok(None));
+        assert_eq!(smallest_positive_mode(&kg, &k), Ok(None));
+        assert_eq!(smallest_positive_mode(&SquareMatrix::zeros(12), &k), Ok(None));
+    }
+
+    /// Equal and almost equal eigenvalues, and negative ones closer to zero
+    /// than the positive ones: everything Lanczos alone could trip over.
+    #[test]
+    fn the_smallest_mode_is_right_when_others_are_near() {
+        let mut random = JavaRandom::new(5);
+        for distance in [0.0, 1e-14, 1e-11, 1e-9, 1e-7, 1e-4, 1e-2] {
+            for n in [4, 13, 60] {
+                // K = B Bt + E, Kg = -L diag(mu) Lt with K = L Lt: eigenvalues 1/mu.
+                let mut b = SquareMatrix::zeros(n);
+                for i in 0..n {
+                    b[(i, i)] = 1.0;
+                    for j in 0..i {
+                        b[(i, j)] = random.next_double() - 0.5;
+                    }
+                }
+                let mu = |i: usize| match i {
+                    1 => 1.0 / 3.0,
+                    2 => 1.0 / (3.0 * (1.0 + distance)),
+                    0 => -2.0,
+                    i => (i % 5) as f64 / 20.0 - 0.1,
+                };
+                let (mut k, mut kg) = (SquareMatrix::zeros(n), SquareMatrix::zeros(n));
+                for i in 0..n {
+                    for j in 0..n {
+                        for l in 0..=i.min(j) {
+                            k[(i, j)] += b[(i, l)] * b[(j, l)];
+                            kg[(i, j)] -= b[(i, l)] * mu(l) * b[(j, l)];
+                        }
+                    }
+                }
+                let (value, x) = smallest_positive_mode(&kg, &k).unwrap().unwrap();
+                assert!((value / 3.0 - 1.0).abs() < 1e-8, "{distance} {n}: {value}");
+                for i in 0..n {
+                    let (kx, kgx) = (dot(k.row(i), &x), dot(kg.row(i), &x));
+                    assert!((kx + value * kgx).abs() < 1e-7, "{distance} {n}: residual {}", kx + value * kgx);
+                }
+                assert_eq!(no_eigenvalue_up_to(2.999, &kg, &k), Ok(true));
+                assert_eq!(no_eigenvalue_up_to(3.001, &kg, &k), Ok(false));
+            }
+        }
     }
 }

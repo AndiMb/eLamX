@@ -9,7 +9,8 @@ import type { PointResult, PointTask } from "./study/evaluate";
  *
  *  `points` is a study: every point evaluated in turn and streamed back as it
  *  is done, so a plot can grow while the rest is still computing. `call` is a
- *  single long core call - the optimisation - whose only answer is its end. */
+ *  single long core call - the optimisation - which reports how far it is, with
+ *  the best stack so far. */
 export type BatchJob =
   | { kind: "points"; points: PointTask[] }
   | { kind: "call"; fn: "optimize"; args: string[] };
@@ -18,6 +19,8 @@ export type BatchRequest = { type: "run"; jobId: number; job: BatchJob };
 
 export type BatchResponse =
   | { type: "progress"; jobId: number; done: number; total: number }
+  /** `state` is the core's own progress report, as JSON. */
+  | { type: "state"; jobId: number; state: string }
   | { type: "point"; jobId: number; index: number; value: PointResult }
   /** `value` is the answer of a `call` job; a `points` job has streamed its
    *  answers already. */

@@ -1802,7 +1802,7 @@ mod tests {
         let no_load = buckling_request("", "").replace("\"n_x\": -1.0", "\"n_x\": 0.0");
         assert!(compute_buckling_impl(&no_load).is_err());
 
-        let too_many_terms = buckling_request("", "").replace("\"m\": 6", "\"m\": 25");
+        let too_many_terms = buckling_request("", "").replace("\"m\": 6", "\"m\": 41");
         assert!(compute_buckling_impl(&too_many_terms).is_err());
 
         assert!(compute_buckling_impl("not json").is_err());

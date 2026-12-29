@@ -13,6 +13,7 @@ import type {
   GeneticParametersDto,
   MaterialDto,
   OptimizationInputDto,
+  OptimizationProgress,
   OptimizationResponse,
   OptimizerKindId,
 } from "../lib/types";
@@ -20,13 +21,10 @@ import { BatchCancelled, batchClient, type BatchHandle } from "../lib/batchClien
 import { materialsAtom } from "./materialsAtoms";
 
 /**
- * How many candidates a search may evaluate before giving up.
- *
- * Sized for a browser tab: at roughly a millisecond per candidate this is a
- * few seconds of work. The exhaustive search will hit it on anything but a
- * small problem, which is the honest outcome - it enumerates every order.
+ * How many laminates a search may calculate before giving up. Only a backstop:
+ * the search shows its best stack so far and can be stopped at any time.
  */
-export const DEFAULT_BUDGET = 20000;
+export const DEFAULT_BUDGET = 1_000_000_000;
 
 /** eLamX's own starting point: the four standard angles at 0.125 mm. */
 export function defaultOptimizationInput(materialId: string): OptimizationInputDto {
@@ -68,11 +66,8 @@ export function defaultGeneticParameters(): GeneticParametersDto {
     children: 60,
     mutation_probability: 0.3,
     shift_probability: 0.2,
-    // Far below the original's 6000: that many generations is minutes of work
-    // in a tab, and the search has usually settled long before. The result
-    // reports the generation it last improved in, so a run that was cut short
-    // says so.
-    max_generations: 60,
+    max_generations: 6000,
+    stop_after_unchanged: 1000,
     restart_after_unchanged: 400,
     delta_max_layers: 0,
     seed: 1,
@@ -131,6 +126,8 @@ export interface OptimizationState {
   /** `cancelled`: stopped by the user; the previous result, if any, stays. */
   status: "idle" | "running" | "done" | "failed" | "cancelled";
   result?: OptimizationResponse;
+  /** How far the running search is, and its best stack so far. */
+  progress?: OptimizationProgress;
   error?: string;
   /** Wall-clock milliseconds of the last run - the honest cost. */
   took?: number;
@@ -170,7 +167,7 @@ export const runOptimizationAtom = atom(null, async (get, set) => {
   runningSearch?.cancel();
   set(optimizationStateAtom, { status: "running", result: previous });
   const started = performance.now();
-  const handle = batchClient.run({
+  const handle: BatchHandle = batchClient.run({
     kind: "call",
     fn: "optimize",
     args: [
@@ -182,6 +179,15 @@ export const runOptimizationAtom = atom(null, async (get, set) => {
         budget: DEFAULT_BUDGET,
       }),
     ],
+  }, {
+    onState: (state) => {
+      if (runningSearch !== handle) return;
+      set(optimizationStateAtom, {
+        status: "running",
+        result: previous,
+        progress: JSON.parse(state) as OptimizationProgress,
+      });
+    },
   });
   runningSearch = handle;
   try {
@@ -194,7 +200,11 @@ export const runOptimizationAtom = atom(null, async (get, set) => {
   } catch (error) {
     if (error instanceof BatchCancelled) {
       // A newer run cancelled this one and has set its own state already.
-      if (runningSearch === handle) set(optimizationStateAtom, { status: "cancelled", result: previous });
+      if (runningSearch === handle) {
+        // The best stack so far stays to be looked at and used.
+        const { progress } = get(optimizationStateAtom);
+        set(optimizationStateAtom, { status: "cancelled", result: previous, progress });
+      }
       return;
     }
     set(optimizationStateAtom, {
@@ -238,10 +248,12 @@ export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
           n_xy: 0,
           bc_x: "SS",
           bc_y: "SS",
-          m: 10,
-          n: 10,
+          m: 12,
+          n: 12,
+          ansatz: "legendre",
           d_matrix: "standard",
           stiffeners: [],
+          stiffeners_carry_load: false,
         },
       };
     case "deformation":
@@ -252,8 +264,9 @@ export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
           width: 500,
           bc_x: "SS",
           bc_y: "SS",
-          m: 10,
-          n: 10,
+          m: 12,
+          n: 12,
+          ansatz: "legendre",
           d_matrix: "standard",
           loads: [{ kind: "Surface", name: "q", force: 0.01 }],
           stiffeners: [],

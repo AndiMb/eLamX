@@ -9,7 +9,7 @@ use super::boundary::{Ansatz, Boundary, BoundaryCondition};
 use super::legendre::min_terms;
 use super::stiffener::{Stiffener, StiffenerDirection};
 use crate::mathtools::{
-    smallest_positive_eigenvalue, solve_positive_definite, symmetric_eigen, EigenError, EigenSolution, SquareMatrix, Vectors,
+    no_eigenvalue_up_to, smallest_positive_mode, solve_positive_definite, symmetric_eigen, EigenError, EigenSolution, SquareMatrix, Vectors,
 };
 
 /// The part of an input every plate analysis has.
@@ -233,18 +233,43 @@ impl RitzBlocks {
         self.blocks.len().max(1)
     }
 
-    /// Smallest positive eigenvalue of `(K + lambda Kg) x = 0`.
-    pub fn smallest_positive_eigenvalue(&self, kg: &SquareMatrix, k: &SquareMatrix) -> Result<Option<f64>, EigenError> {
+    /// Smallest positive eigenvalue of `(K + lambda Kg) x = 0`, with its vector.
+    pub fn smallest_positive_mode(&self, kg: &SquareMatrix, k: &SquareMatrix) -> Result<Option<(f64, Vec<f64>)>, EigenError> {
         if self.blocks.is_empty() {
-            return smallest_positive_eigenvalue(kg, k);
+            return smallest_positive_mode(kg, k);
         }
-        let mut smallest: Option<f64> = None;
+        let mut smallest: Option<(f64, Vec<f64>)> = None;
         for block in &self.blocks {
-            if let Some(value) = smallest_positive_eigenvalue(&kg.extract(block), &k.extract(block))? {
-                smallest = Some(smallest.map_or(value, |s| s.min(value)));
+            let (kg, k) = (kg.extract(block), k.extract(block));
+            if let Some((value, _)) = &smallest {
+                if no_eigenvalue_up_to(*value, &kg, &k)? {
+                    continue;
+                }
+            }
+            if let Some((value, vector)) = smallest_positive_mode(&kg, &k)? {
+                if smallest.as_ref().is_none_or(|(s, _)| value < *s) {
+                    let mut full = vec![0.0; self.size];
+                    for (&at, v) in block.iter().zip(vector) {
+                        full[at] = v;
+                    }
+                    smallest = Some((value, full));
+                }
             }
         }
         Ok(smallest)
+    }
+
+    /// Whether `(K + lambda Kg) x = 0` has no positive eigenvalue up to `limit`.
+    pub fn no_eigenvalue_up_to(&self, limit: f64, kg: &SquareMatrix, k: &SquareMatrix) -> Result<bool, EigenError> {
+        if self.blocks.is_empty() {
+            return no_eigenvalue_up_to(limit, kg, k);
+        }
+        for block in &self.blocks {
+            if !no_eigenvalue_up_to(limit, &kg.extract(block), &k.extract(block))? {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// All eigenvalues by ascending magnitude, with the eigenvectors asked for.

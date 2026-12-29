@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultStiffener, withProfile, withStiffeners } from "./stiffeners";
+import { defaultStiffener, withProfile, withPlateDefaults } from "./stiffeners";
 import { STIFFENER_PROFILES, type StiffenerDto } from "./types";
 
 describe("defaultStiffener", () => {
@@ -68,17 +68,14 @@ describe("withProfile", () => {
   });
 });
 
-describe("withStiffeners", () => {
-  it("fills in a list that a stored input predates", () => {
-    // Not hypothetical: every plate input persisted before this feature has no
-    // `stiffeners` key at all, and the editor maps over it before the core
-    // ever sees it.
-    const stored = { length: 500, width: 500 } as unknown as { stiffeners: StiffenerDto[] };
-    expect(withStiffeners(stored).stiffeners).toEqual([]);
+describe("withPlateDefaults", () => {
+  it("fills in what a stored input predates, with the beam functions it was calculated with", () => {
+    const stored = { length: 500, width: 500 } as unknown as Parameters<typeof withPlateDefaults>[0];
+    expect(withPlateDefaults(stored)).toEqual({ length: 500, width: 500, stiffeners: [], ansatz: "beam" });
   });
 
-  it("leaves an input that has one alone, object identity and all", () => {
-    const input = { stiffeners: [defaultStiffener("i_profile", "S1")] };
-    expect(withStiffeners(input)).toBe(input);
+  it("leaves a complete input alone, object identity and all", () => {
+    const input = { stiffeners: [defaultStiffener("i_profile", "S1")], ansatz: "legendre" as const };
+    expect(withPlateDefaults(input)).toBe(input);
   });
 });

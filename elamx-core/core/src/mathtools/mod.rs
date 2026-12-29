@@ -17,7 +17,7 @@ pub mod polynom;
 pub use complex::Complex;
 pub use dense::SquareMatrix;
 pub use eigen::{
-    generalized_symmetric_eigen, smallest_positive_eigenvalue, solve_positive_definite, symmetric_eigen,
+    generalized_symmetric_eigen, no_eigenvalue_up_to, smallest_positive_mode, solve_positive_definite, symmetric_eigen,
     EigenError, EigenSolution, Vectors,
 };
 pub use polynom::{roots, RootError};

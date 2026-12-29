@@ -10,7 +10,7 @@ import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue } from "../lib/loadable";
-import { withStiffeners } from "../lib/stiffeners";
+import { withPlateDefaults } from "../lib/stiffeners";
 import type { BucklingInputDto, BucklingResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -36,10 +36,12 @@ export function defaultBucklingInput(): BucklingInputDto {
     n_xy: 0,
     bc_x: "SS",
     bc_y: "SS",
-    m: 10,
-    n: 10,
+    m: 12,
+    n: 12,
+    ansatz: "legendre",
     d_matrix: "standard",
     stiffeners: [],
+    stiffeners_carry_load: false,
   };
 }
 
@@ -48,7 +50,7 @@ export function defaultBucklingInput(): BucklingInputDto {
 const json = createJSONStorage<BucklingInputDto>(() => localStorage);
 const storage = {
   ...json,
-  getItem: (key: string, initial: BucklingInputDto) => withStiffeners(json.getItem(key, initial)),
+  getItem: (key: string, initial: BucklingInputDto) => withPlateDefaults(json.getItem(key, initial)),
 };
 
 export const bucklingStorageKey = (laminateId: string) => `elamx.buckling.${laminateId}`;
@@ -64,17 +66,15 @@ export const bucklingInputFamily = atomFamily((laminateId: string) =>
   ),
 );
 
-// The reason the worker exists. This is an (m*n)^3 eigenvalue problem - at the
-// 20x20 maximum a 400x400 matrix - and it is measured at 15 ms for ten terms,
-// 166 for fifteen and 792 for twenty. On the main thread that made the page
-// stop responding as soon as anyone followed the convergence warning's advice.
-// The loadable shape below is what made moving it a one-line change here.
+// In the worker, because the time grows with (m*n)^3: 2 ms for 10 x 10 terms and
+// 35 for 20 x 20 on a desktop, four to six times that on a phone. Only the shapes
+// on offer are asked for - all of them together are more data than calculation.
 export const bucklingResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<BucklingResponse>>(async (get) => {
     const { laminate, materials } = get(laminateRequestFamily(laminateId));
     const input = get(bucklingInputFamily(laminateId));
     const json = await elamx.compute_buckling(
-      JSON.stringify({ laminate, materials, input }),
+      JSON.stringify({ laminate, materials, input, shapes: SELECTABLE_MODES }),
       laminateId,
     );
     return JSON.parse(json) as BucklingResponse;

@@ -16,6 +16,7 @@ eigenvalue: number,
 frequency: number, 
 /**
  * Modal amplitudes a_ij, m rows of n. A shape, with no amplitude of its
- * own - as for a buckling mode.
+ * own - as for a buckling mode. Empty beyond the modes a request asked
+ * the shapes of.
  */
 shape: Array<Array<number>>, };
