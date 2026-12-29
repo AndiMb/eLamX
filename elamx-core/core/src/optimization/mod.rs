@@ -47,7 +47,21 @@ use std::collections::HashMap;
 pub enum Constraint {
     /// A load case the laminate has to carry: the reserve factor is the worst
     /// ply's, over both surfaces.
-    Clt { loads: Loads },
+    Clt {
+        loads: Loads,
+        /// The strains prescribed where `use_strain` says so.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<Strains>"))]
+        strains: Strains,
+        /// Per degree of freedom: `true` prescribes the strain, `false` the load.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<[bool; 6]>"))]
+        use_strain: [bool; 6],
+        /// Whether the reserve factor applies to the mechanical loads only.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+        keep_hygrothermal_constant: bool,
+    },
     /// A plate cut from the laminate has to not buckle under its load: the
     /// reserve factor is the smallest positive eigenvalue.
     Buckling { input: BucklingInput },
@@ -60,6 +74,16 @@ pub enum Constraint {
 }
 
 impl Constraint {
+    /// A CLT constraint with loads only: no prescribed strains.
+    pub fn load_case(loads: Loads) -> Self {
+        Constraint::Clt {
+            loads,
+            strains: Strains::default(),
+            use_strain: [false; 6],
+            keep_hygrothermal_constant: false,
+        }
+    }
+
     /// Whether this constraint can only be evaluated on a symmetric stack.
     ///
     /// Buckling and deformation solve on the D matrix and want no B matrix
@@ -87,7 +111,7 @@ impl Constraint {
         criteria: &CriterionRegistry,
     ) -> Option<f64> {
         match self {
-            Constraint::Clt { loads } => {
+            Constraint::Clt { loads, .. } => {
                 let mut loads = *loads;
                 let mut strains = Strains::default();
                 determine_values(laminate, &mut loads, &mut strains, &[false; 6]);
@@ -1300,7 +1324,7 @@ mod tests {
     /// makes this a check on the search rather than on a table.
     #[test]
     fn a_stack_pulled_along_x_comes_out_all_zero_degrees() {
-        let result = run(&base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])).unwrap();
+        let result = run(&base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))])).unwrap();
 
         assert!(result.succeeded);
         assert!(result.angles.iter().all(|a| *a == 0.0), "{:?}", result.angles);
@@ -1309,7 +1333,7 @@ mod tests {
         // the load, so one ply fewer must not.
         let thinner = OptimizationInput {
             max_layers: result.angles.len() - 1,
-            ..base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])
+            ..base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))])
         };
         assert!(matches!(run(&thinner), Err(OptimizationError::Exhausted { .. })));
     }
@@ -1319,7 +1343,7 @@ mod tests {
     /// the sign of the shear.
     #[test]
     fn pure_shear_comes_out_at_forty_five_degrees() {
-        let result = run(&base(vec![Constraint::Clt { loads: loads(0.0, 0.0, 200.0) }])).unwrap();
+        let result = run(&base(vec![Constraint::load_case(loads(0.0, 0.0, 200.0))])).unwrap();
 
         assert!(result.succeeded);
         assert!(
@@ -1336,7 +1360,7 @@ mod tests {
     fn a_bigger_load_needs_a_thicker_stack() {
         let mut previous = 0;
         for load in [200.0, 400.0, 800.0, 1600.0] {
-            let result = run(&base(vec![Constraint::Clt { loads: loads(load, 0.0, 0.0) }])).unwrap();
+            let result = run(&base(vec![Constraint::load_case(loads(load, 0.0, 0.0))])).unwrap();
             assert!(
                 result.angles.len() > previous,
                 "{load} N/mm: {} Lagen nach {previous}",
@@ -1352,11 +1376,11 @@ mod tests {
     /// thicker than either alone and mixes the angles they each want.
     #[test]
     fn two_load_cases_produce_a_stack_that_carries_both() {
-        let along = run(&base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])).unwrap();
-        let across = run(&base(vec![Constraint::Clt { loads: loads(0.0, 400.0, 0.0) }])).unwrap();
+        let along = run(&base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))])).unwrap();
+        let across = run(&base(vec![Constraint::load_case(loads(0.0, 400.0, 0.0))])).unwrap();
         let both = run(&base(vec![
-            Constraint::Clt { loads: loads(400.0, 0.0, 0.0) },
-            Constraint::Clt { loads: loads(0.0, 400.0, 0.0) },
+            Constraint::load_case(loads(400.0, 0.0, 0.0)),
+            Constraint::load_case(loads(0.0, 400.0, 0.0)),
         ]))
         .unwrap();
 
@@ -1454,7 +1478,7 @@ mod tests {
     /// from the three eLamX offers beside it.
     #[test]
     fn the_search_costs_angles_times_layers_and_no_more() {
-        let result = run(&base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])).unwrap();
+        let result = run(&base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))])).unwrap();
         let angles = 4;
         assert_eq!(result.checked_laminates, result.angles.len());
         assert_eq!(result.constraint_evaluations, angles * result.angles.len());
@@ -1464,7 +1488,7 @@ mod tests {
     /// enough for it to finish it cannot do worse than the greedy one.
     #[test]
     fn the_exhaustive_search_is_never_beaten_by_the_greedy_one() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))]);
         let greedy = run(&input).unwrap();
         let every =
             exhaustive(&input, &carbon(), &default_criterion_registry(), 100_000).unwrap();
@@ -1478,7 +1502,7 @@ mod tests {
     /// it needs a budget and the greedy one does not.
     #[test]
     fn the_exhaustive_search_pays_angles_to_the_power_of_layers() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))]);
         let every =
             exhaustive(&input, &carbon(), &default_criterion_registry(), 100_000).unwrap();
 
@@ -1502,7 +1526,7 @@ mod tests {
     fn todoroki_lands_between_its_two_bounds() {
         let input = OptimizationInput {
             symmetric: true,
-            ..base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }])
+            ..base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))])
         };
         let greedy = run(&input).unwrap();
         let bounded = todoroki(&input, &carbon(), &default_criterion_registry(), 100_000).unwrap();
@@ -1557,7 +1581,7 @@ mod tests {
     fn the_three_searches_agree_on_the_answer_and_not_on_the_price() {
         let input = OptimizationInput {
             symmetric: true,
-            ..base(vec![Constraint::Clt { loads: loads(600.0, 100.0, 0.0) }])
+            ..base(vec![Constraint::load_case(loads(600.0, 100.0, 0.0))])
         };
         let materials = carbon();
         let criteria = default_criterion_registry();
@@ -1591,7 +1615,7 @@ mod tests {
     /// as its first parent and only replaces it with something better.
     #[test]
     fn the_genetic_search_never_does_worse_than_the_start_it_was_given() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))]);
         let materials = carbon();
         let criteria = default_criterion_registry();
 
@@ -1612,7 +1636,7 @@ mod tests {
     /// should still be able to repeat itself.
     #[test]
     fn the_same_seed_gives_the_same_answer_and_a_different_one_does_not() {
-        let input = base(vec![Constraint::Clt { loads: loads(500.0, 80.0, 0.0) }]);
+        let input = base(vec![Constraint::load_case(loads(500.0, 80.0, 0.0))]);
         let materials = carbon();
         let criteria = default_criterion_registry();
 
@@ -1641,7 +1665,7 @@ mod tests {
     /// whether the run was long enough.
     #[test]
     fn it_says_when_it_stopped_improving() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))]);
         let bred =
             genetic(&input, &carbon(), &default_criterion_registry(), &quick(), 200_000).unwrap();
         let at = bred.last_improvement.expect("die genetische Suche zaehlt Generationen");
@@ -1658,7 +1682,7 @@ mod tests {
     fn the_operators_leave_a_usable_population() {
         let input = OptimizationInput {
             angles: vec![0.0, 30.0, -30.0, 60.0, -60.0, 90.0],
-            ..base(vec![Constraint::Clt { loads: loads(300.0, 0.0, 100.0) }])
+            ..base(vec![Constraint::load_case(loads(300.0, 0.0, 100.0))])
         };
         let bred = genetic(
             &input,
@@ -1680,7 +1704,7 @@ mod tests {
     /// indexed into.
     #[test]
     fn the_genetic_guards_hold() {
-        let input = base(vec![Constraint::Clt { loads: loads(400.0, 0.0, 0.0) }]);
+        let input = base(vec![Constraint::load_case(loads(400.0, 0.0, 0.0))]);
         let materials = carbon();
         let criteria = default_criterion_registry();
 
@@ -1704,7 +1728,7 @@ mod tests {
     fn the_guards_refuse_what_cannot_be_searched() {
         let materials = carbon();
         let criteria = default_criterion_registry();
-        let ok = base(vec![Constraint::Clt { loads: loads(100.0, 0.0, 0.0) }]);
+        let ok = base(vec![Constraint::load_case(loads(100.0, 0.0, 0.0))]);
 
         assert_eq!(
             sequential_decision(
@@ -1745,7 +1769,7 @@ mod tests {
             sequential_decision(
                 &OptimizationInput {
                     max_layers: 12,
-                    constraints: vec![Constraint::Clt { loads: loads(1.0e7, 0.0, 0.0) }],
+                    constraints: vec![Constraint::load_case(loads(1.0e7, 0.0, 0.0))],
                     ..ok
                 },
                 &materials,
@@ -1762,7 +1786,7 @@ mod tests {
     /// smallest of the single-criterion ones on that same stack.
     #[test]
     fn extra_criteria_can_only_thicken_the_exhaustive_answer() {
-        let constraints = vec![Constraint::Clt { loads: loads(300.0, -120.0, 60.0) }];
+        let constraints = vec![Constraint::load_case(loads(300.0, -120.0, 60.0))];
         let search = |criterion: &str, extras: &[&str]| {
             let input = OptimizationInput {
                 criterion_id: criterion.to_string(),
@@ -1796,7 +1820,7 @@ mod tests {
         let criteria = default_criterion_registry();
         let input = OptimizationInput {
             angles: vec![0.0, 45.0, -45.0, 90.0],
-            constraints: vec![Constraint::Clt { loads: loads(300.0, 150.0, 60.0) }],
+            constraints: vec![Constraint::load_case(loads(300.0, 150.0, 60.0))],
             max_layers: 40,
             ..base(vec![])
         };

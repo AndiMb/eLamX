@@ -24,7 +24,7 @@ pub mod ritz;
 pub mod stiffener;
 pub mod vibration;
 
-pub use boundary::{Boundary, BoundaryCondition};
+pub use boundary::{Ansatz, Boundary, BoundaryCondition};
 pub use boundary_tables::MAX_TERMS;
 pub use buckling::{
     calculate as calculate_buckling, mode_surface, BucklingError, BucklingInput, BucklingMode,

@@ -106,6 +106,7 @@ interface CalculationDto {
   loads: Record<string, number>;
   strains: Record<string, number>;
   use_strain: boolean[];
+  keep_hygrothermal_constant?: boolean;
 }
 
 interface BucklingEntryDto {
@@ -340,6 +341,7 @@ export async function importProject(
       useStrain: [...calculation.use_strain],
       deltaT: calculation.loads.delta_t ?? 0,
       deltaH: calculation.loads.delta_h ?? 0,
+      ...(calculation.keep_hygrothermal_constant ? { keepHygrothermalConstant: true } : {}),
     }));
 
     const config: LaminateConfig = {
@@ -471,7 +473,13 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
           if (loadCase.useStrain[i]) strains[STRAIN_FIELDS[i]] = value;
           else loads[LOAD_FIELDS[i]] = value;
         });
-        return { name: loadCase.name, loads, strains, use_strain: [...loadCase.useStrain] };
+        return {
+          name: loadCase.name,
+          loads,
+          strains,
+          use_strain: [...loadCase.useStrain],
+          keep_hygrothermal_constant: loadCase.keepHygrothermalConstant ?? false,
+        };
       });
 
       const buckling = snapshot.bucklings[config.id];

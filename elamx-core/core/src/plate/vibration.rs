@@ -17,7 +17,7 @@
 //! tonnes - so a mass moment is t/mm^2, `lambda` comes out in 1/s^2 and the
 //! frequency in Hz with no conversion factor anywhere.
 
-use super::boundary::{Boundary, BoundaryCondition};
+use super::boundary::{Ansatz, Boundary, BoundaryCondition};
 use super::boundary_tables::MAX_TERMS;
 use super::dmatrix::DMatrixKind;
 use super::ritz::{add_plate_stiffness, surface, SurfaceScale};
@@ -48,6 +48,11 @@ pub struct VibrationInput {
     /// density are used at all.
     #[serde(default)]
     pub stiffeners: Vec<Stiffener>,
+    /// Which functions the deflection is made of. Requests and files from
+    /// before the choice existed mean the beam functions.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Ansatz>"))]
+    pub ansatz: Ansatz,
 }
 
 impl Default for VibrationInput {
@@ -62,6 +67,7 @@ impl Default for VibrationInput {
             n: 10,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            ansatz: Ansatz::Beam,
         }
     }
 }

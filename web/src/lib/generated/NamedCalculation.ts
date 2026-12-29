@@ -9,4 +9,9 @@ export type NamedCalculation = { name: string, loads: Loads, strains: Strains,
 /**
  * Per degree of freedom: `true` prescribes the strain, `false` the load.
  */
-use_strain: [boolean, boolean, boolean, boolean, boolean, boolean], };
+use_strain: [boolean, boolean, boolean, boolean, boolean, boolean], 
+/**
+ * Whether the reserve factors apply to the mechanical loads only, with
+ * the thermal and moisture loads held at their value.
+ */
+keep_hygrothermal_constant?: boolean, };

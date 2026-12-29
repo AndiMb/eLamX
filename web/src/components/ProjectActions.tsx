@@ -60,6 +60,15 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
         layer: notice.layer,
         criterion: notice.criterion,
       });
+    case "ignored_element":
+      return t("project.notice.ignoredElement", { element: notice.element, parent: notice.parent });
+    case "unknown_material_class":
+      return t("project.notice.unknownMaterialClass", {
+        material: notice.material,
+        class: notice.class,
+      });
+    case "duplicate_laminate_id":
+      return t("project.notice.duplicateLaminateId", { laminate: notice.laminate });
   }
 }
 //

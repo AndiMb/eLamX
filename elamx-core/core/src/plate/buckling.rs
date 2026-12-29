@@ -15,7 +15,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::boundary::{Boundary, BoundaryCondition};
+use super::boundary::{Ansatz, Boundary, BoundaryCondition};
 use super::boundary_tables::MAX_TERMS;
 use super::dmatrix::DMatrixKind;
 use super::ritz::{add_plate_stiffness, surface, SurfaceScale};
@@ -54,6 +54,16 @@ pub struct BucklingInput {
     /// stiffeners existed still reads as a plate without any.
     #[serde(default)]
     pub stiffeners: Vec<Stiffener>,
+    /// Which functions the deflection is made of. Requests and files from
+    /// before the choice existed mean the beam functions.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Ansatz>"))]
+    pub ansatz: Ansatz,
+    /// Whether the stiffeners along the load take their share of it, and so
+    /// can buckle with the plate.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub stiffeners_carry_load: bool,
 }
 
 impl Default for BucklingInput {
@@ -71,6 +81,8 @@ impl Default for BucklingInput {
             n: 10,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            ansatz: Ansatz::Beam,
+            stiffeners_carry_load: false,
         }
     }
 }
@@ -344,6 +356,7 @@ mod tests {
             n: 8,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            ..Default::default()
         };
         let result = calculate(&plate, &input).unwrap();
         let factor = result.critical_factor.expect("plate should buckle");
@@ -380,6 +393,7 @@ mod tests {
             n: 8,
             d_matrix: DMatrixKind::Standard,
             stiffeners: Vec::new(),
+            ..Default::default()
         };
         let factor = calculate(&plate, &input).unwrap().critical_factor.unwrap();
         let expected = 4.0 * std::f64::consts::PI.powi(2) * d_iso / (b * b);

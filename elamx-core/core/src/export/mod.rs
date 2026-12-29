@@ -17,6 +17,7 @@
 mod abaqus;
 mod ansys;
 mod java_number;
+pub(crate) use java_number::java_double;
 mod ls_dyna;
 mod nastran;
 

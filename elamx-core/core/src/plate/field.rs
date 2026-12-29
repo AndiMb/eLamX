@@ -456,6 +456,7 @@ mod tests {
             loads: vec![NamedLoad::surface("q", force)],
             stiffeners: Vec::new(),
             max_displacement_z: 0.0,
+        ..Default::default()
         }
     }
 

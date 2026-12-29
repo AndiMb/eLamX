@@ -15,6 +15,20 @@
 use super::boundary_tables as tbl;
 use serde::{Deserialize, Serialize};
 
+/// Which functions the deflection is made of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(rename_all = "snake_case")]
+pub enum Ansatz {
+    /// Vibration modes of the Bernoulli beam with the same edges. The default
+    /// where nothing is said, because that is what older files and requests
+    /// were made for.
+    #[default]
+    Beam,
+    /// Piecewise Legendre polynomials.
+    Legendre,
+}
+
 /// Edge condition of ONE pair of opposite plate edges. The two letters are the
 /// two edges: S = simply supported, C = clamped, F = free.
 ///

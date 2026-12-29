@@ -17,16 +17,19 @@ use super::web_extension::{
     apply_layer_criteria, ImportNotice, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
 use crate::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
-use crate::micromechanics::{self, Fibre, MatrixMaterial, MicroMechanics, Model};
+use crate::micromechanics::{self, Fibre, MatrixMaterial, MicroError, MicroMechanics, Model};
 use crate::model::{Laminate, Layer, Material};
 use crate::plate::{
-    BucklingInput, DeformationInput, NamedLoad, Stiffener, StiffenerDirection, StiffenerGeometry,
+    Ansatz, BucklingInput, DeformationInput, NamedLoad, Stiffener, StiffenerDirection, StiffenerGeometry,
     VibrationInput,
 };
 use crate::cutout::{CutoutGeometry, CutoutInput};
 use crate::optimization::{Constraint, OptimizationInput};
 use crate::spring_in::{SpringInInput, SpringInModel};
 use roxmltree::{Document, Node};
+use std::borrow::Cow;
+use std::collections::{HashMap, HashSet};
+use uuid::Uuid;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReadError {
@@ -47,6 +50,11 @@ pub enum ReadError {
     Unknown { context: String, value: String },
     /// A layer references a material that the file does not define.
     UnknownMaterial { layer: String, material: String },
+    /// Two different materials, fibres or matrices of the same id: whatever
+    /// refers to it could mean either.
+    DuplicateId { kind: &'static str, id: String },
+    /// A micromechanic material whose model has no value for its inputs.
+    NotCalculable { material: String, property: String },
 }
 
 impl std::fmt::Display for ReadError {
@@ -70,6 +78,13 @@ impl std::fmt::Display for ReadError {
             ReadError::UnknownMaterial { layer, material } => write!(
                 f,
                 "Lage '{layer}' verweist auf das nicht vorhandene Material '{material}'"
+            ),
+            ReadError::DuplicateId { kind, id } => {
+                write!(f, "{kind}: die Kennung '{id}' ist zweimal mit verschiedenen Werten vergeben")
+            }
+            ReadError::NotCalculable { material, property } => write!(
+                f,
+                "Material '{material}': {property} lässt sich aus Faser und Matrix nicht berechnen"
             ),
         }
     }
@@ -182,7 +197,7 @@ fn count(node: Node, tag: &str, context: &str) -> Result<usize> {
     let value = number(node, tag, context)?;
     let context = format!("{context}, <{tag}>");
     let raw = text(node, tag).unwrap_or_default();
-    let whole = whole_number(value, &context, raw)?;
+    let whole = whole_number(value, &context, &raw)?;
     usize::try_from(whole).map_err(|_| ReadError::NotAWholeNumber {
         context,
         text: raw.to_string(),
@@ -199,69 +214,69 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
 
     let version = root.attribute("version").unwrap_or("1").to_string();
 
-    let mut materials = match child(root, "materials") {
-        Some(node) => node
-            .children()
-            .filter(|n| n.has_tag_name("material"))
-            .map(read_material)
-            .collect::<Result<Vec<_>>>()?,
-        None => Vec::new(),
-    };
+    let mut import_notices = Vec::new();
+    super::unknown::report(root, &mut import_notices);
 
-    let fibres = match child(root, "fibres") {
-        Some(node) => node
-            .children()
-            .filter(|n| n.has_tag_name("fibre"))
-            .map(read_fibre)
-            .collect::<Result<Vec<_>>>()?,
-        None => Vec::new(),
-    };
-
-    let matrices = match child(root, "matrices") {
-        Some(node) => node
-            .children()
-            .filter(|n| n.has_tag_name("matrix"))
-            .map(read_matrix)
-            .collect::<Result<Vec<_>>>()?,
-        None => Vec::new(),
-    };
+    let mut materials = distinct(
+        "Material",
+        read_all(root, "materials", "material", read_material)?,
+        |m: &mut Material| &mut m.id,
+    )?;
+    let fibres = distinct(
+        "Fasermaterial",
+        read_all(root, "fibres", "fibre", read_fibre)?,
+        |f: &mut Fibre| &mut f.id,
+    )?;
+    let matrices = distinct(
+        "Matrixmaterial",
+        read_all(root, "matrices", "matrix", read_matrix)?,
+        |m: &mut MatrixMaterial| &mut m.id,
+    )?;
 
     // Before the laminates, which resolve their layers against these: a
     // micromechanic material's stored properties are a cache eLamX itself
     // recomputes on every read of them, so they are recomputed here too.
-    micromechanics::resolve(&mut materials, &fibres, &matrices).map_err(|missing| {
-        ReadError::Unknown {
-            context: format!("Material '{}', {}", missing.material, missing.kind),
-            value: missing.id,
+    micromechanics::resolve(&mut materials, &fibres, &matrices).map_err(|error| match error {
+        MicroError::Missing { material, kind, id } => ReadError::Unknown {
+            context: format!("Material '{material}', {kind}"),
+            value: id,
+        },
+        MicroError::NotCalculable { material, property } => {
+            ReadError::NotCalculable { material, property: property.to_string() }
         }
     })?;
 
-    let mut laminates = match child(root, "laminates") {
-        Some(node) => node
-            .children()
-            .filter(|n| n.has_tag_name("laminate"))
-            .map(|n| read_laminate(n, &materials))
-            .collect::<Result<Vec<_>>>()?,
-        None => Vec::new(),
-    };
+    let material_ids: HashSet<&str> = materials.iter().map(|m| m.id.as_str()).collect();
+    let mut laminates =
+        read_all(root, "laminates", "laminate", |n| read_laminate(n, &material_ids))?;
+    let mut laminate_ids = HashSet::new();
+    for entry in &mut laminates {
+        let laminate = &mut entry.laminate;
+        if laminate.id.trim().is_empty() {
+            laminate.id = Uuid::new_v4().to_string();
+        } else if laminate_ids.contains(&laminate.id) {
+            // Everything that names a laminate finds the first; the second
+            // is kept under an id of its own.
+            import_notices.push(ImportNotice::DuplicateLaminateId {
+                laminate: laminate.name.clone(),
+            });
+            laminate.id = Uuid::new_v4().to_string();
+        }
+        laminate_ids.insert(laminate.id.clone());
+    }
 
     // Sections that belong to the project rather than to a laminate and that
-    // this crate does not model - `<optimizations>` today. They travel as raw
-    // XML: dropping them would delete real work on the next save.
+    // this crate does not model. They travel as raw XML: dropping them would
+    // delete real work on the next save.
     let mut unsupported_sections: Vec<RawElement> = root
         .children()
         .filter(|n| n.is_element())
         .filter(|n| {
-            !["materials", "laminates", "fibres", "matrices", "optimizations", WEB_EXTENSION_TAG]
-                .contains(&n.tag_name().name())
+            !super::unknown::SECTIONS.contains(&n.tag_name().name())
         })
-        .map(|n| RawElement {
-            tag: n.tag_name().name().to_string(),
-            xml: serialise(n),
-        })
+        .map(raw)
         .collect();
 
-    let mut import_notices = Vec::new();
     let mut web_extension = None;
     if let Some(node) = child(root, WEB_EXTENSION_TAG) {
         match read_web_extension(node) {
@@ -271,10 +286,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
             // be a newer version's data - and the user is told.
             Err(notice) => {
                 import_notices.push(notice);
-                unsupported_sections.push(RawElement {
-                    tag: WEB_EXTENSION_TAG.to_string(),
-                    xml: serialise(node),
-                });
+                unsupported_sections.push(raw(node));
             }
         }
     }
@@ -297,6 +309,50 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         web_extension,
         import_notices,
     })
+}
+
+/// Every `<item>` of every `<section>`. eLamX collects them from the whole
+/// document, so a second section of the same name counts there and here.
+fn read_all<T>(
+    root: Node,
+    section: &str,
+    item: &str,
+    mut read: impl FnMut(Node) -> Result<T>,
+) -> Result<Vec<T>> {
+    let mut all = Vec::new();
+    for section in root.children().filter(|n| n.has_tag_name(section)) {
+        for node in section.children().filter(|n| n.has_tag_name(item)) {
+            all.push(read(node)?);
+        }
+    }
+    Ok(all)
+}
+
+/// The entries with an id each: an exact repetition is dropped, two different
+/// ones of the same id are an error, and one without an id - which nothing can
+/// refer to - gets one.
+fn distinct<T: PartialEq>(
+    kind: &'static str,
+    mut all: Vec<T>,
+    id_of: impl Fn(&mut T) -> &mut String,
+) -> Result<Vec<T>> {
+    let mut seen: HashMap<String, usize> = HashMap::with_capacity(all.len());
+    let mut kept: Vec<T> = Vec::with_capacity(all.len());
+    for mut entry in all.drain(..) {
+        if id_of(&mut entry).trim().is_empty() {
+            *id_of(&mut entry) = Uuid::new_v4().to_string();
+        }
+        let id = id_of(&mut entry).clone();
+        match seen.get(&id) {
+            Some(&first) if kept[first] == entry => {}
+            Some(_) => return Err(ReadError::DuplicateId { kind, id }),
+            None => {
+                seen.insert(id, kept.len());
+                kept.push(entry);
+            }
+        }
+    }
+    Ok(kept)
 }
 
 /// Reads `<webExtension>`, or says why it cannot.
@@ -372,13 +428,13 @@ fn read_matrix(node: Node) -> Result<MatrixMaterial> {
 /// Told apart by the `class` attribute, as the original does - the two kinds
 /// live in the same `<materials>` list and share most of their tags.
 fn read_micro_mechanics(node: Node, ctx: &str) -> Result<Option<MicroMechanics>> {
-    if attr(node, "class") != Some("de.elamx.micromechanics.MicroMechanicMaterial") {
+    if attr(node, "class") != Some(naming::MICRO_MATERIAL) {
         return Ok(None);
     }
 
     let id = |tag: &str| -> Result<String> {
         text(node, tag)
-            .map(str::to_string)
+            .map(Cow::into_owned)
             .ok_or_else(|| ReadError::Missing {
                 context: ctx.to_string(),
                 what: tag.to_string(),
@@ -387,7 +443,7 @@ fn read_micro_mechanics(node: Node, ctx: &str) -> Result<Option<MicroMechanics>>
 
     let model = |tag: &str| -> Result<Model> {
         match text(node, tag) {
-            Some(java) => naming::micro_model_from_java(java).ok_or_else(|| ReadError::Unknown {
+            Some(java) => naming::micro_model_from_java(&java).ok_or_else(|| ReadError::Unknown {
                 context: format!("{ctx}, <{tag}>"),
                 value: java.to_string(),
             }),
@@ -400,10 +456,8 @@ fn read_micro_mechanics(node: Node, ctx: &str) -> Result<Option<MicroMechanics>>
         fibre_id: id("fibre")?,
         matrix_id: id("matrix")?,
         phi: number(node, "phi", ctx)?,
-        // The density's model is not in the format: the writer stores four
-        // model tags and no `rho_micromechmodel`, so a saved material comes
-        // back on the rule of mixtures however it was set.
-        rho_model: Model::RuleOfMixture,
+        // Since eLamX 3.3; before that the choice did not survive a save.
+        rho_model: model("Rho_micromechmodel")?,
         e_par_model: model("Epar_micromechmodel")?,
         e_nor_model: model("Enor_micromechmodel")?,
         nue12_model: model("Nue12_micromechmodel")?,
@@ -439,38 +493,53 @@ fn read_material(node: Node) -> Result<Material> {
     material.set_r_shear(optional_number(node, "RShear", &ctx)?.unwrap_or(0.0));
     material.micro = read_micro_mechanics(node, &ctx)?;
 
-    // Everything else is an additional value. Parameters the ported criteria
-    // read are translated to this crate's keys; the rest keep their Java name
-    // so that writing the file back does not drop them.
-    // The micromechanic tags are listed too: they are read above, and a
-    // `<fibre>` holding a UUID would otherwise be parsed as a number and fail.
-    //
-    // So are the five the material database uses. `MaterialDataBase
-    // .getMaterialsFromFile` reads `fibreName`, `fibreType`, `matrixName`,
-    // `matrixType` and `type` out of a `<material>` when a user points eLamX at
-    // their own `.elamx` as a catalogue - they describe where a ply came from,
-    // not how it behaves. No eLamX writer produces them (the shipped catalogue
-    // is generated Java source, not a file), but a hand-written one may, and
-    // three of the five are text: without this a catalogue file would not open
-    // at all.
-    const FIXED: [&str; 28] = [
+    // Everything else is an additional value or a note. Parameters the ported
+    // criteria read are translated to this crate's keys; other numbers keep
+    // their Java name, and words - where the ply comes from, on what basis its
+    // values stand - become notes, so that writing the file back drops
+    // neither. The tags `MaterialDataBase.getMaterialsFromFile` reads out of a
+    // catalogue file are notes even where they look like a number.
+    const FIXED: [&str; 16] = [
         "Epar", "Enor", "nue12", "G", "G13", "G23", "rho", "alphaTPar", "alphaTNor", "betaPar",
-        "betaNor", "RParTen", "RParCom", "RNorTen", "RNorCom", "RShear", "fibre", "matrix", "phi",
-        "Epar_micromechmodel", "Enor_micromechmodel", "Nue12_micromechmodel", "G_micromechmodel",
-        "fibreName", "fibreType", "matrixName", "matrixType", "type",
+        "betaNor", "RParTen", "RParCom", "RNorTen", "RNorCom", "RShear",
+    ];
+    const MICRO: [&str; 8] = [
+        "fibre", "matrix", "phi", "Epar_micromechmodel", "Enor_micromechmodel",
+        "Nue12_micromechmodel", "G_micromechmodel", "Rho_micromechmodel",
+    ];
+    const DESCRIPTION: [&str; 8] = [
+        "fibreName", "fibreType", "matrixName", "matrixType", "type", "source", "basis",
+        "condition",
     ];
     for extra in node.children().filter(|n| n.is_element()) {
         let tag = extra.tag_name().name();
-        if FIXED.contains(&tag) {
+        if FIXED.contains(&tag)
+            || (material.micro.is_some() && MICRO.contains(&tag))
+            || extra.children().any(|n| n.is_element())
+        {
             continue;
         }
-        let text = extra.text().unwrap_or("").trim();
-        let value = text.parse::<f64>().map_err(|_| ReadError::NotANumber {
-            context: format!("{ctx}, Zusatzwert <{tag}>"),
-            text: text.to_string(),
-        })?;
-        let key = naming::additional_value_from_java(tag).unwrap_or(tag);
-        material.additional_values.insert(key.to_string(), value);
+        let Some(text) = own_text(extra) else { continue };
+        let known = naming::additional_value_from_java(tag);
+        let value = if DESCRIPTION.contains(&tag) || MICRO.contains(&tag) {
+            None
+        } else {
+            finite(&text)
+        };
+        match (value, known) {
+            (Some(value), _) => {
+                material.additional_values.insert(known.unwrap_or(tag).to_string(), value);
+            }
+            (None, Some(_)) => {
+                return Err(ReadError::NotANumber {
+                    context: format!("{ctx}, Zusatzwert <{tag}>"),
+                    text: text.into_owned(),
+                });
+            }
+            (None, None) => {
+                material.notes.insert(tag.to_string(), text.into_owned());
+            }
+        }
     }
 
     Ok(material)
@@ -480,7 +549,7 @@ fn read_material(node: Node) -> Result<Material> {
 // Laminates
 // ---------------------------------------------------------------------------
 
-fn read_laminate(node: Node, materials: &[Material]) -> Result<ProjectLaminate> {
+fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminate> {
     let id = attr(node, "uuid").unwrap_or_default().to_string();
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("Laminat '{name}'");
@@ -490,11 +559,13 @@ fn read_laminate(node: Node, materials: &[Material]) -> Result<ProjectLaminate> 
     laminate.with_middle_layer = flag(node, "with_middle_layer");
     laminate.invert_z = flag(node, "invert_z");
     laminate.offset = match attr(node, "offset") {
-        Some(text) => text.trim().parse().map_err(|_| ReadError::NotANumber {
-            context: ctx.clone(),
-            text: text.to_string(),
-        })?,
-        None => 0.0,
+        Some(text) if !text.trim().is_empty() => {
+            finite(text.trim()).ok_or_else(|| ReadError::NotANumber {
+                context: format!("{ctx}, offset"),
+                text: text.to_string(),
+            })?
+        }
+        _ => 0.0,
     };
 
     let mut calculations = Vec::new();
@@ -518,11 +589,18 @@ fn read_laminate(node: Node, materials: &[Material]) -> Result<ProjectLaminate> 
             "vibration" => vibrations.push(read_vibration(element, &ctx)?),
             "springIn" => spring_ins.push(read_spring_in(element, &ctx)?),
             "cutout" => cutouts.push(read_cutout(element, &ctx)?),
-            other => unsupported_modules.push(RawElement {
-                tag: other.to_string(),
-                xml: serialise(element),
-            }),
+            _ => unsupported_modules.push(raw(element)),
         }
+    }
+
+    // A layer's id only tells it from the others of its stack. The first of
+    // two keeps it, because that is the one the web extension finds.
+    let mut layer_ids = HashSet::new();
+    for layer in &mut laminate.layers {
+        if layer.id.trim().is_empty() || layer_ids.contains(&layer.id) {
+            layer.id = Uuid::new_v4().to_string();
+        }
+        layer_ids.insert(layer.id.clone());
     }
 
     Ok(ProjectLaminate {
@@ -539,7 +617,7 @@ fn read_laminate(node: Node, materials: &[Material]) -> Result<ProjectLaminate> 
     })
 }
 
-fn read_layer(node: Node, materials: &[Material], parent: &str) -> Result<Layer> {
+fn read_layer(node: Node, materials: &HashSet<&str>, parent: &str) -> Result<Layer> {
     let id = attr(node, "uuid").unwrap_or_default().to_string();
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Lage '{name}'");
@@ -549,8 +627,8 @@ fn read_layer(node: Node, materials: &[Material], parent: &str) -> Result<Layer>
             context: ctx.clone(),
             what: "material".into(),
         })?
-        .to_string();
-    if !materials.iter().any(|m| m.id == material_id) {
+        .into_owned();
+    if !materials.contains(material_id.as_str()) {
         return Err(ReadError::UnknownMaterial {
             layer: name,
             material: material_id,
@@ -570,7 +648,7 @@ fn read_layer(node: Node, materials: &[Material], parent: &str) -> Result<Layer>
     layer.criterion_id = match text(node, "criterion") {
         None => Some(crate::failure::PUCK_ID.to_string()),
         Some(java) => Some(
-            naming::criterion_from_java(java)
+            naming::criterion_from_java(&java)
                 .ok_or_else(|| ReadError::Unknown {
                     context: format!("{ctx}, Versagenskriterium"),
                     value: java.to_string(),
@@ -601,32 +679,40 @@ fn read_loads(node: Node, ctx: &str) -> Result<Loads> {
     })
 }
 
+fn read_use_strain(node: Node) -> [bool; 6] {
+    std::array::from_fn(|i| boolean(node, &format!("useStrain{i}")))
+}
+
 fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Berechnung '{name}'");
 
-    let loads = read_loads(node, &ctx)?;
-
-    let strains = Strains {
-        epsilon_x: number(node, "epsilon_x", &ctx)?,
-        epsilon_y: number(node, "epsilon_y", &ctx)?,
-        gamma_xy: number(node, "gamma_xy", &ctx)?,
-        kappa_x: number(node, "kappa_x", &ctx)?,
-        kappa_y: number(node, "kappa_y", &ctx)?,
-        kappa_xy: number(node, "kappa_xy", &ctx)?,
-    };
-
-    let mut use_strain = [false; 6];
-    for (i, slot) in use_strain.iter_mut().enumerate() {
-        *slot = text(node, &format!("useStrain{i}")).is_some_and(|t| t.trim() == "true");
-    }
-
     Ok(NamedCalculation {
+        loads: read_loads(node, &ctx)?,
+        strains: Strains {
+            epsilon_x: number(node, "epsilon_x", &ctx)?,
+            epsilon_y: number(node, "epsilon_y", &ctx)?,
+            gamma_xy: number(node, "gamma_xy", &ctx)?,
+            kappa_x: number(node, "kappa_x", &ctx)?,
+            kappa_y: number(node, "kappa_y", &ctx)?,
+            kappa_xy: number(node, "kappa_xy", &ctx)?,
+        },
+        use_strain: read_use_strain(node),
+        keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
         name,
-        loads,
-        strains,
-        use_strain,
     })
+}
+
+/// The functions of a plate analysis. A file that names none comes from a
+/// version that only had the beam's.
+fn ansatz(node: Node, ctx: &str) -> Result<Ansatz> {
+    match text(node, "ansatz") {
+        None => Ok(Ansatz::Beam),
+        Some(java) => naming::ansatz_from_java(&java).ok_or_else(|| ReadError::Unknown {
+            context: format!("{ctx}, <ansatz>"),
+            value: java.into_owned(),
+        }),
+    }
 }
 
 /// The tags a `<buckling>` carries, shared with the optimisation constraint.
@@ -643,6 +729,8 @@ fn read_buckling_input(node: Node, ctx: &str) -> Result<BucklingInput> {
         n: count(node, "n", ctx)?,
         d_matrix: d_matrix(node, ctx)?,
         stiffeners: read_stiffeners(node, ctx)?,
+        ansatz: ansatz(node, ctx)?,
+        stiffeners_carry_load: boolean(node, "stiffenerLoad"),
     })
 }
 
@@ -665,8 +753,9 @@ fn read_last_ply_failure(node: Node, parent: &str) -> Result<NamedLastPlyFailure
             m_x: number(node, "m_x", &ctx)?,
             m_y: number(node, "m_y", &ctx)?,
             m_xy: number(node, "m_xy", &ctx)?,
-            // No dT/dc: the format stores none, and the analysis could not use
-            // them (see clt::last_ply_failure).
+            // Written since eLamX 3.3, and only when they are not zero.
+            delta_t: optional_number(node, "deltat", &ctx)?.unwrap_or(0.0),
+            delta_h: optional_number(node, "deltah", &ctx)?.unwrap_or(0.0),
             ..Default::default()
         },
         degradation_factor: number(node, "degradationFactor", &ctx)?,
@@ -674,8 +763,8 @@ fn read_last_ply_failure(node: Node, parent: &str) -> Result<NamedLastPlyFailure
         j_a: number(node, "j_a", &ctx)?,
         // The Java reader passes this through Boolean.parseBoolean, where
         // anything but "true" means false - including a missing element.
-        degrade_all_on_fibre_failure: text(node, "degradeAllOnFibreFailure")
-            .is_some_and(|t| t.eq_ignore_ascii_case("true")),
+        degrade_all_on_fibre_failure: boolean(node, "degradeAllOnFibreFailure"),
+        keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
     };
 
     Ok(NamedLastPlyFailure { name, input })
@@ -716,6 +805,7 @@ fn read_deformation_input(node: Node, ctx: &str) -> Result<DeformationInput> {
         d_matrix: d_matrix(node, ctx)?,
         loads,
         stiffeners: read_stiffeners(node, ctx)?,
+        ansatz: ansatz(node, ctx)?,
         // Absent in a file written before the field existed, and eLamX itself
         // defaults it to zero rather than refusing.
         max_displacement_z: optional_number(node, "maxDisplacement", ctx)?.unwrap_or(0.0),
@@ -746,11 +836,11 @@ fn boundary(node: Node, tag: &str, ctx: &str) -> Result<crate::plate::BoundaryCo
 /// it the same way, so they read it the same way.
 fn d_matrix(node: Node, ctx: &str) -> Result<crate::plate::DMatrixKind> {
     match text(node, "dmatrixservice") {
-        Some(java) => naming::d_matrix_from_java(java).ok_or_else(|| ReadError::Unknown {
+        Some(java) => naming::d_matrix_from_java(&java).ok_or_else(|| ReadError::Unknown {
             context: format!("{ctx}, Biegesteifigkeit"),
             value: java.to_string(),
         }),
-        None => Ok(match text(node, "wholed") {
+        None => Ok(match text(node, "wholed").as_deref() {
             Some("false") => crate::plate::DMatrixKind::SpecialOrthotropic,
             _ => crate::plate::DMatrixKind::Standard,
         }),
@@ -772,6 +862,7 @@ fn read_vibration(node: Node, parent: &str) -> Result<NamedVibration> {
             n: count(node, "n", &ctx)?,
             d_matrix: d_matrix(node, &ctx)?,
             stiffeners: read_stiffeners(node, &ctx)?,
+            ansatz: ansatz(node, &ctx)?,
         },
     })
 }
@@ -819,10 +910,8 @@ fn read_spring_in(node: Node, parent: &str) -> Result<NamedSpringIn> {
             base_temp: number(node, "baseTemp", &ctx)?,
             hardening_temp: number(node, "hardeningTemp", &ctx)?,
             // Boolean.parseBoolean again: anything but "true" is false.
-            use_auto_calc_alphat_thick: text(node, "useAutoCalcAlphat_thick")
-                .is_some_and(|t| t.eq_ignore_ascii_case("true")),
-            zero_deg_as_circum_dir: text(node, "zeroDegAsCircumDir")
-                .is_some_and(|t| t.eq_ignore_ascii_case("true")),
+            use_auto_calc_alphat_thick: boolean(node, "useAutoCalcAlphat_thick"),
+            zero_deg_as_circum_dir: boolean(node, "zeroDegAsCircumDir"),
         },
     })
 }
@@ -880,11 +969,7 @@ fn read_cutout(node: Node, parent: &str) -> Result<NamedCutout> {
 /// `<optimizations>` - a project-level section, because a search is not about
 /// a laminate; it is looking for one.
 fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
-    let Some(section) = child(root, "optimizations") else {
-        return Ok(Vec::new());
-    };
-    let mut out = Vec::new();
-    for node in section.children().filter(|n| n.has_tag_name("optimization")) {
+    read_all(root, "optimizations", "optimization", |node| {
         let name = attr(node, "name").unwrap_or_default().to_string();
         let ctx = format!("Optimierung '{name}'");
 
@@ -892,7 +977,7 @@ fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
             context: ctx.clone(),
             what: "optimizer".to_string(),
         })?;
-        let optimizer = naming::optimizer_from_java(class).ok_or_else(|| ReadError::Unknown {
+        let optimizer = naming::optimizer_from_java(&class).ok_or_else(|| ReadError::Unknown {
             context: format!("{ctx}, Verfahren"),
             value: class.to_string(),
         })?;
@@ -902,7 +987,7 @@ fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
             what: "criterion".to_string(),
         })?;
         let criterion_id =
-            naming::criterion_from_java(criterion_java).ok_or_else(|| ReadError::Unknown {
+            naming::criterion_from_java(&criterion_java).ok_or_else(|| ReadError::Unknown {
                 context: format!("{ctx}, Kriterium"),
                 value: criterion_java.to_string(),
             })?;
@@ -922,10 +1007,18 @@ fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
         // No `with_capacity(count)`: the count is the file's say-so, and a
         // file saying 10^14 would abort on the allocation before the missing
         // `<angle0>` could be reported. Each angle is an element in the file,
-        // so the loop itself cannot outrun the input.
+        // so the loop itself cannot outrun the input. Looked up in a map,
+        // because searching the list for every one of its own entries is
+        // quadratic.
+        let mut by_tag: HashMap<&str, Node> = HashMap::new();
+        for angle in angles_node.children().filter(|n| n.is_element()) {
+            by_tag.entry(angle.tag_name().name()).or_insert(angle);
+        }
         let mut angles = Vec::new();
         for i in 0..count {
-            angles.push(number(angles_node, &format!("angle{i}"), &ctx)?);
+            let tag = format!("angle{i}");
+            let text = by_tag.get(tag.as_str()).copied().and_then(own_text);
+            angles.push(parse_number(text, &tag, &ctx)?);
         }
 
         let mut constraints = Vec::new();
@@ -936,7 +1029,7 @@ fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
             constraints.push(read_constraint(element, &ctx)?);
         }
 
-        out.push(NamedOptimization {
+        Ok(NamedOptimization {
             name,
             optimizer: optimizer.to_string(),
             angle_type: text(node, "angletype")
@@ -945,16 +1038,14 @@ fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
             input: OptimizationInput {
                 angles,
                 thickness: number(node, "thickness", &ctx)?,
-                material_id: text(node, "material").unwrap_or_default().to_string(),
+                material_id: text(node, "material").unwrap_or_default().into_owned(),
                 criterion_id: criterion_id.to_string(),
                 constraints,
-                symmetric: text(node, "symmetriclaminat")
-                    .is_some_and(|t| t.eq_ignore_ascii_case("true")),
+                symmetric: boolean(node, "symmetriclaminat"),
                 ..Default::default()
             },
-        });
-    }
-    Ok(out)
+        })
+    })
 }
 
 /// One `<minimalReserverFactorCalculator>` - the misspelling is the
@@ -975,7 +1066,25 @@ fn read_constraint(node: Node, parent: &str) -> Result<Constraint> {
     let ctx = format!("{parent}, Anforderung '{kind}'");
 
     Ok(match kind {
-        "clt" => Constraint::Clt { loads: read_loads(node, &ctx)? },
+        // This program wrote the loads alone up to 0.4.0, hence the defaults.
+        "clt" => {
+            let strain = |tag: &str| -> Result<f64> {
+                Ok(optional_number(node, tag, &ctx)?.unwrap_or(0.0))
+            };
+            Constraint::Clt {
+                loads: read_loads(node, &ctx)?,
+                strains: Strains {
+                    epsilon_x: strain("epsilon_x")?,
+                    epsilon_y: strain("epsilon_y")?,
+                    gamma_xy: strain("gamma_xy")?,
+                    kappa_x: strain("kappa_x")?,
+                    kappa_y: strain("kappa_y")?,
+                    kappa_xy: strain("kappa_xy")?,
+                },
+                use_strain: read_use_strain(node),
+                keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
+            }
+        }
         "buckling" => Constraint::Buckling { input: read_buckling_input(node, &ctx)? },
         "deformation" => Constraint::Deformation { input: read_deformation_input(node, &ctx)? },
         _ => Constraint::PressureVessel { input: read_pressure_vessel_input(node, &ctx)? },
@@ -1113,73 +1222,94 @@ fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
     node.attribute(name)
 }
 
+/// `Boolean.parseBoolean`: anything but "true" is false.
 fn flag(node: Node, name: &str) -> bool {
-    node.attribute(name).is_some_and(|v| v.trim() == "true")
+    node.attribute(name).is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
 }
 
-fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<&'a str> {
-    child(node, tag).and_then(|n| n.text()).map(str::trim)
+/// The same for an element; a missing one is false.
+fn boolean(node: Node, tag: &str) -> bool {
+    text(node, tag).is_some_and(|t| t.eq_ignore_ascii_case("true"))
 }
 
-fn number(node: Node, tag: &str, context: &str) -> Result<f64> {
-    let raw = text(node, tag).ok_or_else(|| ReadError::Missing {
+/// The text of the first such child, `None` when it is missing or empty.
+fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Cow<'a, str>> {
+    child(node, tag).and_then(own_text)
+}
+
+/// An element's own text. A comment in the middle of it leaves two pieces;
+/// reading only the first would turn `1<!-- -->5` into 1.
+pub(super) fn own_text<'a>(node: Node<'a, 'a>) -> Option<Cow<'a, str>> {
+    let mut pieces = node.children().filter(|n| n.is_text()).filter_map(|n| n.text());
+    let first = pieces.next()?;
+    let text = match pieces.next() {
+        None => Cow::Borrowed(first.trim()),
+        Some(second) => {
+            let mut all = format!("{first}{second}");
+            pieces.for_each(|piece| all.push_str(piece));
+            Cow::Owned(all.trim().to_string())
+        }
+    };
+    (!text.is_empty()).then_some(text)
+}
+
+/// A finite number. `NaN`, `Infinity` and `1e999` are numbers to the parser
+/// but not to any calculation here.
+pub(super) fn finite(text: &str) -> Option<f64> {
+    text.parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
+fn parse_number(text: Option<Cow<str>>, tag: &str, context: &str) -> Result<f64> {
+    let raw = text.ok_or_else(|| ReadError::Missing {
         context: context.to_string(),
         what: tag.to_string(),
     })?;
-    raw.parse().map_err(|_| ReadError::NotANumber {
+    finite(&raw).ok_or_else(|| ReadError::NotANumber {
         context: format!("{context}, <{tag}>"),
-        text: raw.to_string(),
+        text: raw.into_owned(),
     })
+}
+
+fn number(node: Node, tag: &str, context: &str) -> Result<f64> {
+    parse_number(text(node, tag), tag, context)
 }
 
 fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> {
     match text(node, tag) {
         None => Ok(None),
-        Some(raw) => raw
-            .parse()
-            .map(Some)
-            .map_err(|_| ReadError::NotANumber {
-                context: format!("{context}, <{tag}>"),
-                text: raw.to_string(),
-            }),
+        some => parse_number(some, tag, context).map(Some),
     }
 }
 
-/// Serialises an element back to XML, for module data this crate keeps but
-/// does not interpret. Only what the `.elamx` schema actually uses is handled:
-/// elements, attributes and text - no comments, CDATA or namespaces.
-fn serialise(node: Node) -> String {
-    let mut out = String::new();
-    serialise_into(node, &mut out);
-    out
-}
-
-fn serialise_into(node: Node, out: &mut String) {
-    let name = node.tag_name().name();
-    out.push('<');
-    out.push_str(name);
-    for a in node.attributes() {
-        out.push(' ');
-        out.push_str(a.name());
-        out.push_str("=\"");
-        out.push_str(&super::write::escape(a.value()));
-        out.push('"');
-    }
-    let children: Vec<Node> = node.children().filter(|n| n.is_element()).collect();
-    let own_text = node.text().map(str::trim).unwrap_or("");
-    if children.is_empty() && own_text.is_empty() {
-        out.push_str("/>");
-        return;
-    }
-    out.push('>');
-    if children.is_empty() {
-        out.push_str(&super::write::escape(own_text));
-    } else {
-        for c in children {
-            serialise_into(c, out);
+/// An element this crate does not interpret, exactly as it stands in the
+/// file: comments, CDATA and white space included.
+fn raw(node: Node) -> RawElement {
+    let mut xml = node.document().input_text()[node.range()].to_string();
+    // A prefix declared further up means nothing once the element stands on
+    // its own, so the declaration comes along.
+    let own = &xml[..xml.find('>').map_or(xml.len(), |end| end + 1)];
+    let mut declarations = String::new();
+    for namespace in node.namespaces() {
+        let attribute = match namespace.name() {
+            Some("xml") => continue,
+            Some(prefix) => format!("xmlns:{prefix}"),
+            None => "xmlns".to_string(),
+        };
+        let declared = own.split_whitespace().any(|part| {
+            part.strip_prefix(attribute.as_str()).is_some_and(|rest| rest.trim_start().starts_with('=') || rest.is_empty())
+        });
+        if !declared {
+            declarations.push_str(&format!(
+                " {attribute}=\"{}\"",
+                super::write::escape(namespace.uri())
+            ));
         }
     }
-    out.push_str("</");
-    out.push_str(name);
-    out.push('>');
+    if !declarations.is_empty() {
+        let name_end = xml[1..]
+            .find(|c: char| c.is_whitespace() || c == '/' || c == '>')
+            .map_or(xml.len(), |i| i + 1);
+        xml.insert_str(name_end, &declarations);
+    }
+    RawElement { tag: node.tag_name().name().to_string(), xml }
 }

@@ -902,14 +902,8 @@ fn resolve_micromechanics_impl(request_json: &str) -> Result<String, String> {
     let request: MicroMechanicsRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let mut materials = request.materials;
-    micromechanics::resolve(&mut materials, &request.fibres, &request.matrices).map_err(
-        |missing| {
-            format!(
-                "Material '{}': {} '{}' fehlt",
-                missing.material, missing.kind, missing.id
-            )
-        },
-    )?;
+    micromechanics::resolve(&mut materials, &request.fibres, &request.matrices)
+        .map_err(|e| e.to_string())?;
     serde_json::to_string(&materials).map_err(|e| e.to_string())
 }
 

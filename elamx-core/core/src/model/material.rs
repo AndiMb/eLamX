@@ -2,7 +2,7 @@
 
 use crate::micromechanics::MicroMechanics;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
 /// Ply material properties, corresponding to the Java `DefaultMaterial` (the only
@@ -73,6 +73,15 @@ pub struct Material {
     /// not on every read.
     #[serde(default)]
     pub micro: Option<MicroMechanics>,
+
+    /// What a data sheet says about the ply in words, by its tag in the file:
+    /// `source`, `basis` (`mean`, `A`, `B` or free text) and `condition` in
+    /// the first place, then `fibreName`, `matrixName` and whatever else a
+    /// catalogue file describes. Nothing computes with it; it is kept so that
+    /// a value can be traced after the ply has left the catalogue.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<BTreeMap<String, String>>"))]
+    pub notes: BTreeMap<String, String>,
 }
 
 impl Material {
@@ -108,6 +117,7 @@ impl Material {
             r_shear: 0.0,
             additional_values: HashMap::new(),
             micro: None,
+            notes: BTreeMap::new(),
         }
     }
 

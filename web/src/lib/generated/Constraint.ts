@@ -3,6 +3,7 @@ import type { BucklingInput } from "./BucklingInput";
 import type { DeformationInput } from "./DeformationInput";
 import type { Loads } from "./Loads";
 import type { PressureVesselInput } from "./PressureVesselInput";
+import type { Strains } from "./Strains";
 
 /**
  * One requirement the stack has to meet.
@@ -13,4 +14,16 @@ import type { PressureVesselInput } from "./PressureVesselInput";
  * fixed, it has to survive JSON, and a reader should be able to see what the
  * alternatives are.
  */
-export type Constraint = { "kind": "clt", loads: Loads, } | { "kind": "buckling", input: BucklingInput, } | { "kind": "deformation", input: DeformationInput, } | { "kind": "pressure_vessel", input: PressureVesselInput, };
+export type Constraint = { "kind": "clt", loads: Loads, 
+/**
+ * The strains prescribed where `use_strain` says so.
+ */
+strains?: Strains, 
+/**
+ * Per degree of freedom: `true` prescribes the strain, `false` the load.
+ */
+use_strain?: [boolean, boolean, boolean, boolean, boolean, boolean], 
+/**
+ * Whether the reserve factor applies to the mechanical loads only.
+ */
+keep_hygrothermal_constant?: boolean, } | { "kind": "buckling", input: BucklingInput, } | { "kind": "deformation", input: DeformationInput, } | { "kind": "pressure_vessel", input: PressureVesselInput, };

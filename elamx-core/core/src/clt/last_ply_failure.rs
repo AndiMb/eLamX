@@ -80,6 +80,11 @@ pub struct LastPlyFailureInput {
     pub j_a: f64,
     /// Whether a fibre failure also degrades the ply's matrix moduli.
     pub degrade_all_on_fibre_failure: bool,
+    /// Whether the reserve factors apply to the mechanical loads only, with
+    /// the thermal and moisture loads held at their value.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub keep_hygrothermal_constant: bool,
 }
 
 impl Default for LastPlyFailureInput {
@@ -91,6 +96,7 @@ impl Default for LastPlyFailureInput {
             epsilon_crit: 0.003,
             j_a: 1.0,
             degrade_all_on_fibre_failure: true,
+            keep_hygrothermal_constant: false,
         }
     }
 }

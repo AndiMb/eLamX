@@ -17,12 +17,13 @@
 //! **preserved verbatim** on read and written back unchanged, so opening and
 //! saving a file in the web version does not silently destroy what the desktop
 //! put there. That holds at both levels the format has: module data under a
-//! laminate (vibration, cutouts, spring-in, stiffeners) and whole sections
-//! under the root (`<optimizations>`).
+//! laminate and whole sections under the root. An unknown element inside a
+//! module that IS read cannot be kept and is reported (see `unknown`).
 
 pub mod naming;
 mod read;
 mod reduced;
+mod unknown;
 mod web_extension;
 mod write;
 
@@ -61,12 +62,7 @@ pub struct Project {
     #[serde(default)]
     pub matrices: Vec<MatrixMaterial>,
     pub laminates: Vec<ProjectLaminate>,
-    /// Top-level sections this crate does not model - `<optimizations>` - as
-    /// raw XML, in file order.
-    ///
-    /// `<fibres>` and `<matrices>` used to travel this way too, which is how
-    /// they survived a save before micromechanics was ported; they are read
-    /// properly now.
+    /// Top-level sections this crate does not model, as raw XML in file order.
     #[serde(default)]
     pub unsupported_sections: Vec<RawElement>,
     /// `<optimizations>`, which is a PROJECT-level section rather than a
@@ -137,6 +133,11 @@ pub struct NamedCalculation {
     pub strains: Strains,
     /// Per degree of freedom: `true` prescribes the strain, `false` the load.
     pub use_strain: [bool; 6],
+    /// Whether the reserve factors apply to the mechanical loads only, with
+    /// the thermal and moisture loads held at their value.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub keep_hygrothermal_constant: bool,
 }
 
 /// One plate-buckling analysis.
@@ -197,13 +198,38 @@ pub struct NamedCutout {
 
 /// An element this crate does not interpret, kept verbatim so that a read/
 /// write cycle does not drop it. Used at two levels: under `<laminate>` for
-/// module data (spring-in, cutouts, ...) and under `<elamx>` for whole
-/// sections (`<fibres>`, `<matrices>`, `<optimizations>`).
+/// module data and under `<elamx>` for whole sections.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct RawElement {
     /// Element name, e.g. `springIn` or `fibres`.
     pub tag: String,
-    /// The element serialised back to XML, including its own tag.
+    /// The element as it stood in the file, including its own tag.
     pub xml: String,
+}
+
+impl RawElement {
+    /// Hands the element to a reader. `None` when the text is not XML, which
+    /// it always is when it comes from a file.
+    ///
+    /// This is how a module of its own reads its section without this one
+    /// knowing about it: `project.take_sections("sandwiches")`, then `read` on
+    /// each.
+    pub fn read<T>(&self, reader: impl FnOnce(roxmltree::Node) -> T) -> Option<T> {
+        let document = read::parse_document(&self.xml).ok()?;
+        Some(reader(document.root_element()))
+    }
+}
+
+impl Project {
+    /// Takes the uninterpreted sections of one name out of the project, for
+    /// the module that does interpret them. What it writes again goes back
+    /// into `unsupported_sections`.
+    pub fn take_sections(&mut self, tag: &str) -> Vec<RawElement> {
+        let (taken, rest) = std::mem::take(&mut self.unsupported_sections)
+            .into_iter()
+            .partition(|section| section.tag == tag);
+        self.unsupported_sections = rest;
+        taken
+    }
 }

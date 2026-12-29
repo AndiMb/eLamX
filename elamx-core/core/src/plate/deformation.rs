@@ -8,7 +8,7 @@
 //! coefficients. The result is a displacement field with a real amplitude,
 //! unlike a buckling mode, which only has a shape.
 
-use super::boundary::{Boundary, BoundaryCondition};
+use super::boundary::{Ansatz, Boundary, BoundaryCondition};
 use super::boundary_tables::MAX_TERMS;
 use super::dmatrix::DMatrixKind;
 use super::ritz::{add_plate_stiffness, surface, SurfaceScale};
@@ -112,6 +112,11 @@ pub struct DeformationInput {
     /// still reads as a plate without any.
     #[serde(default)]
     pub stiffeners: Vec<Stiffener>,
+    /// Which functions the deflection is made of. Requests and files from
+    /// before the choice existed mean the beam functions.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Ansatz>"))]
+    pub ansatz: Ansatz,
     /// The deflection this plate is allowed, in mm.
     ///
     /// Nothing in the deformation analysis itself reads it - it is a limit, not
@@ -140,6 +145,7 @@ impl Default for DeformationInput {
             d_matrix: DMatrixKind::Standard,
             loads: vec![NamedLoad::surface("q", 0.01)],
             stiffeners: Vec::new(),
+            ansatz: Ansatz::Beam,
             max_displacement_z: 0.0,
         }
     }
@@ -320,6 +326,7 @@ mod tests {
             loads: vec![load],
             stiffeners: Vec::new(),
             max_displacement_z: 0.0,
+        ..Default::default()
         }
     }
 

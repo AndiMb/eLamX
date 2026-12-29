@@ -27,12 +27,7 @@ fibres: Array<Fibre>,
  */
 matrices: Array<MatrixMaterial>, laminates: Array<ProjectLaminate>, 
 /**
- * Top-level sections this crate does not model - `<optimizations>` - as
- * raw XML, in file order.
- *
- * `<fibres>` and `<matrices>` used to travel this way too, which is how
- * they survived a save before micromechanics was ported; they are read
- * properly now.
+ * Top-level sections this crate does not model, as raw XML in file order.
  */
 unsupported_sections: Array<RawElement>, 
 /**

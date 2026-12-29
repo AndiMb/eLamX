@@ -3,8 +3,7 @@
 /**
  * An element this crate does not interpret, kept verbatim so that a read/
  * write cycle does not drop it. Used at two levels: under `<laminate>` for
- * module data (spring-in, cutouts, ...) and under `<elamx>` for whole
- * sections (`<fibres>`, `<matrices>`, `<optimizations>`).
+ * module data and under `<elamx>` for whole sections.
  */
 export type RawElement = { 
 /**
@@ -12,6 +11,6 @@ export type RawElement = {
  */
 tag: string, 
 /**
- * The element serialised back to XML, including its own tag.
+ * The element as it stood in the file, including its own tag.
  */
 xml: string, };

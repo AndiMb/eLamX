@@ -74,6 +74,9 @@ export interface LoadCase {
   useStrain: boolean[];
   deltaT: number;
   deltaH: number;
+  /** Whether the reserve factors apply to the mechanical loads only. Absent
+   *  means no, as in a file from before eLamX 3.3. */
+  keepHygrothermalConstant?: boolean;
 }
 
 export function defaultLoadCase(name: string): LoadCase {

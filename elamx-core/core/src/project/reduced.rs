@@ -25,6 +25,7 @@
 
 use super::naming;
 use super::read::ReadError;
+use super::web_extension::ImportNotice;
 use super::{NamedBuckling, NamedCalculation, NamedLastPlyFailure, Project, ProjectLaminate};
 use crate::clt::{CltLaminate, LastPlyFailureInput, Loads, Strains};
 use crate::model::{Laminate, Layer, Material};
@@ -38,10 +39,55 @@ type Result<T> = std::result::Result<T, ReadError>;
 /// A load case, which in this format is named and shared.
 #[derive(Debug, Clone, Default)]
 struct LoadCase {
+    name: String,
     loads: Loads,
+    /// Which of `n_x, n_y, n_xy, m_x, m_y, m_xy` the file gives. An analysis
+    /// that needs a missing one refuses rather than taking a zero for it.
+    given: [bool; 6],
+    keep_hygrothermal_constant: bool,
     /// The ultimate-load factor. Only the last-ply-failure analysis reads it,
     /// as its `j_a`; a plain calculation ignores it.
     ul_factor: Option<f64>,
+}
+
+impl LoadCase {
+    /// That the first `count` load components are given.
+    fn require(&self, count: usize) -> Result<()> {
+        match self.given.iter().take(count).position(|given| !given) {
+            None => Ok(()),
+            Some(i) => Err(missing(&format!("Lastfall '{}'", self.name), COMPONENTS[i])),
+        }
+    }
+}
+
+const COMPONENTS: [&str; 6] = ["n_x", "n_y", "n_xy", "m_x", "m_y", "m_xy"];
+
+/// What the document has defined so far, by the names it refers to it with.
+#[derive(Default)]
+struct Definitions {
+    materials: HashMap<String, MaterialEntry>,
+    /// Every material of the project by its id, the degraded ones included.
+    by_id: HashMap<String, Material>,
+    /// Id of a material -> id of its degraded twin.
+    degraded: HashMap<String, String>,
+    /// Deliberately not cleared per laminate: the original keeps one map for
+    /// the whole document, so a later laminate may use an earlier one's case.
+    load_cases: HashMap<String, LoadCase>,
+}
+
+impl Definitions {
+    fn add_material(&mut self, node: Node, project: &mut Project) -> Result<()> {
+        let entry = read_material(node, &mut project.import_notices)?;
+        for material in std::iter::once(&entry.material).chain(&entry.buckling) {
+            project.materials.push(material.clone());
+            self.by_id.insert(material.id.clone(), material.clone());
+        }
+        if let Some(buckling) = &entry.buckling {
+            self.degraded.insert(entry.material.id.clone(), buckling.id.clone());
+        }
+        self.materials.insert(entry.material.name.trim().to_string(), entry);
+        Ok(())
+    }
 }
 
 /// What a material contributes beyond itself: the defaults its layers inherit
@@ -69,49 +115,61 @@ pub fn read_elamxb(xml: &str) -> Result<Project> {
         ..Default::default()
     };
 
-    let mut materials: HashMap<String, MaterialEntry> = HashMap::new();
-    // Deliberately NOT cleared per laminate: the original keeps one map for the
-    // whole document, so a later laminate may use an earlier one's load case.
-    let mut load_cases: HashMap<String, LoadCase> = HashMap::new();
-
+    let mut definitions = Definitions::default();
     for node in root.children().filter(Node::is_element) {
         match node.tag_name().name().to_lowercase().as_str() {
-            "materials" => {
-                for material in node.children().filter(|n| n.has_tag_name("material")) {
-                    let entry = read_material(material)?;
-                    project.materials.push(entry.material.clone());
-                    if let Some(buckling) = &entry.buckling {
-                        project.materials.push(buckling.clone());
-                    }
-                    materials.insert(entry.material.name.clone(), entry);
-                }
-            }
-            "laminates" => {
-                for laminate in node.children().filter(|n| n.has_tag_name("laminate")) {
-                    read_laminate(laminate, &materials, &mut load_cases, &mut project)?;
+            "materials" | "laminates" => {
+                for child in node.children().filter(Node::is_element) {
+                    read_top_level(child, &mut definitions, &mut project)?;
                 }
             }
             // A material or a laminate written at the top level, without the
             // wrapper the example file uses. The SAX handler never looks at the
             // nesting, so both spellings work there and both work here.
-            "material" => {
-                let entry = read_material(node)?;
-                project.materials.push(entry.material.clone());
-                if let Some(buckling) = &entry.buckling {
-                    project.materials.push(buckling.clone());
-                }
-                materials.insert(entry.material.name.clone(), entry);
-            }
-            "laminate" => read_laminate(node, &materials, &mut load_cases, &mut project)?,
-            _ => {}
+            _ => read_top_level(node, &mut definitions, &mut project)?,
         }
     }
 
     Ok(project)
 }
 
-fn read_material(node: Node) -> Result<MaterialEntry> {
-    let name = node.attribute("name").unwrap_or("").to_string();
+fn read_top_level(node: Node, definitions: &mut Definitions, project: &mut Project) -> Result<()> {
+    match node.tag_name().name().to_lowercase().as_str() {
+        "material" => definitions.add_material(node, project),
+        "laminate" => read_laminate(node, definitions, project),
+        _ => {
+            ignored(node, &mut project.import_notices);
+            Ok(())
+        }
+    }
+}
+
+/// eLamX lists what it does not understand after opening such a file
+/// (bd8e500): in an input typed by hand it is a typing error.
+fn ignored(node: Node, notices: &mut Vec<ImportNotice>) {
+    let parent = node.parent_element().map_or("elamx", |p| p.tag_name().name());
+    let notice = ImportNotice::IgnoredElement {
+        parent: parent.to_string(),
+        element: node.tag_name().name().to_string(),
+    };
+    // The list is short: distinct tags, not occurrences.
+    if !notices.contains(&notice) {
+        notices.push(notice);
+    }
+}
+
+fn missing(context: &str, what: &str) -> ReadError {
+    ReadError::Missing { context: context.to_string(), what: what.to_string() }
+}
+
+/// The name everything refers to an element by.
+fn required_name(node: Node, kind: &str) -> Result<String> {
+    node.attribute("name").map(str::to_string).ok_or_else(|| missing(kind, "name"))
+}
+
+fn read_material(node: Node, notices: &mut Vec<ImportNotice>) -> Result<MaterialEntry> {
+    let name = required_name(node, "Material")?;
+    let mut given = Vec::new();
     let mut material = Material::new(Uuid::new_v4().to_string(), &name, 0.0, 0.0, 0.0, 0.0, 0.0);
     // Every material in the original starts with the registered criterion
     // parameters at their defaults and only then reads the file (see the
@@ -143,6 +201,7 @@ fn read_material(node: Node) -> Result<MaterialEntry> {
             continue;
         }
         let value = number(child, &name)?;
+        given.push(tag.clone());
         match tag.as_str() {
             "epar" => material.e_par = value,
             "enor" => material.e_nor = value,
@@ -151,6 +210,10 @@ fn read_material(node: Node) -> Result<MaterialEntry> {
             "g13" => material.g13 = value,
             "g23" => material.g23 = value,
             "rho" => material.rho = value,
+            "alphatpar" => material.alpha_t_par = value,
+            "alphatnor" => material.alpha_t_nor = value,
+            "betapar" => material.beta_par = value,
+            "betanor" => material.beta_nor = value,
             "rparten" => material.r_par_ten = value,
             "rparcom" => material.set_r_par_com(value),
             "rnorten" => material.r_nor_ten = value,
@@ -166,7 +229,12 @@ fn read_material(node: Node) -> Result<MaterialEntry> {
             "puck.pspd" => add(&mut material, crate::failure::PSPD, value),
             "puck.lambda_min" => add(&mut material, crate::failure::LAMBDA_MIN, value),
             "tsai_wu.f12star" => add(&mut material, crate::failure::F12_STAR, value),
-            _ => {}
+            _ => ignored(child, notices),
+        }
+    }
+    for what in ["Epar", "Enor", "nue12", "G", "rho"] {
+        if !given.contains(&what.to_lowercase()) {
+            return Err(missing(&format!("Material '{name}'"), what));
         }
     }
 
@@ -187,7 +255,7 @@ fn read_material(node: Node) -> Result<MaterialEntry> {
                     "g" => degraded.g = value,
                     "g13" => degraded.g13 = value,
                     "g23" => degraded.g23 = value,
-                    _ => {}
+                    _ => ignored(value_node, notices),
                 }
             }
             Ok(degraded)
@@ -208,13 +276,18 @@ fn add(material: &mut Material, key: &str, value: f64) {
 
 fn read_laminate(
     node: Node,
-    materials: &HashMap<String, MaterialEntry>,
-    load_cases: &mut HashMap<String, LoadCase>,
+    definitions: &mut Definitions,
     project: &mut Project,
 ) -> Result<()> {
-    let name = node.attribute("name").unwrap_or("").to_string();
+    let name = required_name(node, "Laminat")?;
     let mut laminate = Laminate::new(Uuid::new_v4().to_string(), &name);
-    laminate.offset = flag_number(node.attribute("offset"));
+    laminate.offset = match node.attribute("offset").map(str::trim) {
+        None | Some("") => 0.0,
+        Some(raw) => super::read::finite(raw).ok_or_else(|| ReadError::NotANumber {
+            context: format!("Laminat '{name}', offset"),
+            text: raw.to_string(),
+        })?,
+    };
     laminate.symmetric = flag(node.attribute("symmetric"));
     laminate.with_middle_layer = flag(node.attribute("with_middle_layer"));
     laminate.invert_z = flag(node.attribute("invert_z"));
@@ -240,7 +313,7 @@ fn read_laminate(
         match child.tag_name().name().to_lowercase().as_str() {
             "layer" => {
                 let layer_name = child.attribute("name").unwrap_or("").to_string();
-                let mut angle = 0.0;
+                let mut angle = None;
                 let mut thickness = None;
                 let mut material_name = String::new();
                 let mut criterion = None;
@@ -259,13 +332,13 @@ fn read_laminate(
                                     .to_string(),
                             );
                         }
-                        "angle" => angle = number(value_node, &layer_name)?,
+                        "angle" => angle = Some(number(value_node, &layer_name)?),
                         "thickness" => thickness = Some(number(value_node, &layer_name)?),
-                        _ => {}
+                        _ => ignored(value_node, &mut project.import_notices),
                     }
                 }
 
-                let material = materials.get(&material_name).ok_or_else(|| {
+                let material = definitions.materials.get(&material_name).ok_or_else(|| {
                     ReadError::UnknownMaterial {
                         layer: layer_name.clone(),
                         material: material_name.clone(),
@@ -275,24 +348,35 @@ fn read_laminate(
                     needs_buckling_laminate = true;
                 }
 
+                let context = format!("Laminat '{}', Lage '{layer_name}'", entry.laminate.name);
                 let mut layer = Layer::new(
                     Uuid::new_v4().to_string(),
                     &layer_name,
                     material.material.id.clone(),
-                    angle,
+                    angle.ok_or_else(|| missing(&context, "angle"))?,
                     // The material's own thickness is the default, which is
                     // what makes a stack of one repeated ply short to write.
-                    thickness.or(material.thickness).unwrap_or(0.0),
+                    thickness
+                        .or(material.thickness)
+                        .ok_or_else(|| missing(&context, "thickness"))?,
                 );
                 layer.criterion_id = criterion.or_else(|| material.criterion_id.clone());
                 entry.laminate.layers.push(layer);
             }
             "loadcase" => {
-                let case_name = child.attribute("name").unwrap_or("").to_string();
-                let mut case = LoadCase::default();
+                let case_name = required_name(child, "Lastfall")?.trim().to_string();
+                let mut case = LoadCase { name: case_name.clone(), ..Default::default() };
                 for value_node in child.children().filter(Node::is_element) {
+                    let tag = value_node.tag_name().name().to_lowercase();
+                    if tag == "keephygrothermalconstant" {
+                        case.keep_hygrothermal_constant = truth(value_node, &case_name)?;
+                        continue;
+                    }
                     let value = number(value_node, &case_name)?;
-                    match value_node.tag_name().name().to_lowercase().as_str() {
+                    if let Some(i) = COMPONENTS.iter().position(|c| *c == tag) {
+                        case.given[i] = true;
+                    }
+                    match tag.as_str() {
                         "n_x" => case.loads.n_x = value,
                         "n_y" => case.loads.n_y = value,
                         "n_xy" => case.loads.n_xy = value,
@@ -302,14 +386,15 @@ fn read_laminate(
                         "deltat" => case.loads.delta_t = value,
                         "deltah" => case.loads.delta_h = value,
                         "ul_factor" => case.ul_factor = Some(value),
-                        _ => {}
+                        _ => ignored(value_node, &mut project.import_notices),
                     }
                 }
-                load_cases.insert(case_name, case);
+                definitions.load_cases.insert(case_name, case);
             }
             "calculation" => {
                 let analysis_name = child.attribute("name").unwrap_or("").to_string();
-                let case = referenced_case(child, load_cases, &analysis_name)?;
+                let case = referenced_case(child, &definitions.load_cases, &analysis_name)?;
+                case.require(6)?;
                 entry.calculations.push(NamedCalculation {
                     name: analysis_name,
                     loads: case.loads,
@@ -317,15 +402,16 @@ fn read_laminate(
                     // This format cannot prescribe a strain, so every degree of
                     // freedom is load-controlled.
                     use_strain: [false; 6],
+                    keep_hygrothermal_constant: case.keep_hygrothermal_constant,
                 });
             }
             "buckling" => {
                 if needs_buckling_laminate && buckling_entry.is_none() {
-                    buckling_entry = Some(degraded_copy(&entry, materials));
+                    buckling_entry = Some(degraded_copy(&entry, &definitions.degraded));
                 }
                 let analysis_name = child.attribute("name").unwrap_or("").to_string();
-                let case = referenced_case(child, load_cases, &analysis_name)?;
-                let input = read_buckling(child, &case, &analysis_name)?;
+                let case = referenced_case(child, &definitions.load_cases, &analysis_name)?;
+                let input = read_buckling(child, &case, &analysis_name, &mut project.import_notices)?;
 
                 let target = buckling_entry.as_mut().unwrap_or(&mut entry);
                 target.bucklings.push(NamedBuckling {
@@ -336,7 +422,7 @@ fn read_laminate(
                 // An unsymmetric laminate has no D matrix of its own, so the
                 // original runs the analysis a SECOND time with the reduced
                 // bending stiffness and lets the reader compare the two.
-                if !is_symmetric(target, project) {
+                if !is_symmetric(target, &definitions.by_id) {
                     target.bucklings.push(NamedBuckling {
                         name: format!("{analysis_name} Dtilde-option"),
                         input: BucklingInput {
@@ -348,39 +434,41 @@ fn read_laminate(
             }
             "lastplyfailure" => {
                 let analysis_name = child.attribute("name").unwrap_or("").to_string();
-                let case = referenced_case(child, load_cases, &analysis_name)?;
-                let mut input = LastPlyFailureInput {
+                let case = referenced_case(child, &definitions.load_cases, &analysis_name)?;
+                case.require(6)?;
+                let mut degradation_factor = None;
+                let mut epsilon_crit = None;
+                for value_node in child.children().filter(Node::is_element) {
+                    match value_node.tag_name().name().to_lowercase().as_str() {
+                        "loadcase" => {}
+                        "degradationfactor" => {
+                            degradation_factor = Some(number(value_node, &analysis_name)?)
+                        }
+                        "epsilon_crit" => {
+                            epsilon_crit = Some(number(value_node, &analysis_name)?)
+                        }
+                        _ => ignored(value_node, &mut project.import_notices),
+                    }
+                }
+                let input = LastPlyFailureInput {
                     loads: case.loads,
                     // The ultimate-load factor is the only place it is read.
                     j_a: case.ul_factor.unwrap_or(1.0),
                     degrade_all_on_fibre_failure: flag(
                         child.attribute("degrade_all_on_fibre_failure"),
                     ),
-                    ..Default::default()
+                    keep_hygrothermal_constant: case.keep_hygrothermal_constant,
+                    degradation_factor: degradation_factor
+                        .ok_or_else(|| missing(&analysis_name, "degradationFactor"))?,
+                    epsilon_crit: epsilon_crit
+                        .ok_or_else(|| missing(&analysis_name, "epsilon_crit"))?,
                 };
-                // Hygrothermal fields are not part of a last-ply-failure load
-                // in either program - the original copies the six mechanical
-                // components and nothing else.
-                input.loads.delta_t = 0.0;
-                input.loads.delta_h = 0.0;
-                for value_node in child.children().filter(Node::is_element) {
-                    let tag = value_node.tag_name().name().to_lowercase();
-                    match tag.as_str() {
-                        "degradationfactor" => {
-                            input.degradation_factor = number(value_node, &analysis_name)?
-                        }
-                        "epsilon_crit" => {
-                            input.epsilon_crit = number(value_node, &analysis_name)?
-                        }
-                        _ => {}
-                    }
-                }
                 entry.last_ply_failures.push(NamedLastPlyFailure {
                     name: analysis_name,
                     input,
                 });
             }
-            _ => {}
+            _ => ignored(child, &mut project.import_notices),
         }
     }
 
@@ -393,17 +481,13 @@ fn read_laminate(
 
 /// The laminate a buckling analysis runs on when its materials have degraded
 /// twins: the same stack, the same angles, the degraded materials.
-fn degraded_copy(entry: &ProjectLaminate, materials: &HashMap<String, MaterialEntry>) -> ProjectLaminate {
+fn degraded_copy(entry: &ProjectLaminate, twin_of: &HashMap<String, String>) -> ProjectLaminate {
     let mut laminate = entry.laminate.clone();
     laminate.id = Uuid::new_v4().to_string();
     laminate.name = format!("{} Buckling", entry.laminate.name);
     for layer in &mut laminate.layers {
-        let degraded = materials
-            .values()
-            .find(|m| m.material.id == layer.material_id)
-            .and_then(|m| m.buckling.as_ref());
-        if let Some(degraded) = degraded {
-            layer.material_id = degraded.id.clone();
+        if let Some(degraded) = twin_of.get(&layer.material_id) {
+            layer.material_id = degraded.clone();
         }
     }
     // A copy of the STACK only: the analyses stay with the laminate they were
@@ -424,22 +508,23 @@ fn degraded_copy(entry: &ProjectLaminate, materials: &HashMap<String, MaterialEn
 
 /// Whether the stack has no bending-extension coupling worth speaking of - the
 /// B-matrix test, the same one the rest of the crate uses.
-fn is_symmetric(entry: &ProjectLaminate, project: &Project) -> bool {
-    let materials: HashMap<String, Material> = project
-        .materials
-        .iter()
-        .map(|m| (m.id.clone(), m.clone()))
-        .collect();
-    match CltLaminate::new(&entry.laminate, &materials) {
+fn is_symmetric(entry: &ProjectLaminate, materials: &HashMap<String, Material>) -> bool {
+    match CltLaminate::new(&entry.laminate, materials) {
         Ok(clt) => clt.is_symmetric(),
-        // A laminate whose materials cannot be resolved is a broken file, and
-        // the layer reader has already refused it; treating it as symmetric
-        // here only avoids a second analysis nobody would see.
+        // No stiffness matrix, so no second analysis either: it is the
+        // buckling itself that reports what is wrong with the laminate.
         Err(_) => true,
     }
 }
 
-fn read_buckling(node: Node, case: &LoadCase, name: &str) -> Result<BucklingInput> {
+fn read_buckling(
+    node: Node,
+    case: &LoadCase,
+    name: &str,
+    notices: &mut Vec<ImportNotice>,
+) -> Result<BucklingInput> {
+    case.require(3)?;
+    let mut given = Vec::new();
     let mut input = BucklingInput {
         n_x: case.loads.n_x,
         n_y: case.loads.n_y,
@@ -450,18 +535,33 @@ fn read_buckling(node: Node, case: &LoadCase, name: &str) -> Result<BucklingInpu
     let mut n = None;
     for value_node in node.children().filter(Node::is_element) {
         let tag = value_node.tag_name().name().to_lowercase();
+        given.push(tag.clone());
         match tag.as_str() {
+            "loadcase" => {}
+            // Without one it is the beam's, so that existing files keep their
+            // results.
+            "ansatz" => {
+                let raw = text(value_node);
+                input.ansatz = naming::ansatz_from_java(&raw.to_uppercase()).ok_or_else(|| {
+                    ReadError::Unknown { context: format!("{name}/<ansatz>"), value: raw }
+                })?;
+            }
             "length" => input.length = number(value_node, name)?,
             "width" => input.width = number(value_node, name)?,
             "bcx" => input.bc_x = boundary(whole(value_node, name)?, name)?,
             "bcy" => input.bc_y = boundary(whole(value_node, name)?, name)?,
             "m" => m = Some(term_count(value_node, name)?),
             "n" => n = Some(term_count(value_node, name)?),
-            _ => {}
+            _ => ignored(value_node, notices),
+        }
+    }
+    for what in ["length", "width", "bcx", "bcy"] {
+        if !given.iter().any(|g| g == what) {
+            return Err(missing(name, what));
         }
     }
     // A file written before the term count was split in two gives only `n`.
-    input.n = n.unwrap_or(0);
+    input.n = n.ok_or_else(|| missing(name, "n"))?;
     input.m = m.unwrap_or(input.n);
     Ok(input)
 }
@@ -503,12 +603,26 @@ fn referenced_case(node: Node, cases: &HashMap<String, LoadCase>, name: &str) ->
 }
 
 fn text(node: Node) -> String {
-    node.text().unwrap_or("").trim().to_string()
+    super::read::own_text(node).unwrap_or_default().into_owned()
+}
+
+/// Unlike an attribute, where anything but "true" is false, eLamX insists on
+/// one of the two words here.
+fn truth(node: Node, context: &str) -> Result<bool> {
+    let raw = text(node);
+    match raw.to_lowercase().as_str() {
+        "true" => Ok(true),
+        "false" => Ok(false),
+        _ => Err(ReadError::Unknown {
+            context: format!("{context}/<{}>", node.tag_name().name()),
+            value: raw,
+        }),
+    }
 }
 
 fn number(node: Node, context: &str) -> Result<f64> {
     let raw = text(node);
-    raw.parse::<f64>().map_err(|_| ReadError::NotANumber {
+    super::read::finite(&raw).ok_or_else(|| ReadError::NotANumber {
         context: format!("{context}/<{}>", node.tag_name().name()),
         text: raw,
     })
@@ -518,8 +632,4 @@ fn flag(value: Option<&str>) -> bool {
     // `Boolean.parseBoolean`: anything that is not "true" is false, and a
     // missing attribute is false rather than an error.
     matches!(value, Some(v) if v.eq_ignore_ascii_case("true"))
-}
-
-fn flag_number(value: Option<&str>) -> f64 {
-    value.and_then(|v| v.trim().parse().ok()).unwrap_or(0.0)
 }
