@@ -1,0 +1,13 @@
+[package]
+name = "elamx-sandwich-kernel"
+version = "0.4.0"
+edition = "2021"
+description = "Finite element kernel for sandwich panels: layered 20-node solids, sparse Cholesky, linear buckling"
+license = "GPL-3.0-only"
+
+# No dependencies on purpose. The kernel is loaded on demand in the browser, so
+# every kilobyte counts, and the general sparse solver the Java version uses
+# (faer) was both several times slower on one thread and several times larger.
+
+[lints]
+workspace = true

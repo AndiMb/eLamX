@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "wasm"]
+members = ["core", "wasm", "sandwich-kernel"]
 
 [workspace.lints.clippy]
 # `if !(x > 0.0)` all over the input validation is deliberate, not clumsy:
