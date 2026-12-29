@@ -11,3 +11,4 @@ pub mod carpet;
 pub mod stacking_rules;
 pub mod export;
 pub mod project;
+pub mod raw;
