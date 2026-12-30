@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { envelopeRayFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
+import { TriangleAlert } from "lucide-react";
 import {
   ENVELOPE_RESOLUTIONS,
   envelopeChoiceFamily,
@@ -18,18 +19,19 @@ import { failureMetricAtom } from "../store/settingsAtoms";
 import { METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import type { StressMarker } from "./charts/FailureBody3D";
 import { layerContributionsFamily } from "../store/derivedAtoms";
+import { materialsByIdAtom, missingStrengthsFamily } from "../store/knownReservesAtoms";
+import { laminateConfigFamily, loadCasesOf } from "../store/laminateAtoms";
 import { LAMINATE_FAILURE_KINDS, type LaminateFailureKindId } from "../lib/types";
 import { FailureBody3D, type FailureBodySurface } from "./charts/FailureBody3D";
 import { downloadVtk, gridToQuads, quadsToVtk } from "../lib/vtkExport";
 import { ChartLegend } from "./charts/ChartLegend";
-import { ResponsiveTable, type ResponsiveTableColumn } from "./ResponsiveTable";
-import { BackLink } from "./BackLink";
+import { CalculationPage } from "./CalculationPage";
+import { Info } from "./Info";
 import { Sym } from "./Sym";
 import { useChartColors } from "../lib/chartColors";
 import { formatReserve, formatSignificant } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { TableActions } from "./TableActions";
-import { recordsTableModel } from "../lib/export/records";
 import { useLocale, useT } from "../i18n";
 
 // Which load flows this stacking sequence can carry - the original's
@@ -127,135 +129,160 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
     ];
   }, [envelope]);
 
-  const axisColumns: ResponsiveTableColumn<(typeof axisRows)[number]>[] = [
-    {
-      key: "flow",
-      label: t("laminateFailure.axes.flow"),
-      render: (row) => <Sym base="n" sub={row.sub} />,
-      value: (row) => `n${row.sub}`,
-    },
-    {
-      key: "positive",
-      label: t("laminateFailure.axes.positive"),
-      numeric: true,
-      render: (row) => formatSignificant(row.positive, 5, locale),
-      value: (row) => row.positive,
-    },
-    {
-      key: "negative",
-      label: t("laminateFailure.axes.negative"),
-      numeric: true,
-      render: (row) => formatSignificant(row.negative, 5, locale),
-      value: (row) => row.negative,
-    },
-  ];
+  const missing = useAtomValue(missingStrengthsFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const cases = loadCasesOf(useAtomValue(laminateConfigFamily(laminateId)));
+  const names = missing.map((id) => materials[id]?.name ?? "?").join(", ");
+  // A direction no ply governs has not been evaluated, and its zero is not a
+  // load the laminate fails at.
+  const incomplete = envelope?.points.some((row) => row.some((p) => p.layer === null)) ?? false;
+  const shown = envelope && missing.length === 0 ? envelope : null;
 
   return (
     <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("laminateFailure.intro")}</p>
-      <LoadCaseBar laminateId={laminateId} />
-
-      {/* The body and the table of its axis intersections side by side: the
-          table is three rows of two numbers, and below a full-width 3D view
-          it stood alone in a card of its own width. */}
-      <div className="dash">
-      <Panel
-        className="span-8"
-        title={t("laminateFailure.title")}
-      >
-
-        <div className="field-grid">
-          <label className="wide">
-            <span className="field-label">{t("laminateFailure.kind")}</span>
-            <select
-              value={kind}
-              onChange={(e) => setKind(e.target.value as LaminateFailureKindId)}
-            >
+      {cases.length > 1 && <LoadCaseBar laminateId={laminateId} />}
+      <CalculationPage>
+        <div className="module-input">
+          <section className="panel">
+            <fieldset className="calc-choice">
+              <legend>
+                {t("strength.body.kind")}
+                <Info about={t("strength.body.kind")}>
+                  <p>{t("laminateFailure.intro")}</p>
+                  <p>{t("laminateFailure.kind.hint.first_ply")}</p>
+                  <p>{t("laminateFailure.kind.hint.final")}</p>
+                </Info>
+              </legend>
               {LAMINATE_FAILURE_KINDS.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {t(option.labelKey)}
-                </option>
+                <label key={option.id} className="calc-check">
+                  <input
+                    type="radio"
+                    name={`kind-${laminateId}`}
+                    checked={kind === option.id}
+                    onChange={() => setKind(option.id)}
+                  />
+                  {t(`strength.body.${option.id}`)}
+                </label>
               ))}
-            </select>
-          </label>
-          <label>
-            <span className="field-label">{t("laminateFailure.resolution")}</span>
-            <select
-              value={resolution}
-              onChange={(e) => setResolution(e.target.value as EnvelopeResolutionId)}
+            </fieldset>
+            <div className="calc-fields">
+              <label className="full">
+                {t("laminateFailure.resolution")}
+                <select value={resolution} onChange={(e) => setResolution(e.target.value as EnvelopeResolutionId)}>
+                  {(Object.keys(ENVELOPE_RESOLUTIONS) as EnvelopeResolutionId[]).map((id) => (
+                    <option key={id} value={id}>
+                      {t(`laminateFailure.resolution.${id}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </section>
+
+          {shown && (
+            <Panel
+              title={t("strength.body.intersections")}
+              tools={
+                <TableActions
+                  table={() => ({
+                    title: t("laminateFailure.axes.title"),
+                    columns: [
+                      { key: "flow", label: t("laminateFailure.axes.flow") },
+                      { key: "positive", label: `${t("laminateFailure.axes.positive")} [N/mm]` },
+                      { key: "negative", label: `${t("laminateFailure.axes.negative")} [N/mm]` },
+                    ],
+                    rows: axisRows.map((row) => [`n${row.sub}`, row.positive, row.negative]),
+                  })}
+                  name="laminatversagen-achsen"
+                />
+              }
             >
-              {(Object.keys(ENVELOPE_RESOLUTIONS) as EnvelopeResolutionId[]).map((id) => (
-                <option key={id} value={id}>
-                  {t(`laminateFailure.resolution.${id}`)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>[N/mm]</th>
+                    <th className="num">+</th>
+                    <th className="num">−</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {axisRows.map((row) => (
+                    <tr key={row.key}>
+                      <th scope="row">
+                        <Sym base="n" sub={row.sub} />
+                      </th>
+                      <td className="num">{formatSignificant(row.positive, 5, locale)}</td>
+                      <td className="num">{formatSignificant(row.negative, 5, locale)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="hint">{t("strength.body.warning")}</p>
+            </Panel>
+          )}
         </div>
-        <p className="hint">{t(`laminateFailure.kind.hint.${kind}`)}</p>
 
-        {state.state === "hasError" && (
-          <p className="error">{t("laminateFailure.error", { message: String(state.error) })}</p>
-        )}
-        {state.state === "loading" && <p className="hint">{t("laminateFailure.computing")}</p>}
+        <div className="module-results">
+          {state.state === "hasError" && (
+            <p className="error">{t("laminateFailure.error", { message: String(state.error) })}</p>
+          )}
+          {state.state === "loading" && <p className="hint">{t("laminateFailure.computing")}</p>}
+          {missing.length > 0 && state.state !== "hasError" && (
+            <p className="warning">
+              <TriangleAlert size={14} /> {t("strength.body.missing", { names })}
+            </p>
+          )}
 
-        {envelope && (
-          <>
-            <ChartLegend
-              items={governing.map((index) => ({
-                key: String(index),
-                label: t("laminateFailure.ply", {
-                  nr: index + 1,
-                  angle: formatSignificant(plies?.[index]?.angle_deg ?? 0, 4, locale),
-                }),
-                color: plyColor(index),
-                shape: "swatch",
-              }))}
-            />
-            <FailureBody3D
-              bodies={bodies}
-              markers={markers}
-              axisLabels={AXES}
-              exports={[
-                {
-                  key: "vtk",
-                  label: t("failureBody.export.vtk"),
-                  run: () =>
-                    downloadVtk(
-                      quadsToVtk(bodies.flatMap((body) => body.quads ?? gridToQuads(body.points ?? []))),
-                      `laminatversagenskoerper-${laminateId}`,
-                    ),
-                },
-              ]}
-            />
-            <RayNote data={rayData} />
-            <p className="hint">{t("laminateFailure.hint")}</p>
-          </>
-        )}
-      </Panel>
-
-      {envelope && (
-        <Panel
-          className="span-4"
-          title={t("laminateFailure.axes.title")}
-          tools={
-            <TableActions
-              table={() => recordsTableModel(t("laminateFailure.axes.title"), axisColumns, axisRows)}
-              name="laminatversagen-achsen"
-            />
-          }
-        >
-          <ResponsiveTable
-            variant="records"
-            columns={axisColumns}
-            rows={axisRows}
-            rowKey={(row) => row.key}
-          />
-          <p className="hint">{t("laminateFailure.axes.hint")}</p>
-        </Panel>
-      )}
-      </div>
+          {shown && (
+            <Panel
+              title={
+                <>
+                  {t("module.laminateFailure.label")}
+                  <Info about={t("plates.view")}>
+                    <p>{t("laminateFailure.hint")}</p>
+                    <p>{t("laminateFailure.axes.hint")}</p>
+                  </Info>
+                </>
+              }
+            >
+              {incomplete && (
+                <p className="warning">
+                  <TriangleAlert size={14} /> {t("strength.body.incomplete")}
+                </p>
+              )}
+              <p className="chart-title">{t("strength.body.legend")}</p>
+              <ChartLegend
+                items={governing.map((index) => ({
+                  key: String(index),
+                  label: t("laminateFailure.ply", {
+                    nr: index + 1,
+                    angle: formatSignificant(plies?.[index]?.angle_deg ?? 0, 4, locale),
+                  }),
+                  color: plyColor(index),
+                  shape: "swatch",
+                }))}
+              />
+              <FailureBody3D
+                bodies={bodies}
+                markers={markers}
+                axisLabels={AXES}
+                exports={[
+                  {
+                    key: "vtk",
+                    label: t("failureBody.export.vtk"),
+                    run: () =>
+                      downloadVtk(
+                        quadsToVtk(bodies.flatMap((body) => body.quads ?? gridToQuads(body.points ?? []))),
+                        `laminatversagenskoerper-${laminateId}`,
+                      ),
+                  },
+                ]}
+              />
+              <RayNote data={rayData} />
+            </Panel>
+          )}
+        </div>
+      </CalculationPage>
     </>
   );
 }
