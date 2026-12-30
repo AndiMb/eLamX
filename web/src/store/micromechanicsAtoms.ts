@@ -22,6 +22,11 @@ import type { FibreDto, MatrixMaterialDto, MaterialDto } from "../lib/types";
 export const fibresAtom = atomWithStorage<FibreDto[]>("elamx.fibres", [], projectStorage<FibreDto[]>());
 export const matricesAtom = atomWithStorage<MatrixMaterialDto[]>("elamx.matrices", [], projectStorage<MatrixMaterialDto[]>());
 
+/** Whether what is being written follows from an edit and is none itself. As a
+ *  step of its own in the history an undo would take back only that, and it
+ *  would be calculated again at once. */
+export const derivedWrite = { active: false };
+
 /**
  * Recomputes every micromechanic material and writes the result back, or does
  * nothing if nothing moved.
@@ -61,7 +66,12 @@ export const recomputeMicromechanicsAtom = atom(null, async (get, set) => {
   // has already asked for the next one.
   if (get(materialsAtom) !== materials) return;
   if (!equal(resolved, materials)) {
-    set(materialsAtom, resolved);
+    derivedWrite.active = true;
+    try {
+      set(materialsAtom, resolved);
+    } finally {
+      derivedWrite.active = false;
+    }
   }
 });
 

@@ -17,6 +17,7 @@ import {
   takenOverAtom,
   type ProjectSnapshotV2,
 } from "../../store/projectAtoms";
+import { derivedWrite } from "../../store/micromechanicsAtoms";
 import { onProjectTakenOver, takeOverProject } from "../projectStorage";
 import { t } from "../../i18n";
 import { isTextField } from "../commands/shortcuts";
@@ -107,6 +108,13 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
     if (next === previous || equal(next, previous)) return;
     const [after, before] = [asStored(next), asStored(previous)];
     if (equal(after, before)) return;
+    // Typed and taken back within the step, as a number field does with a text
+    // that turns out to be none.
+    const settle = (recorded: ProjectHistory) => {
+      const start = recorded.past.length === state.past.length ? recorded.past.at(-1)?.snapshot : undefined;
+      store.set(historyAtom, start && equal(after, asStored(start)) ? withdraw(recorded) : recorded);
+    };
+    if (derivedWrite.active) return settle({ ...state, present: { ...state.present, snapshot: next } });
     // Another file is a step of its own, whatever was being typed.
     const opened = next.document !== previous.document;
     const change = opened ? { label: t("history.label.opened"), path: `document:${next.document}` } : describeChange(before, after);
@@ -117,11 +125,7 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
       now: controller.now(),
       windowMs: labelled || controller.fieldActive() ? Infinity : COALESCE_MS,
     });
-    // Typed and taken back within the step, as a number field does with a text
-    // that turns out to be none.
-    const merged = recorded.past.length === state.past.length;
-    const start = recorded.past.at(-1)?.snapshot;
-    store.set(historyAtom, merged && start && equal(after, asStored(start)) ? withdraw(recorded) : recorded);
+    settle(recorded);
     if (opened) checkpointHistory();
   };
 

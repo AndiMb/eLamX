@@ -20,7 +20,9 @@ import {
 } from "../../store/projectAtoms";
 import { laminateConfigFamily, laminateIdsAtom } from "../../store/laminateAtoms";
 import { bucklingInputFamily, bucklingStorageKey, defaultBucklingInput } from "../../store/bucklingAtoms";
-import { DEFAULT_LAMINATE_ID } from "../constants";
+import { DEFAULT_LAMINATE_ID, defaultFibre, defaultMaterial, defaultMatrix, defaultMicroMechanics } from "../constants";
+import { materialsAtom } from "../../store/materialsAtoms";
+import { fibresAtom, matricesAtom, recomputeMicromechanicsAtom } from "../../store/micromechanicsAtoms";
 
 let clock = 0;
 let inField = false;
@@ -187,6 +189,34 @@ describe("die Historie am Store", () => {
     expect(store.get(historyAtom)?.past).toHaveLength(2);
     expect(undoProject()).toBe(true);
     expect(angle(store)).toBe(30);
+  });
+
+  it("nimmt mit einem Faservolumenanteil zurück, was daraus berechnet wurde", async () => {
+    const store = setup();
+    store.set(fibresAtom, [defaultFibre("f", "Faser")]);
+    store.set(matricesAtom, [defaultMatrix("x", "Matrix")]);
+    const micro = { ...defaultMaterial(), id: "mm", micro: defaultMicroMechanics("f", "x") };
+    store.set(materialsAtom, [micro]);
+    await store.set(recomputeMicromechanicsAtom);
+    checkpointHistory();
+    const start = store.get(materialsAtom);
+    const steps = store.get(historyAtom)!.past.length;
+    const setPhi = async (phi: number) => {
+      store.set(materialsAtom, (ms) => ms.map((m) => ({ ...m, micro: { ...m.micro!, phi } })));
+      await store.set(recomputeMicromechanicsAtom);
+    };
+    inField = true;
+    await setPhi(0.4);
+    expect(store.get(materialsAtom)[0].e_par).not.toBe(start[0].e_par);
+    expect(store.get(historyAtom)!.past).toHaveLength(steps + 1);
+    undoProject();
+    await store.set(recomputeMicromechanicsAtom);
+    expect(store.get(materialsAtom)).toEqual(start);
+    expect(store.get(historyAtom)!.future).toHaveLength(1);
+    // Typed and taken back.
+    await setPhi(0.4);
+    await setPhi(start[0].micro!.phi);
+    expect(store.get(historyAtom)!.past).toHaveLength(steps);
   });
 
   it("macht auch das erste Tippen nach dem Öffnen zu einem Schritt", () => {
