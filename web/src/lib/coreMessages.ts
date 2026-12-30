@@ -237,9 +237,6 @@ const CORE_WORDS: Record<CoreErrorKey, readonly string[]> = {
   "coreError.fractureAngle": [
     "alpha_0 = {value} is not admissible, the angle must be between 0 and 90 degrees",
   ],
-  "coreError.slope": [
-    "p_spz R_nor_ten / R_shear = {value} is not possible, the value must be less than 1",
-  ],
   "coreError.undefinedState": [
     "the criterion is undefined for this state",
   ],

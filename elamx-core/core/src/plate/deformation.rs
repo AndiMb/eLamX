@@ -539,8 +539,8 @@ mod tests {
             ansatz: Ansatz::Beam,
             ..simply_supported(a.clone())
         };
-        // With polynomials a point load brings a section limit of its own, so
-        // the separate solutions would come from other shape functions.
+        // With polynomials a point load brings functions of its own, so the
+        // separate solutions would come from other shape functions.
         let alone = |load| DeformationInput { ansatz: Ansatz::Beam, ..simply_supported(load) };
         let sum = calculate(&plate, &alone(a)).unwrap().max_deflection
             + calculate(&plate, &alone(b)).unwrap().max_deflection;

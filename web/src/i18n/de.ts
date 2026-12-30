@@ -710,7 +710,6 @@ export const de: Messages = {
   "reserveNote.open_surface": "kein Reservefaktor, die Versagensfläche ist mit diesen Festigkeiten nicht geschlossen.",
   "reserveNote.no_kink_angle": "kein Reservefaktor, die Schubfestigkeit ist zu groß für die Druckfestigkeit in Faserrichtung (kein Knickwinkel).",
   "reserveNote.invalid_fracture_angle": "kein Reservefaktor, der Winkel der Bruchebene {value}° muss zwischen 0° und 90° liegen.",
-  "reserveNote.invalid_slope": "kein Reservefaktor, p⊥∥(+) · R⊥,t / R∥⊥ = {value} muss kleiner als 1 sein.",
   "reserveNote.undefined": "kein Reservefaktor, die Gleichungen haben für diesen Spannungszustand keine Lösung.",
   "reserveNote.not_isotropic": "Kriterium für Metalle auf einem nicht isotropen Werkstoff.",
   "layerResults.title": "Schichtgrößen",

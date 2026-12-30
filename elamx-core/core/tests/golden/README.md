@@ -424,7 +424,7 @@ of what no batch output contains; `../java_dump.rs` compares:
 - ply results and last ply failure with ΔT and Δc held constant,
 - the laminate failure body of twelve stacks, first ply and final failure.
 
-It is made with the branch `robust-3.3` (0a87197), which refuses what a
+It is made with the branch `robust-3.3` (416e27d), which refuses what a
 criterion is not defined for. `../limits.rs` has those cases one by one.
 
 It needs an eLamX build (`ant build` leaves the cluster in `build/cluster`),
@@ -494,9 +494,9 @@ which the ignored test `write_projects_for_the_java_batch` writes. Compile it
 like `DumpExtras.java`; on the class path it also needs the platform's
 `core/org-openide-filesystems.jar` instead of `core/*`, and a file
 `META-INF/services/org.openide.filesystems.Repository` with the line
-`ResaveProject$Layers`. Loading loses what eLamX itself does not read: the
-stiffeners inside the constraints of an optimisation, and source, basis and
-condition of a material.
+`ResaveProject$Layers`. The file it writes has no source, basis and condition of
+a material, which it does not read there.
+
 ## Draping and sandwich
 
 `modules/ModulesGolden.java` calls eLamX's own calculators for 221 drapings and

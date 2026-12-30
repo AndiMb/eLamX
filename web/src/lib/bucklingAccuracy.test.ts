@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { translate } from "../i18n";
-import type { BucklingAccuracy } from "../lib/generated/BucklingAccuracy";
-import { accuracyText } from "./BucklingAccuracy";
+import type { BucklingAccuracy } from "./generated/BucklingAccuracy";
+import { accuracyText } from "./bucklingAccuracy";
 
 const de: Parameters<typeof accuracyText>[2] = (key, params) => translate("de", key, params);
 const found = (over: Partial<BucklingAccuracy>): BucklingAccuracy => ({

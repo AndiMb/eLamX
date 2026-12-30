@@ -1,7 +1,7 @@
 //! Puck failure criterion - the application's default criterion for new plies.
 //! Reference: eLamX2/Laminate/src/de/elamx/laminate/failure/Puck.java
 
-use super::{missing_strengths, non_negative, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use super::{non_negative, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const PSPD: &str = "puck.p_spd";
@@ -14,16 +14,6 @@ pub struct Puck;
 impl Criterion for Puck {
     fn parameters(&self) -> &'static [&'static str] {
         &[PSPD, PSPZ, A0, LAMBDA_MIN]
-    }
-
-    fn input_error(&self, material: &Material, &[_, p_spz, ..]: &Parameters) -> Option<ReserveFactorNote> {
-        missing_strengths(self.required_strengths(), material).or_else(|| {
-            // From 1 on the ellipse of mode A turns round: across the fibres
-            // the ply would fail before its strength is reached.
-            let value = p_spz * material.r_nor_ten / material.r_shear;
-            let possible = value < 1.0;
-            (!possible).then_some(ReserveFactorNote::InvalidSlope { value })
-        })
     }
 
     fn evaluate(
@@ -145,6 +135,20 @@ mod tests {
             (LAMBDA_MIN.to_string(), 0.5),
         ]);
         m
+    }
+
+    /// Puck is not made for fabrics: with p R_nor_ten / R_shear above 1 the ply
+    /// fails across the fibres before its strength. That is on the safe side,
+    /// and existing projects calculate with it.
+    #[test]
+    fn a_fabric_fails_before_its_strength() {
+        let mut m = material();
+        (m.r_nor_ten, m.r_shear) = (580.0, 90.0);
+        let slope = 0.35 * 580.0 / 90.0;
+        let state = StressStrainState { stress: [0.0, 580.0, 0.0], strain: [0.0; 3] };
+        let rf = Puck.reserve_factor(&m, None, &state).unwrap();
+        assert_eq!(rf.note, None);
+        assert_relative_eq!(rf.minimal_reserve_factor, 1.0 / (2.0 * slope - 1.0), max_relative = 1e-12);
     }
 
     #[test]

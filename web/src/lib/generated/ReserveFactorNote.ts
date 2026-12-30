@@ -9,4 +9,4 @@ import type { Strength } from "./Strength";
  * Structured rather than a sentence, so that the interface can say it in the
  * user's language.
  */
-export type ReserveFactorNote = { "kind": "missing_strengths", strengths: Array<Strength>, } | { "kind": "invalid_biaxial_strength", value: number, } | { "kind": "invalid_parameter", key: string, value: number, zero_allowed: boolean, } | { "kind": "open_surface" } | { "kind": "no_kink_angle" } | { "kind": "invalid_fracture_angle", value: number, } | { "kind": "invalid_slope", value: number, } | { "kind": "undefined" } | { "kind": "not_isotropic" };
+export type ReserveFactorNote = { "kind": "missing_strengths", strengths: Array<Strength>, } | { "kind": "invalid_biaxial_strength", value: number, } | { "kind": "invalid_parameter", key: string, value: number, zero_allowed: boolean, } | { "kind": "open_surface" } | { "kind": "no_kink_angle" } | { "kind": "invalid_fracture_angle", value: number, } | { "kind": "undefined" } | { "kind": "not_isotropic" };

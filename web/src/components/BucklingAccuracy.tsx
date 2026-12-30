@@ -4,26 +4,13 @@ import { TriangleAlert } from "lucide-react";
 import { bucklingInputFamily } from "../store/bucklingAtoms";
 import { laminateRequestFamily } from "../store/derivedAtoms";
 import { batchClient, type BatchHandle } from "../lib/batchClient";
-import type { Ansatz } from "../lib/generated/Ansatz";
+import { accuracyText } from "../lib/bucklingAccuracy";
 import type { BucklingAccuracy as Accuracy } from "../lib/generated/BucklingAccuracy";
-import { formatSignificant } from "../lib/numberFormat";
 import { Info } from "./Info";
 import { useLocale, useT } from "../i18n";
 
 /** Long enough for a number to be typed, short enough not to be noticed. */
 const SETTLE_MS = 400;
-
-/** What the check found, as a sentence. */
-export function accuracyText(known: Accuracy, chosen: Ansatz, t: ReturnType<typeof useT>, locale: string): string {
-  const change =
-    known.change === null ? "" : known.change < 5e-5 ? `< ${formatSignificant(0.01, 1, locale)}` : formatSignificant(100 * known.change, 2, locale);
-  const values = { m: known.m, n: known.n, change, factor: formatSignificant(known.refined_factor, 4, locale) };
-  if (known.inaccurate) {
-    const key = chosen === "beam" ? "plates.accuracy.beam" : "plates.accuracy.tooFew";
-    return t(known.change === null ? `${key}.none` : key, values);
-  }
-  return t(known.ansatz === chosen ? "plates.accuracy" : "plates.accuracy.legendre", values);
-}
 
 /** How far the buckling load still moves with better functions. That takes
  *  many times as long as the result, so it runs on the batch worker while the

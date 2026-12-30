@@ -177,7 +177,6 @@ fn open_failure_bodies_are_reported() {
 /// Findings 6 and 7.
 #[test]
 fn invalid_parameters_are_reported() {
-    assert_refused(PUCK_ID, &with_strengths(1500.0, 900.0, 291.76, 300.0, 5.0144), [0.0, 291.76, 0.0]);
     for (id, key, value) in [
         (MAX_STRAIN_ID, EPS_X, 0.0),
         (MAX_STRAIN_ID, EPS_Y, 0.0),

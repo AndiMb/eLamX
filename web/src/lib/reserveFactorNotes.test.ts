@@ -19,12 +19,12 @@ it("names the plies without a reserve factor once per reason", () => {
     }) as unknown as LayerResultDto;
   const several = {
     ...layer(6),
-    by_criterion: [{ id: "puck", rr_lower: { note: { kind: "invalid_slope", value: 1.23456 } }, rr_upper: {} }],
+    by_criterion: [{ id: "puck", rr_lower: { note: { kind: "invalid_fracture_angle", value: 91.23456 } }, rr_upper: {} }],
   } as unknown as LayerResultDto;
   const missing = { kind: "missing_strengths", strengths: ["par_ten", "shear"] };
   expect(reserveFactorNotes([layer(1), layer(2, missing), layer(4, missing), layer(5, { kind: "open_surface" }), several], t)).toEqual([
     "Lage 2, 4, Tsai-Hill: kein Reservefaktor, diese Festigkeiten fehlen: R∥,t, R∥⊥.",
     "Lage 5, Tsai-Hill: kein Reservefaktor, die Versagensfläche ist mit diesen Festigkeiten nicht geschlossen.",
-    "Lage 6, Puck: kein Reservefaktor, p⊥∥(+) · R⊥,t / R∥⊥ = 1.235 muss kleiner als 1 sein.",
+    "Lage 6, Puck: kein Reservefaktor, der Winkel der Bruchebene 91.23° muss zwischen 0° und 90° liegen.",
   ]);
 });

@@ -722,7 +722,6 @@ export const en = {
   "reserveNote.open_surface": "no reserve factor, the failure surface is not closed for these strengths.",
   "reserveNote.no_kink_angle": "no reserve factor, the shear strength is too large for the compressive strength along the fibres (no kink angle).",
   "reserveNote.invalid_fracture_angle": "no reserve factor, the angle of the fracture plane {value}° has to be between 0° and 90°.",
-  "reserveNote.invalid_slope": "no reserve factor, p⊥∥(+) · R⊥,t / R∥⊥ = {value} has to be less than 1.",
   "reserveNote.undefined": "no reserve factor, the equations have no solution for this state of stress.",
   "reserveNote.not_isotropic": "criterion for metals on a material that is not isotropic.",
   "layerResults.title": "Layer information",

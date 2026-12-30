@@ -858,6 +858,26 @@
                 <dmatrixservice>de.elamx.clt.plate.dmatrix.DtildeDMatrixServiceImpl</dmatrixservice>
                 <ansatz>LEGENDRE</ansatz>
                 <stiffenerLoad>true</stiffenerLoad>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="]]&gt; &lt;!-- x --&gt;">
+                    <position>100.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="Zeile&#10;zwei&#9;Tab">
+                    <position>150.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
             </minimalReserverFactorCalculator>
             <minimalReserverFactorCalculator classname="de.elamx.clt.plate.MinimalDeformationReserveFactorImpl">
                 <length>566.22384707418</length>
@@ -877,6 +897,26 @@
                 <surfaceLoad_const_full name="Zeile&#10;zwei&#9;Tab">
                     <force>0.03240661954371567</force>
                 </surfaceLoad_const_full>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="]]&gt; &lt;!-- x --&gt;">
+                    <position>100.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="Laminat 1">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
             </minimalReserverFactorCalculator>
             <minimalReserverFactorCalculator classname="de.elamx.clt.pressurevessel.optimization.MinimalReserveFactorImplementation">
                 <pressure>11.23828432096954</pressure>
@@ -885,4 +925,70 @@
             </minimalReserverFactorCalculator>
         </optimization>
     </optimizations>
+    <sandwiches>
+        <sandwich name="日本語 &#128512;">
+            <structure>BENDING</structure>
+            <mesh>FINE</mesh>
+            <edges>FREE FREE CLAMPED CLAMPED</edges>
+            <upperlaminate>16758727-ecaf-49b6-8aaf-679c859acd7a</upperlaminate>
+            <mirrored>false</mirrored>
+            <length>596.1459572784424</length>
+            <width>300.0</width>
+            <core_thickness>21.277212903502033</core_thickness>
+            <core_angle>0.0</core_angle>
+            <pressure>0.01</pressure>
+            <nx>23.20830083263408</nx>
+            <ny>0.0</ny>
+            <nxy>0.0</nxy>
+            <support_span>400.0</support_span>
+            <load_span>0.0</load_span>
+            <force>1000.0</force>
+            <pad_width>10.0</pad_width>
+            <core_el>70.0</core_el>
+            <core_ew>70.0</core_ew>
+            <core_et>70.0</core_et>
+            <core_nulw>0.3</core_nulw>
+            <core_glw>20.0</core_glw>
+            <core_glt>20.0</core_glt>
+            <core_gwt>20.0</core_gwt>
+            <core_tension>1.8</core_tension>
+            <core_compression>0.9</core_compression>
+            <core_shear_l>0.76</core_shear_l>
+            <core_shear_w>0.76</core_shear_w>
+            <core_density>6.0E-11</core_density>
+            <core_cell>0.0</core_cell>
+        </sandwich>
+        <sandwich name="日本語 &#128512;">
+            <structure>BENDING</structure>
+            <mesh>COARSE</mesh>
+            <edges>FREE FREE SIMPLE CLAMPED</edges>
+            <upperlaminate>16758727-ecaf-49b6-8aaf-679c859acd7a</upperlaminate>
+            <mirrored>true</mirrored>
+            <length>162.6344818100401</length>
+            <width>300.0</width>
+            <core_thickness>46.1155687356549</core_thickness>
+            <core_angle>0.0</core_angle>
+            <pressure>0.01</pressure>
+            <nx>-92.8704136316699</nx>
+            <ny>0.0</ny>
+            <nxy>0.0</nxy>
+            <support_span>400.0</support_span>
+            <load_span>0.0</load_span>
+            <force>1000.0</force>
+            <pad_width>10.0</pad_width>
+            <core_el>70.0</core_el>
+            <core_ew>70.0</core_ew>
+            <core_et>70.0</core_et>
+            <core_nulw>0.3</core_nulw>
+            <core_glw>20.0</core_glw>
+            <core_glt>20.0</core_glt>
+            <core_gwt>20.0</core_gwt>
+            <core_tension>1.8</core_tension>
+            <core_compression>0.9</core_compression>
+            <core_shear_l>0.76</core_shear_l>
+            <core_shear_w>0.76</core_shear_w>
+            <core_density>6.0E-11</core_density>
+            <core_cell>0.0</core_cell>
+        </sandwich>
+    </sandwiches>
 </elamx>
