@@ -181,7 +181,7 @@ async function main() {
 
     // With the mouse: the press that enters the field marks all of it, the next
     // one sets the caret, and a part marked by dragging stays marked.
-    const mouse = async (type, x, y) => page.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    const mouse = async (type, x, y) => page.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
     const marked = `(() => { const f = document.activeElement; return [f.selectionStart, f.selectionEnd, f.value.length].join(); })()`;
     const spot = await page.evaluate(`(() => {
       const f = ${FIELDS}[1], r = f.getBoundingClientRect(), s = getComputedStyle(f), pen = document.createElement("canvas").getContext("2d");
@@ -190,12 +190,12 @@ async function main() {
     })()`);
     const press = async (x) => { await mouse("mousePressed", x, spot.y); await mouse("mouseReleased", x, spot.y); return page.evaluate(marked); };
     const entered = await press(spot.x + 2 * spot.digit);
-    await sleep(600);
+    await new Promise((resolve) => setTimeout(resolve, 600)); // no double click
     const [caret, caretEnd] = (await press(spot.x + 2 * spot.digit)).split(",");
-    await sleep(600);
+    await new Promise((resolve) => setTimeout(resolve, 600));
     await mouse("mousePressed", spot.x + 1, spot.y);
-    await mouse("mouseMoved", spot.x + 2.1 * spot.digit, spot.y);
-    await mouse("mouseReleased", spot.x + 2.1 * spot.digit, spot.y);
+    await mouse("mouseMoved", spot.x + 3 * spot.digit, spot.y);
+    await mouse("mouseReleased", spot.x + 3 * spot.digit, spot.y);
     const [from, to, all] = (await page.evaluate(marked)).split(",").map(Number);
     check(
       "a press marks the number, a second one sets the caret, dragging marks a part",
