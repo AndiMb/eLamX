@@ -162,14 +162,14 @@ fn rest_on_supports(output: &mut Output, x: &[f64], y: &[f64], span: f64) {
 
     let (nodes, _) = output.raw.nodes.as_chunks::<3>();
     let (low, high) = nodes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p[2]), h.max(p[2])));
-    for (n, u) in output.displacement.chunks_exact_mut(3).enumerate() {
+    for (n, u) in output.displacement.as_chunks_mut::<3>().0.iter_mut().enumerate() {
         rest(u, [x[n / nj % ni], y[n % nj], [low, 0.0, high][n / nj / ni]]);
     }
-    for (p, u) in nodes.iter().zip(output.raw.displacement.chunks_exact_mut(3)) {
+    for (p, u) in nodes.iter().zip(output.raw.displacement.as_chunks_mut::<3>().0.iter_mut()) {
         rest(u, *p);
     }
     // The supports press on the lower side, the load on the upper one
-    let forces = output.raw.load.chunks_exact_mut(3).zip(output.raw.reaction.chunks_exact_mut(3));
+    let forces = output.raw.load.as_chunks_mut::<3>().0.iter_mut().zip(output.raw.reaction.as_chunks_mut::<3>().0.iter_mut());
     for (_, (load, reaction)) in nodes.iter().zip(forces).filter(|(p, _)| p[2] == low) {
         for (load, reaction) in load.iter_mut().zip(reaction) {
             *reaction += std::mem::take(load);

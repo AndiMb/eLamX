@@ -77,7 +77,7 @@ fn from_corners(u: &mut [f64], x: &[f64], y: &[f64], thickness: [f64; 3]) {
     let c = (w(0, ny - 1) - w(0, 0)) / (y[ny - 1] - y[0]);
     let a = w(0, 0) - b * x[0] - c * y[0];
     let z = [-thickness[1] / 2.0 - thickness[0], 0.0, thickness[1] / 2.0 + thickness[2]];
-    for (n, u) in u.chunks_exact_mut(3).enumerate() {
+    for (n, u) in u.as_chunks_mut::<3>().0.iter_mut().enumerate() {
         let (surface, i, j) = (n / ny / nx, n / ny % nx, n % ny);
         u[0] += b * z[surface];
         u[1] += c * z[surface];
