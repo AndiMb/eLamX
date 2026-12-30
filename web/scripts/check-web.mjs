@@ -179,6 +179,23 @@ async function main() {
     }
     check("what is typed replaces the number", typed.every(([a, b]) => a === b), typed.map(([a, b]) => `${a} → ${b}`).join(", "));
 
+    // A text that turns out to be no number changes nothing, although what was
+    // typed on the way to it was calculated with.
+    const project = `localStorage.getItem("elamx.materials")`;
+    const [kept, value] = [await page.evaluate(project), await page.evaluate(`${FIELDS}[1].value`)];
+    await page.evaluate(`${FIELDS}[1].focus()`);
+    await page.send("Input.dispatchKeyEvent", { type: "char", text: "1" });
+    const along = await page.until(`${project} !== ${JSON.stringify(kept)}`, "the first digit in the project");
+    for (const text of ".000") await page.send("Input.dispatchKeyEvent", { type: "char", text });
+    await page.until(`document.activeElement.getAttribute("aria-invalid") === "true"`, "a word about 1.000");
+    const taken = (await page.evaluate(project)) === kept;
+    await page.evaluate(`location.hash = "/settings/format"`);
+    await page.until(`${FIELDS}.length === 0`, "another page");
+    await page.evaluate(`location.hash = "/materials/${material}"`);
+    await page.until(`${FIELDS}.length > 3`, "the material's fields");
+    const shown = await page.evaluate(`${FIELDS}[1].value`);
+    check("a refused number leaves the project as it was", along && taken && shown === value, `${value} → ${shown}`);
+
     // Both calculate with the modules' own core, which no page before needed.
     await page.evaluate(`location.hash = "/modules/draping"`);
     await page.until(`document.querySelector(".draping-pattern-size")`, "a draped shape");

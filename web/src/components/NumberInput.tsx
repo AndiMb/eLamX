@@ -1,12 +1,12 @@
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { useSetAtom } from "jotai";
+import { useContext, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { CircleAlert } from "lucide-react";
-import { reportInvalidInputAtom } from "../store/inputAtoms";
 import { formatEditable } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 import { useFieldId } from "./fieldId";
+import { FieldOwner } from "./fieldOwner";
 import { SignButton } from "./SignButton";
 import { checkInput, useEditBuffer, type InputLimits } from "./useEditBuffer";
+import { useReportInvalid } from "./useReportInvalid";
 
 interface FieldProps extends InputLimits {
   className?: string;
@@ -36,9 +36,9 @@ const tidy = (value: number) => (Number.isFinite(value) ? Number(value.toPrecisi
  * Always <input type="text" inputMode="decimal"> - never type="number": mobile
  * browsers blank a number input on invalid intermediate states ("-", a bare
  * ",", mid-exponent), which under live recompute would silently zero out a
- * value mid-keystroke. A text that is not one number is not passed on; the
- * field says what is wrong with it, and no result line gives a verdict until
- * it is put right. Escape brings the last value back.
+ * value mid-keystroke. While a text is not one number the value from before
+ * the typing holds; the field says what is wrong, and no result line gives a
+ * verdict until it is put right. Escape brings that value back.
  */
 export function NumberInput({
   value: given,
@@ -75,12 +75,12 @@ export function NumberInput({
   const atRest = (v: number) => (optional && Number.isNaN(v) ? "" : (resting ?? editing)(v));
   const buffer = useEditBuffer(value, { editing, resting: atRest }, (text) =>
     optional && text.trim() === "" ? { value: Number.NaN } : checkInput(text, locale, fromDisplay, { min, max, integer }),
+    useContext(FieldOwner),
   );
   const { problem } = buffer;
 
   const invalid = problem !== null;
-  const report = useSetAtom(reportInvalidInputAtom);
-  useEffect(() => (invalid ? report() : undefined), [invalid, report]);
+  useReportInvalid(invalid);
 
   // Entering the field selects all of it, however it is entered, so that what
   // is typed replaces the number. The browser's own selection does not last:
@@ -117,7 +117,8 @@ export function NumberInput({
       aria-describedby={buffer.explained ? problemId : undefined}
       value={buffer.text}
       onFocus={() => {
-        entering.current = true;
+        // Not when only the window comes back: the text is half typed.
+        entering.current = !buffer.editing;
         buffer.onFocus();
       }}
       onPointerDown={(e) => {
@@ -134,11 +135,17 @@ export function NumberInput({
         pressedIn.current = false;
       }}
       onChange={(e) => change(e.target.value)}
-      onBlur={buffer.onBlur}
+      onBlur={(e) => {
+        // Another window has the focus; here nobody has left the field.
+        if (document.activeElement !== e.currentTarget) buffer.onBlur();
+      }}
       onKeyDown={(e) => {
-        if (e.key !== "Escape" || !invalid) return;
+        if (e.key !== "Escape" || !buffer.typed) return;
         e.preventDefault();
-        buffer.restore();
+        // Selected as on entering: what is typed next replaces it.
+        entering.current = true;
+        const before = buffer.restore();
+        if (!Object.is(before, value)) onChange(before);
       }}
     />
   );

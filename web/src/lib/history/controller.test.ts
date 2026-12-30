@@ -100,6 +100,19 @@ describe("die Historie am Store", () => {
     expect(angle(store)).toBe(0);
   });
 
+  it("hinterlässt keinen Schritt, wenn ein Feld seine Eingabe zurücknimmt", () => {
+    const store = setup();
+    inField = true;
+    setAngle(store, 1);
+    setAngle(store, 10);
+    expect(store.get(historyAtom)!.past).toHaveLength(1);
+    setAngle(store, 0);
+    expect(store.get(historyAtom)!.past).toHaveLength(0);
+    setAngle(store, 5);
+    undoProject();
+    expect(angle(store)).toBe(0);
+  });
+
   it("benennt einen Schritt mit einem Label und bündelt ihn", () => {
     const store = setup();
     historyStep("Lagen verschoben", () => {
@@ -174,5 +187,24 @@ describe("die Historie am Store", () => {
     expect(store.get(historyAtom)?.past).toHaveLength(2);
     expect(undoProject()).toBe(true);
     expect(angle(store)).toBe(30);
+  });
+
+  it("macht auch das erste Tippen nach dem Öffnen zu einem Schritt", () => {
+    const store = setup();
+    const file = emptyProject();
+    file.laminates = [{ ...file.laminates[0], carryOver: { bucklingName: "B", cutoutName: undefined } }];
+    store.set(loadProjectAtom, file);
+    const opened = store.get(historyAtom)!.past.length;
+    inField = true;
+    // Through storage, as a write to it hands them back.
+    const typed = (value: number) => {
+      setAngle(store, value);
+      store.set(laminateConfigFamily(lam), JSON.parse(JSON.stringify(store.get(laminateConfigFamily(lam)))));
+    };
+    typed(4);
+    typed(45);
+    expect(store.get(historyAtom)!.past).toHaveLength(opened + 1);
+    undoProject();
+    expect(angle(store)).toBe(0);
   });
 });

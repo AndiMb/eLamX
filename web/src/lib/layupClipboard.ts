@@ -257,12 +257,15 @@ export function matchCriterion(text: string): CriterionId | null {
   return null;
 }
 
+/** Fields are separated by tabs or, as in a CSV file of a German Excel, by
+ *  semicolons - those within quotes excepted. */
 function splitRows(text: string): string[][] {
+  const separator = text.includes("\t") ? "\t" : /;(?=(?:[^"]*"[^"]*")*[^"]*$)/;
   return text
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .map((line) => line.split("\t").map((cell) => cell.trim().replace(/^"(.*)"$/, "$1")));
+    .map((line) => line.split(separator).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1").replaceAll('""', '"')));
 }
 
 /** An angle: with three digits behind it the separator is the decimal one, as
@@ -360,6 +363,9 @@ export function parseClipboard({ html, text, locale }: { html?: string; text?: s
   }
   if (!text || text.trim() === "") return null;
   const oneLine = !/[\r\n]/.test(text.trim());
+  // Angles in one line with semicolons are no table: the second would be read
+  // as the thickness of the first.
+  if (oneLine && text.includes(";")) return null;
   if (oneLine && !text.includes("\t")) return fromNotation(text) ?? fromTable(text, locale);
   return fromTable(text, locale) ?? fromNotation(text);
 }

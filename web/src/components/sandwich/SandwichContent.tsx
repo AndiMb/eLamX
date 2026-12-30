@@ -13,6 +13,7 @@ import { missingCoreStrengths, missingStability, sandwichVerdict } from "../../l
 import { useIsNarrow } from "../../lib/useIsMobile";
 import { useLocale, useT } from "../../i18n";
 import { activeAnalysisIndex } from "../../store/analysisAtoms";
+import { hasInvalidInputAtom } from "../../store/inputAtoms";
 import { materialsAtom } from "../../store/materialsAtoms";
 import {
   calculateSandwichAtom,
@@ -25,6 +26,7 @@ import {
   wasCancelled,
   type SandwichResult,
 } from "../../store/sandwichAtoms";
+import { InvalidInputNote } from "../InvalidInputNote";
 import { ModuleRawData } from "../ModuleRawData";
 import { Panel } from "../Panel";
 import { ProjectModuleHeader } from "../ProjectModuleHeader";
@@ -69,6 +71,7 @@ function SandwichPage({ index }: { index: number }) {
   const results = useAtomValue(sandwichResultsAtom);
   const failure = useAtomValue(sandwichFailureAtom);
   const calculate = useSetAtom(calculateSandwichAtom);
+  const invalid = useAtomValue(hasInvalidInputAtom);
   const cancelOutdated = useSetAtom(cancelOutdatedSandwichAtom);
   const materials = useAtomValue(materialsAtom);
   const texts: Texts = { t, locale, materialName: (id) => materials.find((m) => m.id === id)?.name ?? id };
@@ -101,6 +104,7 @@ function SandwichPage({ index }: { index: number }) {
         <section className="panel module-input">
           <SandwichInputs panel={panel} info={info} onChange={setPanel} />
           <div className="sandwich-run">
+            <InvalidInputNote blocks />
             {"problem" in task && (
               <p className="error">
                 <TriangleAlert size={14} aria-hidden="true" /> {t(`sandwich.error.${task.problem}`)}
@@ -122,7 +126,7 @@ function SandwichPage({ index }: { index: number }) {
                 </button>
               </div>
             ) : (
-              <button type="button" className="btn-primary" disabled={!("request" in task) || fresh !== null} onClick={() => "request" in task && void calculate(task)}>
+              <button type="button" className="btn-primary" disabled={!("request" in task) || invalid || fresh !== null} onClick={() => "request" in task && void calculate(task)}>
                 <Calculator size={16} aria-hidden="true" /> {t(stale ? "sandwich.calculate.again" : "sandwich.calculate")}
               </button>
             )}

@@ -72,6 +72,14 @@ export function record<S>(
   return { past, present: { snapshot, label, path, at: now }, future: [], open: true };
 }
 
+/** Drops the last step: what it had changed was taken back while it was still
+ *  being made, and undoing it would do nothing. */
+export function withdraw<S>(state: HistoryState<S>): HistoryState<S> {
+  return state.past.length === 0
+    ? state
+    : { past: state.past.slice(0, -1), present: state.past[state.past.length - 1], future: state.future, open: false };
+}
+
 /** Ends the open step, so the next change starts a new one. */
 export function checkpoint<S>(state: HistoryState<S>): HistoryState<S> {
   return state.open ? { ...state, open: false } : state;

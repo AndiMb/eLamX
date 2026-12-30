@@ -1,7 +1,7 @@
 import { atom } from "jotai";
 
 // How many number fields on the page hold a text that is not a number. What
-// is calculated then still belongs to the last valid number, so no result
+// is calculated then belongs to the value from before the typing, so no result
 // line may give a verdict on it (ResultLine.tsx).
 
 const countAtom = atom(0);

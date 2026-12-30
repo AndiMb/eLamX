@@ -57,6 +57,9 @@ export const recomputeMicromechanicsAtom = atom(null, async (get, set) => {
     return;
   }
 
+  // Edited in the meantime: this answer would take the edit back, and the edit
+  // has already asked for the next one.
+  if (get(materialsAtom) !== materials) return;
   if (!equal(resolved, materials)) {
     set(materialsAtom, resolved);
   }

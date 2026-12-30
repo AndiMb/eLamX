@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { Crosshair, TriangleAlert } from "lucide-react";
 import { layerContributionsFamily } from "../store/derivedAtoms";
-import { knownReservesFamily, materialsByIdAtom, plyMiddleFamily } from "../store/knownReservesAtoms";
+import { knownReservesFamily, materialsByIdAtom, plyMiddleFamily, strengthVerdictFamily } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { checkName } from "../lib/types";
 import { markedLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
@@ -46,6 +46,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
     if (selected !== null) detail.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  const verdict = useAtomValue(strengthVerdictFamily(laminateId));
   const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
   const format = useQuantityFormat("reserveFactor");
   const results = known?.layers;
@@ -165,6 +166,12 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
           })}
         </tbody>
       </table>
+      {verdict && "place" in verdict && verdict.place === "shear" && (
+        <p className="warning">
+          <TriangleAlert size={14} aria-hidden="true" />{" "}
+          {t("strength.shear.worse", { ply: verdict.layerNumber, metric: t(METRIC_LABEL_KEYS[metric]), value: format.compact(toMetric(verdict.reserve, metric)) })}
+        </p>
+      )}
       {middleNote && (
         <p className="warning">
           <TriangleAlert size={14} aria-hidden="true" /> {middleNote} {t("strength.middle.shown")}

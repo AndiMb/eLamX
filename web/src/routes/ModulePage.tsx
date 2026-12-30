@@ -1,5 +1,6 @@
 import { useAtomValue } from "jotai";
 import { Navigate, useParams } from "react-router-dom";
+import { FieldOwner } from "../components/fieldOwner";
 import { LaminateHeader } from "../components/LaminateHeader";
 import { RawDataButton } from "../components/RawDataButton";
 import { StartBanner } from "../components/StartBanner";
@@ -20,7 +21,7 @@ export function ModulePage() {
   const mod = openableModule("laminate", moduleId);
   const kind = mod?.definition.id ?? "clt";
   const calculations = useAtomValue(analysesOf(kind, laminateId ?? "")).length;
-  useOpenEntry(kind, laminateId ?? "");
+  const entry = useOpenEntry(kind, laminateId ?? "");
   if (!laminateId || !mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
   if (!laminateExists) return <Navigate to="/" replace />;
   // A bookmark, or the way back to a calculation that was deleted: it is added
@@ -38,7 +39,9 @@ export function ModulePage() {
           them are about, and it must not disappear when one is opened. */}
       <LaminateHeader laminateId={laminateId} moduleId={mod.definition.id} />
       <StartBanner />
-      <mod.view.Content laminateId={laminateId} />
+      <FieldOwner value={entry}>
+        <mod.view.Content laminateId={laminateId} />
+      </FieldOwner>
     </>
   );
 }
@@ -63,12 +66,14 @@ export function ProjectModulePage() {
   const t = useT();
   const { moduleId } = useParams<{ moduleId: string }>();
   const mod = openableModule("project", moduleId);
-  useOpenEntry(mod?.definition.id ?? "compare", "");
+  const entry = useOpenEntry(mod?.definition.id ?? "compare", "");
   if (!mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
   return (
     <>
       <RawDataButton moduleId={mod.definition.id} ownerId="" />
-      <mod.view.Content />
+      <FieldOwner value={entry}>
+        <mod.view.Content />
+      </FieldOwner>
     </>
   );
 }
