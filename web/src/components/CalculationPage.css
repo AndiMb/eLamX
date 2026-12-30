@@ -233,24 +233,6 @@
 }
 
 @media (max-width: 1023px) {
-  .calc button:not(.sign-button),
-  .calc select,
-  .calc summary,
-  .calc .calc-check,
-  .calc input[type="range"] {
-    min-height: var(--touch-min);
-  }
-
-  .calc .icon-button,
-  .calc .info-button {
-    min-width: var(--touch-min);
-  }
-
-  .calc .sign-button {
-    /* Inside the border of its field, which has to be the taller one. */
-    min-height: var(--touch-min);
-  }
-
   .calc summary {
     display: flex;
     align-items: center;
@@ -259,12 +241,6 @@
   .calc-scroll {
     max-height: none;
     overflow-y: visible;
-  }
-
-  .calc input[type="checkbox"],
-  .calc input[type="radio"] {
-    width: 20px;
-    height: 20px;
   }
 }
 

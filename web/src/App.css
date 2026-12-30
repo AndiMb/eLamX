@@ -24,26 +24,20 @@
   background: var(--page);
 }
 
-/* Touch targets >=44px on mobile only (see lib/useIsMobile.ts's breakpoint) -
-   desktop doesn't need oversized controls, this is purely a phone-input
-   accommodation. */
-@media (max-width: 640px) {
-  button,
-  select,
-  .tree-node {
-    min-height: var(--touch-min);
-  }
-
+/* Phones and tablets; the heights of buttons and fields are at the end of
+   workbench.css, behind every rule that sets a smaller one. */
+@media (max-width: 1023px) {
   /* Die Trefferflaeche gehoert an das Label, nicht an das Kaestchen: ein auf
      44 px aufgeblasenes <input type="checkbox"> skaliert seine Grafik mit und
      stand als leeres Quadrat von der Groesse eines Knopfes in der Zeile. Das
      Label darum herum ist ohnehin klickbar und traegt die Flaeche unsichtbar. */
-  label:has(> input[type="checkbox"]) {
+  label:not(#_):has(> input[type="checkbox"], > input[type="radio"]) {
     min-height: var(--touch-min);
     align-items: center;
   }
 
-  input[type="checkbox"] {
+  input[type="checkbox"],
+  input[type="radio"] {
     width: 20px;
     height: 20px;
   }
@@ -2754,7 +2748,6 @@ table.matrix td.block-d {
 @media (max-width: 640px) {
   .how-computed-toggle {
     width: 100%;
-    min-height: var(--touch-min);
   }
 }
 
@@ -4557,14 +4550,6 @@ table.matrix td.block-d {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-}
-
-@media (max-width: 640px) {
-  .table-actions .icon-button {
-    width: var(--touch-min);
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
 }
 
 .format-export-settings {

@@ -92,7 +92,7 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
             </label>
 
             {settings.solver === "nastran" && (
-              <label>
+              <label className="full">
                 <span className="field-label">{t("export.nastran.format")}</span>
                 <select
                   value={settings.nastranFormat}
@@ -108,7 +108,7 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
             )}
 
             {settings.solver === "ansys" && (
-              <label>
+              <label className="full">
                 <span className="field-label">{t("export.ansys.layout")}</span>
                 <select
                   value={settings.ansysLayout}

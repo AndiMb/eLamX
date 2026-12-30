@@ -120,6 +120,10 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
       ? plies.layerIndices.indexOf(shown.layer)
       : null;
 
+  // Without values the view would paint the deflection in the reserve's
+  // colours - green, that is. This is its neutral grey, without a legend.
+  const blank = useMemo(() => shown?.result.values.map((row) => row.map(() => 0)), [shown]);
+
   // The displayed quantity decides the unit, so the marks and the readout are
   // formatted here rather than inside a view that does not know what it shows.
   const valueFormat = useQuantityFormat(shownField?.category ?? "thickness");
@@ -343,9 +347,9 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
                     plyAngles={plies.angles}
                     highlightPly={highlightBand}
                     deflectionFraction={zScale}
-                    values={unknownReserve ? undefined : shown?.result.values}
-                    bounds={limits ?? undefined}
-                    scale={fieldScale}
+                    values={unknownReserve ? blank : shown?.result.values}
+                    bounds={unknownReserve ? [-1, 1] : (limits ?? undefined)}
+                    scale={unknownReserve ? "diverging" : fieldScale}
                     bcX={input.bc_x}
                     bcY={input.bc_y}
                     load={load}
