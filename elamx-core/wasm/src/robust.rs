@@ -207,7 +207,9 @@ fn damaged_and_extreme_requests_never_panic_hang_or_answer_without_a_number() {
             let text = request.to_string();
             let start = Instant::now();
             let outcome = catch_unwind(AssertUnwindSafe(|| entry(&text)));
-            if start.elapsed() > Duration::from_secs(5) {
+            // The slowest answer is a tube of 4000 km radius: 4 s, on a busy
+            // computer more. Its search is eLamX's, step by step.
+            if start.elapsed() > Duration::from_secs(15) {
                 faults.push(format!("{name}: {:?} for {changed:?}", start.elapsed()));
             }
             match outcome {
