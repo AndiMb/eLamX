@@ -58,6 +58,13 @@ export const comparisonLoadAtom = atom((get): LoadCase | null => {
   return cases.find(isLoaded) ?? cases[0] ?? null;
 });
 
+/** Whether load cases are chosen, or laminates. With nothing chosen yet there
+ *  is no load either, and laminates are what it starts with. */
+export const comparesLoadCasesAtom = atom(
+  (get) =>
+    get(comparisonLoadChoiceAtom) === "own" || (get(comparisonLoadAtom) === null && get(comparisonVariantsAtom).length > 0),
+);
+
 export const compareColumnsAtom = atom((get): CompareColumn[] => {
   const common = get(comparisonLoadAtom);
   const materials = get(materialsAtom);

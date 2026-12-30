@@ -16,7 +16,7 @@ import {
   toggleVariantAtom,
   type Variant,
 } from "../store/comparisonAtoms";
-import { compareColumnsAtom, comparisonLoadAtom, type CompareColumn } from "../store/comparisonColumns";
+import { compareColumnsAtom, comparesLoadCasesAtom, comparisonLoadAtom, type CompareColumn } from "../store/comparisonColumns";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, type ModuleFigureId } from "../store/moduleFigureAtoms";
 import { buildCltRequest, laminateDtoOf, loadCaseByIdFamily } from "../store/derivedAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -501,7 +501,7 @@ function LaminateTicks({ id }: { id: string }) {
   const t = useT();
   const config = useAtomValue(laminateConfigFamily(id));
   const pin = usePin();
-  const own = useAtomValue(comparisonLoadAtom) === null;
+  const own = useAtomValue(comparesLoadCasesAtom);
   const chosen = useAtomValue(comparisonVariantsAtom).find((v) => v.laminateId === id && !v.snapshotId);
   // Under one load a laminate is one column, whichever of its load cases it
   // was ticked with.

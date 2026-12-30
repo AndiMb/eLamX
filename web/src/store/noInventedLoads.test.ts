@@ -7,7 +7,7 @@ import { setupProblem } from "../lib/optimization/setup";
 import { exportProject, importProject } from "../lib/projectFile";
 import { addAnalysisAtom } from "./analysisAtoms";
 import { addVariantAtom, comparisonLoadChoiceAtom } from "./comparisonAtoms";
-import { compareColumnsAtom } from "./comparisonColumns";
+import { compareColumnsAtom, comparesLoadCasesAtom } from "./comparisonColumns";
 import { deformationInputFamily } from "./deformationAtoms";
 import {
   activeLoadCaseFamily,
@@ -105,6 +105,15 @@ describe("what a new calculation starts with", () => {
 });
 
 describe("the comparison", () => {
+  it("offers laminates before and after the first is chosen, and load cases where each keeps its own", () => {
+    const id = store.set(addLaminateAtom);
+    expect(store.get(comparesLoadCasesAtom)).toBe(false);
+    store.set(addVariantAtom, { laminateId: id, loadCaseId: store.get(activeLoadCaseFamily(id)).id });
+    expect(store.get(comparesLoadCasesAtom)).toBe(false);
+    store.set(comparisonLoadChoiceAtom, "own");
+    expect(store.get(comparesLoadCasesAtom)).toBe(true);
+  });
+
   it("puts one load on every laminate", () => {
     const [a, b] = [laminate(200), laminate(1000)];
     for (const id of [a, b]) store.set(addVariantAtom, { laminateId: id, loadCaseId: store.get(activeLoadCaseFamily(id)).id });
