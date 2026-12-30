@@ -16,6 +16,12 @@
   max-width: 45%;
 }
 
+@media (max-width: 1023px) {
+  .project-module-header .raw-data-button {
+    margin-left: auto;
+  }
+}
+
 .app.mobile .project-module-header {
   margin-bottom: var(--s-3);
   border-bottom: 1px solid var(--border);

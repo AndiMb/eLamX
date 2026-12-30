@@ -20,6 +20,8 @@ export function useFollowing<T>(key: string | null, compute: () => Promise<T>): 
   const [followed, setFollowed] = useState<Followed<T>>({ key: null, value: null, error: null });
   const latest = useRef({ key, compute });
   const running = useRef(false);
+  /** The question last answered: asked again after a pause it is not worked out again. */
+  const answered = useRef<string | null>(null);
 
   useEffect(() => {
     latest.current = { key, compute };
@@ -34,17 +36,19 @@ export function useFollowing<T>(key: string | null, compute: () => Promise<T>): 
   }, []);
 
   useEffect(() => {
-    if (running.current || key === null) return;
+    if (running.current || key === null || key === answered.current) return;
     running.current = true;
     void (async () => {
       let done: string | null = null;
-      while (mounted.current && latest.current.key !== null && latest.current.key !== done) {
+      while (mounted.current && latest.current.key !== null && latest.current.key !== done && latest.current.key !== answered.current) {
         const asked = latest.current;
         done = asked.key;
         try {
           const value = await asked.compute();
+          answered.current = asked.key;
           if (mounted.current) setFollowed({ key: asked.key, value, error: null });
         } catch (error) {
+          answered.current = null;
           if (mounted.current) setFollowed((before) => ({ ...before, key: asked.key, error }));
         }
       }

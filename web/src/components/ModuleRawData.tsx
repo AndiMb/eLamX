@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { RawData } from "../lib/generated/RawData";
-import type { ModuleHandle } from "../lib/modules/client";
+import { ModuleCancelled, type ModuleHandle } from "../lib/modules/client";
 import { moduleRawData } from "../lib/modules/rawTables";
 import { rawJson } from "../lib/rawData";
 import { useLocale, useT } from "../i18n";
@@ -17,12 +17,15 @@ export function ModuleRawData({
   about,
   request,
   load,
+  complete = (raw) => raw,
 }: {
   kind: ModuleType;
   /** Which part of the analysis, where there are several. */
   about?: string | null;
   request: string | null;
-  load: () => ModuleHandle<RawData>;
+  load: (onProgress: (done: number) => void) => ModuleHandle<RawData>;
+  /** What the core was not told, for the reader. */
+  complete?: (raw: RawData) => RawData;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -31,7 +34,21 @@ export function ModuleRawData({
   const label = t(MODULE_REGISTRY[kind].labelKey);
   const title = about ? `${label} ${about}` : label;
   const asked = isOpen ? request : null;
-  const { key, value, error } = useFollowing(asked, () => load().promise);
+  const [done, setDone] = useState(0);
+  const running = useRef<ModuleHandle<RawData> | null>(null);
+  const { key, value, error } = useFollowing(asked, async () => {
+    setDone(0);
+    running.current = load(setDone);
+    try {
+      return complete(await running.current.promise);
+    } finally {
+      running.current = null;
+    }
+  });
+  // Whoever closes the sheet no longer waits for it
+  useEffect(() => {
+    if (!isOpen) running.current?.cancel();
+  }, [isOpen]);
   const ready = key !== null && key === asked && error === null ? value : null;
 
   const data = useMemo(
@@ -53,13 +70,14 @@ export function ModuleRawData({
   );
 
   if (!isOpen) return null;
-  const message = key === asked && error !== null ? (error instanceof Error ? error.message : String(error)) : null;
+  const percent = Math.floor(100 * done);
+  const message = key === asked && error !== null && !(error instanceof ModuleCancelled) ? (error instanceof Error ? error.message : String(error)) : null;
   return (
     <RawDataSheet
       subject={subject}
       title={title}
       data={data}
-      empty={request === null ? undefined : message ? t("rawData.failed", { message }) : t("rawData.preparing")}
+      empty={request === null ? undefined : message ? t("rawData.failed", { message }) : percent > 0 ? t("rawData.progress", { percent }) : t("rawData.preparing")}
       onClose={close}
     />
   );

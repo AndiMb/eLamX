@@ -1,7 +1,4 @@
+import { SandwichContent } from "../components/sandwich/SandwichContent";
 import type { ProjectModule } from "./types";
 
-// Nothing to show yet: set `Content` once there is.
-export const sandwich: ProjectModule = {
-  scope: "project",
-  Content: null,
-};
+export const sandwich: ProjectModule = { scope: "project", Content: SandwichContent };
