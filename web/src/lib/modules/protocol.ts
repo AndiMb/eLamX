@@ -92,11 +92,11 @@ export interface ModuleCalls {
   /** New colours for a net already drawn. */
   colors: { args: [input: DrapingInput, colors: DrapingColors, fineness: DrapingFineness]; result: Uint8Array };
   /** Everything about one cell; `coordinates` can become the start point. */
-  cell: { args: [input: DrapingInput, index: number]; result: DrapingCell | null };
+  cell: { args: [input: DrapingInput, index: number, fineness: DrapingFineness]; result: DrapingCell | null };
   /** The cell at a point of the flat pattern. */
-  cellAt: { args: [input: DrapingInput, x: number, y: number]; result: DrapingCell | null };
+  cellAt: { args: [input: DrapingInput, x: number, y: number, fineness: DrapingFineness]; result: DrapingCell | null };
   /** The cell at a place on the body, given like a start point. */
-  cellNear: { args: [input: DrapingInput, u: number, v: number]; result: DrapingCell | null };
+  cellNear: { args: [input: DrapingInput, u: number, v: number, fineness: DrapingFineness]; result: DrapingCell | null };
   drapingRaw: { args: [input: DrapingInput]; result: RawData };
   /** Starting values, limits and typical cores for the input form. */
   sandwichInfo: { args: []; result: SandwichInfo };

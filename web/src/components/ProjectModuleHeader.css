@@ -1,0 +1,22 @@
+/* The head of a page about the project, see ProjectModuleHeader.tsx. */
+
+.project-module-header h1 {
+  margin: 0;
+  font-size: inherit;
+  letter-spacing: normal;
+}
+
+.project-module-header .laminate-identity svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.project-module-header .laminate-identity {
+  flex: 0 0 auto;
+  max-width: 45%;
+}
+
+.app.mobile .project-module-header {
+  margin-bottom: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}

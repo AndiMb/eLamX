@@ -1,0 +1,416 @@
+/* The draping page: pictures and sliders side by side, on a small screen the
+   picture stays on top while the sliders pass below it. */
+
+.draping-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.draping-layout > .panel {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .draping-layout {
+    grid-template-columns: minmax(330px, 380px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    column-gap: var(--s-4);
+    align-items: start;
+  }
+
+  .draping-controls {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .draping-view,
+  .draping-note {
+    grid-column: 2;
+  }
+
+  /* All its columns side by side need the whole width. */
+  .draping-figures {
+    grid-column: 1 / -1;
+  }
+}
+
+/* --- Pictures --- */
+
+.draping-variants {
+  display: grid;
+  gap: var(--s-4);
+}
+
+.draping-pictures {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: var(--s-3);
+}
+
+.draping-variants.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.draping-variants.two .draping-pictures {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.draping-variant {
+  min-width: 0;
+}
+
+.draping-variant h3 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--fs-md);
+}
+
+.draping-picture {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--inset);
+}
+
+.draping-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(240px, 46vh, 420px);
+}
+
+.draping-variants.two .draping-canvas {
+  height: clamp(200px, 32vh, 320px);
+}
+
+.draping-canvas.body {
+  touch-action: none;
+  cursor: grab;
+}
+
+.draping-canvas.pattern {
+  touch-action: manipulation;
+  cursor: crosshair;
+}
+
+.draping-picture-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.draping-picture-hint {
+  position: absolute;
+  left: 8px;
+  bottom: 4px;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+  pointer-events: none;
+}
+
+.draping-missing {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: var(--s-5);
+}
+
+.draping-waiting {
+  min-height: 240px;
+}
+
+.draping-pattern-size {
+  margin-top: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.draping-spot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px var(--s-2);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.draping-spot > :nth-child(2) {
+  flex: 0 1 auto;
+  max-width: calc(100% - 24px);
+}
+
+.draping-spot button:not(.info-button) {
+  min-height: 28px;
+  font-size: var(--fs-sm);
+}
+
+.draping-spot-mark {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: #b0179b;
+  box-shadow: 0 0 0 1px #b0179b;
+}
+
+.draping-switches {
+  display: flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.draping-switches .segmented:first-child {
+  flex: 1;
+}
+
+/* --- Scale --- */
+
+.draping-scale {
+  margin-top: var(--s-3);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.draping-scale-title {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.draping-scale-bar {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.draping-scale-marks {
+  position: relative;
+  display: block;
+  height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.draping-scale-marks span {
+  position: absolute;
+  top: 2px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.draping-scale-marks .first {
+  transform: none;
+}
+
+.draping-scale-marks .last {
+  transform: translateX(-100%);
+}
+
+.draping-note {
+  display: flex;
+  gap: var(--s-2);
+  margin-bottom: var(--s-4);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  font-size: var(--fs-md);
+  line-height: 1.5;
+}
+
+.draping-note svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+/* --- Sliders --- */
+
+.draping-group {
+  min-width: 0;
+  margin: 0 0 var(--s-3);
+  padding: 0 0 var(--s-2);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.draping-group:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.draping-group legend {
+  padding: 0;
+  margin-bottom: var(--s-1);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.draping-group > select {
+  width: 100%;
+  max-width: none;
+  margin-bottom: var(--s-1);
+}
+
+.draping-group .slider-row {
+  grid-template-columns: 116px minmax(0, 1fr) 84px;
+  column-gap: var(--s-2);
+  min-height: 34px;
+}
+
+.draping-group .slider-label {
+  grid-column: auto;
+}
+
+.draping-group .slider-row.choice select {
+  grid-column: 2 / -1;
+  width: 100%;
+  max-width: none;
+}
+
+.draping-compare {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 34px;
+  font-size: var(--fs-md);
+}
+
+.draping-variant-choice,
+.draping-switches .segmented {
+  display: flex;
+}
+
+.draping-variant-choice {
+  margin-bottom: var(--s-3);
+}
+
+.draping-variant-choice button,
+.draping-switches button {
+  flex: 1;
+  min-height: 32px;
+  white-space: nowrap;
+}
+
+/* --- Figures --- */
+
+.draping-keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.draping-shown-row {
+  font-weight: 600;
+}
+
+.draping-row-actions {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.draping-card-summary {
+  display: inline-flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: calc(100% - 24px);
+}
+
+.draping-explained {
+  margin: 0;
+}
+
+.draping-explained dt {
+  font-weight: 600;
+}
+
+.draping-explained dd {
+  margin: 0 0 var(--s-2);
+}
+
+/* --- Smaller screens --- */
+
+@media (max-width: 1023px) {
+  .draping-view {
+    position: sticky;
+    top: var(--topbar-height);
+    z-index: 5;
+    padding: var(--s-2);
+  }
+
+  .draping-canvas,
+  .draping-variants.two .draping-canvas {
+    height: clamp(200px, 32vh, 360px);
+  }
+
+  .draping-group .slider-row {
+    grid-template-columns: 150px minmax(0, 1fr) 132px;
+    min-height: 48px;
+  }
+
+  .draping-spot .info-button {
+    min-height: var(--touch-min);
+  }
+
+  .draping-compare,
+  .draping-spot button:not(.info-button),
+  .draping-variant-choice button,
+  .draping-switches button,
+  .draping-keep button,
+  .draping-group select,
+  .draping-row-actions button,
+  .draping-picture-tools button {
+    min-height: var(--touch-min);
+  }
+
+  .draping-row-actions button,
+  .draping-switches button,
+  .draping-picture-tools button {
+    min-width: var(--touch-min);
+  }
+
+  .draping-spot-line {
+    margin-bottom: var(--s-3);
+    padding-bottom: var(--s-3);
+    border-bottom: 1px solid var(--border);
+  }
+}
+
+@media (max-width: 640px) {
+  /* The slider as long as it can be: the names stand above. */
+  .draping-group .slider-row {
+    grid-template-columns: minmax(0, 1fr) 132px;
+  }
+
+  .draping-group .slider-label,
+  .draping-group .slider-row.choice select {
+    grid-column: 1 / -1;
+  }
+
+  .draping-group .slider-label .info-button {
+    margin-block: -10px;
+  }
+
+  .draping-pictures,
+  .draping-variants.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .draping-canvas,
+  .draping-variants.two .draping-canvas {
+    height: clamp(170px, 27vh, 300px);
+  }
+
+  .draping-variant h3,
+  .draping-scale-title {
+    display: none;
+  }
+
+  .draping-scale {
+    margin-top: var(--s-2);
+  }
+}

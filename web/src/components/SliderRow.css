@@ -1,0 +1,105 @@
+/* A slider with its field, see SliderRow.tsx. */
+
+.slider-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px;
+  align-items: center;
+  column-gap: var(--s-3);
+}
+
+.slider-label {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.slider-label .info-button {
+  margin-block: -8px;
+}
+
+.slider-row .quantity {
+  min-width: 0;
+}
+
+.slider-row .quantity input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.slider-row input[type="range"] {
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: none;
+  cursor: pointer;
+  /* Across is the slider's, up and down stays the page's. */
+  touch-action: pan-y;
+}
+
+.slider-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--share), var(--border-strong) var(--share));
+}
+
+.slider-row input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--share), var(--border-strong) var(--share));
+}
+
+.slider-row input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.slider-row input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+@media (max-width: 1023px) {
+  /* Room for the key that turns the sign */
+  .slider-row {
+    grid-template-columns: minmax(0, 1fr) 132px;
+  }
+
+  .slider-label .info-button {
+    min-height: var(--touch-min);
+  }
+
+  .slider-row .sign-button {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  .slider-row input[type="range"] {
+    height: var(--touch-min);
+  }
+
+  .slider-row input[type="range"]::-webkit-slider-thumb {
+    width: 26px;
+    height: 26px;
+    margin-top: -11px;
+  }
+
+  .slider-row input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}

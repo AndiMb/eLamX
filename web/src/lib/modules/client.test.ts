@@ -147,13 +147,13 @@ describe("the module itself", () => {
   });
 
   it("answers questions about a net", async () => {
-    const cell = await client.call("cell", [input(0), 5]);
+    const cell = await client.call("cell", [input(0), 5, "fine"]);
     expect(cell).not.toBeNull();
     const [x, y] = cell!.pattern_point;
-    expect(await client.call("cellAt", [input(0), x, y])).toEqual(cell);
-    expect(await client.call("cellAt", [input(0), 1e6, 0])).toBeNull();
-    expect(await client.call("cell", [input(0), 1e6])).toBeNull();
-    expect(await client.call("cellNear", [input(0), ...cell!.coordinates])).toEqual(cell);
+    expect(await client.call("cellAt", [input(0), x, y, "fine"])).toEqual(cell);
+    expect(await client.call("cellAt", [input(0), 1e6, 0, "fine"])).toBeNull();
+    expect(await client.call("cell", [input(0), 1e6, "fine"])).toBeNull();
+    expect(await client.call("cellNear", [input(0), ...cell!.coordinates, "fine"])).toEqual(cell);
     const orange = await client.call("colors", [input(0), { quantity: "shear", limit: 0 }, "fine"]);
     expect(orange[0]).toBeGreaterThan(orange[2]);
     const raw = await client.call("drapingRaw", [input(0)]);

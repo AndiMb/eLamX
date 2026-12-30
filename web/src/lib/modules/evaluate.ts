@@ -103,8 +103,8 @@ export function createEvaluator(core: typeof Core): Evaluate {
       return core.calculate_sandwich(json, (done) => progress?.(done));
     });
   };
-  const cellOf = (input: DrapingInput, index: number) =>
-    JSON.parse(bodyOf(input.body, input.dimensions).cell(plyOf(input), index));
+  const cellOf = (input: DrapingInput, index: number, fineness: DrapingFineness) =>
+    JSON.parse(bodyOf(input.body, input.dimensions).cell(plyOf(input, fineness), index));
 
   const handlers: Handlers = {
     bodies: () => JSON.parse(core.draping_bodies()),
@@ -139,13 +139,13 @@ export function createEvaluator(core: typeof Core): Evaluate {
     },
     colors: (input, colors, fineness) => plyOf(input, fineness).colors(colors.quantity, colors.limit),
     cell: cellOf,
-    cellAt: (input, x, y) => {
-      const index = plyOf(input).find_cell(x, y);
-      return index === undefined ? null : cellOf(input, index);
+    cellAt: (input, x, y, fineness) => {
+      const index = plyOf(input, fineness).find_cell(x, y);
+      return index === undefined ? null : cellOf(input, index, fineness);
     },
-    cellNear: (input, u, v) => {
-      const index = bodyOf(input.body, input.dimensions).cell_at_start(plyOf(input), u, v);
-      return index === undefined ? null : cellOf(input, index);
+    cellNear: (input, u, v, fineness) => {
+      const index = bodyOf(input.body, input.dimensions).cell_at_start(plyOf(input, fineness), u, v);
+      return index === undefined ? null : cellOf(input, index, fineness);
     },
     drapingRaw: (input) => JSON.parse(plyOf(input).raw()),
     sandwichInfo: () => JSON.parse(core.sandwich_info()),

@@ -1,7 +1,4 @@
+import { DrapingContent } from "../components/draping/DrapingContent";
 import type { ProjectModule } from "./types";
 
-// Nothing to show yet: set `Content` once there is.
-export const draping: ProjectModule = {
-  scope: "project",
-  Content: null,
-};
+export const draping: ProjectModule = { scope: "project", Content: DrapingContent };

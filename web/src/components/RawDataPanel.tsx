@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { atom, useAtomValue, useStore } from "jotai";
 import { Braces, FileSpreadsheet, X } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
@@ -23,12 +23,19 @@ import { useLocale, useT } from "../i18n";
 /** More than this in one element makes the page slow; the file has it all. */
 const MAX_JSON_CHARS = 200_000;
 
+/** More rows than anybody reads through; the files have them all. */
+const MAX_ROWS = 200;
+
 type Tab = "input" | "intermediate" | "result" | "formulas" | "json";
 
-/**
- * Everything behind the numbers of a page - one button, the same on every
- * calculation, the same tabs behind it, and two files that hold all of it.
- */
+/** What the sheet shows: tables by part, formulas, and the JSON of it all. */
+export interface RawDataContent {
+  raw: RawData;
+  /** Written out only when it is looked at or saved. */
+  json: () => string;
+}
+
+/** Everything behind the numbers of a laminate's page. */
 export function RawDataPanel({
   laminateId,
   moduleId,
@@ -40,25 +47,17 @@ export function RawDataPanel({
 }) {
   const t = useT();
   const locale = useLocale();
-  const store = useStore();
-  const dialog = useRef<HTMLDialogElement>(null);
   const config = useAtomValue(laminateConfigFamily(laminateId));
   const materials = useAtomValue(materialsAtom);
-  const [chosen, setChosen] = useState<Tab>("result");
 
   const view = MODULE_VIEWS[moduleId];
   const source = view.scope === "laminate" ? view.raw : undefined;
   const entry = source?.entry ?? "compute_clt";
   const slot = useAtomValue(useMemo(() => atom((get) => source?.slot?.(get, laminateId) ?? laminateId), [source, laminateId]));
   const call = useSyncExternalStore(subscribeLastCalls, () => lastCall(entry, slot));
+  const title = t(MODULE_REGISTRY[moduleId].labelKey);
 
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    return () => element?.close();
-  }, []);
-
-  const data = useMemo(() => {
+  const data = useMemo((): RawDataContent | null => {
     if (!call) return null;
     const args: unknown[] = call.args.map((a) => (typeof a === "string" ? JSON.parse(a) : a));
     const request = args.length === 1 ? args[0] : args;
@@ -79,23 +78,53 @@ export function RawDataPanel({
               context,
             )
           : genericRawData(request, response, t);
-    return { request, response, raw };
-  }, [call, entry, materials, config.layers, t, locale]);
+    const json = () =>
+      rawJson({
+        calculation: `${config.name} – ${title}`,
+        version: import.meta.env.VITE_ELAMX_VERSION,
+        build: import.meta.env.VITE_ELAMX_BUILD,
+        request,
+        response,
+      });
+    return { raw, json };
+  }, [call, entry, materials, config, title, t, locale]);
 
-  const title = t(MODULE_REGISTRY[moduleId].labelKey);
-  const fileBase = `${config.name}-${title}`;
+  return <RawDataSheet subject={config.name} title={title} data={data} onClose={onClose} />;
+}
+
+/**
+ * The view itself - one button, the same on every calculation, the same tabs
+ * behind it, and two files that hold all of it.
+ */
+export function RawDataSheet({
+  subject,
+  title,
+  data,
+  empty,
+  onClose,
+}: {
+  /** Which laminate, or which analysis of the project. */
+  subject: string;
+  title: string;
+  data: RawDataContent | null;
+  /** Said while there is no data; without it, that there is no result. */
+  empty?: ReactNode;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const store = useStore();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [chosen, setChosen] = useState<Tab>("result");
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    return () => element?.close();
+  }, []);
+
+  const fileBase = subject === title ? title : `${subject}-${title}`;
   const formats = (c: QuantityCategory) => store.get(formatConfigFamily(c));
-
-  const json = () =>
-    data
-      ? rawJson({
-          calculation: `${config.name} – ${title}`,
-          version: import.meta.env.VITE_ELAMX_VERSION,
-          build: import.meta.env.VITE_ELAMX_BUILD,
-          request: data.request,
-          response: data.response,
-        })
-      : "";
 
   const saveCsv = async () => {
     if (!data) return;
@@ -104,7 +133,8 @@ export function RawDataPanel({
     await saveFile(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }), fileNameOf(fileBase, "csv"), ["csv"]);
   };
   const saveJson = async () => {
-    await saveFile(new Blob([json()], { type: "application/json" }), fileNameOf(fileBase, "json"), ["json"]);
+    if (!data) return;
+    await saveFile(new Blob([data.json()], { type: "application/json" }), fileNameOf(fileBase, "json"), ["json"]);
   };
 
   const tabs: { id: Tab; label: string }[] = [
@@ -135,7 +165,7 @@ export function RawDataPanel({
           <h2 id="raw-data-title">
             {t("raw.title")}
             <small>
-              {config.name} · {title}
+              {subject === title ? title : `${subject} · ${title}`}
             </small>
           </h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label={t("raw.close")} title={t("raw.close")}>
@@ -143,7 +173,7 @@ export function RawDataPanel({
           </button>
         </header>
         {!data ? (
-          <p className="hint raw-data-body">{t("raw.none")}</p>
+          <div className="hint raw-data-body">{empty ?? t("raw.none")}</div>
         ) : (
           <>
             <Tabs label={t("raw.title")} tabs={tabs} value={tab} onChange={setChosen} />
@@ -160,7 +190,7 @@ export function RawDataPanel({
                     {formula.note && <p className="hint">{formula.note}</p>}
                   </section>
                 ))}
-              {tab === "json" && <JsonText text={json()} />}
+              {tab === "json" && <JsonText text={data.json} />}
             </div>
           </>
         )}
@@ -177,8 +207,9 @@ export function RawDataPanel({
   );
 }
 
-function JsonText({ text }: { text: string }) {
+function JsonText({ text: write }: { text: () => string }) {
   const t = useT();
+  const text = useMemo(() => write(), [write]);
   return (
     <>
       <pre className="raw-json">{text.slice(0, MAX_JSON_CHARS)}</pre>
@@ -188,6 +219,7 @@ function JsonText({ text }: { text: string }) {
 }
 
 function RawTable({ table }: { table: TableModel }) {
+  const t = useT();
   const locale = useLocale();
   const store = useStore();
   const columns = table.columns.map((column) => {
@@ -218,7 +250,7 @@ function RawTable({ table }: { table: TableModel }) {
             </tr>
           </thead>
           <tbody>
-            {table.rows.map((row, r) => (
+            {table.rows.slice(0, MAX_ROWS).map((row, r) => (
               <tr key={r}>
                 {row.map((cell, i) => (
                   <td key={table.columns[i].key} className={typeof cell === "number" ? "num" : undefined}>
@@ -230,6 +262,7 @@ function RawTable({ table }: { table: TableModel }) {
           </tbody>
         </table>
       </div>
+      {table.rows.length > MAX_ROWS && <p className="hint">{t("rawData.rowsCut", { shown: MAX_ROWS, count: table.rows.length })}</p>}
     </section>
   );
 }
