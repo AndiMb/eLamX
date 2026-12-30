@@ -24,7 +24,7 @@ export function DeformationSummary({ laminateId }: { laminateId: string }) {
   if (hasBlockingCheck(plateChecks(input))) return <ResultLine tone="fails" verdict={t("results.none")} scope={scope} />;
   // The core refuses a plate without a load; that is no fault of the input.
   if (!hasTransverseLoad(input)) return <ResultLine tone="neutral" icon={Spline} verdict={t("plates.deflection.unloaded")} scope={scope} />;
-  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={error} scope={scope} />;
+  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (!summary) return null;
 
   const result = deflectionVerdict(input, summary);

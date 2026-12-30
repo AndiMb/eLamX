@@ -14,7 +14,7 @@ export function SpringInSummary({ laminateId }: { laminateId: string }) {
 
   const scope = t("parts.springIn.scope");
   if (error) {
-    const detail = error.includes("symmetric laminate") ? t("parts.springIn.unsymmetric") : error;
+    const detail = error.includes("symmetric laminate") ? t("parts.springIn.unsymmetric") : t("coreError.plain", { message: error });
     return <ResultLine tone="fails" verdict={t("results.none")} detail={detail} scope={scope} />;
   }
   if (state.state !== "hasData") return null;

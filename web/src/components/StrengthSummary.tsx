@@ -21,7 +21,7 @@ export function StrengthSummary({ laminateId }: { laminateId: string }) {
   const cases = loadCasesOf(useAtomValue(laminateConfigFamily(laminateId))).length;
 
   const scope = t("verdict.scope", { name: loadCase.name });
-  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={error} scope={scope} />;
+  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (!layers || !plies) return null;
   return (
     <StrengthLine

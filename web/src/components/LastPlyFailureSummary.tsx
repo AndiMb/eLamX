@@ -30,7 +30,7 @@ export function LastPlyFailureSummary({ laminateId }: { laminateId: string }) {
   const materials = useAtomValue(materialsByIdAtom);
 
   const scope = t("strength.lpf.scope");
-  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={error} scope={scope} />;
+  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (state.state !== "hasData" || !plies) return null;
 
   const result = lpfVerdict(state.data, input.loads, plies, materials);

@@ -30,7 +30,7 @@ export function LaminateFailureSummary({ laminateId }: { laminateId: string }) {
 
   const scope = t("strength.body.scope");
   if (state.state === "hasError" || cltError) {
-    const detail = state.state === "hasError" ? String(state.error) : (cltError ?? undefined);
+    const detail = t("coreError.plain", { message: state.state === "hasError" ? String(state.error) : cltError! });
     return <ResultLine tone="fails" verdict={t("results.none")} detail={detail} scope={scope} />;
   }
   if (state.state !== "hasData") return null;

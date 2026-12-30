@@ -15,7 +15,7 @@ export function ExportSummary({ laminateId }: { laminateId: string }) {
   const stale = useAtomValue(deckStaleFamily(laminateId));
 
   const scope = t("parts.export.scope");
-  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={error} scope={scope} />;
+  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (state.state !== "hasData") return null;
   return (
     <ResultLine

@@ -14,8 +14,9 @@ import * as boltedJoint from "./boltedJoint";
 import * as bondedJoint from "./bondedJoint";
 import * as profile from "./profile";
 import * as testEvaluation from "./testEvaluation";
+import * as coreError from "./coreError";
 
-export const PARTS = { plates, strength, parts, materialPage, comparison, rawData, offline, sandwich, draping, boltedJoint, bondedJoint, profile, testEvaluation };
+export const PARTS = { plates, strength, parts, materialPage, comparison, rawData, offline, sandwich, draping, boltedJoint, bondedJoint, profile, testEvaluation, coreError };
 
 export const partsEn = {
   ...plates.en,
@@ -31,6 +32,7 @@ export const partsEn = {
   ...bondedJoint.en,
   ...profile.en,
   ...testEvaluation.en,
+  ...coreError.en,
 };
 
 export const partsDe = {
@@ -47,4 +49,5 @@ export const partsDe = {
   ...bondedJoint.de,
   ...profile.de,
   ...testEvaluation.de,
+  ...coreError.de,
 } satisfies Record<keyof typeof partsEn, string>;

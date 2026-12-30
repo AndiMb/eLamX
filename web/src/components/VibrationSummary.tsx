@@ -18,7 +18,7 @@ export function VibrationSummary({ laminateId }: { laminateId: string }) {
   const checks = plateChecks(input);
   if (hasBlockingCheck(checks)) return <ResultLine tone="fails" verdict={t("results.none")} scope={scope} />;
   if (error) {
-    const detail = error.includes("symmetric laminate") ? t("plates.frequency.unsymmetric") : error;
+    const detail = error.includes("symmetric laminate") ? t("plates.frequency.unsymmetric") : t("coreError.plain", { message: error });
     return <ResultLine tone="fails" verdict={t("results.none")} detail={detail} scope={scope} />;
   }
   if (!summary) return null;

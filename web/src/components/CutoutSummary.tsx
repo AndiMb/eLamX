@@ -15,7 +15,7 @@ export function CutoutSummary({ laminateId }: { laminateId: string }) {
   const stale = useAtomValue(cutoutStaleFamily(laminateId));
 
   const scope = t("strength.cutout.scope");
-  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={error} scope={scope} />;
+  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (state.state !== "hasData") return null;
   if (isUnloaded(input)) {
     return <ResultLine tone="neutral" icon={CircleDashed} verdict={t("strength.cutout.unloaded")} scope={scope} stale={stale} />;

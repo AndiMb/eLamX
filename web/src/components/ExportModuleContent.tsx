@@ -221,7 +221,7 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
         >
           {copied === "failed" && <p className="warning">{t("parts.export.copyFailed")}</p>}
           {error ? (
-            <p className="error">{error}</p>
+            <p className="error">{t("coreError.plain", { message: error })}</p>
           ) : (
             <pre className="deck-preview" aria-label={t("export.preview.title")}>
               {deck ?? ""}

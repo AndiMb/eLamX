@@ -22,7 +22,7 @@ export function PressureVesselSummary({ laminateId }: { laminateId: string }) {
   const materials = useAtomValue(materialsByIdAtom);
 
   const scope = t("parts.vessel.scope");
-  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={error} scope={scope} />;
+  if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (!layers || !plies) return null;
   const result = pressure === 0 ? { state: "unloaded" as const } : strengthVerdict(layers, plies, materials);
   return <StrengthLine result={result} unloaded={t("parts.vessel.unloaded")} scope={scope} stale={stale} />;

@@ -84,7 +84,7 @@ export function sweepTable(
         variationValue(layout.x.variation, x),
         ...(layout.y && y !== null ? [variationValue(layout.y.variation, y)] : []),
         ...layout.outputs.map((o) => outputValue(point, o, metric)),
-        ...(anyGap ? [point && !point.ok ? point.reason : null] : []),
+        ...(anyGap ? [point && !point.ok ? t("coreError.plain", { message: point.reason }) : null] : []),
       ]);
     });
   });
