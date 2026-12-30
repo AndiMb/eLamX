@@ -30,15 +30,15 @@ const LOCAL_STRESS: [&str; 3] = ["σ∥", "σ⊥", "τ∥⊥"];
 const LOCAL_STRAIN: [&str; 3] = ["ε∥", "ε⊥", "γ∥⊥"];
 const FORCES: [&str; 6] = ["nx [N/mm]", "ny [N/mm]", "nxy [N/mm]", "mx [N]", "my [N]", "mxy [N]"];
 const DEFORMATIONS: [&str; 6] = ["εx [-]", "εy [-]", "γxy [-]", "κx [1/mm]", "κy [1/mm]", "κxy [1/mm]"];
-const THREE: [&str; 3] = ["1", "2", "3"];
+pub(crate) const THREE: [&str; 3] = ["1", "2", "3"];
 
 fn component(labels: &[&str]) -> Axis {
     Axis::new("Komponente", "Component", labels.iter().copied())
 }
-fn row(labels: &[&str]) -> Axis {
+pub(crate) fn row(labels: &[&str]) -> Axis {
     Axis::new("Zeile", "Row", labels.iter().copied())
 }
-fn column(labels: &[&str]) -> Axis {
+pub(crate) fn column(labels: &[&str]) -> Axis {
     Axis::new("Spalte", "Column", labels.iter().copied())
 }
 fn plies(count: usize) -> Axis {
@@ -70,28 +70,28 @@ const FAILURE_KINDS: (&str, &str) = (
 );
 
 /// Collects quantities under one prefix.
-struct Raw {
+pub(crate) struct Raw {
     method: &'static str,
-    quantities: Vec<Quantity>,
+    pub quantities: Vec<Quantity>,
 }
 
 impl Raw {
-    fn new(method: &'static str) -> Self {
+    pub fn new(method: &'static str) -> Self {
         Raw { method, quantities: Vec::new() }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn add(&mut self, id: &str, symbol: &str, de: &str, en: &str, unit: &str, axes: Vec<Axis>, values: Vec<f64>) {
+    pub fn add(&mut self, id: &str, symbol: &str, de: &str, en: &str, unit: &str, axes: Vec<Axis>, values: Vec<f64>) {
         let id = format!("{}.{id}", self.method);
         self.quantities.push(Quantity::new(&id, symbol, Text::new(de, en), unit, axes, values));
     }
 
-    fn scalar(&mut self, id: &str, symbol: &str, de: &str, en: &str, unit: &str, value: f64) {
+    pub fn scalar(&mut self, id: &str, symbol: &str, de: &str, en: &str, unit: &str, value: f64) {
         self.add(id, symbol, de, en, unit, Vec::new(), vec![value]);
     }
 
     /// The plies, their stiffnesses and what they add up to.
-    fn laminate(&mut self, clt: &CltLaminate, materials: &Materials) {
+    pub fn laminate(&mut self, clt: &CltLaminate, materials: &Materials) {
         let layers = clt.layers();
         let n = layers.len();
         let per_ply = |f: &dyn Fn(&crate::clt::CltLayer) -> Vec<f64>| layers.iter().flat_map(f).collect::<Vec<f64>>();

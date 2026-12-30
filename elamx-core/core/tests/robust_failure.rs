@@ -220,7 +220,7 @@ fn extreme_input_gives_a_factor_or_a_reason() {
 #[test]
 fn failure_bodies_can_be_computed_in_pieces() {
     let registry = default_criterion_registry();
-    let ids: Vec<String> = registry.keys().cloned().filter(|id| id != VON_MISES_ID && id != TRESCA_ID).collect();
+    let ids: Vec<String> = registry.keys().filter(|&id| id != VON_MISES_ID && id != TRESCA_ID).cloned().collect();
     for seed in 0..40 {
         let mut random = Random::new(seed);
         let materials = HashMap::from([("m".to_string(), random.material("m"))]);
