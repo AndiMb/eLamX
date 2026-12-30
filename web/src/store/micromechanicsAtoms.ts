@@ -75,6 +75,20 @@ export const recomputeMicromechanicsAtom = atom(null, async (get, set) => {
   }
 });
 
+/**
+ * Waits until the materials fit their fibres and matrices, for whoever writes
+ * the project down: right after an edit they still have the properties from
+ * before it. An answer overtaken by another edit is asked for again.
+ */
+export const settleMicromechanicsAtom = atom(null, async (get, set) => {
+  const inputs = () => [get(materialsAtom), get(fibresAtom), get(matricesAtom)];
+  for (let round = 0; round < 10; round++) {
+    const before = inputs();
+    await set(recomputeMicromechanicsAtom);
+    if (inputs().every((value, i) => value === before[i])) return;
+  }
+});
+
 /** Which materials are built on this fibre or matrix - what a delete has to
  *  warn about, and what a rename is visible in. */
 export const dependentMaterialsAtom = atom((get) => {

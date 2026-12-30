@@ -24,6 +24,7 @@ import {
   projectSnapshotAtom,
 } from "../store/projectAtoms";
 import { hasInvalidInputAtom } from "../store/inputAtoms";
+import { settleMicromechanicsAtom } from "../store/micromechanicsAtoms";
 import { useLocale, useT, type Locale } from "../i18n";
 
 /** Where the notices stand: in the page, between the bar and the work, so that
@@ -122,7 +123,6 @@ export function ProjectActions() {
   // than once is harmless but pointless, and the main process would have to
   // keep guarding against a second delivery.
   const announced = useRef(false);
-  const snapshot = useAtomValue(projectSnapshotAtom);
   const loadProject = useSetAtom(loadProjectAtom);
   const newProject = useSetAtom(newProjectAtom);
   const setStarted = useSetAtom(startedAtom);
@@ -224,6 +224,8 @@ export function ProjectActions() {
       const unfinished = store.get(hasInvalidInputAtom);
       setSavedBefore(false);
       try {
+        await store.set(settleMicromechanicsAtom);
+        const snapshot = store.get(projectSnapshotAtom);
         const xml = await exportProject(snapshot);
         const tell = () => {
           if (toldNewer.current || snapshot.version === "2" || !needsNewerElamx(xml)) return;
@@ -253,7 +255,7 @@ export function ProjectActions() {
         setBusy(false);
       }
     },
-    [shell, snapshot, projectName, filePath, setFilePath, setProjectName, store],
+    [shell, projectName, filePath, setFilePath, setProjectName, store],
   );
 
   const startNew = useCallback(() => {

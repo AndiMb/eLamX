@@ -3,6 +3,7 @@ import { useAtom, useAtomValue, useStore } from "jotai";
 import { FileText, Save, Trash2 } from "lucide-react";
 import { SECTION_KINDS, type ReportTemplate, type SectionKind } from "../lib/report/model";
 import { reportDraftAtom, reportTemplatesAtom } from "../store/reportAtoms";
+import { settleMicromechanicsAtom } from "../store/micromechanicsAtoms";
 import { projectNameAtom, projectSnapshotAtom } from "../store/projectAtoms";
 import { plyMiddleFamily } from "../store/knownReservesAtoms";
 import { comparisonLoadAtom } from "../store/comparisonColumns";
@@ -127,6 +128,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
     setProgress({ stage: "compute", done: 0, total: 1 });
     try {
       const { generateReport } = await import("../lib/report/generate");
+      await store.set(settleMicromechanicsAtom);
       const project = store.get(projectSnapshotAtom);
       const template = { ...draft, laminates: selectedLaminates };
       const blob = await generateReport({
