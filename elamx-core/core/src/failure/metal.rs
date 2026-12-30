@@ -14,7 +14,7 @@
 //! it opened a dialog in the middle of the calculation.
 
 use super::{
-    Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Strength, Verdict,
+    BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Strength, Verdict,
 };
 use crate::model::{Material, StressStrainState};
 
@@ -50,6 +50,10 @@ fn not_isotropic(material: &Material) -> Option<ReserveFactorNote> {
 pub struct VonMises;
 
 impl Criterion for VonMises {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Closer
+    }
+
     fn required_strengths(&self) -> &'static [Strength] {
         &[Strength::ParTen]
     }
@@ -83,6 +87,10 @@ impl Criterion for VonMises {
 pub struct Tresca;
 
 impl Criterion for Tresca {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Closer
+    }
+
     fn required_strengths(&self) -> &'static [Strength] {
         &[Strength::ParTen]
     }

@@ -36,6 +36,10 @@ pub enum BodyShape {
     Grid,
     /// Patches that end where the kind of failure changes or the rim kinks.
     Edges,
+    /// `Grid` or `Edges`, whichever keeps closer to the body of the material.
+    Closer,
+    /// The box between the strengths.
+    StressBox,
     /// The box between the strain limits.
     StrainBox,
 }
@@ -57,34 +61,52 @@ pub fn failure_body(criterion: &dyn Criterion, material: &Material, quality: f64
         if let Some(note) = criterion.input_error(material, &parameters) {
             return Err(CriterionError(format!("no failure body: {note}")));
         }
+        let mesh = EdgeMesh::new(criterion, material, &parameters, quality);
         let patches = match shape {
+            BodyShape::StressBox => stress_box(material),
             BodyShape::StrainBox => strain_box(material, &parameters),
-            _ => EdgeMesh::new(criterion, material, &parameters, quality).patches(),
+            _ => mesh.patches(),
         };
         // An open body has no such mesh; the grid shows what there is of it.
         if patches.iter().flatten().flatten().flatten().flatten().all(|v| v.is_finite()) {
+            if shape == BodyShape::Closer {
+                let grid = vec![failure_envelope(criterion, material, quality)?.points];
+                if mesh.deviation(&grid) <= mesh.deviation(&patches) {
+                    return Ok(FailureBody { patches: grid });
+                }
+            }
             return Ok(FailureBody { patches });
         }
     }
     Ok(FailureBody { patches: vec![failure_envelope(criterion, material, quality)?.points] })
 }
 
+/// The six faces between the strengths, exactly.
+fn stress_box(m: &Material) -> Vec<Patch> {
+    six_faces([[m.r_par_ten, -m.r_par_com], [m.r_nor_ten, -m.r_nor_com], [m.r_shear, -m.r_shear]], |corner| corner)
+}
+
 /// The six faces between the strain limits, exactly.
 fn strain_box(material: &Material, &[eps_x, eps_y, gamma_xy, _]: &Parameters) -> Vec<Patch> {
-    let limit = [eps_x, eps_y, gamma_xy];
     let stiffness = mathtools::get_inverse(&local_compliance(material));
+    six_faces([eps_x, eps_y, gamma_xy].map(|limit| [limit, -limit]), |strain| {
+        let stress = mathtools::mat_vec_mult(&stiffness, &strain);
+        [stress[0], stress[1], stress[2]]
+    })
+}
+
+/// The box between two limits on each axis, its corners taken to stresses.
+fn six_faces(limits: [[f64; 2]; 3], stress: impl Fn([f64; 3]) -> [f64; 3]) -> Vec<Patch> {
     let mut patches = Vec::with_capacity(6);
     for axis in 0..3 {
-        for sign in [1.0, -1.0] {
-            let corner = |a: f64, b: f64| {
-                let mut strain = [0.0; 3];
-                strain[axis] = sign * limit[axis];
-                strain[(axis + 1) % 3] = a * limit[(axis + 1) % 3];
-                strain[(axis + 2) % 3] = b * limit[(axis + 2) % 3];
-                let stress = mathtools::mat_vec_mult(&stiffness, &strain);
-                Some([stress[0], stress[1], stress[2]])
+        for limit in limits[axis] {
+            let corner = |a: usize, b: usize| {
+                let mut corner = [limit; 3];
+                corner[(axis + 1) % 3] = limits[(axis + 1) % 3][a];
+                corner[(axis + 2) % 3] = limits[(axis + 2) % 3][b];
+                Some(stress(corner))
             };
-            patches.push(vec![vec![corner(-1.0, -1.0), corner(1.0, -1.0)], vec![corner(-1.0, 1.0), corner(1.0, 1.0)]]);
+            patches.push(vec![vec![corner(1, 1), corner(0, 1)], vec![corner(1, 0), corner(0, 0)]]);
         }
     }
     patches
@@ -157,6 +179,23 @@ impl<'a> EdgeMesh<'a> {
             }
         }
         patches
+    }
+
+    /// How far the middle of a face is from the body at most, as the difference
+    /// of its exposure from 1. Infinite where a face is missing.
+    fn deviation(&self, patches: &[Patch]) -> f64 {
+        let mut largest = 0.0_f64;
+        for rows in patches.iter().flat_map(|patch| patch.windows(2)) {
+            for (a, b) in rows[0].windows(2).zip(rows[1].windows(2)) {
+                let [Some(p), Some(q), Some(r), Some(s)] = [a[0], a[1], b[0], b[1]] else { return f64::INFINITY };
+                let middle = std::array::from_fn(|i| (p[i] + q[i] + r[i] + s[i]) / 4.0);
+                // Without fibre stress the middle is on a step of the body, not beside it.
+                if middle[0] != 0.0 {
+                    largest = largest.max((1.0 / self.evaluate(middle).0 - 1.0).abs());
+                }
+            }
+        }
+        largest
     }
 
     /// Whether the edge between the kinds of failure reaches the plane without

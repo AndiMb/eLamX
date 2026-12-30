@@ -1,7 +1,7 @@
 //! Tsai-Wu failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/TsaiWu.java
 
-use super::{missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use super::{missing_strengths, quadratic, BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "tsai_wu.f12_star";
@@ -9,6 +9,10 @@ pub const F12_STAR: &str = "tsai_wu.f12_star";
 pub struct TsaiWu;
 
 impl Criterion for TsaiWu {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Closer
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[F12_STAR]
     }

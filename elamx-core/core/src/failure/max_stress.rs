@@ -1,12 +1,16 @@
 //! Maximum stress criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/MaxStress.java
 
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct MaxStress;
 
 impl Criterion for MaxStress {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::StressBox
+    }
+
     fn evaluate(
         &self,
         material: &Material,

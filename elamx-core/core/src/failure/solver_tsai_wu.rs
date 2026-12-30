@@ -9,7 +9,7 @@
 //! through the file); the arithmetic is not duplicated.
 
 use super::{
-    missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote,
+    missing_strengths, quadratic, BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote,
     Verdict,
 };
 use crate::model::{Material, StressStrainState};
@@ -21,6 +21,10 @@ pub struct SolverTsaiWu {
 }
 
 impl Criterion for SolverTsaiWu {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Closer
+    }
+
     fn parameters(&self) -> &[&'static str] {
         &self.parameters
     }

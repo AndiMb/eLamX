@@ -1630,7 +1630,7 @@ mod tests {
 
     #[test]
     fn compute_failure_envelope_returns_a_grid_of_surface_points() {
-        let response = compute_failure_envelope_impl(&envelope_request("max_stress", 0.4))
+        let response = compute_failure_envelope_impl(&envelope_request("fibre_failure", 0.4))
             .expect("compute_failure_envelope_impl should succeed");
         let parsed: serde_json::Value = serde_json::from_str(&response).unwrap();
 

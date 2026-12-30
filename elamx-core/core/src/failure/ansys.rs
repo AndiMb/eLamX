@@ -12,7 +12,7 @@
 //! The LaRC03's three material parameters ARE registered, so every eLamX
 //! material carries them and the file stores them.
 
-use super::{quadratic, Criterion, CriterionError, Hashin, LayerContext, Parameters, Verdict};
+use super::{quadratic, BodyShape, Criterion, CriterionError, Hashin, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 use std::f64::consts::PI;
 
@@ -27,6 +27,10 @@ pub const LARC03_ALPHA_0: &str = "ansys_larc03.alpha_0";
 pub struct AnsysHashin;
 
 impl Criterion for AnsysHashin {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn evaluate(
         &self,
         material: &Material,

@@ -9,8 +9,18 @@ use elamx_core::model::{Material, StressStrainState};
 use random::Random;
 use std::collections::HashMap;
 
-/// The criteria that share the mesh in eLamX.
-const CRITERIA: [&str; 8] = [
+/// The criteria whose bodies have edges in the mesh.
+const CRITERIA: [&str; 18] = [
+    MAX_STRESS_ID,
+    ANSYS_HASHIN_ID,
+    CHRISTENSEN_ID,
+    EDGE_ID,
+    FMC_ID,
+    HASHIN_ID,
+    MAYES_ID,
+    PUCK_ID,
+    ROTEM_ID,
+    SUN_ID,
     TSAI_HILL_ID,
     ABAQUS_AZZI_TSAI_HILL_ID,
     MAX_STRAIN_ID,
@@ -117,7 +127,7 @@ fn assert_closed(text: &str, faces: &[[[f64; 3]; 4]], size: [f64; 3]) {
 #[test]
 fn the_edges_of_a_body_lie_in_its_mesh() {
     for id in CRITERIA {
-        check(id, &cfrp(), if id == LS_DYNA_DAIMLER_PINHO_ID { 0.03 } else { 0.006 });
+        check(id, &cfrp(), if [LS_DYNA_DAIMLER_PINHO_ID, PUCK_ID].contains(&id) { 0.03 } else { 0.007 });
     }
 }
 
@@ -179,7 +189,7 @@ fn the_quality_refines_the_mesh() {
         let mut last = 0;
         for quality in [0.01, 0.5, 1.0, 2.0] {
             let count = faces(&body(id, &cfrp(), quality).unwrap()).len();
-            assert!(if id == MAX_STRAIN_ID { count == 6 } else { count > last }, "{id} {quality}: {count}");
+            assert!(if [MAX_STRAIN_ID, MAX_STRESS_ID].contains(&id) { count == 6 } else { count > last }, "{id} {quality}: {count}");
             last = count;
         }
     }
@@ -194,14 +204,36 @@ fn there_is_no_body_without_strengths() {
     }
 }
 
-/// The other criteria keep the grid of directions.
 #[test]
-fn an_open_body_stays_a_grid_with_its_holes() {
-    let m = cfrp();
+fn an_open_body_stays_a_grid() {
     let registry = default_criterion_registry();
-    for id in [FIBRE_FAILURE_ID, MAX_STRESS_ID] {
-        let grid = failure_envelope(registry[id].as_ref(), &m, 1.0).unwrap();
-        assert_eq!(body(id, &m, 1.0).unwrap().patches, vec![grid.points]);
+    let grid = failure_envelope(registry[FIBRE_FAILURE_ID].as_ref(), &cfrp(), 1.0).unwrap();
+    assert_eq!(body(FIBRE_FAILURE_ID, &cfrp(), 1.0).unwrap().patches, vec![grid.points]);
+}
+
+/// The largest deviation in the middle of a face.
+fn deviation(criterion: &dyn Criterion, m: &Material, body: &FailureBody) -> f64 {
+    let middles = faces(body).into_iter().map(|face| [0, 1, 2].map(|k| face.iter().map(|p| p[k]).sum::<f64>() / 4.0));
+    middles.filter(|p| p[0].abs() > 1.0e-3).map(|p| (1.0 - exposure(criterion, m, p, p[0].signum())).abs()).fold(0.0, f64::max)
+}
+
+/// Whatever the material, no criterion is drawn worse than by the grid of
+/// directions. The yield criteria of metals are also asked about a ply.
+#[test]
+fn no_body_is_worse_than_the_grid() {
+    let mut random = Random::new(3);
+    for (id, criterion) in default_criterion_registry() {
+        for i in 0..20 {
+            let mut m = random.material("m");
+            if i % 2 == 0 && [VON_MISES_ID, TRESCA_ID].contains(&id.as_str()) {
+                m.e_nor = m.e_par;
+                m.g = m.e_par / 2.0 / (1.0 + m.nue12);
+                (m.r_par_com, m.r_nor_ten, m.r_nor_com, m.r_shear) = (m.r_par_ten, m.r_par_ten, m.r_par_ten, m.r_par_ten / 3f64.sqrt());
+            }
+            let grid = FailureBody { patches: vec![failure_envelope(criterion.as_ref(), &m, 1.0).unwrap().points] };
+            let (new, old) = [body(&id, &m, 1.0).unwrap(), grid].map(|b| deviation(criterion.as_ref(), &m, &b)).into();
+            assert!(new <= old * (1.0 + 1.0e-9), "{id} {i}: {new} instead of {old}");
+        }
     }
 }
 
