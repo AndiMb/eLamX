@@ -345,6 +345,10 @@ cd elamx-core/core/tests/golden/crosscheck
 Adding a case is dropping two more files into that directory: the test walks
 it and needs no edit.
 
+`plates.elamx` (eLamX 3.3) holds 20 buckling analyses: polynomials with all
+six edges, shear, mixed loads and slender plates, an unsymmetric laminate, and
+stiffeners with and without their share of the load for both families.
+
 ### Two tolerances that are not the printed precision
 
 Neither is a concession to the port.

@@ -18,6 +18,7 @@ import { MetricToggle } from "./MetricToggle";
 import { CriterionMatrix } from "./CriterionMatrix";
 import { TableActions } from "./TableActions";
 import { Panel } from "./Panel";
+import { reserveFactorNotes } from "../lib/reserveFactorNotes";
 import { layerResultsTable } from "../lib/tables";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 
@@ -178,6 +179,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
         }
         onRowClick={(l) => setSelected((current) => (current === l.index ? null : l.index))}
       />
+      {reserveFactorNotes(layerResults, t).map((note) => (
+        <p key={note} className="hint unsupported">
+          <TriangleAlert size={12} aria-hidden="true" /> {note}
+        </p>
+      ))}
       <p className="hint">
         <Crosshair size={12} aria-hidden="true" /> {t("layerResults.criticalHint")} {t("layerResults.clickHint")}
       </p>
