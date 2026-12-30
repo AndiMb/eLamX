@@ -31,29 +31,31 @@ bc_x: BoundaryCondition,
 bc_y: BoundaryCondition, 
 /**
  * Ritz terms in x and y. m*n is the size of the eigenvalue problem, so
- * cost grows as (m*n)^3 - eLamX2 defaults to 10 and caps at 20.
+ * cost grows as (m*n)^3. [`Ansatz`] says how many are sensible.
  */
 m: number, n: number, 
+/**
+ * Which shape functions carry the deflection. Files and requests written
+ * before there was a choice are calculated with the beam modes they were
+ * made for.
+ */
+ansatz: Ansatz, 
 /**
  * Which bending stiffness matrix the plate is analysed with.
  */
 d_matrix: DMatrixKind, 
 /**
- * Beam stiffeners glued to the plate. They only add to the stiffness
- * matrix, never to the geometric one - a stiffener in eLamX carries no
- * in-plane load of its own.
+ * Beam stiffeners glued to the plate.
  *
  * Defaulted on deserialisation so that a request or a file written before
  * stiffeners existed still reads as a plate without any.
  */
 stiffeners: Array<Stiffener>, 
 /**
- * Which functions the deflection is made of. Requests and files from
- * before the choice existed mean the beam functions.
+ * Whether the stiffeners carry their share of the in-plane load. Then the
+ * load flows act on the skin alone and each stiffener is strained with it,
+ * which gives it a force of its own that helps it to buckle. Off, as in
+ * every file written before the choice existed, the stiffeners only
+ * stiffen.
  */
-ansatz?: Ansatz, 
-/**
- * Whether the stiffeners along the load take their share of it, and so
- * can buckle with the plate.
- */
-stiffeners_carry_load?: boolean, };
+stiffeners_carry_load: boolean, };

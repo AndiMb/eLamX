@@ -17,6 +17,14 @@ const REFERENCE = readFileSync(
   "utf8",
 );
 
+/** Written by eLamX 3.3.0: every module and every optional field. */
+const ALL_FIELDS = readFileSync(
+  fileURLToPath(
+    new URL("../../../elamx-core/core/tests/golden/java/all_fields_java.elamx", import.meta.url),
+  ),
+  "utf8",
+);
+
 /** The original's own example of the reduced input format. */
 const REDUCED = readFileSync(
   fileURLToPath(new URL("../../../elamx-core/core/tests/golden/reduced.elamxb", import.meta.url)),
@@ -40,6 +48,30 @@ describe("ein Projekt durch die App und zurück", () => {
 
     const written = await exportProject(snapshot);
     expect(section(written, "optimizations")).toBe(section(REFERENCE, "optimizations"));
+  });
+
+  /// Attributes and elements the core does not know travel through the app's
+  /// own shape, in which the analyses are taken apart field by field.
+  it("behält unbekannte Angaben in allem, was es auseinandernimmt", async () => {
+    const tags = [
+      "elamx", "laminates", "laminate", "layer", "material", "fibre", "matrix", "calculation",
+      "buckling", "lastplyfailure", "pressurevessel", "deformation", "vibration", "springIn",
+      "cutout", "optimization", "Stiffener", "minimalReserverFactorCalculator",
+    ];
+    let source = ALL_FIELDS;
+    for (const tag of tags) {
+      source = source
+        .replace(new RegExp(`<${tag}(?=[ >])`, "g"), `<${tag} erfunden="${tag}"`)
+        .replace(new RegExp(`</${tag}>`, "g"), `<neu_${tag}>1</neu_${tag}></${tag}>`);
+    }
+    const written = await exportProject(await importProject(source));
+    for (const tag of tags) {
+      const count = (xml: string, text: string) => xml.split(text).length;
+      for (const text of [`erfunden="${tag}"`, `<neu_${tag}>1</neu_${tag}>`]) {
+        expect(count(source, text), text).toBeGreaterThan(1);
+        expect(count(written, text), text).toBe(count(source, text));
+      }
+    }
   });
 
   /// A `.elamxb` opens as an ordinary project, which is the whole claim: the

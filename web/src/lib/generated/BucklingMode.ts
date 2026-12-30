@@ -11,5 +11,6 @@ eigenvalue: number,
 /**
  * Modal amplitudes a_ij, m rows of n, matching the Ritz series above.
  * Unit-normalised as a flat vector, so only the SHAPE is meaningful.
+ * Empty beyond the modes a request asked the shapes of.
  */
 shape: Array<Array<number>>, };

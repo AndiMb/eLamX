@@ -62,7 +62,7 @@ fn the_hole_superposes_and_scales() {
     let started = Instant::now();
     let mut solved = 0;
     for seed in 0..400 {
-        let r = &mut Random(seed);
+        let r = &mut Random::new(seed);
         let materials = materials(r);
         let symmetric = r.yes();
         let laminate = stack(r, symmetric);
@@ -133,7 +133,7 @@ fn hostile_numbers_give_an_error_or_a_number() {
     ];
     let mut refused = 0;
     for seed in 0..3000 {
-        let r = &mut Random(seed);
+        let r = &mut Random::new(seed);
         let mut materials = materials(r);
         let symmetric = r.yes();
         let mut laminate = stack(r, symmetric);

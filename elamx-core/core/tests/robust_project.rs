@@ -8,7 +8,7 @@ mod random;
 use elamx_core::project::{
     read_elamx, read_elamxb, write_elamx, ImportNotice, Project, ReadError,
 };
-use random::{project, Random};
+use random::{full_project, project, Random};
 use std::time::{Duration, Instant};
 
 fn golden(name: &str) -> String {
@@ -55,6 +55,7 @@ fn write_projects_for_the_java_batch() {
     for seed in 0..20 {
         std::fs::write(format!("{to}/random{seed}.elamx"), write_elamx(&project(seed))).unwrap();
     }
+    std::fs::write(format!("{to}/full.elamx"), write_elamx(&full_project(1))).unwrap();
     for name in std::env::var("ELAMX_REWRITE").unwrap_or_default().split(';') {
         if !name.is_empty() {
             let text = std::fs::read_to_string(name).unwrap();
@@ -69,7 +70,7 @@ fn write_projects_for_the_java_batch() {
 fn a_file_cut_off_anywhere_is_an_error() {
     let xml = golden("reference.elamx");
     let end = xml.trim_end().len();
-    let r = &mut Random(1);
+    let r = &mut Random::new(1);
     for _ in 0..150 {
         let mut at = r.below(end);
         while !xml.is_char_boundary(at) {
@@ -91,7 +92,7 @@ fn damaged_files_are_refused_or_usable() {
     let mut accepted = 0;
     let started = Instant::now();
     for seed in 0..1500 {
-        let r = &mut Random(seed);
+        let r = &mut Random::new(seed);
         let reduced = seed % 5 == 4;
         let source = if reduced { &sources[2] } else { &sources[r.below(2)] };
         let mut lines: Vec<String> = source.lines().map(str::to_string).collect();
@@ -216,9 +217,10 @@ fn ids_that_are_missing_or_taken() {
 }
 
 /// Unknown sections and modules come back byte for byte; an unknown field
-/// inside something this crate reads is reported, once.
+/// inside something this crate reads is kept too (`keep_unknown.rs`) and
+/// reported, once.
 #[test]
-fn foreign_elements_are_kept_or_reported() {
+fn foreign_elements_are_kept_and_reported() {
     let one = format!("<material uuid=\"m\" name=\"A\">{MATERIAL}</material>");
     let section = "<sandwiches a='1'><!-- bleibt --><sandwich name=\"S\"><![CDATA[a<b]]> c &amp; d</sandwich></sandwiches>";
     let module = "<neu>\n  <calculation>x</calculation>\n</neu>";
@@ -237,7 +239,7 @@ fn foreign_elements_are_kept_or_reported() {
     assert_eq!(read.laminates[0].unsupported_modules[0].xml, module);
     assert_eq!(
         read.import_notices,
-        [ImportNotice::IgnoredElement { parent: "buckling".into(), element: "kommt_neu".into() }]
+        [ImportNotice::KeptElement { parent: "buckling".into(), element: "kommt_neu".into() }]
     );
     check(&read, "fremde Elemente");
 

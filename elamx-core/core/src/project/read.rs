@@ -215,7 +215,6 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
     let version = root.attribute("version").unwrap_or("1").to_string();
 
     let mut import_notices = Vec::new();
-    super::unknown::report(root, &mut import_notices);
 
     let mut materials = distinct(
         "Material",
@@ -298,7 +297,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         apply_layer_criteria(&mut laminates, entries, &mut import_notices);
     }
 
-    Ok(Project {
+    let mut project = Project {
         version,
         materials,
         fibres,
@@ -307,8 +306,11 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         unsupported_sections,
         optimizations: read_optimizations(root)?,
         web_extension,
-        import_notices,
-    })
+        ..Default::default()
+    };
+    super::unknown::attach(root, &mut project, &mut import_notices);
+    project.import_notices = import_notices;
+    Ok(project)
 }
 
 /// Every `<item>` of every `<section>`. eLamX collects them from the whole
@@ -511,22 +513,33 @@ fn read_material(node: Node) -> Result<Material> {
         "fibreName", "fibreType", "matrixName", "matrixType", "type", "source", "basis",
         "condition",
     ];
+    let mut seen = HashSet::new();
     for extra in node.children().filter(|n| n.is_element()) {
         let tag = extra.tag_name().name();
+        // The first of two counts, as for every other field. What is passed
+        // over here is kept by `unknown`.
         if FIXED.contains(&tag)
+            || extra.tag_name().namespace() != node.tag_name().namespace()
             || (material.micro.is_some() && MICRO.contains(&tag))
-            || extra.children().any(|n| n.is_element())
         {
             continue;
         }
         let Some(text) = own_text(extra) else { continue };
+        if !seen.insert(tag) {
+            continue;
+        }
         let known = naming::additional_value_from_java(tag);
         let value = if DESCRIPTION.contains(&tag) || MICRO.contains(&tag) {
             None
         } else {
-            finite(&text)
+            // A number this crate has no use for is only one if writing it
+            // gives the same text back: a revision 007 is not 7.0.
+            finite(&text).filter(|v| known.is_some() || crate::export::java_double(*v) == text)
         };
         match (value, known) {
+            // Something with a structure of its own, which a note is not.
+            (None, None)
+                if !DESCRIPTION.contains(&tag) && extra.children().any(|n| n.is_element()) => {}
             (Some(value), _) => {
                 material.additional_values.insert(known.unwrap_or(tag).to_string(), value);
             }
@@ -700,6 +713,7 @@ fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
         use_strain: read_use_strain(node),
         keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
         name,
+        unknown: Default::default(),
     })
 }
 
@@ -738,7 +752,7 @@ fn read_buckling(node: Node, parent: &str) -> Result<NamedBuckling> {
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Beulanalyse '{name}'");
     let input = read_buckling_input(node, &ctx)?;
-    Ok(NamedBuckling { name, input })
+    Ok(NamedBuckling { name, input, unknown: Default::default() })
 }
 
 fn read_last_ply_failure(node: Node, parent: &str) -> Result<NamedLastPlyFailure> {
@@ -767,7 +781,7 @@ fn read_last_ply_failure(node: Node, parent: &str) -> Result<NamedLastPlyFailure
         keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
     };
 
-    Ok(NamedLastPlyFailure { name, input })
+    Ok(NamedLastPlyFailure { name, input, unknown: Default::default() })
 }
 
 /// The tags a `<deformation>` carries, shared with the optimisation
@@ -816,7 +830,7 @@ fn read_deformation(node: Node, parent: &str) -> Result<NamedDeformation> {
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Plattenverformung '{name}'");
     let input = read_deformation_input(node, &ctx)?;
-    Ok(NamedDeformation { name, input })
+    Ok(NamedDeformation { name, input, unknown: Default::default() })
 }
 
 /// An edge condition, stored as the index into eLamX's own array.
@@ -853,6 +867,7 @@ fn read_vibration(node: Node, parent: &str) -> Result<NamedVibration> {
 
     Ok(NamedVibration {
         name,
+        unknown: Default::default(),
         input: VibrationInput {
             length: number(node, "length", &ctx)?,
             width: number(node, "width", &ctx)?,
@@ -899,6 +914,7 @@ fn read_spring_in(node: Node, parent: &str) -> Result<NamedSpringIn> {
 
     Ok(NamedSpringIn {
         name,
+        unknown: Default::default(),
         input: SpringInInput {
             model,
             model_name: attr(model_node, "name")
@@ -953,6 +969,7 @@ fn read_cutout(node: Node, parent: &str) -> Result<NamedCutout> {
 
     Ok(NamedCutout {
         name,
+        unknown: Default::default(),
         input: CutoutInput {
             geometry,
             n_x: number(node, "n_xx", &ctx)?,
@@ -1030,6 +1047,7 @@ fn read_optimizations(root: Node) -> Result<Vec<NamedOptimization>> {
         }
 
         Ok(NamedOptimization {
+            unknown: Default::default(),
             name,
             optimizer: optimizer.to_string(),
             angle_type: text(node, "angletype")
@@ -1207,7 +1225,7 @@ fn read_pressure_vessel(node: Node, parent: &str) -> Result<NamedPressureVessel>
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Drucktank '{name}'");
     let input = read_pressure_vessel_input(node, &ctx)?;
-    Ok(NamedPressureVessel { name, input })
+    Ok(NamedPressureVessel { name, input, unknown: Default::default() })
 }
 
 // ---------------------------------------------------------------------------
@@ -1283,7 +1301,7 @@ fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> 
 
 /// An element this crate does not interpret, exactly as it stands in the
 /// file: comments, CDATA and white space included.
-fn raw(node: Node) -> RawElement {
+pub(super) fn raw(node: Node) -> RawElement {
     let mut xml = node.document().input_text()[node.range()].to_string();
     // A prefix declared further up means nothing once the element stands on
     // its own, so the declaration comes along.

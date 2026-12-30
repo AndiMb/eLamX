@@ -6,6 +6,7 @@ import type { MatrixMaterial } from "./MatrixMaterial";
 import type { NamedOptimization } from "./NamedOptimization";
 import type { ProjectLaminate } from "./ProjectLaminate";
 import type { RawElement } from "./RawElement";
+import type { Unknown } from "./Unknown";
 import type { WebExtension } from "./WebExtension";
 
 /**
@@ -45,4 +46,12 @@ web_extension: WebExtension | null,
  * What the reader could not use, for the UI to report. Filled on read and
  * ignored on write.
  */
-import_notices: Array<ImportNotice>, };
+import_notices: Array<ImportNotice>, 
+/**
+ * Attributes and elements the file has on the root, the sections and
+ * everything with an id, and this crate does not know. The keys are
+ * `elamx`, the name of the section, `material/<id>` (likewise `fibre`,
+ * `matrix`, `laminate`) and `laminate/<id>/layer/<id>`; to be handed back
+ * as they came. An entry whose element is gone is not written.
+ */
+unknown?: { [key in string]: Unknown }, };

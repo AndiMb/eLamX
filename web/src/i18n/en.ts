@@ -186,6 +186,8 @@ export const en = {
     "A layer with extra criteria ({criteria}) no longer exists in “{laminate}”, probably deleted in eLamX 3.x. The extra criteria were dropped.",
   "project.notice.unknownLayerCriterion":
     "Layer “{layer}” in “{laminate}”: this version does not know the extra criterion “{criterion}”; it was removed.",
+  "project.notice.keptElement":
+    "This version does not know “{element}” in <{parent}>. It is not taken into account, but kept on saving.",
   "project.notice.ignoredElement":
     "This version does not know <{element}> in <{parent}>. It is not taken into account and is lost on saving.",
   "project.notice.unknownMaterialClass":

@@ -395,8 +395,15 @@ pub enum ImportNotice {
     /// An extra criterion this build does not know - written by a newer one.
     /// Dropped from the layer; the layer's other criteria stay.
     UnknownLayerCriterion { laminate: String, layer: String, criterion: String },
-    /// An element this build does not know inside one it reads. Not kept: the
-    /// next save writes the file without it.
+    /// An element (`name`) or attribute (`@name`) this build does not know,
+    /// inside something it reads. Saving keeps it, no calculation uses it.
+    KeptElement {
+        /// The tag it stands in, e.g. `buckling`.
+        parent: String,
+        element: String,
+    },
+    /// The same where there is nothing to keep it in: the reduced input is
+    /// never written back, and of two web extensions only one counts.
     IgnoredElement {
         /// The tag it stands in, e.g. `buckling`.
         parent: String,

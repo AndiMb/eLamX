@@ -448,3 +448,14 @@ rewrites any files named in `ELAMX_REWRITE`, for the batch mode to read
 (`ELAMX_WRITE_TO=dir cargo test --test robust_project write_projects -- --ignored`).
 eLamX 3.3 reads all of them, and gives the same output for its example files and
 for their rewritten copies.
+
+`java/all_fields_java.elamx` is a project with every module and every optional
+field away from its default, written by eLamX 3.3.0: `ResaveProject.java` loads
+a project and saves it into an empty file. The one it was given is `full.elamx`,
+which the ignored test `write_projects_for_the_java_batch` writes. Compile it
+like `DumpExtras.java`; on the class path it also needs the platform's
+`core/org-openide-filesystems.jar` instead of `core/*`, and a file
+`META-INF/services/org.openide.filesystems.Repository` with the line
+`ResaveProject$Layers`. Loading loses what eLamX itself does not read: the
+stiffeners inside the constraints of an optimisation, and source, basis and
+condition of a material.

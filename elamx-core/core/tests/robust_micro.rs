@@ -40,7 +40,7 @@ fn pair(r: &mut Random) -> (Fibre, MatrixMaterial) {
 #[test]
 fn the_models_stay_between_matrix_and_fibre() {
     for seed in 0..500 {
-        let r = &mut Random(seed);
+        let r = &mut Random::new(seed);
         let (mut f, m) = pair(r);
         // Fibre at least as stiff as the matrix; the other way round has its
         // own test below.
@@ -79,7 +79,7 @@ fn hostile_inputs_are_refused_or_finite() {
     let odd = [0.0, -1.0, 1.0, 1.5, f64::NAN, f64::INFINITY, 1e300, 1e-300, 5e-324, -0.5, 0.785398];
     let mut refused = 0;
     for seed in 0..5000 {
-        let r = &mut Random(seed);
+        let r = &mut Random::new(seed);
         let (mut f, mut m) = pair(r);
         let mut micro = MicroMechanics {
             fibre_id: "f".into(),

@@ -396,6 +396,7 @@ fn read_laminate(
                 let case = referenced_case(child, &definitions.load_cases, &analysis_name)?;
                 case.require(6)?;
                 entry.calculations.push(NamedCalculation {
+unknown: Default::default(),
                     name: analysis_name,
                     loads: case.loads,
                     strains: Strains::default(),
@@ -415,6 +416,7 @@ fn read_laminate(
 
                 let target = buckling_entry.as_mut().unwrap_or(&mut entry);
                 target.bucklings.push(NamedBuckling {
+unknown: Default::default(),
                     name: analysis_name.clone(),
                     input: input.clone(),
                 });
@@ -424,6 +426,7 @@ fn read_laminate(
                 // bending stiffness and lets the reader compare the two.
                 if !is_symmetric(target, &definitions.by_id) {
                     target.bucklings.push(NamedBuckling {
+unknown: Default::default(),
                         name: format!("{analysis_name} Dtilde-option"),
                         input: BucklingInput {
                             ansatz: crate::plate::Ansatz::Beam,
@@ -466,6 +469,7 @@ fn read_laminate(
                         .ok_or_else(|| missing(&analysis_name, "epsilon_crit"))?,
                 };
                 entry.last_ply_failures.push(NamedLastPlyFailure {
+unknown: Default::default(),
                     name: analysis_name,
                     input,
                 });

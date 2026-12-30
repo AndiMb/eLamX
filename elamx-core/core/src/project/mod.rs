@@ -17,8 +17,9 @@
 //! **preserved verbatim** on read and written back unchanged, so opening and
 //! saving a file in the web version does not silently destroy what the desktop
 //! put there. That holds at both levels the format has: module data under a
-//! laminate and whole sections under the root. An unknown element inside a
-//! module that IS read cannot be kept and is reported (see `unknown`).
+//! laminate and whole sections under the root. Fields and attributes this crate
+//! does not know inside something it does read are kept as well (see
+//! `unknown`), and the user is told, because they may matter to the analysis.
 
 pub mod naming;
 mod read;
@@ -35,6 +36,7 @@ pub use web_extension::{
     Variation, WebExtension,
     WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
+pub use unknown::{Unknown, UnknownAttribute, UnknownInside};
 pub use write::write_elamx;
 
 use crate::clt::{LastPlyFailureInput, Loads, PressureVesselInput, Strains};
@@ -45,6 +47,7 @@ use crate::cutout::CutoutInput;
 use crate::optimization::OptimizationInput;
 use crate::spring_in::SpringInInput;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// A whole `.elamx` document.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -78,6 +81,14 @@ pub struct Project {
     /// ignored on write.
     #[serde(default)]
     pub import_notices: Vec<ImportNotice>,
+    /// Attributes and elements the file has on the root, the sections and
+    /// everything with an id, and this crate does not know. The keys are
+    /// `elamx`, the name of the section, `material/<id>` (likewise `fibre`,
+    /// `matrix`, `laminate`) and `laminate/<id>/layer/<id>`; to be handed back
+    /// as they came. An entry whose element is gone is not written.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<BTreeMap<String, Unknown>>"))]
+    pub unknown: BTreeMap<String, Unknown>,
 }
 
 /// One saved search.
@@ -94,6 +105,10 @@ pub struct NamedOptimization {
     /// shows the same preset selected rather than "custom".
     pub angle_type: i32,
     pub input: OptimizationInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// A laminate together with the module data attached to it. The original
@@ -138,6 +153,10 @@ pub struct NamedCalculation {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     pub keep_hygrothermal_constant: bool,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One plate-buckling analysis.
@@ -146,6 +165,10 @@ pub struct NamedCalculation {
 pub struct NamedBuckling {
     pub name: String,
     pub input: BucklingInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One last-ply-failure analysis.
@@ -154,6 +177,10 @@ pub struct NamedBuckling {
 pub struct NamedLastPlyFailure {
     pub name: String,
     pub input: LastPlyFailureInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One pressure-vessel analysis.
@@ -162,6 +189,10 @@ pub struct NamedLastPlyFailure {
 pub struct NamedPressureVessel {
     pub name: String,
     pub input: PressureVesselInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One plate-deformation analysis.
@@ -170,6 +201,10 @@ pub struct NamedPressureVessel {
 pub struct NamedDeformation {
     pub name: String,
     pub input: DeformationInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One plate-vibration analysis.
@@ -178,6 +213,10 @@ pub struct NamedDeformation {
 pub struct NamedVibration {
     pub name: String,
     pub input: VibrationInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One spring-in analysis.
@@ -186,6 +225,10 @@ pub struct NamedVibration {
 pub struct NamedSpringIn {
     pub name: String,
     pub input: SpringInInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One cutout analysis.
@@ -194,12 +237,16 @@ pub struct NamedSpringIn {
 pub struct NamedCutout {
     pub name: String,
     pub input: CutoutInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// An element this crate does not interpret, kept verbatim so that a read/
 /// write cycle does not drop it. Used at two levels: under `<laminate>` for
 /// module data and under `<elamx>` for whole sections.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct RawElement {
     /// Element name, e.g. `springIn` or `fibres`.

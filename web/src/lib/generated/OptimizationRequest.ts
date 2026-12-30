@@ -10,11 +10,8 @@ export type OptimizationRequest = { materials: { [key in string]: Material }, in
  */
 genetic: GeneticParameters, 
 /**
- * The most candidates any search may evaluate.
- *
- * The exhaustive one needs it (it enumerates every order) and so does the
- * genetic one (it runs for a fixed number of generations, which can be
- * large). Passing it from the caller rather than fixing it here is the
- * point: a browser tab and a batch run want different numbers.
+ * The most laminates a search may calculate. Passing it from the caller
+ * rather than fixing it here is the point: a browser tab and a batch run
+ * want different numbers.
  */
 budget: number, };

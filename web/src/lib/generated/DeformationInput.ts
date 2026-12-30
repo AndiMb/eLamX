@@ -17,18 +17,19 @@ width: number, bc_x: BoundaryCondition, bc_y: BoundaryCondition,
 /**
  * Ritz terms in x and y.
  */
-m: number, n: number, d_matrix: DMatrixKind, loads: Array<NamedLoad>, 
+m: number, n: number, 
+/**
+ * Which shape functions carry the deflection. Files and requests written
+ * before there was a choice are calculated with the beam modes they were
+ * made for.
+ */
+ansatz: Ansatz, d_matrix: DMatrixKind, loads: Array<NamedLoad>, 
 /**
  * Beam stiffeners glued to the plate - see plate::stiffener. Defaulted on
  * deserialisation so a request or a file written before they existed
  * still reads as a plate without any.
  */
 stiffeners: Array<Stiffener>, 
-/**
- * Which functions the deflection is made of. Requests and files from
- * before the choice existed mean the beam functions.
- */
-ansatz?: Ansatz, 
 /**
  * The deflection this plate is allowed, in mm.
  *

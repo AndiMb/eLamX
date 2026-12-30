@@ -60,6 +60,8 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
         layer: notice.layer,
         criterion: notice.criterion,
       });
+    case "kept_element":
+      return t("project.notice.keptElement", { element: notice.element, parent: notice.parent });
     case "ignored_element":
       return t("project.notice.ignoredElement", { element: notice.element, parent: notice.parent });
     case "unknown_material_class":

@@ -22,15 +22,16 @@ width: number, bc_x: BoundaryCondition, bc_y: BoundaryCondition,
 /**
  * Ritz terms in x and y.
  */
-m: number, n: number, d_matrix: DMatrixKind, 
+m: number, n: number, 
+/**
+ * Which shape functions carry the deflection. Files and requests written
+ * before there was a choice are calculated with the beam modes they were
+ * made for.
+ */
+ansatz: Ansatz, d_matrix: DMatrixKind, 
 /**
  * Beam stiffeners. Unlike in the other two analyses these carry mass as
  * well as stiffness, which is the only place a stiffener's area and
  * density are used at all.
  */
-stiffeners: Array<Stiffener>, 
-/**
- * Which functions the deflection is made of. Requests and files from
- * before the choice existed mean the beam functions.
- */
-ansatz?: Ansatz, };
+stiffeners: Array<Stiffener>, };

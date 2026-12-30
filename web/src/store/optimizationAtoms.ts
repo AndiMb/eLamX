@@ -6,6 +6,7 @@
 // difference between this module's plumbing and the rest of the app's, and it
 // is why the result lives in its own atom rather than being derived from the
 // input.
+import type { Unknown } from "../lib/generated/Unknown";
 import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type {
@@ -110,6 +111,13 @@ export const geneticParametersAtom = atomWithStorage<GeneticParametersDto>(
   { getOnInit: true },
 );
 
+export interface OptimizationMeta {
+  name: string;
+  angleType: number;
+  /** What the file has on the optimisation and nobody here knows. */
+  unknown?: Unknown;
+}
+
 /**
  * The two fields of the file's `<optimization>` element the UI never edits.
  *
@@ -118,11 +126,11 @@ export const geneticParametersAtom = atomWithStorage<GeneticParametersDto>(
  * is only kept so that a project saved here still opens on the preset the
  * desktop user picked. `name` is what the desktop shows the module as.
  */
-export const optimizationMetaAtom = atomWithStorage<{ name: string; angleType: number }>(
+export const optimizationMetaAtom = atomWithStorage<OptimizationMeta>(
   "elamx.optimization.meta",
   // OptimizationModuleData: angleType 0, name from the German bundle.
   { name: "Optimierung", angleType: 0 },
-  createJSONStorage<{ name: string; angleType: number }>(() => localStorage),
+  createJSONStorage<OptimizationMeta>(() => localStorage),
   { getOnInit: true },
 );
 

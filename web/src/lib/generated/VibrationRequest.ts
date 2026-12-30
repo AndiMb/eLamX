@@ -3,4 +3,9 @@ import type { Laminate } from "./Laminate";
 import type { Material } from "./Material";
 import type { VibrationInput } from "./VibrationInput";
 
-export type VibrationRequest = { laminate: Laminate, materials: { [key in string]: Material }, input: VibrationInput, };
+export type VibrationRequest = { laminate: Laminate, materials: { [key in string]: Material }, input: VibrationInput, 
+/**
+ * How many modes to send the shapes of; all by default. The eigenvalues
+ * always come all.
+ */
+shapes?: number, };

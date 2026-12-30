@@ -28,6 +28,7 @@ import { studiesAtom } from "./studyAtoms";
 import type { StudyDef } from "../lib/study/model";
 import type { ReportTemplate } from "../lib/report/model";
 import type { RuleSettings } from "../lib/generated/RuleSettings";
+import type { Unknown } from "../lib/generated/Unknown";
 import { bucklingInputFamily, bucklingStorageKey } from "./bucklingAtoms";
 import { fibresAtom, matricesAtom } from "./micromechanicsAtoms";
 import { cutoutInputFamily, cutoutStorageKey } from "./cutoutAtoms";
@@ -37,6 +38,7 @@ import {
   optimizationMetaAtom,
   optimizerAtom,
   resolvedOptimizationInputAtom,
+  type OptimizationMeta,
 } from "./optimizationAtoms";
 import { springInInputFamily, springInStorageKey } from "./springInAtoms";
 import { vibrationInputFamily, vibrationStorageKey } from "./vibrationAtoms";
@@ -79,6 +81,10 @@ export const projectFilePathAtom = atom<string | null>(null);
  *  Session state, not persisted - a reload starts from an empty project
  *  anyway. */
 export const projectSectionsAtom = atom<unknown[]>([]);
+
+/** Attributes and elements inside the known parts of the opened file that the
+ *  core does not know, carried like the sections above. */
+export const projectUnknownAtom = atom<Record<string, Unknown>>({});
 
 /** Optimisations past the first, which the module does not show. Carried for
  *  the same reason, and session state for the same reason. */
@@ -161,11 +167,13 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
           // search names can have been deleted since, and what belongs in the
           // file is what the module would search with now.
           input: get(resolvedOptimizationInputAtom),
+          unknown: meta.unknown,
         }
       : undefined,
     extraOptimizations: get(extraOptimizationsAtom),
     version: get(projectVersionAtom),
     unsupportedSections: get(projectSectionsAtom),
+    unknown: get(projectUnknownAtom),
     comparison: get(comparisonVariantsAtom),
     snapshots: get(snapshotsAtom),
     stackingRuleSettings: get(stackingRuleSettingsAtom),
@@ -195,6 +203,7 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
   set(matricesAtom, project.matrices);
   set(projectVersionAtom, project.version);
   set(projectSectionsAtom, project.unsupportedSections);
+  set(projectUnknownAtom, project.unknown ?? {});
   set(extraOptimizationsAtom, project.extraOptimizations);
   // The file's comparison, or none: the columns of the project that was open
   // before point at laminates this one does not have.
@@ -214,6 +223,7 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
     set(optimizationMetaAtom, {
       name: project.optimization.name,
       angleType: project.optimization.angle_type,
+      ...(project.optimization.unknown ? { unknown: project.optimization.unknown } : {}),
     });
   }
 
@@ -397,10 +407,12 @@ export interface ProjectSnapshotV2 {
     /** `null` when no search was ever set up - see `hasStoredInput`. */
     input: OptimizationInputDto | null;
     optimizer: OptimizerKindId;
-    meta: { name: string; angleType: number };
+    meta: OptimizationMeta;
   };
   extraOptimizations: unknown[];
   unsupportedSections: unknown[];
+  /** Optional so that a snapshot from before it existed restores none. */
+  unknown?: Record<string, Unknown>;
   version: string;
   comparison: Variant[];
   /** The pinned states. Optional so that a snapshot from before they
@@ -450,6 +462,7 @@ export const projectSnapshotV2Atom = atom<ProjectSnapshotV2>((get) => {
     },
     extraOptimizations: get(extraOptimizationsAtom),
     unsupportedSections: get(projectSectionsAtom),
+    unknown: get(projectUnknownAtom),
     version: get(projectVersionAtom),
     comparison: get(comparisonVariantsAtom),
     snapshots: get(snapshotsAtom),
@@ -493,6 +506,7 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
   setIfChanged(get, set, matricesAtom, snapshot.matrices);
   setIfChanged(get, set, projectVersionAtom, snapshot.version);
   setIfChanged(get, set, projectSectionsAtom, snapshot.unsupportedSections);
+  setIfChanged(get, set, projectUnknownAtom, snapshot.unknown ?? {});
   setIfChanged(get, set, extraOptimizationsAtom, snapshot.extraOptimizations);
   setIfChanged(get, set, comparisonVariantsAtom, snapshot.comparison);
   setIfChanged(get, set, snapshotsAtom, snapshot.snapshots ?? []);

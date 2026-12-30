@@ -6,6 +6,7 @@
 //! the same file saved there - not a reformatting of the whole document.
 
 use super::naming;
+use super::unknown::{self, Unknown};
 use super::web_extension::{
     collect_layer_criteria, to_cdata, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
@@ -21,56 +22,57 @@ use crate::model::{Laminate, Material};
 use crate::cutout::CutoutGeometry;
 use crate::optimization::Constraint;
 use crate::spring_in::SpringInModel;
+use std::collections::BTreeMap;
 
 /// Serialises a project to `.elamx` XML.
 pub fn write_elamx(project: &Project) -> String {
     let mut out = String::with_capacity(8 * 1024);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    let root = out.len();
     out.push_str(&format!("<elamx version=\"{}\">\n", escape(&project.version)));
+    unknown::insert_attributes(&mut out, root, project.unknown.get("elamx"));
 
-    out.push_str("    <laminates>\n");
-    for entry in &project.laminates {
-        write_laminate(entry, &mut out);
-    }
-    out.push_str("    </laminates>\n");
-
-    out.push_str("    <materials>\n");
-    for material in &project.materials {
-        write_material(material, &mut out);
-    }
-    out.push_str("    </materials>\n");
-
-    // After `<materials>`, which is the order eLamX 3.x writes them in, and
-    // only when there is something to write: an empty `<fibres/>` in a project
-    // that never had one would be a diff against the desktop for nothing.
-    if !project.fibres.is_empty() {
-        out.push_str("    <fibres>
-");
+    // `<fibres>` and what follows only when there is something to write: an
+    // empty one in a project that never had it would be a diff against the
+    // desktop for nothing. The order is the one eLamX 3.x writes.
+    section(project, "laminates", true, &mut out, |out| {
+        for entry in &project.laminates {
+            write_laminate(entry, &project.unknown, out);
+        }
+    });
+    let with_id = |out: &mut String, start: usize, tag: &str, id: &str| {
+        if !project.unknown.is_empty() {
+            unknown::insert(out, start, project.unknown.get(&unknown::key(tag, id)));
+        }
+    };
+    section(project, "materials", true, &mut out, |out| {
+        for material in &project.materials {
+            let start = out.len();
+            write_material(material, out);
+            with_id(out, start, "material", &material.id);
+        }
+    });
+    section(project, "fibres", !project.fibres.is_empty(), &mut out, |out| {
         for fibre in &project.fibres {
-            write_fibre(fibre, &mut out);
+            let start = out.len();
+            write_fibre(fibre, out);
+            with_id(out, start, "fibre", &fibre.id);
         }
-        out.push_str("    </fibres>
-");
-    }
-    if !project.matrices.is_empty() {
-        out.push_str("    <matrices>
-");
+    });
+    section(project, "matrices", !project.matrices.is_empty(), &mut out, |out| {
         for matrix in &project.matrices {
-            write_matrix(matrix, &mut out);
+            let start = out.len();
+            write_matrix(matrix, out);
+            with_id(out, start, "matrix", &matrix.id);
         }
-        out.push_str("    </matrices>
-");
-    }
-
-    // Sections the reader kept verbatim, in the order the file had them -
-    // after `<materials>`, which is where eLamX 3.x writes them.
-    if !project.optimizations.is_empty() {
-        out.push_str("    <optimizations>\n");
+    });
+    section(project, "optimizations", !project.optimizations.is_empty(), &mut out, |out| {
         for optimization in &project.optimizations {
-            write_optimization(optimization, &mut out);
+            let start = out.len();
+            write_optimization(optimization, out);
+            unknown::insert(out, start, Some(&optimization.unknown));
         }
-        out.push_str("    </optimizations>\n");
-    }
+    });
 
     // Only when there is something in it, so a project that uses no web-only
     // feature is written exactly as eLamX 3.x would write it. And not at all
@@ -108,8 +110,36 @@ pub fn write_elamx(project: &Project) -> String {
     out
 }
 
-fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
+/// One of the sections this crate knows, with what the file has on the section
+/// itself.
+fn section(
+    project: &Project,
+    tag: &str,
+    needed: bool,
+    out: &mut String,
+    content: impl FnOnce(&mut String),
+) {
+    let unknown = project.unknown.get(tag);
+    if !needed && unknown.is_none() {
+        return;
+    }
+    let start = out.len();
+    out.push_str(&format!("    <{tag}>\n"));
+    unknown::insert_attributes(out, start, unknown);
+    content(out);
+    for element in unknown.iter().flat_map(|u| &u.elements) {
+        out.push_str(&format!("        {}\n", element.xml));
+    }
+    out.push_str(&format!("    </{tag}>\n"));
+}
+
+fn write_laminate(
+    entry: &ProjectLaminate,
+    unknown_by_key: &BTreeMap<String, Unknown>,
+    out: &mut String,
+) {
     let lam: &Laminate = &entry.laminate;
+    let start = out.len();
     out.push_str(&format!(
         "        <laminate invert_z=\"{}\" name=\"{}\" offset=\"{}\" symmetric=\"{}\" uuid=\"{}\" with_middle_layer=\"{}\">\n",
         lam.invert_z,
@@ -119,8 +149,10 @@ fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
         escape(&lam.id),
         lam.with_middle_layer,
     ));
+    unknown::insert_attributes(out, start, unknown_by_key.get(&unknown::key("laminate", &lam.id)));
 
     for layer in &lam.layers {
+        let start = out.len();
         out.push_str(&format!(
             "            <layer name=\"{}\" uuid=\"{}\">\n",
             escape(&layer.name),
@@ -139,31 +171,51 @@ fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
             .unwrap_or_else(|| naming::criterion_to_java(crate::failure::PUCK_ID).unwrap());
         tag(out, 16, "criterion", criterion);
         out.push_str("            </layer>\n");
+        if !unknown_by_key.is_empty() {
+            let key = unknown::layer_key(&lam.id, &layer.id);
+            unknown::insert(out, start, unknown_by_key.get(&key));
+        }
     }
 
     for calculation in &entry.calculations {
+        let start = out.len();
         write_calculation(calculation, out);
+        unknown::insert(out, start, Some(&calculation.unknown));
     }
     for buckling in &entry.bucklings {
+        let start = out.len();
         write_buckling(buckling, out);
+        unknown::insert(out, start, Some(&buckling.unknown));
     }
     for analysis in &entry.last_ply_failures {
+        let start = out.len();
         write_last_ply_failure(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.pressure_vessels {
+        let start = out.len();
         write_pressure_vessel(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.deformations {
+        let start = out.len();
         write_deformation(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.vibrations {
+        let start = out.len();
         write_vibration(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.spring_ins {
+        let start = out.len();
         write_spring_in(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.cutouts {
+        let start = out.len();
         write_cutout(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for raw in &entry.unsupported_modules {
         out.push_str("            ");
@@ -750,7 +802,7 @@ fn write_stiffeners(stiffeners: &[Stiffener], out: &mut String) {
 
 /// Whether a key can stand as an element name. Everything read from a file
 /// can; one that cannot would make the whole project unreadable.
-fn is_tag_name(name: &str) -> bool {
+pub(super) fn is_tag_name(name: &str) -> bool {
     name.starts_with(|c: char| c.is_alphabetic() || c == '_')
         && name.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c))
 }

@@ -181,6 +181,8 @@ export const de: Messages = {
     "In „{laminate}“ gibt es eine Lage mit Zusatzkriterien ({criteria}) nicht mehr, vermutlich in eLamX 3.x gelöscht. Die Zusatzkriterien wurden verworfen.",
   "project.notice.unknownLayerCriterion":
     "Lage „{layer}“ in „{laminate}“: Das Zusatzkriterium „{criterion}“ kennt diese Version nicht; es wurde entfernt.",
+  "project.notice.keptElement":
+    "Die Angabe „{element}“ in <{parent}> kennt diese Version nicht. Sie wird nicht berücksichtigt, bleibt aber beim Speichern erhalten.",
   "project.notice.ignoredElement":
     "Die Angabe <{element}> in <{parent}> kennt diese Version nicht. Sie wird nicht berücksichtigt und geht beim Speichern verloren.",
   "project.notice.unknownMaterialClass":

@@ -15,13 +15,26 @@ use elamx_core::plate::{
 use elamx_core::project::*;
 use elamx_core::spring_in::{SpringInInput, SpringInModel};
 
-/// SplitMix64.
-pub struct Random(pub u64);
+/// SplitMix64. With `full` every choice of "may be there" falls on yes.
+pub struct Random {
+    state: u64,
+    full: bool,
+}
 
 impl Random {
+    pub fn new(seed: u64) -> Self {
+        Random { state: seed, full: false }
+    }
+
+    /// How many of something: up to `most`, and all of them with `full`.
+    pub fn some(&mut self, most: usize) -> usize {
+        let n = self.below(most + 1);
+        if self.full { most } else { n }
+    }
+
     pub fn next(&mut self) -> u64 {
-        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut z = self.0;
+        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.state;
         z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         z ^ (z >> 31)
@@ -40,7 +53,8 @@ impl Random {
     }
 
     pub fn yes(&mut self) -> bool {
-        self.next() & 1 == 1
+        let yes = self.next() & 1 == 1;
+        yes || self.full
     }
 
     pub fn pick<T: Copy>(&mut self, all: &[T]) -> T {
@@ -125,7 +139,7 @@ fn strains(r: &mut Random) -> Strains {
 }
 
 fn stiffeners(r: &mut Random) -> Vec<Stiffener> {
-    (0..r.below(3))
+    (0..r.some(2))
         .map(|i| Stiffener {
             name: r.pick(&NAMES).to_string(),
             direction: r.pick(&[StiffenerDirection::X, StiffenerDirection::Y]),
@@ -155,7 +169,7 @@ fn stiffeners(r: &mut Random) -> Vec<Stiffener> {
 }
 
 fn ansatz(r: &mut Random) -> Ansatz {
-    r.pick(&[Ansatz::Beam, Ansatz::Legendre])
+    if r.yes() { Ansatz::Legendre } else { Ansatz::Beam }
 }
 
 fn buckling(r: &mut Random) -> BucklingInput {
@@ -206,7 +220,15 @@ fn pressure_vessel(r: &mut Random) -> PressureVesselInput {
 
 /// A project with some of everything the format knows.
 pub fn project(seed: u64) -> Project {
-    let r = &mut Random(seed);
+    build(&mut Random::new(seed))
+}
+
+/// Every module and every optional field at once, none at its default.
+pub fn full_project(seed: u64) -> Project {
+    build(&mut Random { state: seed, full: true })
+}
+
+fn build(r: &mut Random) -> Project {
     let fibre = Fibre {
         id: uuid(r),
         name: "Faser".into(),
@@ -274,20 +296,22 @@ pub fn project(seed: u64) -> Project {
             }
             ProjectLaminate {
                 laminate,
-                calculations: (0..r.below(3))
+                calculations: (0..r.some(2))
                     .map(|i| NamedCalculation {
+unknown: Default::default(),
                         name: format!("B{i}"),
                         loads: loads(r),
                         strains: strains(r),
-                        use_strain: std::array::from_fn(|_| r.below(4) == 0),
+                        use_strain: std::array::from_fn(|_| r.below(4) == 0 || r.full),
                         keep_hygrothermal_constant: r.yes(),
                     })
                     .collect(),
-                bucklings: (0..r.below(2))
-                    .map(|i| NamedBuckling { name: format!("Beulen {i}"), input: buckling(r) })
+                bucklings: (0..r.some(1))
+                    .map(|i| NamedBuckling { unknown: Default::default(),name: format!("Beulen {i}"), input: buckling(r) })
                     .collect(),
-                last_ply_failures: (0..r.below(2))
+                last_ply_failures: (0..r.some(1))
                     .map(|i| NamedLastPlyFailure {
+unknown: Default::default(),
                         name: format!("LPF {i}"),
                         input: LastPlyFailureInput {
                             loads: loads(r),
@@ -299,14 +323,15 @@ pub fn project(seed: u64) -> Project {
                         },
                     })
                     .collect(),
-                pressure_vessels: (0..r.below(2))
-                    .map(|_| NamedPressureVessel { name: "Tank".into(), input: pressure_vessel(r) })
+                pressure_vessels: (0..r.some(1))
+                    .map(|_| NamedPressureVessel { unknown: Default::default(),name: "Tank".into(), input: pressure_vessel(r) })
                     .collect(),
-                deformations: (0..r.below(2))
-                    .map(|_| NamedDeformation { name: "Verformung".into(), input: deformation(r) })
+                deformations: (0..r.some(1))
+                    .map(|_| NamedDeformation { unknown: Default::default(),name: "Verformung".into(), input: deformation(r) })
                     .collect(),
-                vibrations: (0..r.below(2))
+                vibrations: (0..r.some(1))
                     .map(|_| NamedVibration {
+unknown: Default::default(),
                         name: "Schwingung".into(),
                         input: VibrationInput {
                             m: 2 + r.below(5),
@@ -318,8 +343,9 @@ pub fn project(seed: u64) -> Project {
                         },
                     })
                     .collect(),
-                spring_ins: (0..r.below(2))
+                spring_ins: (0..r.some(1))
                     .map(|_| NamedSpringIn {
+unknown: Default::default(),
                         name: "Spring-In".into(),
                         input: SpringInInput {
                             model: if r.yes() {
@@ -336,10 +362,11 @@ pub fn project(seed: u64) -> Project {
                         },
                     })
                     .collect(),
-                cutouts: (0..r.below(2))
+                cutouts: (0..r.some(1))
                     .map(|_| {
                         let (a, b) = (r.between(1.0, 20.0), r.between(1.0, 20.0));
                         NamedCutout {
+unknown: Default::default(),
                             name: "Loch".into(),
                             input: CutoutInput {
                                 geometry: r.pick(&[
@@ -364,13 +391,13 @@ pub fn project(seed: u64) -> Project {
         })
         .collect();
 
-    let optimizations = (0..r.below(2))
+    let optimizations = (0..r.some(1))
         .map(|_| {
             let constraints = vec![
                 Constraint::Clt {
                     loads: loads(r),
                     strains: strains(r),
-                    use_strain: std::array::from_fn(|_| r.below(4) == 0),
+                    use_strain: std::array::from_fn(|_| r.below(4) == 0 || r.full),
                     keep_hygrothermal_constant: r.yes(),
                 },
                 Constraint::Buckling { input: buckling(r) },
@@ -378,6 +405,7 @@ pub fn project(seed: u64) -> Project {
                 Constraint::PressureVessel { input: pressure_vessel(r) },
             ];
             NamedOptimization {
+unknown: Default::default(),
                 name: r.pick(&NAMES).to_string(),
                 optimizer: r.pick(&["sequential", "genetic", "exhaustive", "todoroki"]).to_string(),
                 angle_type: 0,
