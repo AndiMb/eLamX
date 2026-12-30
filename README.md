@@ -59,11 +59,8 @@ The interface is German and English; the screenshots show German. It works on
 a phone as well as on a desktop: below 640 px the laminate tree becomes a tab
 bar, tables become cards and the heavier panels fold away.
 
-<!-- WEB ADDRESS: take this comment away once the page is online, and check the
-     address first.
 **Try it in the browser: [andimb.github.io/eLamX](https://andimb.github.io/eLamX/)** —
 nothing to install, and after the first visit it works without a network.
--->
 
 ## eLamX Web and eLamX²
 

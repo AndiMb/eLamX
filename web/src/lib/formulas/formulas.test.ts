@@ -108,6 +108,26 @@ describe("the explanations show what they showed before the registry, the comma 
   });
 });
 
+describe("a value beside the others", () => {
+  const sheet = (zExample: number, epsilonX0: number, kappaX: number, epsilonX: number) =>
+    sheetFormula({ number: 1, zExample, epsilonX0, kappaX, epsilonX }, de).substituted;
+
+  test("the arithmetic's noise is a zero", () => {
+    expect(sheet(-0.5, 9.25e-3, 5e-21, 9.25e-3)).toBe("\\varepsilon_x(-0{,}5) = 0{,}00925 + (-0{,}5) \\cdot (0) = 0{,}00925");
+    expect(sheet(1.4e-17, -3e-20, 0.02, -3e-20)).toBe("\\varepsilon_x(0) = 0 + (0) \\cdot (0{,}02) = 0");
+    const ray = envelopeRayFormula({ rf: 2, failure_load: [200, 4e-14, -2e-14] }, [100, 2e-14, -1e-14], de);
+    expect(ray.substituted).toBe("(200;\\; 0;\\; 0) = 2 \\cdot (100;\\; 0;\\; 0)");
+  });
+
+  test("a small one keeps its size, as a power of ten", () => {
+    expect(sheet(-0.5, 1.23456e-5, 5e-9, 1.23431e-5)).toBe(
+      "\\varepsilon_x(-0{,}5) = 1{,}235\\times 10^{-5} + (-0{,}5) \\cdot (5\\times 10^{-9}) = 1{,}234\\times 10^{-5}",
+    );
+    expect(sheet(0.5, -1e-20, 2e-20, 0)).toContain("= -1\\times 10^{-20} + (0{,}5) \\cdot (2\\times 10^{-20}) = 0");
+    expect(cutoutFormula(1.5e-9, de).substituted).toContain("= 1{,}5\\times 10^{-9}\\ ");
+  });
+});
+
 describe("every formula sets in MathJax", () => {
   const all: Formula[] = [
     localQFormula(material, de),
