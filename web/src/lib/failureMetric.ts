@@ -58,6 +58,10 @@ export const METRIC_GOVERNING_KEYS: Record<FailureMetric, MessageKey> = {
   mos: "metric.governing.mos",
 };
 
+/** Whether `a` governs over `b`. A reserve that is not a number governs only
+ *  where there is nothing else to say. */
+const governs = (a: number, b: number) => a < b || (Number.isNaN(b) && !Number.isNaN(a));
+
 /** The surface of a ply that governs it: the smaller reserve factor, the
  *  lower surface on a tie (the order the core scans them in). */
 export function governingSurface(layer: LayerResultDto): {
@@ -65,19 +69,20 @@ export function governingSurface(layer: LayerResultDto): {
   rf: ReserveFactorDto;
   criterion: string;
 } {
-  return layer.rr_upper.minimal_reserve_factor < layer.rr_lower.minimal_reserve_factor
+  return governs(layer.rr_upper.minimal_reserve_factor, layer.rr_lower.minimal_reserve_factor)
     ? { position: "upper", rf: layer.rr_upper, criterion: layer.governing_upper }
     : { position: "lower", rf: layer.rr_lower, criterion: layer.governing_lower };
 }
 
 /** Index of the ply that governs the laminate - the smallest reserve factor
- *  over all plies and both surfaces, the first on a tie - or -1 for none. */
+ *  over all plies and both surfaces, the first on a tie - or -1 for none,
+ *  which is also the answer where no reserve factor is known. */
 export function criticalLayerIndex(layers: readonly LayerResultDto[]): number {
   let index = -1;
-  let minimal = Infinity;
+  let minimal = NaN;
   layers.forEach((layer, i) => {
     const rf = governingSurface(layer).rf.minimal_reserve_factor;
-    if (index < 0 || rf < minimal) {
+    if (!Number.isNaN(rf) && (index < 0 || governs(rf, minimal))) {
       index = i;
       minimal = rf;
     }

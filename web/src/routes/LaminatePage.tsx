@@ -1,16 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { useParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCopy, ClipboardPaste, Copy, Layers, ListChecks, Plus, RotateCw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCopy, ClipboardPaste, Copy, Layers, ListChecks, MoreVertical, RotateCw, Trash2 } from "lucide-react";
 import { laminateConfigFamily, laminateExistsFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { Quantity } from "../components/Quantity";
 import { SafeNumberInput } from "../components/SafeNumberInput";
-import { BackLink } from "../components/BackLink";
-import { ModuleList } from "../components/ModuleList";
+import { AllPlies } from "../components/AllPlies";
+import { Info } from "../components/Info";
+import { LaminateHeader } from "../components/LaminateHeader";
+import { LayupNotation } from "../components/LayupNotation";
+import { Menu } from "../components/Menu";
+import { MobileCollapse } from "../components/MobileCollapse";
+import { StartBanner } from "../components/StartBanner";
 import { StackViz } from "../components/StackViz";
 import { ResponsiveTable, type ResponsiveTableColumn } from "../components/ResponsiveTable";
-import { normalizeLayerAngle, parseAngleStack } from "../lib/angleStack";
+import { normalizeLayerAngle } from "../lib/angleStack";
 import { QuantityDisplay } from "../components/QuantityDisplay";
 import { DEFAULT_CRITERION_ID, type LayerRow } from "../lib/constants";
 import { layerSelectionFamily } from "../store/uiAtoms";
@@ -67,7 +72,6 @@ function LaminateEditor({ id }: { id: string }) {
   // The paste dialog: closed (null), or open with what the clipboard held -
   // `parsed: null` when it was opened to type or paste into.
   const [pasteDraft, setPasteDraft] = useState<{ parsed: ParsedLayup | null } | null>(null);
-  const [angleStackText, setAngleStackText] = useState("");
   const [rotateDelta, setRotateDelta] = useState(0);
   const [selectedIds, setSelectedIds] = useAtom(layerSelectionFamily(id));
   // The row a Shift+click extends from: the last one clicked without Shift.
@@ -88,39 +92,6 @@ function LaminateEditor({ id }: { id: string }) {
       ...c,
       layers: c.layers.map((l) => (l.id === layerId ? { ...l, [key]: normalized } : l)),
     }));
-  };
-
-  // Multi-angle add (Java LaminateStringParser counterpart): "0/45/-45/90"
-  // appends 4 layers; name/thickness/material/criterion come from the last
-  // existing layer (template), matching the existing thickness/material
-  // inheritance behavior.
-  const addLayers = () => {
-    const angles = parseAngleStack(angleStackText || "0");
-    if (!angles) return;
-    historyStep(t("history.label.added"), () => setConfig((c) => {
-      const template = c.layers.at(-1);
-      const thickness = template?.thickness ?? 0.2;
-      const materialId = template?.materialId ?? materials[0]?.id ?? "";
-      const criterionId = template?.criterionId ?? DEFAULT_CRITERION_ID;
-      const extra = template?.extraCriteria ? { extraCriteria: template.extraCriteria } : {};
-      const startNr = c.layers.length + 1;
-      return {
-        ...c,
-        layers: [
-          ...c.layers,
-          ...angles.map((angle, i) => ({
-            id: crypto.randomUUID(),
-            name: t("default.layerName", { nr: startNr + i }),
-            angle: normalizeLayerAngle(angle),
-            thickness,
-            materialId,
-            criterionId,
-            ...extra,
-          })),
-        ],
-      };
-    }));
-    setAngleStackText("");
   };
 
   const removeLayer = (layerId: string) => {
@@ -547,12 +518,14 @@ function LaminateEditor({ id }: { id: string }) {
       key: "select",
       label: "",
       render: (l) => (
-        <input
-          type="checkbox"
-          checked={selectedIds.has(l.id)}
-          onChange={() => toggleSelected(l.id)}
-          aria-label={t("layers.select", { name: l.name })}
-        />
+        <label className="check-only">
+          <input
+            type="checkbox"
+            checked={selectedIds.has(l.id)}
+            onChange={() => toggleSelected(l.id)}
+            aria-label={t("layers.select", { name: l.name })}
+          />
+        </label>
       ),
     },
     { key: "nr", label: t("layers.column.nr"), render: (l) => l.index + 1 },
@@ -652,76 +625,43 @@ function LaminateEditor({ id }: { id: string }) {
       key: "actions",
       label: "",
       render: (l) => (
-        <span className="row-actions">
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => moveLayer(l.id, -1)}
-            disabled={l.index === 0}
-            aria-label={t("layers.moveUp")}
-            title={t("layers.moveUp")}
-          >
-            <ArrowUp size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => moveLayer(l.id, 1)}
-            disabled={l.index === config.layers.length - 1}
-            aria-label={t("layers.moveDown")}
-            title={t("layers.moveDown")}
-          >
-            <ArrowDown size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => duplicateLayer(l.id)}
-            aria-label={t("layers.duplicate")}
-            title={t("layers.duplicate")}
-          >
-            <Copy size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-button danger"
-            onClick={() => removeLayer(l.id)}
-            aria-label={t("layers.delete")}
-            title={t("layers.delete")}
-          >
-            <Trash2 size={14} />
-          </button>
-        </span>
+        <Menu
+          className="icon-button"
+          label={t("tree.actions", { name: l.name })}
+          trigger={<MoreVertical size={16} aria-hidden="true" />}
+          items={[
+            { id: "up", label: t("layers.moveUp"), icon: ArrowUp, disabled: l.index === 0, onSelect: () => moveLayer(l.id, -1) },
+            {
+              id: "down",
+              label: t("layers.moveDown"),
+              icon: ArrowDown,
+              disabled: l.index === config.layers.length - 1,
+              onSelect: () => moveLayer(l.id, 1),
+            },
+            { id: "copy", label: t("layers.duplicate"), icon: Copy, onSelect: () => duplicateLayer(l.id) },
+            { id: "delete", label: t("layers.delete"), icon: Trash2, danger: true, onSelect: () => removeLayer(l.id) },
+          ]}
+        />
       ),
     },
   ];
 
   return (
     <>
-      <BackLink to="/" label={t("nav.laminates")} />
       {/* The visible hierarchy starts at the editor panel's h2; this is the
           page's level-one heading for anyone navigating by them. */}
       <h1 className="visually-hidden">{config.name}</h1>
+      <LaminateHeader laminateId={id} moduleId={null} />
+      <StartBanner />
       <div className="editor-layout">
-        {/* Both cards stacked in one column, sized to their own content - the
-            module list sits directly under the table (rather than as a
-            separate full-width section) so this column's total height keeps
-            pace with the sidebar's, instead of leaving a tall dead zone
-            beneath a short table. */}
         <div className="editor-main-column">
           <section className="editor-main">
             <h2>
               <Layers size={16} strokeWidth={1.75} />
               {t("layers.title")}
             </h2>
-            <label className="material-name compact">
-              {t("common.name")}
-              <input
-                type="text"
-                value={config.name}
-                onChange={(e) => setConfig((c) => ({ ...c, name: e.target.value }))}
-              />
-            </label>
+            <LayupNotation laminateId={id} />
+            <AllPlies laminateId={id} />
 
             {config.layers.length === 0 ? (
               <div className="empty-state">
@@ -834,19 +774,6 @@ function LaminateEditor({ id }: { id: string }) {
                     </>
                   )}
                 </div>
-                {/* The whole stack in one picture, above the list rather than
-                    below it. The right rail holds the same drawing on a wide
-                    screen; on a narrow one the rail sits after 16 ply cards,
-                    which is where it helps least. */}
-                <div className="layer-strip">
-                  <StackViz
-                    layers={config.layers}
-                    symmetric={config.symmetric}
-                    withMiddleLayer={config.withMiddleLayer}
-                    compact
-                  />
-                </div>
-                <StackingRuleBadges laminateId={id} />
                 <LayerTableContext.Provider value={tableState}>
                   <SortableLayers
                     ids={config.layers.map((l) => l.id)}
@@ -877,6 +804,7 @@ function LaminateEditor({ id }: { id: string }) {
                     />
                   </SortableLayers>
                 </LayerTableContext.Provider>
+                <StackingRuleBadges laminateId={id} />
                 {config.symmetric && <p className="hint layer-symmetric-hint">{t("layers.symmetricHint")}</p>}
                 {withExtraCount > 0 && (
                   <p className="hint criteria-java-hint">
@@ -890,79 +818,11 @@ function LaminateEditor({ id }: { id: string }) {
             )}
           </section>
 
-          <ModuleList scope="laminate" ownerId={id} />
         </div>
 
-        {/* Sticky (desktop only, see App.css breakpoint): with many layers the
-            table can grow far taller than the viewport, so the tools -
-            above all "add layer", the most-used action - must stay
-            reachable without scrolling back up to them every time. */}
+        {/* Stays in view on a wide screen, where the ply table can grow far
+            taller than the window. */}
         <aside className="editor-side">
-          <div className="tool-group">
-            <div className="tool-group-title">{t("layers.add.title")}</div>
-            <div className="add-layer-row">
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder={t("layers.add.placeholder")}
-                value={angleStackText}
-                onChange={(e) => setAngleStackText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") addLayers();
-                }}
-                aria-label={t("layers.add.aria")}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={addLayers}
-              disabled={angleStackText !== "" && !parseAngleStack(angleStackText)}
-            >
-              <Plus size={16} /> {t("layers.add.button")}
-            </button>
-            <button type="button" onClick={() => setPasteDraft({ parsed: null })}>
-              <ClipboardPaste size={16} /> {t("paste.open")}
-            </button>
-            <p className="hint">{t("layers.add.hint")}</p>
-          </div>
-
-          <div className="tool-group">
-            <div className="tool-group-title">{t("layers.preview")}</div>
-            <StackViz
-              layers={config.layers}
-              symmetric={config.symmetric}
-              withMiddleLayer={config.withMiddleLayer}
-              controls
-            />
-            <p className="stack-info">
-              {t("layers.totalThickness")}: <QuantityDisplay category="thickness" value={totalThickness} /> ·{" "}
-              {totalLayers} {t(totalLayers === 1 ? "layers.count.one" : "layers.count.other")}
-              {config.symmetric ? t("layers.mirrorNote") : ""}
-            </p>
-          </div>
-
-          <div className="tool-group">
-            <div className="tool-group-title">{t("layers.editStack")}</div>
-            <button type="button" onClick={invertStack} disabled={config.layers.length < 2}>
-              <ArrowUpDown size={16} /> {t("layers.invert")}
-            </button>
-            <div className="stack-ops">
-              <button type="button" onClick={rotateStack} disabled={config.layers.length === 0 || rotateDelta === 0}>
-                <RotateCw size={16} /> {t("layers.rotateBy")}
-              </button>
-              <span className="rotate-field">
-                <SafeNumberInput
-                  value={rotateDelta}
-                  aria-label={t("layers.rotateBy")}
-                  onChange={setRotateDelta}
-                />
-              </span>
-              <span className="hint" style={{ margin: 0 }}>
-                °
-              </span>
-            </div>
-          </div>
-
           <div className="tool-group">
             <div className="tool-group-title">{t("layers.symmetryGroup")}</div>
             <div className="flags vertical">
@@ -989,6 +849,18 @@ function LaminateEditor({ id }: { id: string }) {
                 />
                 {t("layers.withMiddleLayer")}
               </label>
+              <label className="offset-field">
+                {t("layers.offset")}
+                <Quantity
+                  category="thickness"
+                  signed
+                  value={config.offset}
+                  onChange={(offset) => setConfig((c) => ({ ...c, offset }))}
+                />
+                <Info about={t("layers.offset")}>
+                  <p>{t("layers.offset.hint")}</p>
+                </Info>
+              </label>
               <label>
                 <input
                   type="checkbox"
@@ -998,6 +870,47 @@ function LaminateEditor({ id }: { id: string }) {
                 {t("layers.invertZ")}
               </label>
             </div>
+          </div>
+
+          <MobileCollapse title={t("layers.editStack")}>
+          <div className="tool-group">
+            <div className="tool-group-title">{t("layers.editStack")}</div>
+            <button type="button" onClick={() => setPasteDraft({ parsed: null })}>
+              <ClipboardPaste size={16} /> {t("paste.open")}
+            </button>
+            <button type="button" onClick={invertStack} disabled={config.layers.length < 2}>
+              <ArrowUpDown size={16} /> {t("layers.invert")}
+            </button>
+            <div className="stack-ops">
+              <button type="button" onClick={rotateStack} disabled={config.layers.length === 0 || rotateDelta === 0}>
+                <RotateCw size={16} /> {t("layers.rotateBy")}
+              </button>
+              <span className="rotate-field">
+                <SafeNumberInput
+                  value={rotateDelta}
+                  signed
+                  unit="°"
+                  aria-label={t("layers.rotateBy")}
+                  onChange={setRotateDelta}
+                />
+              </span>
+            </div>
+          </div>
+          </MobileCollapse>
+
+          <div className="tool-group">
+            <div className="tool-group-title">{t("layers.preview")}</div>
+            <StackViz
+              layers={config.layers}
+              symmetric={config.symmetric}
+              withMiddleLayer={config.withMiddleLayer}
+              controls
+            />
+            <p className="stack-info">
+              {t("layers.totalThickness")}: <QuantityDisplay category="thickness" value={totalThickness} /> ·{" "}
+              {totalLayers} {t(totalLayers === 1 ? "layers.count.one" : "layers.count.other")}
+              {config.symmetric ? t("layers.mirrorNote") : ""}
+            </p>
           </div>
         </aside>
       </div>

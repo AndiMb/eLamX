@@ -13,7 +13,8 @@ import {
 import { rankEntries } from "../lib/commands/fuzzy";
 import { laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
-import { modulePath, modulesOfScope } from "../lib/moduleRegistry";
+import { modulePath } from "../lib/moduleRegistry";
+import { availableModules } from "../modules";
 import { useLocale, useT } from "../i18n";
 
 interface Entry {
@@ -94,7 +95,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     }
     if (current && ids.includes(current)) {
       const config = store.get(laminateConfigFamily(current));
-      for (const mod of modulesOfScope("laminate")) {
+      for (const mod of availableModules("laminate")) {
         all.push({
           id: `mod:${mod.id}`,
           label: t(mod.labelKey),
@@ -111,7 +112,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
         });
       }
     }
-    for (const mod of modulesOfScope("project")) {
+    for (const mod of availableModules("project")) {
       all.push({ id: `mod:${mod.id}`, label: t(mod.labelKey), group: t("nav.project"), run: go(modulePath(mod)) });
     }
     for (const material of store.get(materialsAtom)) {

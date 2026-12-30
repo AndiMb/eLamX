@@ -68,6 +68,9 @@ pub struct ExpectedBuckling {
     pub m: usize,
     pub n: usize,
     pub n_crit: [f64; 3],
+    /// Terms, whether by polynomials instead of the input's beam modes, and by
+    /// how many per cent the load is lower.
+    pub accuracy: Option<(usize, usize, bool, f64)>,
     pub eigenvalues: Vec<f64>,
 }
 
@@ -516,6 +519,10 @@ pub fn parse_reference(text: &str) -> Parsed {
                     buck.n_crit[1] = value_after_eq(l);
                 } else if t.starts_with("nxy_crit") {
                     buck.n_crit[2] = value_after_eq(l);
+                } else if let Some((terms, lower)) = t.split_once(": critical load ") {
+                    let numbers: Vec<usize> = terms.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+                    let lower = lower.split_whitespace().next().unwrap().parse().unwrap();
+                    buck.accuracy = Some((numbers[0], numbers[1], terms.contains("Legendre"), lower));
                 } else if t.starts_with("Eigenv") && l.contains('=') {
                     // "Eigenvalues 1 to 100" heads the list and shares the prefix.
                     buck.eigenvalues.push(value_after_eq(l));

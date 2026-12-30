@@ -7,10 +7,10 @@ import { TableActions } from "./TableActions";
 import { Sym } from "./Sym";
 import { QuantityDisplay } from "./QuantityDisplay";
 import {
+  blockScale,
   formatMatrixEntry,
-  formatFixed,
+  formatNumber,
   formatScientific,
-  matrixScale,
   NO_VALUE,
 } from "../lib/numberFormat";
 import type { EngineeringConstantsDto } from "../lib/types";
@@ -96,7 +96,6 @@ export const LaminateInfoPanel = memo(function LaminateInfoPanel({
 
   if (!info) return null;
   const ec = info.engineeringConstants;
-  const invScale = matrixScale(info.abdInv);
 
   // One card per table rather than one card around all of them: each of these
   // is 200 to 500 px wide, and stacked in a single full-width card they left
@@ -171,7 +170,7 @@ export const LaminateInfoPanel = memo(function LaminateInfoPanel({
                 <th scope="row">{AXIS_LABELS[i]}</th>
                 {row.map((value, j) => (
                   <td key={`cell-${i}-${j}`}>
-                    {formatMatrixEntry(value, invScale, 4, locale)}
+                    {formatMatrixEntry(value, blockScale(info.abdInv, i, j), 4, locale)}
                   </td>
                 ))}
               </tr>
@@ -225,7 +224,7 @@ export const LaminateInfoPanel = memo(function LaminateInfoPanel({
             <span className="label">
               <Sym {...entry.symbol} />
             </span>
-            <span className="value">{formatFixed(ec[entry.field], 4, locale)}</span>
+            <span className="value">{formatNumber(ec[entry.field], { decimals: 4, notation: "fixed" }, locale)}</span>
             <span className="hint">{entry.formula}</span>
           </div>
         ))}

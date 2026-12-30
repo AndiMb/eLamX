@@ -7,7 +7,7 @@ import { criterionName } from "../../lib/types";
 import { ChartTooltip } from "./ChartTooltip";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { lpfPathTable } from "../../lib/tables";
-import { formatFixed, formatSignificant } from "../../lib/numberFormat";
+import { formatFixed, formatReserve, formatSignificant } from "../../lib/numberFormat";
 import { failureModeLabel, useLocale, useT, type MessageKey } from "../../i18n";
 import { useChartWidth } from "../../lib/useChartWidth";
 
@@ -75,7 +75,11 @@ function Mark({ type, x, y }: { type: FailureType; x: number; y: number }) {
 }
 
 /** Pure: everything through its props, so the report can draw it too. */
-export function FailureSequenceChartView({ plies, events, fpf, lpf, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
+export function FailureSequenceChartView({ plies, events: all, fpf: first, lpf: last, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
+  // An event whose factor is not a number has no place on the axis.
+  const events = all.filter((e) => !Number.isNaN(e.rf));
+  const fpf = first === null || Number.isNaN(first) ? null : first;
+  const lpf = last === null || Number.isNaN(last) ? null : last;
   const [hover, setHover] = useState<{ event: SequenceEvent; x: number; y: number } | null>(null);
   const { ref: boxRef, width: WIDTH } = useChartWidth(DEFAULT_WIDTH, width);
   if (plies.length === 0 || events.length === 0) return null;
@@ -177,7 +181,7 @@ export function FailureSequenceChartView({ plies, events, fpf, lpf, locale, labe
             {labels.criterion(hover.event.criterion)}
             {hover.event.failureName ? `, ${labels.mode(hover.event.failureName)}` : ""}
           </div>
-          <div>RF = {formatFixed(hover.event.rf, 3, locale)}</div>
+          <div>RF = {formatReserve(hover.event.rf, { decimals: 3, notation: "fixed" }, locale)}</div>
         </ChartTooltip>
       )}
     </div>

@@ -56,4 +56,10 @@ describe("Metrik der Reservefaktoren", () => {
     expect(criticalLayerIndex([layer(1, 3, 4), layer(2, 2, 1.2), layer(3, 1.2, 5)])).toBe(1);
     expect(criticalLayerIndex([])).toBe(-1);
   });
+
+  it("lässt eine Zahl vor einem fehlenden Ergebnis maßgeben", () => {
+    expect(governingSurface(layer(1, NaN, 1.5)).position).toBe("upper");
+    expect(governingSurface(layer(1, 1.5, NaN)).position).toBe("lower");
+    expect(criticalLayerIndex([layer(1, NaN, NaN), layer(2, 3, 4), layer(3, 2, 5)])).toBe(2);
+  });
 });

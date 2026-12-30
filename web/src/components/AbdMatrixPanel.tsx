@@ -2,7 +2,7 @@ import { memo } from "react";
 import { useAtomValue } from "jotai";
 import { abdMatrixFamily } from "../store/derivedAtoms";
 import { ResponsiveTable } from "./ResponsiveTable";
-import { formatMatrixEntry, matrixScale } from "../lib/numberFormat";
+import { blockScale, formatMatrixEntry } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 import { abdTable } from "../lib/tables";
 
@@ -33,10 +33,6 @@ export const AbdMatrixPanel = memo(function AbdMatrixPanel({ laminateId }: { lam
 
   if (!abd) return null;
 
-  // The B block of a symmetric laminate is zero by construction but comes back
-  // as ~1e-13; scaled against the matrix's own largest entry, it prints as 0.
-  const scale = matrixScale(abd);
-
   return (
     <>
       <h3>{t("abd.title")}</h3>
@@ -56,7 +52,7 @@ export const AbdMatrixPanel = memo(function AbdMatrixPanel({ laminateId }: { lam
                 <th scope="row">{AXIS_LABELS[i]}</th>
                 {row.map((value, j) => (
                   <td key={`cell-${i}-${j}`} className={blockClass(i, j)}>
-                    {formatMatrixEntry(value, scale, 3, locale)}
+                    {formatMatrixEntry(value, blockScale(abd, i, j), 3, locale)}
                   </td>
                 ))}
               </tr>

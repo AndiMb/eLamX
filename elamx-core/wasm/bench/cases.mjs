@@ -23,7 +23,7 @@ const loads = (n) => ({
 const strains = { epsilon_x: 0, epsilon_y: 0, gamma_xy: 0, kappa_x: 0, kappa_y: 0, kappa_xy: 0 };
 
 // The version before eLamX 3.3 ignores `ansatz` and `shapes`: beam functions
-// with 10 terms were its default, polynomials with 12 are today's.
+// with 10 terms were its default, polynomials with 20 are today's.
 const plate = (terms, ansatz, extra = {}) => ({
   length: 500, width: 400, bc_x: "SS", bc_y: "CC", m: terms, n: terms, d_matrix: "standard", stiffeners: [], ansatz, ...extra,
 });
@@ -53,8 +53,11 @@ export const cases = [
   { name: "buckling, beam 10×10", fn: "compute_buckling", live: true, request: { laminate: laminate(), materials, input: buckling(10, "beam"), shapes: 10 } },
   { name: "buckling, Legendre 12×12", fn: "compute_buckling", live: true, request: { laminate: laminate(), materials, input: buckling(12, "legendre"), shapes: 10 } },
   { name: "buckling, Legendre 20×20", fn: "compute_buckling", live: true, request: { laminate: laminate(), materials, input: buckling(20, "legendre"), shapes: 10 } },
-  { name: "vibration, Legendre 12×12", fn: "compute_vibration", live: true, request: { laminate: laminate(), materials, input: plate(12, "legendre"), shapes: 10 } },
-  { name: "deformation, Legendre 12×12", fn: "compute_deformation", live: true, request: { laminate: laminate(), materials, input: plate(12, "legendre", { loads: [{ kind: "Surface", name: "q", force: 0.01 }] }) } },
+  { name: "buckling, Legendre 20×20, SS-SC", fn: "compute_buckling", live: true, request: { laminate: laminate(), materials, input: buckling(20, "legendre", { bc_y: "SC" }), shapes: 10 } },
+  { name: "buckling, accuracy", fn: "compute_buckling_accuracy", request: { laminate: laminate(), materials, input: buckling(20, "legendre"), critical_factor: 1 } },
+  { name: "buckling, accuracy, SS-SC", fn: "compute_buckling_accuracy", request: { laminate: laminate(), materials, input: buckling(20, "legendre", { bc_y: "SC" }), critical_factor: 1 } },
+  { name: "vibration, Legendre 20×20", fn: "compute_vibration", live: true, request: { laminate: laminate(), materials, input: plate(20, "legendre"), shapes: 10 } },
+  { name: "deformation, Legendre 20×20", fn: "compute_deformation", live: true, request: { laminate: laminate(), materials, input: plate(20, "legendre", { loads: [{ kind: "Surface", name: "q", force: 0.01 }] }) } },
   { name: "cutout, circle", fn: "compute_cutout", live: true, request: { laminate: laminate(), materials, input: { geometry: { shape: "circular", a: 10 }, n_x: 100, n_y: 0, n_xy: 0, m_x: 0, m_y: 0, m_xy: 0, values: 360 } } },
   { name: "cutout, rectangle", fn: "compute_cutout", live: true, request: { laminate: laminate(), materials, input: { geometry: { shape: "rectangular", a: 20, b: 10, terms: 4 }, n_x: 100, n_y: 0, n_xy: 0, m_x: 0, m_y: 0, m_xy: 0, values: 360 } } },
   { name: "pressure vessel", fn: "compute_pressure_vessel", live: true, request: { laminate: laminate(), materials, input: { pressure: 1, radius: 500, radius_type: "Mean" } } },
@@ -65,7 +68,7 @@ export const cases = [
   { name: "sequential, buckling beam 10×10", fn: "optimize", live: false, request: search("sequential", [constraint.clt, constraint.buckling(10, "beam")]) },
   { name: "branch and bound, buckling beam 10×10", fn: "optimize", live: false, request: search("exhaustive", [constraint.buckling(10, "beam")]) },
   { name: "genetic, laminate loads", fn: "optimize", live: false, request: search("genetic", [constraint.clt]) },
-  { name: "genetic, buckling Legendre 12×12", fn: "optimize", live: false, request: search("genetic", [constraint.buckling(12, "legendre")], { genetic: { max_generations: 10 } }) },
+  { name: "genetic, buckling Legendre 20×20", fn: "optimize", live: false, request: search("genetic", [constraint.buckling(20, "legendre")], { genetic: { max_generations: 10 } }) },
 ];
 
 const median = (values) => values.sort((a, b) => a - b)[values.length >> 1];

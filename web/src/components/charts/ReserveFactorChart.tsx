@@ -1,13 +1,13 @@
 import { memo, useMemo, useState, useRef, type Ref } from "react";
 import { useAtomValue } from "jotai";
-import { layerResultsFamily } from "../../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../../store/knownReservesAtoms";
 import { failureMetricAtom } from "../../store/settingsAtoms";
 import { criticalLayerIndex, metricLimit, METRIC_LABEL_KEYS, toMetric, type FailureMetric } from "../../lib/failureMetric";
 import type { FailureType, LayerResultDto } from "../../lib/types";
 import type { Translate } from "../../lib/tables";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
-import { formatFixed } from "../../lib/numberFormat";
+import { formatFixed, formatReserve } from "../../lib/numberFormat";
 import { failureModeLabel, useLocale, useT, type Locale } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
@@ -88,8 +88,10 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
   const critical = criticalLayerIndex(layerResults);
   const metricName = t(METRIC_LABEL_KEYS[metric]);
 
+  // A reserve that is not known gets no bar - at zero it would say "fails".
+  const isKnown = (rf: LayerResultDto["rr_lower"]) => !Number.isNaN(rf.minimal_reserve_factor);
   const usedTypes = Array.from(
-    new Set(layerResults.flatMap((l) => [l.rr_lower.failure_type, l.rr_upper.failure_type])),
+    new Set(layerResults.flatMap((l) => [l.rr_lower, l.rr_upper]).filter(isKnown).map((rf) => rf.failure_type)),
   );
 
   const groupW = PLOT_W / layerResults.length;
@@ -140,7 +142,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
                         not only a colour (N7). */}
                     {i === critical ? `⌖ ${l.layer_number}` : l.layer_number}
                   </text>
-                  {bars.map((b) => {
+                  {bars.filter((b) => isKnown(b.rf)).map((b) => {
                     const shown = toMetric(b.rf.minimal_reserve_factor, metric);
                     const top = Math.min(yScale(shown), yScale(0));
                     const height = Math.max(1, Math.abs(yScale(0) - yScale(shown)));
@@ -182,7 +184,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
               </strong>
             </div>
             <div>
-              {metricName}: {formatFixed(hover.value, 3, locale)}
+              {metricName}: {formatReserve(hover.value, { decimals: 3, notation: "fixed" }, locale)}
             </div>
             <div>
               {t(FAILURE_LABEL_KEYS[hover.failureType])}
@@ -200,12 +202,19 @@ export const ReserveFactorChart = memo(function ReserveFactorChart({ laminateId 
   const t = useT();
   const svgRef = useRef<SVGSVGElement>(null);
   const locale = useLocale();
-  const layerResults = useAtomValue(layerResultsFamily(laminateId));
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const layerResults = known?.layers;
   const metric = useAtomValue(failureMetricAtom);
-  if (!layerResults || layerResults.length === 0) return null;
+  if (!known || !layerResults || layerResults.length === 0) return null;
   return (
     <>
       <ReserveFactorChartView layerResults={layerResults} metric={metric} locale={locale} t={t} svgRef={svgRef} />
+      {known.missing.length > 0 && (
+        <p className="hint">
+          {t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}
+        </p>
+      )}
       <div className="chart-actions">
         <ChartSnapshotButton
           target={svgRef}

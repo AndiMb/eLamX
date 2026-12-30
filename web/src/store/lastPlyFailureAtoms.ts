@@ -3,18 +3,13 @@
 // Same shape as bucklingAtoms: module-specific input in its own persisted
 // family, the laminate itself read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
-//
-// Note that the analysis ignores three parts of that shared state on purpose,
-// because eLamX does (see elamx-core's clt::last_ply_failure): the materials'
-// criterion parameters, their expansion coefficients, and the laminate's
-// reference-plane offset. The module page says so - a user who changes p_spd
-// and sees nothing move deserves an explanation rather than a puzzle.
-import { parseCoreResult } from "../lib/coreResults";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
+import { parseLastPlyFailure } from "../lib/lpfVerdict";
 import { emptyLoads, type LastPlyFailureInputDto, type LastPlyFailureResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -39,7 +34,7 @@ const storage = createJSONStorage<LastPlyFailureInputDto>(() => localStorage);
 
 export const lastPlyFailureStorageKey = (laminateId: string) => `elamx.lpf.${laminateId}`;
 
-export const lastPlyFailureInputFamily = atomFamily((laminateId: string) =>
+export const lastPlyFailureBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<LastPlyFailureInputDto>(
     lastPlyFailureStorageKey(laminateId),
     defaultLastPlyFailureInput(),
@@ -47,6 +42,10 @@ export const lastPlyFailureInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const lastPlyFailureInputFamily = activeInputFamily("lastPlyFailure", lastPlyFailureBaseFamily, lastPlyFailureStorageKey);
+setDefaultInput("lastPlyFailure", defaultLastPlyFailureInput);
 
 // Async for the same reason as the other calculation families: only the first
 // wasm load actually awaits anything. The analysis itself is a loop of up to
@@ -59,7 +58,7 @@ export const lastPlyFailureResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return parseCoreResult<LastPlyFailureResponse>(json);
+    return parseLastPlyFailure(json);
   }),
 );
 
@@ -105,6 +104,16 @@ export const lastPlyFailurePathFamily = atomFamily((laminateId: string) =>
       plyCount: iteration.matrix_failed.length,
     })),
   ),
+);
+
+/** The plies of every iteration, computed with the stiffnesses it starts with. */
+export const lastPlyFailurePliesFamily = atomFamily((laminateId: string) =>
+  selectFromResult(laminateId, (r) => r.iterations.map((iteration) => iteration.layer_results)),
+);
+
+/** Whether the result shown is from before the last change. */
+export const lastPlyFailureStaleFamily = atomFamily((laminateId: string) =>
+  staleOf(loadableLastPlyFailureFamily(laminateId)),
 );
 
 export const lastPlyFailureErrorFamily = atomFamily((laminateId: string) =>

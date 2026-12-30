@@ -1,0 +1,4 @@
+# The sandwich solver takes a quarter of the time with vector instructions. Every
+# browser the frontend is built for has them (Vite's default target).
+[target.wasm32-unknown-unknown]
+rustflags = ["-Ctarget-feature=+simd128"]

@@ -63,6 +63,20 @@ function defaultFieldActive(): boolean {
   return typeof document !== "undefined" && isTextField(document.activeElement as HTMLElement | null);
 }
 
+/** A value as it comes back from storage, where a field that is `undefined`
+ *  is no field at all. A file just opened has such fields - names it did not
+ *  give - and showing its first laminate re-reads it: that used to be an
+ *  "undo" right after opening. */
+function asStored(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(asStored);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .map(([key, field]) => [key, asStored(field)]),
+  );
+}
+
 /**
  * Starts recording. Returns the function that stops it. One history per
  * app: a second install replaces the first.
@@ -89,7 +103,7 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
     const previous = state.present.snapshot;
     // Mounting a storage atom re-reads it, which hands out a new object with
     // the same content; that is not an edit.
-    if (next === previous || equal(next, previous)) return;
+    if (next === previous || equal(next, previous) || equal(asStored(next), asStored(previous))) return;
     const change = describeChange(previous, next);
     const labelled = controller.label !== null;
     store.set(

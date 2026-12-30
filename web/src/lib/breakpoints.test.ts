@@ -9,7 +9,7 @@ import { BREAKPOINTS, NON_WIDTH_CONDITIONS } from "./breakpoints";
 // to the list in breakpoints.ts.
 // Read from disk rather than imported: vitest stubs a `.css` import to an
 // empty module, `?raw` included.
-const STYLESHEETS = ["../App.css", "../index.css"];
+const STYLESHEETS = ["../App.css", "../index.css", "../workbench.css"];
 
 function mediaConditions(): string[] {
   return STYLESHEETS.flatMap((relative) => {

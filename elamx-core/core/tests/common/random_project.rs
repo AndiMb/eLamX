@@ -19,6 +19,7 @@ use elamx_core::plate::{
     StiffenerDirection, StiffenerGeometry, VibrationInput,
 };
 use elamx_core::project::*;
+use elamx_core::sandwich::{EdgeSupport, SandwichInput, SandwichMesh, SandwichStructure};
 use elamx_core::spring_in::{SpringInInput, SpringInModel};
 
 /// SplitMix64. With `full` every choice of "may be there" falls on yes.
@@ -462,9 +463,33 @@ unknown: Default::default(),
 
     // Only what eLamX has no place for needs the extension.
     let extended = laminates.iter().any(|l| l.laminate.layers.iter().any(|layer| layer.extra_criteria.len() > 1));
+    let sandwiches = (0..r.some(2))
+        .map(|_| NamedSandwich {
+            name: r.pick(&NAMES).into(),
+            input: SandwichPanel {
+                upper_laminate: laminates.first().map(|l: &ProjectLaminate| l.laminate.id.clone()),
+                lower_laminate: r.yes().then(|| uuid(r)),
+                mirrored: r.next() & 1 == 1,
+                values: SandwichInput {
+                    structure: r.pick(&[SandwichStructure::Plate, SandwichStructure::Bending]),
+                    mesh: r.pick(&[SandwichMesh::Coarse, SandwichMesh::Medium, SandwichMesh::Fine]),
+                    edges: std::array::from_fn(|_| {
+                        r.pick(&[EdgeSupport::Free, EdgeSupport::Simple, EdgeSupport::Clamped])
+                    }),
+                    length: r.between(100.0, 1000.0),
+                    core_thickness: r.between(5.0, 50.0),
+                    nx: r.between(-100.0, 100.0),
+                    ..Default::default()
+                },
+            },
+            unknown: Default::default(),
+        })
+        .collect();
+
     Project {
         version: "1".into(),
         web_extension: extended.then(WebExtension::new),
+        sandwiches,
         materials,
         fibres,
         matrices,

@@ -12,6 +12,8 @@ import { useChartColors } from "../../lib/chartColors";
 import { formatSignificant } from "../../lib/numberFormat";
 import { useLocale, useT } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
+import { isNumber } from "../../lib/chartPath";
+import { NoNumbers } from "../NoNumbers";
 
 // What the load case does to the laminate, as one picture - the Java
 // original's "3D-Ansicht" of a CLT calculation.
@@ -45,7 +47,13 @@ function mix(a: [number, number, number], b: [number, number, number], t: number
   return `rgb(${c[0]},${c[1]},${c[2]})`;
 }
 
-export const StrainShapeView = memo(function StrainShapeView({ strains }: { strains: StrainState }) {
+export function StrainShapeView({ strains }: { strains: StrainState }) {
+  // Without numbers every displacement would come out as zero, and the
+  // picture say "undeformed".
+  return Object.values(strains).every(isNumber) ? <StrainShape strains={strains} /> : <NoNumbers />;
+}
+
+const StrainShape = memo(function StrainShape({ strains }: { strains: StrainState }) {
   const t = useT();
   const locale = useLocale();
   const colors = useChartColors();

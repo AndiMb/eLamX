@@ -6,7 +6,8 @@
 // every laminate and load case it covers and for every module the laminate is
 // configured for, so it is complete whatever the screen shows.
 
-import { parseCoreResult } from "../coreResults";
+import { parseReserves } from "../reserve";
+import { strengthVerdict, type StrengthVerdict } from "../strengthVerdict";
 import type {
   AngleSweepResponse,
   BucklingInputDto,
@@ -32,6 +33,8 @@ import type { StudyPlan } from "../study/plan";
 import type { PointResult } from "../study/evaluate";
 import type { CollectedStudy } from "./sections/studies";
 import { criticalLayerIndex, governingSurface } from "../failureMetric";
+import { withKnownReserves } from "../knownReserves";
+import { lpfMissingStrengths, parseLastPlyFailure } from "../lpfVerdict";
 import { SURFACE_SAMPLES } from "../../store/bucklingAtoms";
 import { PLATE_SAMPLES } from "../../store/plateViewAtoms";
 import { ENVELOPE_QUALITY } from "../../store/failureBodyAtoms";
@@ -60,6 +63,11 @@ export interface LoadCaseResults {
   active: boolean;
   clt: CltResponse | null;
   error?: string;
+  /** Names of the materials without a strength their criteria need; the plies'
+   *  reserves are "not a number" there. */
+  missingStrengths?: string[];
+  /** What may be said about strength under this load case. */
+  verdict?: StrengthVerdict;
   /** The failure body of the governing ply under this load case, for its
    *  figure; null when there is none or it could not be computed. */
   failureBody?: CriticalFailureBody | null;
@@ -89,6 +97,8 @@ export interface LaminateResults {
   cases: LoadCaseResults[];
   sweep: AngleSweepResponse | null;
   lastPlyFailure?: ModuleOutcome<LastPlyFailureInputDto, LastPlyFailureResponse>;
+  /** Names of the materials without the strengths that analysis needs. */
+  lastPlyFailureMissing?: string[];
   buckling?: ModuleOutcome<BucklingInputDto, BucklingResponse>;
   vibration?: ModuleOutcome<VibrationInputDto, VibrationResponse>;
   deformation?: ModuleOutcome<DeformationInputDto, DeformationResponse>;
@@ -99,6 +109,8 @@ export interface ComparisonColumn {
   laminateName: string;
   loadCaseName: string;
   clt: CltResponse | null;
+  /** Names of the materials without a strength their criteria need. */
+  missingStrengths?: string[];
 }
 
 export interface CollectedResults {
@@ -132,10 +144,11 @@ async function run<I, R>(
   input: I | undefined,
   call: (request: string) => Promise<string>,
   request: object,
+  parse: (json: string) => R = parseReserves<R>,
 ): Promise<ModuleOutcome<I, R> | undefined> {
   if (!input) return undefined;
   try {
-    return { input, result: parseCoreResult<R>(await call(JSON.stringify({ ...request, input }))) };
+    return { input, result: parse(await call(JSON.stringify({ ...request, input }))) };
   } catch (error) {
     return { input, error: message(error) };
   }
@@ -191,6 +204,21 @@ async function plateShapes(
   return shapes;
 }
 
+/** A ply calculation, its reserves unknown where the strengths are missing. */
+async function solvePlies(
+  compute: ReportCompute,
+  request: object,
+  materials: Record<string, MaterialDto>,
+): Promise<{ clt: CltResponse; missingStrengths: string[] }> {
+  const solved = parseReserves<CltResponse>(await compute.compute_clt(JSON.stringify(request)));
+  const { clt, missing } = withKnownReserves(solved, materials);
+  return { clt, missingStrengths: namesOf(missing, materials) };
+}
+
+function namesOf(ids: readonly string[], materials: Record<string, MaterialDto>): string[] {
+  return ids.map((id) => materials[id]?.name ?? "?");
+}
+
 /** The governing ply's failure body under one load case, for the criterion
  *  that governs it - which need not be the ply's first. Bodies depend only on
  *  material and criterion, so load cases share them through `envelopes`. */
@@ -201,6 +229,7 @@ async function criticalBody(
   envelopes: Map<string, Promise<FailureEnvelopeResponse | null>>,
 ): Promise<CriticalFailureBody | null> {
   const index = criticalLayerIndex(clt.layer_results);
+  if (index < 0) return null;
   const ply = clt.layer_contributions[index];
   const material = ply ? materials[ply.material_id] : undefined;
   if (!material) return null;
@@ -250,10 +279,11 @@ export async function collectResults(
     const envelopes = new Map<string, Promise<FailureEnvelopeResponse | null>>();
     for (const loadCase of chosen.length > 0 ? chosen : all.slice(0, 1)) {
       try {
-        const json = await compute.compute_clt(JSON.stringify(buildCltRequest(laminate, materials, loadCase)));
-        const clt = parseCoreResult<CltResponse>(json);
+        const request = buildCltRequest(laminate, materials, loadCase);
+        const { clt, missingStrengths } = await solvePlies(compute, request, materials);
         const failureBody = wants("layerResults") ? await criticalBody(clt, materials, compute, envelopes) : undefined;
-        cases.push({ loadCase, active: loadCase.id === activeId, clt, failureBody });
+        const verdict = strengthVerdict(clt.layer_results, clt.layer_contributions, materials);
+        cases.push({ loadCase, active: loadCase.id === activeId, clt, missingStrengths, verdict, failureBody });
       } catch (error) {
         cases.push({ loadCase, active: loadCase.id === activeId, clt: null, error: message(error) });
       }
@@ -282,14 +312,25 @@ export async function collectResults(
           plate,
         )
       : undefined;
+    const lastPlyFailure = wants("failureSequence")
+      ? await run<LastPlyFailureInputDto, LastPlyFailureResponse>(
+          project.lastPlyFailures[config.id],
+          compute.compute_last_ply_failure,
+          plate,
+          parseLastPlyFailure,
+        )
+      : undefined;
+    const base = cases.find((c) => c.clt)?.clt ?? null;
     laminates.push({
       config,
-      base: cases.find((c) => c.clt)?.clt ?? null,
+      base,
       cases,
       sweep,
-      lastPlyFailure: wants("failureSequence")
-        ? await run(project.lastPlyFailures[config.id], compute.compute_last_ply_failure, plate)
-        : undefined,
+      lastPlyFailure,
+      lastPlyFailureMissing:
+        lastPlyFailure && "result" in lastPlyFailure
+          ? namesOf(lpfMissingStrengths(lastPlyFailure.result.iterations, base?.layer_contributions ?? [], materials), materials)
+          : [],
       buckling,
       vibration,
       deformation,
@@ -304,27 +345,17 @@ export async function collectResults(
       if (variant.snapshotId) {
         const snapshot = (project.snapshots ?? []).find((s) => s.id === variant.snapshotId);
         if (!snapshot) continue;
-        let clt: CltResponse | null = null;
-        try {
-          clt = parseCoreResult<CltResponse>(await compute.compute_clt(JSON.stringify(snapshotCltRequest(snapshot))));
-        } catch {
-          clt = null;
-        }
-        comparison.push({ laminateName: snapshot.name, loadCaseName: snapshot.load_case.name, clt });
+        const own = Object.fromEntries(snapshot.materials.map((m) => [m.id, m]));
+        const solved = await solvePlies(compute, snapshotCltRequest(snapshot), own).catch(() => ({ clt: null }));
+        comparison.push({ laminateName: snapshot.name, loadCaseName: snapshot.load_case.name, ...solved });
         continue;
       }
       const config = project.laminates.find((l) => l.id === variant.laminateId);
       const loadCase = config && loadCasesOf(config).find((c) => c.id === variant.loadCaseId);
       if (!config || !loadCase) continue;
-      let clt: CltResponse | null = null;
-      try {
-        clt = parseCoreResult<CltResponse>(
-          await compute.compute_clt(JSON.stringify(buildCltRequest(laminateDtoOf(config), materials, loadCase))),
-        );
-      } catch {
-        clt = null;
-      }
-      comparison.push({ laminateName: config.name, loadCaseName: loadCase.name, clt });
+      const request = buildCltRequest(laminateDtoOf(config), materials, loadCase);
+      const solved = await solvePlies(compute, request, materials).catch(() => ({ clt: null }));
+      comparison.push({ laminateName: config.name, loadCaseName: loadCase.name, ...solved });
     }
   }
 
@@ -333,7 +364,7 @@ export async function collectResults(
     for (const study of project.studies ?? []) {
       const plan = studyRunner.plan(study);
       try {
-        studies.push({ study, plan, points: plan.layout ? await studyRunner.run(study, plan) : [] });
+        studies.push({ study, plan, points: plan.layout ? await studyRunner.run(study, plan) : [], materials: project.materials });
       } catch (error) {
         studies.push({ study, plan, points: [], error: message(error) });
       }

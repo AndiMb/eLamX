@@ -1,12 +1,13 @@
-import { memo, useMemo, useState, useRef } from "react";
-import { ChartLegend } from "./ChartLegend";
+import { memo, useMemo, useRef } from "react";
 import { useChartColors } from "../../lib/chartColors";
 import { formatSignificant } from "../../lib/numberFormat";
 import type { CutoutPointDto } from "../../lib/types";
+import type { CutoutQuantity } from "../../lib/cutoutExtremes";
 import { useLocale, useT } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { cutoutEdgeTable } from "../../lib/tables/charts";
 import { useChartWidth } from "../../lib/useChartWidth";
+import { gapPath, isNumber } from "../../lib/chartPath";
 
 // What the load does as it runs round the hole.
 //
@@ -25,27 +26,28 @@ const HEIGHT = 260;
 const MARGIN = { top: 12, right: 14, bottom: 32, left: 58 };
 const PLOT_H = HEIGHT - MARGIN.top - MARGIN.bottom;
 
-type SeriesId = "n_theta" | "m_theta";
-
 export const CutoutEdgeChart = memo(function CutoutEdgeChart({
   points,
+  quantity,
   peakAlpha,
 }: {
   points: CutoutPointDto[];
-  peakAlpha: number;
+  quantity: CutoutQuantity;
+  /** Where the quantity is largest in magnitude, or null without a number. */
+  peakAlpha: number | null;
 }) {
   const t = useT();
   const svgRef = useRef<SVGSVGElement>(null);
   const locale = useLocale();
   const colors = useChartColors();
-  const [series, setSeries] = useState<SeriesId>("n_theta");
   const { ref: boxRef, width: WIDTH } = useChartWidth(DEFAULT_WIDTH);
   const PLOT_W = WIDTH - MARGIN.left - MARGIN.right;
 
   const { path, min, max, zeroY } = useMemo(() => {
-    const values = points.map((p) => (series === "n_theta" ? p.n_theta : p.m_theta));
-    let low = Math.min(...values, 0);
-    let high = Math.max(...values, 0);
+    const values = points.map((p) => p[quantity]);
+    const finite = values.filter(isNumber);
+    let low = Math.min(...finite, 0);
+    let high = Math.max(...finite, 0);
     if (high - low < 1e-12) {
       // A load case that does nothing still needs an axis to be drawn on.
       low = -1;
@@ -59,34 +61,17 @@ export const CutoutEdgeChart = memo(function CutoutEdgeChart({
     const y = (v: number) => MARGIN.top + PLOT_H - ((v - low) / (high - low)) * PLOT_H;
 
     return {
-      path: points
-        .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.alpha).toFixed(2)},${y(values[i]).toFixed(2)}`)
-        .join(" "),
+      path: gapPath(points.length, (i) => (isNumber(values[i]) ? [x(points[i].alpha), y(values[i])] : null)),
       min: low,
       max: high,
       zeroY: y(0),
     };
-  }, [points, series, PLOT_W]);
+  }, [points, quantity, PLOT_W]);
 
   const xOf = (alpha: number) => MARGIN.left + (alpha / 360) * PLOT_W;
-  const color = series === "n_theta" ? colors.series[0] : colors.series[2];
 
   return (
-    <div className="chart">
-      <ChartLegend
-        items={[
-          { key: "n_theta", label: t("cutout.series.nTheta"), color: colors.series[0] },
-          { key: "m_theta", label: t("cutout.series.mTheta"), color: colors.series[2] },
-        ]}
-      />
-      <label className="inline-field">
-        <span className="field-label">{t("cutout.series")}</span>
-        <select value={series} onChange={(e) => setSeries(e.target.value as SeriesId)}>
-          <option value="n_theta">{t("cutout.series.nTheta")}</option>
-          <option value="m_theta">{t("cutout.series.mTheta")}</option>
-        </select>
-      </label>
-
+    <div className="chart viz">
       <div ref={boxRef}>
       <svg
         ref={svgRef}
@@ -145,7 +130,7 @@ export const CutoutEdgeChart = memo(function CutoutEdgeChart({
         </text>
 
         {/* Where it peaks - the one point on this curve anyone acts on. */}
-        <line
+        {peakAlpha !== null && <line
           x1={xOf(peakAlpha)}
           y1={MARGIN.top}
           x2={xOf(peakAlpha)}
@@ -154,9 +139,9 @@ export const CutoutEdgeChart = memo(function CutoutEdgeChart({
           strokeWidth={1}
           strokeDasharray="4 3"
           opacity={0.7}
-        />
+        />}
 
-        <path d={path} fill="none" stroke={color} strokeWidth={1.75} />
+        <path d={path} fill="none" stroke={colors.series[0]} strokeWidth={1.75} />
       </svg>
       </div>
       <div className="chart-actions">

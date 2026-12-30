@@ -34,7 +34,9 @@ use elamx_core::plate::{
     mode_surface, vibration_mode_surface, PlateGeometry, BucklingInput, DeformationInput, DeformationResult,
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
+#[cfg(feature = "full")]
 mod detail;
+#[cfg(feature = "full")]
 mod raw;
 #[cfg(test)]
 mod robust;
@@ -227,6 +229,10 @@ struct CltResponse {
 /// wasm-bindgen requires - `JsValue` can't be constructed outside a wasm32
 /// target, so keeping it out of the actual logic lets that logic run under
 /// plain `cargo test` on the host.
+// The one entry point a start needs. Everything else is exported only with
+// `full`, the default: without it the package is a third of the size, which
+// is what the browser loads first (web/src/lib/wasm.ts). What is not exported
+// the linker drops.
 #[wasm_bindgen]
 pub fn compute_clt(request_json: &str) -> Result<String, JsValue> {
     compute_clt_impl(request_json).map_err(|e| JsValue::from_str(&e))
@@ -308,7 +314,7 @@ struct AngleSweepResponse {
 /// coordinate system rotates from 0 to 360 degrees in `delta_angle_deg`
 /// steps - visualizes in-plane stiffness anisotropy. `request_json` only
 /// needs a `laminate` and its `materials` (no loads/strains/criteria).
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_angle_sweep(request_json: &str, delta_angle_deg: f64) -> Result<String, JsValue> {
     compute_angle_sweep_impl(request_json, delta_angle_deg).map_err(|e| JsValue::from_str(&e))
 }
@@ -402,7 +408,7 @@ struct BucklingResponse {
 ///
 /// Both `request_json` and the returned string are JSON, shaped by
 /// [`BucklingRequest`]/[`BucklingResponse`].
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_buckling(request_json: &str) -> Result<String, JsValue> {
     compute_buckling_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -438,7 +444,7 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
-/// The critical load factor with twice the terms, to see how much it still
+/// The critical load factor with better functions, to see how much it still
 /// moves. A call of its own, because it takes longer than the result itself.
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
@@ -446,13 +452,13 @@ struct BucklingAccuracyRequest {
     laminate: Laminate,
     materials: HashMap<String, Material>,
     input: BucklingInput,
-    /// From the response to the same input.
-    critical_factor: f64,
+    /// From the response to the same input, `null` if it has none.
+    critical_factor: Option<f64>,
 }
 
-/// Returns `BucklingAccuracy` as JSON, or `null` when the series cannot get
-/// finer.
-#[wasm_bindgen]
+/// Returns `BucklingAccuracy` as JSON, or `null` when there is nothing to
+/// compare with.
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_buckling_accuracy(request_json: &str) -> Result<String, JsValue> {
     compute_buckling_accuracy_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -460,8 +466,7 @@ pub fn compute_buckling_accuracy(request_json: &str) -> Result<String, JsValue> 
 fn compute_buckling_accuracy_impl(request_json: &str) -> Result<String, String> {
     let request: BucklingAccuracyRequest = serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let clt = CltLaminate::new(&request.laminate, &request.materials).map_err(|e| e.to_string())?;
-    let accuracy =
-        buckling_accuracy(&clt, &request.input, request.critical_factor).map_err(|e| e.to_string())?;
+    let accuracy = buckling_accuracy(&clt, &request.input, request.critical_factor);
     serde_json::to_string(&accuracy).map_err(|e| e.to_string())
 }
 
@@ -491,7 +496,7 @@ fn check_mode_grid(geometry: &PlateGeometry, shape: &[Vec<f64>], m: usize, n: us
     Ok(())
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_buckling_surface(request_json: &str) -> Result<String, JsValue> {
     compute_buckling_surface_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -525,7 +530,7 @@ struct LastPlyFailureRequest {
 /// expansion coefficients, and the laminate's reference-plane offset. See
 /// `elamx_core::clt::last_ply_failure` - a UI showing these results should say
 /// so rather than let a user wonder why a changed p_spd changes nothing.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_last_ply_failure(request_json: &str) -> Result<String, JsValue> {
     compute_last_ply_failure_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -561,7 +566,7 @@ struct DeformationRequest {
 /// The response is [`DeformationResult`] as JSON, including the deflection
 /// already sampled on a grid - unlike the buckling modes, there is exactly one
 /// field here, so there is nothing to choose between and no second call.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_deformation(request_json: &str) -> Result<String, JsValue> {
     compute_deformation_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -606,7 +611,7 @@ struct DeformationFieldRequest {
 /// Shaped by [`DeformationFieldRequest`]; the response is [`PlateFieldResult`]
 /// as JSON. Points the ply's failure criterion cannot evaluate come back as
 /// `null` in `values` rather than as a number.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_deformation_field(request_json: &str) -> Result<String, JsValue> {
     compute_deformation_field_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -668,7 +673,7 @@ struct PressureVesselRequest {
 ///
 /// Shaped by [`PressureVesselRequest`]; the response is
 /// [`PressureVesselResult`] as JSON.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_pressure_vessel(request_json: &str) -> Result<String, JsValue> {
     compute_pressure_vessel_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -708,7 +713,7 @@ fn default_envelope_quality() -> f64 {
 /// The response is [`FailureEnvelope`] as JSON. A `null` point marks a
 /// direction the criterion cannot evaluate; the surface has a hole there
 /// rather than the whole body being refused.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_failure_envelope(request_json: &str) -> Result<String, JsValue> {
     compute_failure_envelope_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -744,7 +749,7 @@ fn compute_failure_envelope_impl(request_json: &str) -> Result<String, String> {
 /// data this crate cannot calculate is preserved in the returned project and
 /// written back unchanged by [`export_elamx`], so an open/save cycle in the
 /// browser does not discard what the desktop application put there.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn import_elamx(xml: &str) -> Result<String, JsValue> {
     import_elamx_impl(xml).map_err(|e| JsValue::from_str(&e))
 }
@@ -783,7 +788,7 @@ struct VibrationSurfaceRequest {
 /// core defines it, mode shapes and all - unlike buckling, which trims the
 /// shapes out, because a vibration mode list is the same size and the
 /// frontend wants the same thing from it.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_vibration(request_json: &str) -> Result<String, JsValue> {
     compute_vibration_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -803,7 +808,7 @@ fn compute_vibration_impl(request_json: &str) -> Result<String, String> {
 
 /// Samples one vibration mode's displacement field on a square grid,
 /// normalised to a peak of 1. Rows run along y.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_vibration_surface(request_json: &str) -> Result<String, JsValue> {
     compute_vibration_surface_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -908,7 +913,7 @@ fn report_to<P: Serialize>(callback: Option<&ProgressCallback>) -> impl FnMut(&d
 /// there are hundreds to thousands of them - so this belongs in the batch
 /// worker. `on_progress` gets an `OptimizationProgress` as JSON, with the best
 /// stack so far, and can end the search by returning `false`.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn optimize(request_json: &str, on_progress: Option<ProgressCallback>) -> Result<String, JsValue> {
     let mut monitor = report_to::<OptimizationProgress>(on_progress.as_ref());
     optimize_impl(request_json, &mut monitor).map_err(|e| JsValue::from_str(&e))
@@ -942,7 +947,7 @@ struct CutoutRequest {
 /// sampled angle, plus the two peaks. At the default 721 samples that is a
 /// list worth passing through a worker: the unsymmetric path solves a complex
 /// 4x4 system at every one of them.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_cutout(request_json: &str) -> Result<String, JsValue> {
     compute_cutout_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -967,7 +972,7 @@ struct SpringInRequest {
 /// The response is `SpringInResult` as the core defines it. Cheap enough that
 /// the frontend can call it on every keystroke - it is a handful of
 /// multiplications on top of the ABD matrix.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_spring_in(request_json: &str) -> Result<String, JsValue> {
     compute_spring_in_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -984,7 +989,7 @@ fn compute_spring_in_impl(request_json: &str) -> Result<String, String> {
 ///
 /// Materials without one come back untouched, so the caller can hand over its
 /// list as it stands rather than filtering first.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn resolve_micromechanics(request_json: &str) -> Result<String, JsValue> {
     resolve_micromechanics_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1012,7 +1017,7 @@ struct LaminateEnvelopeRequest {
 /// surface, per direction, and for final failure per degradation step on top
 /// of that. The resolution is in the request precisely so the caller can trade
 /// it off; see `LaminateEnvelopeInput`.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_laminate_envelope(request_json: &str) -> Result<String, JsValue> {
     compute_laminate_envelope_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1039,7 +1044,7 @@ struct LaminateEnvelopeRayRequest {
 
 /// Where one load case meets the laminate's failure surface: the load factor
 /// and the point on the surface, for the marker in the 3D view (F2.4).
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_laminate_envelope_ray(request_json: &str) -> Result<String, JsValue> {
     compute_laminate_envelope_ray_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1061,7 +1066,7 @@ fn compute_laminate_envelope_ray_impl(request_json: &str) -> Result<String, Stri
 
 /// Serialises a project back to `.elamx` XML, in the element order and number
 /// formatting eLamX 3.x itself uses, so the file opens there unchanged.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn export_elamx(project_json: &str) -> Result<String, JsValue> {
     export_elamx_impl(project_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1085,7 +1090,7 @@ struct ExportRequest {
 /// Returns the deck as one string - material cards and the layup, and nothing
 /// else. Unlike every other entry point here the answer is text rather than
 /// JSON, because text is what the solver reads.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn export_solver_deck(request_json: &str) -> Result<String, JsValue> {
     export_solver_deck_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1112,7 +1117,7 @@ struct CarpetRequest {
 ///
 /// A material question, not a laminate one: nothing here refers to a stack,
 /// which is the point - the plot is read before there is one.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_carpet_plot(request_json: &str) -> Result<String, JsValue> {
     compute_carpet_plot_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1129,7 +1134,7 @@ fn compute_carpet_plot_impl(request_json: &str) -> Result<String, String> {
 /// original decides too: its batch mode takes a `--reducedinput` switch. Two
 /// files with the same root element and different meanings should not be told
 /// apart by guessing.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn import_elamxb(xml: &str) -> Result<String, JsValue> {
     import_elamxb_impl(xml).map_err(|e| JsValue::from_str(&e))
 }
@@ -1166,7 +1171,7 @@ struct LayerStiffness {
 /// A ply, not a laminate: this depends on the material and the angle and on
 /// nothing else - not on the stack, not on the load - which is why it is its
 /// own entry point rather than part of the CLT response.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_layer_stiffness(request_json: &str) -> Result<String, JsValue> {
     compute_layer_stiffness_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1199,7 +1204,7 @@ struct StackingRulesRequest {
 /// share per orientation, longest run of one angle, +-45 outside.
 ///
 /// Advisory: every laminate is computed whatever this says.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn check_stacking_rules(request_json: &str) -> Result<String, JsValue> {
     check_stacking_rules_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }

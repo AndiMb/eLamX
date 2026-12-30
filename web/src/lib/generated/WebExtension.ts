@@ -3,6 +3,7 @@ import type { ComparisonState } from "./ComparisonState";
 import type { LayerCriteriaEntry } from "./LayerCriteriaEntry";
 import type { ReportTemplate } from "./ReportTemplate";
 import type { RuleSettings } from "./RuleSettings";
+import type { SavedDraping } from "./SavedDraping";
 import type { Snapshot } from "./Snapshot";
 import type { Study } from "./Study";
 
@@ -46,4 +47,8 @@ comparison: ComparisonState | null,
  * Fields a newer version adds are ignored and missing ones take their
  * defaults, so this never makes a whole extension unreadable.
  */
-stacking_rule_settings: RuleSettings | null, };
+stacking_rule_settings: RuleSettings | null, 
+/**
+ * Drapings, which eLamX 3.x does not store at all.
+ */
+drapings: Array<SavedDraping>, };

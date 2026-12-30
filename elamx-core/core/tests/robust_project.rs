@@ -222,7 +222,7 @@ fn ids_that_are_missing_or_taken() {
 #[test]
 fn foreign_elements_are_kept_and_reported() {
     let one = format!("<material uuid=\"m\" name=\"A\">{MATERIAL}</material>");
-    let section = "<sandwiches a='1'><!-- bleibt --><sandwich name=\"S\"><![CDATA[a<b]]> c &amp; d</sandwich></sandwiches>";
+    let section = "<kommendes a='1'><!-- bleibt --><teil name=\"S\"><![CDATA[a<b]]> c &amp; d</teil></kommendes>";
     let module = "<neu>\n  <calculation>x</calculation>\n</neu>";
     let buckling = golden("reference.elamx");
     let start = buckling.find("<buckling ").unwrap();
@@ -234,7 +234,7 @@ fn foreign_elements_are_kept_and_reported() {
         &laminate("a", "A", &format!("{LAYER}{module}{known}{known}")),
         &format!("{section}<x:fern xmlns:x=\"urn:x\"><x:t/></x:fern>"),
     );
-    let mut read = read_elamx(&xml).unwrap();
+    let read = read_elamx(&xml).unwrap();
     assert_eq!(read.unsupported_sections[0].xml, section);
     assert_eq!(read.laminates[0].unsupported_modules[0].xml, module);
     assert_eq!(
@@ -242,15 +242,6 @@ fn foreign_elements_are_kept_and_reported() {
         [ImportNotice::KeptElement { parent: "buckling".into(), element: "kommt_neu".into() }]
     );
     check(&read, "fremde Elemente");
-
-    // The way in for a module that does read its section.
-    let taken = read.take_sections("sandwiches");
-    assert_eq!(taken.len(), 1);
-    assert_eq!(
-        taken[0].read(|n| n.children().filter(|c| c.is_element()).count()),
-        Some(1)
-    );
-    assert_eq!(read.unsupported_sections.len(), 1);
 
     // A prefix declared on the root is still declared once the section stands
     // alone.

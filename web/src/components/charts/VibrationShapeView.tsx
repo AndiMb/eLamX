@@ -62,8 +62,6 @@ export function VibrationShapeView({ laminateId }: { laminateId: string }) {
 
   return (
     <div className="chart viz">
-      <p className="chart-title">{t("vibration.shape.title")}</p>
-
       <div className="chart-controls buckling-mode-picker">
         <label>
           <span className="field-label">{t("vibration.shape.mode")}</span>
@@ -117,9 +115,6 @@ export function VibrationShapeView({ laminateId }: { laminateId: string }) {
       ) : (
         <p className="hint">{t("results.computing")}</p>
       )}
-
-      <p className="hint">{t("buckling.plate3d.hint")}</p>
-      <p className="hint">{t("vibration.shape.hint")}</p>
     </div>
   );
 }

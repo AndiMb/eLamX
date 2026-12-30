@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { materialsAtom } from "../store/materialsAtoms";
-import { failureBodiesKey, loadableFailureBodiesFamily } from "../store/failureBodyAtoms";
+import { failureBodiesKey, loadableFailureBodiesFamily, shownCriteriaFamily } from "../store/failureBodyAtoms";
 import { CRITERIA, type CriterionId } from "../lib/types";
-import { DEFAULT_CRITERION_ID } from "../lib/constants";
 import { FailureBody3D, type FailureBodySurface } from "./charts/FailureBody3D";
 import { downloadVtk, gridToQuads, quadsToVtk } from "../lib/vtkExport";
 import { ChartLegend } from "./charts/ChartLegend";
@@ -12,7 +11,9 @@ import { MobileCollapse } from "./MobileCollapse";
 import { useChartColors } from "../lib/chartColors";
 import { parseVtkSurface, type VtkSurface } from "../lib/vtkSurface";
 import { SafeNumberInput } from "./SafeNumberInput";
+import { Info } from "./Info";
 import { Panel } from "./Panel";
+import "./CalculationPage.css";
 import { useT } from "../i18n";
 
 // The failure body of a MATERIAL, independent of any laminate - the Java
@@ -34,7 +35,7 @@ const MAX_SHOWN = 5;
 export function FailureBodyModuleContent({ materialId }: { materialId: string }) {
   const t = useT();
   const materials = useAtomValue(materialsAtom);
-  const [selected, setSelected] = useState<CriterionId[]>([DEFAULT_CRITERION_ID]);
+  const [selected, setSelected] = useAtom(shownCriteriaFamily(materialId));
   // A surface from somewhere else - an FE study, a test campaign - drawn in
   // the same space as the criteria so the two can be compared. The original
   // offers this too; see lib/vtkSurface on what its file format actually is.
@@ -68,10 +69,20 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
   return (
     <>
       <BackLink to={`/materials/${materialId}`} label={t("nav.material")} />
-      <p className="hint">{t("failureBody.intro")}</p>
-
-      <div className="dash">
-      <Panel className="failure-body" title={t("failureBody.title", { material: material.name })}>
+      <div className="dash calc">
+      <Panel
+        className="failure-body"
+        title={
+          <>
+            {t("failureBody.title", { material: material.name })}
+            <Info about={t("strength.material.about")}>
+              <p>{t("failureBody.intro")}</p>
+              <p>{t("failureBody.hint")}</p>
+              <p>{t("failureBody.overlay.hint")}</p>
+            </Info>
+          </>
+        }
+      >
         {/* The criteria as a list beside the body rather than twenty-four
             checkboxes flowing across three lines above it: a list is read
             top to bottom, and it stands where there was only white beside a
@@ -114,13 +125,12 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
             ) : (
               <FailureBodies materialId={materialId} selected={selected} imported={imported?.surface} />
             )}
-            <p className="hint">{t("failureBody.hint")}</p>
-            {selected.length > 1 && <p className="hint">{t("failureBody.overlay.hint")}</p>}
           </div>
         </div>
       </Panel>
 
-      <Panel title={t("failureBody.import")}>
+      <details className="mobile-collapse failure-body-import">
+        <summary>{t("strength.material.vtk")}</summary>
         <p className="hint">{t("failureBody.import.hint")}</p>
         <div className="field-grid">
           <label>
@@ -159,8 +169,7 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
             })}
           </p>
         )}
-
-      </Panel>
+      </details>
       </div>
     </>
   );

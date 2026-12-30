@@ -1,6 +1,6 @@
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { deformationFormula, howProps } from "../lib/formulas";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Plus, TriangleAlert, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import {
@@ -11,25 +11,20 @@ import {
   loadableDeformationFamily,
   removeDeformationLoadAtom,
 } from "../store/deformationAtoms";
-import {
-  BOUNDARY_CONDITIONS,
-  D_MATRIX_KINDS,
-  MAX_RITZ_TERMS,
-  type BoundaryConditionId,
-  type DeformationInputDto,
-  type DMatrixKindId,
-  type NamedLoadDto,
-} from "../lib/types";
-import { formatScientific } from "../lib/numberFormat";
+import type { DeformationInputDto, NamedLoadDto } from "../lib/types";
+import { formatSignificant } from "../lib/numberFormat";
+import { hasTransverseLoad, isLargeDeflection } from "../lib/deflectionVerdict";
 import { Quantity } from "./Quantity";
-import { QuantityDisplay } from "./QuantityDisplay";
 import { SafeNumberInput } from "./SafeNumberInput";
-import { BackLink } from "./BackLink";
+import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
+import { Info } from "./Info";
+import { Panel } from "./Panel";
+import { PlateSizeFields, PlateSupportFields } from "./PlateSupportFields";
+import { PlateTabs } from "./PlateTabs";
 import { Sym } from "./Sym";
 import { PlateView3D, type PlateViewLoad } from "./charts/PlateView3D";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { PlateCheckList } from "./PlateCheckList";
-import { StiffenerPanel } from "./StiffenerPanel";
 import { hasBlockingCheck, plateChecks } from "../lib/plateChecks";
 import { plyGeometryOf } from "../lib/plateScene/plyGeometry";
 import { scaleBounds } from "../lib/plateScene/scale";
@@ -45,6 +40,7 @@ import {
   plateViewFamily,
 } from "../store/plateViewAtoms";
 import { layerContributionsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { useLocale, useT } from "../i18n";
 
 // The content behind the "deformation" entry in MODULE_REGISTRY: how far a
@@ -83,6 +79,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
   // picks another quantity. Both keep their last value while the next one is
   // computed, so switching does not blank the picture.
   const [view, setView] = useAtom(plateViewFamily(laminateId));
+  const [zScale, setZScale] = useState(0.15);
   const fieldError = useAtomValue(plateFieldErrorFamily(laminateId));
   const geometryState = useAtomValue(loadablePlateGeometryFamily(laminateId));
   const fieldState = useAtomValue(loadablePlateFieldFamily(laminateId));
@@ -101,6 +98,20 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
   // flight those two differ, and mixing them shows one quantity's numbers
   // under another's name.
   const shownField = shown ? plateFieldDefinition(shown.field) : null;
+
+  // Without strengths the reserve is zero all over the plate, which the
+  // colours would show as failure.
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const contributions = useAtomValue(layerContributionsFamily(laminateId));
+  const material = shown && contributions?.[shown.layer]?.material_id;
+  const ply = shown && known?.layers[shown.layer];
+  const unknownReserve =
+    shown?.field === "ReserveFactor" &&
+    !!material &&
+    !!ply &&
+    known.missing.includes(material) &&
+    Number.isNaN(ply.rr_lower.minimal_reserve_factor);
   const fieldScale = shownField?.scale ?? "diverging";
 
   // The core counts plies from the top, the drawn bands from the bottom.
@@ -108,6 +119,10 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
     shown && shownField?.perPly
       ? plies.layerIndices.indexOf(shown.layer)
       : null;
+
+  // Without values the view would paint the deflection in the reserve's
+  // colours - green, that is. This is its neutral grey, without a legend.
+  const blank = useMemo(() => shown?.result.values.map((row) => row.map(() => 0)), [shown]);
 
   // The displayed quantity decides the unit, so the marks and the readout are
   // formatted here rather than inside a view that does not know what it shows.
@@ -119,7 +134,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
 
   const markers = useMemo(
     () =>
-      shown
+      shown && !unknownReserve
         ? ([
             { at: shown.result.min_at, kind: "min", text: t("plate3d.extreme.min", { value: valueFormat.compact(shown.result.min) }) },
             { at: shown.result.max_at, kind: "max", text: t("plate3d.extreme.max", { value: valueFormat.compact(shown.result.max) }) },
@@ -127,12 +142,12 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
         : undefined,
     // valueFormat is rebuilt on every render; its identity is not the signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, t, locale],
+    [shown, unknownReserve, t, locale],
   );
 
   // One model for the bar on screen and the one drawn into an exported image.
   const legendModel = useMemo<PlateLegendModel | null>(() => {
-    if (!shown || !limits || !shownField) return null;
+    if (!shown || !limits || !shownField || unknownReserve) return null;
     return {
       title: t(shownField.labelKey),
       unit: valueFormat.unit,
@@ -147,7 +162,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
     };
     // valueFormat is rebuilt on every render; its identity is not the signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, limits, shownField, fieldScale, t, locale]);
+  }, [shown, limits, shownField, unknownReserve, fieldScale, t, locale]);
 
   const readoutText = useCallback(
     ({ x, y, value }: { x: number; y: number; value: number | null }) => {
@@ -169,84 +184,30 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
       loads: c.loads.map((load, i) => (i === index ? ({ ...load, ...patch } as NamedLoadDto) : load)),
     }));
 
+  const lengthFormat = useQuantityFormat("thickness");
+  const reading = (value: number) => `${lengthFormat.compact(value)} ${lengthFormat.unit}`;
+  const loaded = hasTransverseLoad(input);
+
   return (
-    <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("deformation.intro")}</p>
+    <CalculationPage>
+      <PlateTabs
+        label={t("deformation.input.title")}
+        input={input}
+        onStiffeners={(stiffeners) => update("stiffeners", stiffeners)}
+      >
+        <PlateSizeFields input={input} onChange={(patch) => setInput((c) => ({ ...c, ...patch }))} />
 
-      <div className="module-split">
-        <section className="panel module-input">
-          <h2>{t("deformation.input.title")}</h2>
-
-          <h3>{t("buckling.geometry")}</h3>
-          <div className="field-grid">
-            <label>
-              <span className="field-label">
-                <Sym base="a" sub="x" />
-              </span>
-              <Quantity
-                category="thickness"
-                value={input.length}
-                onChange={(v) => update("length", v)}
-              />
-            </label>
-            <label>
-              <span className="field-label">
-                <Sym base="b" sub="y" />
-              </span>
-              <Quantity
-                category="thickness"
-                value={input.width}
-                onChange={(v) => update("width", v)}
-              />
-            </label>
-          </div>
-
-          <h3>{t("deformation.loads")}</h3>
-          <p className="hint">{t("deformation.loads.hint")}</p>
-          {input.loads.map((load, index) => (
-            <div className="deformation-load" key={`${load.kind}-${index}`}>
-              <div className="field-grid">
-                <label>
-                  <span className="field-label">{t("deformation.load.name")}</span>
-                  <input
-                    type="text"
-                    value={load.name}
-                    onChange={(e) => updateLoad(index, { name: e.target.value })}
-                  />
-                </label>
-                <label>
-                  <span className="field-label">
-                    {load.kind === "Surface" ? t("deformation.load.pressure") : t("deformation.load.force")}
-                  </span>
-                  <SafeNumberInput
-                    value={load.force}
-                    onChange={(v) => updateLoad(index, { force: v })}
-                  />
-                </label>
-                {load.kind === "Point" && (
-                  <>
-                    <label>
-                      <span className="field-label">
-                        <Sym base="x" />
-                      </span>
-                      <SafeNumberInput
-                        value={load.x}
-                        onChange={(v) => updateLoad(index, { x: v } as Partial<NamedLoadDto>)}
-                      />
-                    </label>
-                    <label>
-                      <span className="field-label">
-                        <Sym base="y" />
-                      </span>
-                      <SafeNumberInput
-                        value={load.y}
-                        onChange={(v) => updateLoad(index, { y: v } as Partial<NamedLoadDto>)}
-                      />
-                    </label>
-                  </>
-                )}
-              </div>
+        <h3>
+          {t("plates.loads")}
+          <Info about={t("plates.loads")}>
+            <p>{t("deformation.loads.hint")}</p>
+            <p>{t("deformation.load.point.hint")}</p>
+          </Info>
+        </h3>
+        {input.loads.map((load, index) => (
+          <div className="calc-load" key={`${load.kind}-${index}`}>
+            <div className="calc-load-head">
+              {t(`plates.load.${load.kind}`)}
               <button
                 type="button"
                 className="icon-button"
@@ -257,231 +218,167 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
                 <X size={14} />
               </button>
             </div>
-          ))}
-          <div className="flags">
-            <button type="button" onClick={() => addLoad({ laminateId, kind: "Surface" })}>
-              <Plus size={14} /> {t("deformation.load.addSurface")}
-            </button>
-            <button type="button" onClick={() => addLoad({ laminateId, kind: "Point" })}>
-              <Plus size={14} /> {t("deformation.load.addPoint")}
-            </button>
-          </div>
-          {input.loads.some((l) => l.kind === "Point") && (
-            <p className="hint">{t("deformation.load.point.hint")}</p>
-          )}
-
-          <h3>{t("buckling.boundary")}</h3>
-          <div className="field-grid">
-            <label>
-              <span className="field-label">{t("buckling.bcX")}</span>
-              <select
-                value={input.bc_x}
-                onChange={(e) => update("bc_x", e.target.value as BoundaryConditionId)}
-              >
-                {BOUNDARY_CONDITIONS.map((bc) => (
-                  <option key={bc} value={bc}>
-                    {bc} — {t(`buckling.bc.${bc}`)}
-                  </option>
+            <div className="calc-fields">
+              <label>
+                {t("deformation.load.name")}
+                <input type="text" value={load.name} onChange={(e) => updateLoad(index, { name: e.target.value })} />
+              </label>
+              <label>
+                {load.kind === "Surface" ? `${t("plates.load.pressure")} [MPa]` : `${t("plates.load.force")} [N]`}
+                <SafeNumberInput value={load.force} signed onChange={(v) => updateLoad(index, { force: v })} />
+              </label>
+              {load.kind === "Point" &&
+                (["x", "y"] as const).map((axis) => (
+                  <label key={axis}>
+                    {t(`plates.load.${axis}`)} [mm]
+                    <SafeNumberInput
+                      value={load[axis]}
+                      signed
+                      onChange={(v) => updateLoad(index, { [axis]: v } as Partial<NamedLoadDto>)}
+                    />
+                  </label>
                 ))}
-              </select>
-            </label>
-            <label>
-              <span className="field-label">{t("buckling.bcY")}</span>
-              <select
-                value={input.bc_y}
-                onChange={(e) => update("bc_y", e.target.value as BoundaryConditionId)}
-              >
-                {BOUNDARY_CONDITIONS.map((bc) => (
-                  <option key={bc} value={bc}>
-                    {bc} — {t(`buckling.bc.${bc}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            </div>
           </div>
-
-          <h3>{t("buckling.method")}</h3>
-          <div className="field-grid">
-            {/* As in buckling: the page's longest option needs two grid
-                columns, or it is cut off mid-formula. */}
-            <label className="wide">
-              <span className="field-label">{t("buckling.dMatrix")}</span>
-              <select
-                value={input.d_matrix}
-                onChange={(e) => update("d_matrix", e.target.value as DMatrixKindId)}
-              >
-                {D_MATRIX_KINDS.map((k) => (
-                  <option key={k.id} value={k.id}>
-                    {t(k.labelKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="field-label">
-                <Sym base="m" />
-              </span>
-              <SafeNumberInput value={input.m} onChange={(v) => update("m", clampTerms(v))} />
-            </label>
-            <label>
-              <span className="field-label">
-                <Sym base="n" />
-              </span>
-              <SafeNumberInput value={input.n} onChange={(v) => update("n", clampTerms(v))} />
-            </label>
-          </div>
-          <p className="hint">{t("buckling.terms.hint", { max: MAX_RITZ_TERMS })}</p>
-
-          <h3>{t("deformation.allowable")}</h3>
-          <div className="field-grid">
-            <label>
-              <span className="field-label">
-                <Sym base="w" sub="zul" />
-              </span>
-              <Quantity
-                category="thickness"
-                value={input.max_displacement_z}
-                onChange={(v) => update("max_displacement_z", v)}
-              />
-            </label>
-          </div>
-          <p className="hint">{t("deformation.allowable.hint")}</p>
-
-          <StiffenerPanel
-            stiffeners={input.stiffeners}
-            onChange={(stiffeners) => update("stiffeners", stiffeners)}
-            length={input.length}
-            width={input.width}
-          />
-        </section>
-
-        <div className="module-results">
-          <PlateCheckList checks={checks} severity="error" />
-          {error && !blocked && (
-            <p className="error">{t("deformation.error", { message: error })}</p>
-          )}
-          {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
-
-          {summary && (
-            <section className="panel">
-              <h2>{t("deformation.result.title")}</h2>
-
-              {/* The whole analysis is linear: the plate's stiffness is taken
-                  at its undeformed shape, which stops being true once the
-                  deflection approaches the plate's own thickness. eLamX does
-                  not warn about it; a plate deflecting more than a tenth of
-                  its shorter edge is far outside that assumption and worth
-                  saying out loud. */}
-              {Math.abs(summary.maxDeflection) >
-                LARGE_DEFLECTION_FRACTION * Math.min(input.length, input.width) && (
-                <p className="warning">
-                  <TriangleAlert size={14} /> {t("deformation.largeDeflection")}
-                </p>
-              )}
-
-              <PlateCheckList checks={checks} severity="warning" />
-
-              {summary.symmetryWarning && (
-                <p className="warning">
-                  <TriangleAlert size={14} /> {t("buckling.symmetryWarning")}{" "}
-                  <Link to={`/laminates/${laminateId}`}>{t("buckling.symmetryWarning.link")}</Link>
-                </p>
-              )}
-
-              <div className="stat-tiles">
-                <div className="stat-tile">
-                  <span className="label">
-                    <Sym base="w" sub="max" />
-                  </span>
-                  <span className="value">
-                    <QuantityDisplay category="thickness" value={summary.maxDeflection} />
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="label">
-                    <Sym base="w" sub="min" />
-                  </span>
-                  <span className="value">
-                    <QuantityDisplay category="thickness" value={summary.minDeflection} />
-                  </span>
-                </div>
-                <div className="stat-tile">
-                  <span className="label">{t("deformation.maxAt")}</span>
-                  <span className="value">
-                    {formatScientific(summary.maxAt[0], 3, locale)} /{" "}
-                    {formatScientific(summary.maxAt[1], 3, locale)}
-                  </span>
-                </div>
-              </div>
-
-              <HowWasThisComputed
-                {...howProps(deformationFormula(summary.maxDeflection, { m: input.m, n: input.n }, { t, locale }))}
-              >
-                <p className="hint">{t("deformation.how.hint", { m: input.m, n: input.n })}</p>
-              </HowWasThisComputed>
-            </section>
-          )}
-
-          {body && body.length > 1 && (
-            <section className="panel">
-              <h2>{t("deformation.shape.title")}</h2>
-              <PlateFieldControls laminateId={laminateId} currentBounds={autoLimits} />
-              {/* A field can fail on its own - a criterion without its
-                  parameters, say - while the deflection above it is fine. */}
-              {fieldError && <p className="error">{t("deformation.error", { message: fieldError })}</p>}
-              {/* The same view as the buckling mode, on purpose: it is the same
-                  Ritz field. The exaggeration is a fraction of the shorter
-                  edge and is written into the picture, because the real
-                  amplitude is on the tiles above and the body is not to
-                  scale in either direction. */}
-              <div className="plate3d-with-legend">
-                <PlateView3D
-                  surface={body}
-                  length={input.length}
-                  width={input.width}
-                  thickness={plies.thickness}
-                  plyBoundaries={plies.boundaries}
-                  plyAngles={plies.angles}
-                  highlightPly={highlightBand}
-                  deflectionFraction={0.15}
-                  values={shown?.result.values}
-                  bounds={limits ?? undefined}
-                  scale={fieldScale}
-                  bcX={input.bc_x}
-                  bcY={input.bc_y}
-                  load={load}
-                  stiffeners={input.stiffeners}
-                  markers={markers ? [...markers] : undefined}
-                  legend={legendModel}
-                  exportName={`${t(shownField?.labelKey ?? "plateField.deflection")}`}
-                  readoutText={readoutText}
-                  layers={view.visible}
-                  onToggleLayer={(layer) =>
-                    setView({
-                      ...view,
-                      visible: { ...view.visible, [layer]: !view.visible[layer] },
-                    })
-                  }
-                  ariaLabel={t("plate3d.aria.deformation")}
-                />
-                {legendModel && <PlateLegend model={legendModel} />}
-              </div>
-              <p className="hint">{t("deformation.shape.hint")}</p>
-            </section>
-          )}
+        ))}
+        <div className="calc-buttons">
+          <button type="button" onClick={() => addLoad({ laminateId, kind: "Surface" })}>
+            <Plus size={14} /> {t("deformation.load.addSurface")}
+          </button>
+          <button type="button" onClick={() => addLoad({ laminateId, kind: "Point" })}>
+            <Plus size={14} /> {t("plates.load.Point")}
+          </button>
         </div>
+
+        <PlateSupportFields input={input} onChange={(patch) => setInput((c) => ({ ...c, ...patch }))} />
+
+        <label>
+          {t("plates.limit.label")}
+          <Quantity
+            category="thickness"
+            value={input.max_displacement_z}
+            onChange={(v) => update("max_displacement_z", v)}
+          />
+        </label>
+        <div className="calc-note">
+          {t("plates.limit.note")}
+          <Info about={t("plates.limit.label")}>
+            <p>{t("plates.limit.info")}</p>
+          </Info>
+        </div>
+      </PlateTabs>
+
+      <div className="module-results">
+        <PlateCheckList checks={checks} severity="error" />
+        {!loaded && <p className="hint">{t("plates.load.none")}</p>}
+        {error && !blocked && loaded && <p className="error">{t("deformation.error", { message: error })}</p>}
+        {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
+
+        {summary && !blocked && loaded && (
+          <Panel
+            title={
+              <>
+                {t("deformation.shape.title")}
+                <Info about={t("plates.view")}>
+                  <p>{t("deformation.intro")}</p>
+                  <p>{t("buckling.plate3d.hint")}</p>
+                </Info>
+              </>
+            }
+          >
+            {/* The whole analysis is linear: the plate's stiffness is taken at
+                its undeformed shape. eLamX does not warn about it. */}
+            {isLargeDeflection(input, Math.max(Math.abs(summary.maxDeflection), Math.abs(summary.minDeflection))) && (
+              <p className="warning">
+                <TriangleAlert size={14} /> {t("deformation.largeDeflection")}
+              </p>
+            )}
+            <PlateCheckList checks={checks} severity="warning" />
+            {summary.symmetryWarning && (
+              <p className="warning">
+                <TriangleAlert size={14} /> {t("buckling.symmetryWarning")}{" "}
+                <Link to={`/laminates/${laminateId}`}>{t("buckling.symmetryWarning.link")}</Link>
+              </p>
+            )}
+
+            <ResultValues>
+              <ResultValue label={<Sym base="w" sub="min" />}>{reading(summary.minDeflection)}</ResultValue>
+              <ResultValue
+                label={<Sym base="w" sub="max" />}
+                note={t("plates.extremes.at", {
+                  x: formatSignificant(summary.maxAt[0], 4, locale),
+                  y: formatSignificant(summary.maxAt[1], 4, locale),
+                })}
+              >
+                {reading(summary.maxDeflection)}
+              </ResultValue>
+            </ResultValues>
+
+            {/* A field can fail on its own - a criterion without its
+                parameters, say - while the deflection above it is fine. */}
+            {fieldError && <p className="error">{t("deformation.error", { message: fieldError })}</p>}
+            {unknownReserve && (
+              <p className="hint">{t("verdict.missingStrengths", { names: materials[material]?.name ?? "?" })}</p>
+            )}
+            {body && body.length > 1 && (
+              <>
+                <PlateFieldControls laminateId={laminateId} currentBounds={autoLimits} />
+                <label className="calc-stage-field">
+                  {t("plates.zScale")}
+                  <input
+                    type="range"
+                    min={0.02}
+                    max={0.4}
+                    step={0.01}
+                    value={zScale}
+                    onChange={(e) => setZScale(Number(e.target.value))}
+                  />
+                </label>
+                {/* The same view as the buckling mode, on purpose: it is the
+                    same Ritz field. The exaggeration is a fraction of the
+                    shorter edge and is written into the picture. */}
+                <div className="plate3d-with-legend viz">
+                  <PlateView3D
+                    surface={body}
+                    length={input.length}
+                    width={input.width}
+                    thickness={plies.thickness}
+                    plyBoundaries={plies.boundaries}
+                    plyAngles={plies.angles}
+                    highlightPly={highlightBand}
+                    deflectionFraction={zScale}
+                    values={unknownReserve ? blank : shown?.result.values}
+                    bounds={unknownReserve ? [-1, 1] : (limits ?? undefined)}
+                    scale={unknownReserve ? "diverging" : fieldScale}
+                    bcX={input.bc_x}
+                    bcY={input.bc_y}
+                    load={load}
+                    stiffeners={input.stiffeners}
+                    markers={markers ? [...markers] : undefined}
+                    legend={legendModel}
+                    exportName={`${t(shownField?.labelKey ?? "plateField.deflection")}`}
+                    readoutText={unknownReserve ? undefined : readoutText}
+                    layers={view.visible}
+                    onToggleLayer={(layer) =>
+                      setView({
+                        ...view,
+                        visible: { ...view.visible, [layer]: !view.visible[layer] },
+                      })
+                    }
+                    ariaLabel={t("plate3d.aria.deformation")}
+                  />
+                  {legendModel && <PlateLegend model={legendModel} />}
+                </div>
+              </>
+            )}
+            <HowWasThisComputed
+              {...howProps(deformationFormula(summary.maxDeflection, { m: input.m, n: input.n }, { t, locale }))}
+            >
+              <p className="hint">{t("deformation.how.hint", { m: input.m, n: input.n })}</p>
+            </HowWasThisComputed>
+          </Panel>
+        )}
       </div>
-    </>
+    </CalculationPage>
   );
-}
-
-/** Above this fraction of the shorter edge, a linear plate theory is being
- *  asked a question it cannot answer. */
-const LARGE_DEFLECTION_FRACTION = 0.1;
-
-// Same clamp as the buckling module: the core refuses anything outside
-// 1..MAX_RITZ_TERMS outright.
-function clampTerms(value: number): number {
-  if (!Number.isFinite(value)) return 1;
-  return Math.min(MAX_RITZ_TERMS, Math.max(1, Math.round(value)));
 }

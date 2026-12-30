@@ -1,0 +1,44 @@
+.study-unknown {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-3);
+  color: var(--warn);
+}
+
+.study-unknown svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+/* No verdict is a third state, neither tinted as holding nor as failing. */
+.matrix-cell.unknown {
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.study-page .inline-check {
+  min-height: 28px;
+}
+
+.study-page .report-checks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 0 var(--s-4);
+}
+
+@media (max-width: 1023px) {
+  .study-page .inline-check,
+  .study-page .study-name {
+    min-height: var(--touch-min);
+  }
+
+  .study-page .matrix-cell-button {
+    min-height: var(--touch-min);
+  }
+}
+
+.study-page p.hint {
+  margin-top: var(--s-2);
+}

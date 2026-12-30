@@ -1,200 +1,176 @@
-import { memo, useMemo, useState } from "react";
-import { useAtom, useAtomValue } from "jotai";
-import { TriangleAlert, Check, Crosshair } from "lucide-react";
-import { layerResultsFamily } from "../store/derivedAtoms";
-import { failureMetricAtom, layerResultsMinOnlyAtom } from "../store/settingsAtoms";
-import { criterionName, type LayerResultDto, type ReserveFactorDto } from "../lib/types";
-import {
-  criticalLayerIndex,
-  governingSurface,
-  isFailing,
-  METRIC_LABEL_KEYS,
-  toMetric,
-} from "../lib/failureMetric";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
+import { useAtomValue } from "jotai";
+import { Crosshair, TriangleAlert } from "lucide-react";
+import { layerContributionsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
+import { failureMetricAtom } from "../store/settingsAtoms";
+import { criterionName } from "../lib/types";
+import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
+import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
+import { plyStateTable } from "../lib/rawData";
 import { QuantityDisplay } from "./QuantityDisplay";
-import { ResponsiveTable, type ResponsiveTableColumn } from "./ResponsiveTable";
+import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
 import { MetricToggle } from "./MetricToggle";
 import { CriterionMatrix } from "./CriterionMatrix";
 import { TableActions } from "./TableActions";
 import { Panel } from "./Panel";
 import { reserveFactorNotes } from "../lib/reserveFactorNotes";
-import { layerResultsTable } from "../lib/tables";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 
-type Row = LayerResultDto & { index: number };
+const SYMBOLS = { stress: ["σ∥", "σ⊥", "τ"], strain: ["ε∥", "ε⊥", "γ"] } as const;
 
-// See AbdMatrixPanel.tsx for why memo() is required here.
+/**
+ * eLamX's ply table: stresses or strains in the fibre system, two rows per
+ * ply for its upper and lower surface, the reserve factor beside them.
+ *
+ * It stays a table on a phone. As cards, sixteen plies were 2800 px and no
+ * two plies could be compared; the columns a phone has no room for (z, mode,
+ * criterion) are behind a tap on the ply.
+ */
 export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
-  const layerResults = useAtomValue(layerResultsFamily(laminateId));
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const contributions = useAtomValue(layerContributionsFamily(laminateId));
   const metric = useAtomValue(failureMetricAtom);
-  const [minOnly, setMinOnly] = useAtom(layerResultsMinOnlyAtom);
-  // Which ply's failure body is open, as an index into layerResults. Clicking
-  // a ply is how the Java original opened its 3D views too; here the detail
-  // appears under the table rather than in a separate window.
+  const [quantity, setQuantity] = useState<"stress" | "strain">("stress");
   const [selected, setSelected] = useState<number | null>(null);
-  const critical = layerResults ? criticalLayerIndex(layerResults) : -1;
+  const detail = useRef<HTMLDivElement>(null);
 
-  // The column list depends on the language, the metric and the layout, so
-  // it is built per render - memoised so ResponsiveTable is not handed a
-  // fresh `columns` prop on every unrelated re-render.
-  const columns = useMemo<ResponsiveTableColumn<Row>[]>(() => {
-    const metricName = t(METRIC_LABEL_KEYS[metric]);
-    const value = (rf: ReserveFactorDto) => {
-      const shown = toMetric(rf.minimal_reserve_factor, metric);
-      return (
-        <span className={isFailing(shown, metric) ? "metric-value failing" : "metric-value"}>
-          <QuantityDisplay category="reserveFactor" value={shown} />
-        </span>
-      );
-    };
-    const mode = (rf: ReserveFactorDto) => failureModeLabel(locale, rf.failure_name) || "–";
-    const nr: ResponsiveTableColumn<Row> = {
-      key: "nr",
-      label: t("layers.column.nr"),
-      render: (l) =>
-        l.index === critical ? (
-          <span className="critical-marker" title={t("layerResults.critical")}>
-            <Crosshair size={13} aria-label={t("layerResults.critical")} />
-            {l.layer_number}
-          </span>
-        ) : (
-          l.layer_number
-        ),
-    };
-    const criterion: ResponsiveTableColumn<Row> = {
-      key: "criterion",
-      label: t("layerResults.criterion"),
-      render: (l) => {
-        const surface = governingSurface(l);
-        const listed = l.by_criterion.length > 0;
-        return (
-          <span className={listed ? "governing-criterion listed" : "governing-criterion"}>
-            {criterionName(surface.criterion, t)}
-          </span>
-        );
-      },
-    };
-    const status: ResponsiveTableColumn<Row> = {
-      key: "status",
-      label: t("layerResults.status"),
-      render: (l) =>
-        l.failed ? (
-          <span className="chip danger">
-            <TriangleAlert size={12} /> {t("layerResults.failed")}
-          </span>
-        ) : (
-          <span className="chip ok">
-            <Check size={12} /> {t("layerResults.passed")}
-          </span>
-        ),
-    };
-    if (minOnly) {
-      return [
-        nr,
-        {
-          key: "metric",
-          label: metricName,
-          numeric: true,
-          render: (l) => value(governingSurface(l).rf),
-        },
-        {
-          key: "surface",
-          label: t("layerResults.surface"),
-          render: (l) => t(governingSurface(l).position === "lower" ? "common.bottom" : "common.top"),
-        },
-        { key: "mode", label: t("layerResults.mode"), render: (l) => mode(governingSurface(l).rf) },
-        criterion,
-        status,
-      ];
-    }
-    return [
-      nr,
-      {
-        key: "rf-lower",
-        label: t("layerResults.metricLower", { metric: metricName }),
-        numeric: true,
-        render: (l) => value(l.rr_lower),
-      },
-      { key: "mode-lower", label: t("layerResults.modeLower"), render: (l) => mode(l.rr_lower) },
-      {
-        key: "rf-upper",
-        label: t("layerResults.metricUpper", { metric: metricName }),
-        numeric: true,
-        render: (l) => value(l.rr_upper),
-      },
-      { key: "mode-upper", label: t("layerResults.modeUpper"), render: (l) => mode(l.rr_upper) },
-      criterion,
-      status,
-    ];
-  }, [t, locale, metric, minOnly, critical]);
+  // The detail opens under the table, which on a phone is out of sight.
+  useEffect(() => {
+    if (selected !== null) detail.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
 
-  if (!layerResults) return null;
-  const rows: Row[] = layerResults.map((l, index) => ({ ...l, index }));
+  const results = known?.layers;
+  if (!results || !contributions || results.length === 0) return null;
+  const critical = criticalLayerIndex(results);
+  const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
   return (
     <Panel
-      className="layer-results-card"
+      className="ply-results"
       title={t("layerResults.title")}
       tools={
         <>
-          <div className="segmented" role="radiogroup" aria-label={t("layerResults.surfaces")}>
-            {([false, true] as const).map((value) => (
+          <div className="segmented" role="radiogroup" aria-label={t("layerResults.quantity")}>
+            {(["stress", "strain"] as const).map((value) => (
               <button
-                key={String(value)}
+                key={value}
                 type="button"
                 role="radio"
-                aria-checked={minOnly === value}
-                className={minOnly === value ? "active" : undefined}
-                onClick={() => setMinOnly(value)}
+                aria-checked={quantity === value}
+                className={quantity === value ? "active" : undefined}
+                onClick={() => setQuantity(value)}
               >
-                {t(value ? "layerResults.minOnly" : "layerResults.bothSurfaces")}
+                {t(`layerResults.${value}`)}
               </button>
             ))}
           </div>
           <MetricToggle />
           <TableActions
-            table={() => layerResultsTable(layerResults, { metric, minOnly, t, locale })}
+            table={() => plyStateTable(results, contributions, { t, locale, quantity, system: "local" })}
             name="lagenergebnisse"
           />
         </>
       }
     >
-      <ResponsiveTable
-        variant="records"
-        className="layer-results-table selectable-rows"
-        columns={columns}
-        rows={rows}
-        rowKey={(l) => l.layer_number}
-        rowClassName={(l) =>
-          [
-            l.failed ? "failed" : null,
-            l.index === critical ? "critical" : null,
-            l.index === selected ? "selected" : null,
-          ]
-            .filter(Boolean)
-            .join(" ") || undefined
-        }
-        onRowClick={(l) => setSelected((current) => (current === l.index ? null : l.index))}
-      />
-      {reserveFactorNotes(layerResults, t).map((note) => (
+      <table className="data-table ply-table">
+        <thead>
+          <tr>
+            <th>{t("layers.column.nr")}</th>
+            <th className="num">{t("layers.column.angle")}</th>
+            <th className="num wide-only">z [mm]</th>
+            {SYMBOLS[quantity].map((symbol) => (
+              <th className="num" key={symbol}>
+                {symbol}
+                <small>{quantity === "stress" ? "MPa" : "–"}</small>
+              </th>
+            ))}
+            <th className="num">{t(METRIC_LABEL_KEYS[metric])}</th>
+            <th className="wide-only">{t("layerResults.mode")}</th>
+            <th className="wide-only widest-only">{t("layerResults.criterion")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {results.map((r, index) => {
+            const ply = contributions[index];
+            const governing = governingSurface(r).position;
+            return (
+              <Fragment key={r.layer_number}>
+                {(["upper", "lower"] as const).map((side) => {
+                  const rf = side === "upper" ? r.rr_upper : r.rr_lower;
+                  const state = side === "upper" ? r.sss_upper : r.sss_lower;
+                  const shown = toMetric(rf.minimal_reserve_factor, metric);
+                  const decides = index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
+                  const className = [
+                    side,
+                    decides ? "critical" : null,
+                    rf.minimal_reserve_factor < 1 ? "failed" : null,
+                    index === selected ? "selected" : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
+                  return (
+                    <tr key={side} className={className} onClick={() => setSelected((s) => (s === index ? null : index))}>
+                      {side === "upper" && (
+                        <>
+                          <td rowSpan={2}>
+                            <button
+                              type="button"
+                              className="ply-open"
+                              aria-expanded={index === selected}
+                              aria-label={t("layerResults.open", { nr: r.layer_number })}
+                            >
+                              {r.layer_number}
+                            </button>
+                          </td>
+                          <td rowSpan={2} className="num">
+                            <QuantityDisplay category="angle" value={ply.angle_deg} />
+                          </td>
+                        </>
+                      )}
+                      <td className="num wide-only">
+                        {formatSignificant(ply.zm + ((side === "upper" ? 1 : -1) * ply.thickness) / 2, 4, locale)}
+                      </td>
+                      {state[quantity].map((value, i) => (
+                        <td className="num" key={i}>
+                          {formatSignificant(withoutNoise(value, scale), 4, locale)}
+                        </td>
+                      ))}
+                      <td className={isFailing(shown, metric) ? "num metric-value failing" : "num metric-value"}>
+                        {decides && <Crosshair size={13} aria-label={t("layerResults.critical")} />}
+                        <ReserveValue value={shown} />
+                      </td>
+                      <td className="wide-only">{failureModeLabel(locale, rf.failure_name) || "–"}</td>
+                      <td className="wide-only widest-only">
+                        {criterionName(side === "upper" ? r.governing_upper : r.governing_lower, t)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+      {known.missing.length > 0 && (
+        <p className="hint">{t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}</p>
+      )}
+      {reserveFactorNotes(results, t).map((note) => (
         <p key={note} className="hint unsupported">
           <TriangleAlert size={12} aria-hidden="true" /> {note}
         </p>
       ))}
-      <p className="hint">
-        <Crosshair size={12} aria-hidden="true" /> {t("layerResults.criticalHint")} {t("layerResults.clickHint")}
-      </p>
+      <p className="hint">{t("layerResults.hint")}</p>
       <CriterionMatrix laminateId={laminateId} />
-      {selected !== null && selected < layerResults.length && (
-        <LayerDetailPanel
-          laminateId={laminateId}
-          index={selected}
-          onClose={() => setSelected(null)}
-        />
-      )}
+      <div ref={detail}>
+        {selected !== null && selected < results.length && (
+          <LayerDetailPanel laminateId={laminateId} index={selected} onClose={() => setSelected(null)} />
+        )}
+      </div>
     </Panel>
   );
 });

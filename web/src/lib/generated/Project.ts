@@ -5,6 +5,7 @@ import type { Material } from "./Material";
 import type { MatrixMaterial } from "./MatrixMaterial";
 import type { NamedCouponTest } from "./NamedCouponTest";
 import type { NamedOptimization } from "./NamedOptimization";
+import type { NamedSandwich } from "./NamedSandwich";
 import type { ProjectLaminate } from "./ProjectLaminate";
 import type { RawElement } from "./RawElement";
 import type { Unknown } from "./Unknown";
@@ -41,6 +42,15 @@ optimizations: Array<NamedOptimization>,
  * `<coupontests>`: series of tests, evaluated for the whole project.
  */
 coupon_tests?: Array<NamedCouponTest>, 
+/**
+ * `<sandwiches>`: sandwich plates and bending specimens.
+ */
+sandwiches: Array<NamedSandwich>, 
+/**
+ * What stood in `<sandwiches>` and could not be read, as raw XML; each has a
+ * notice.
+ */
+unsupported_sandwiches: Array<RawElement>, 
 /**
  * `<webExtension>`: what only the web version uses. `None` when the file
  * had none it could read - one of an unknown schema stays in

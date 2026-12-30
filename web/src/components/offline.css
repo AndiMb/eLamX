@@ -1,0 +1,122 @@
+/* The notices of the program itself, and the window about it. */
+
+.app-notice {
+  /* Away from the result: that is at the lower edge on a touch screen, and in
+     the head of the page beside the tree. */
+  position: fixed;
+  top: calc(var(--topbar-height) + var(--s-2) + env(safe-area-inset-top, 0px));
+  right: var(--s-3);
+  z-index: 30;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  width: min(400px, calc(100vw - 2 * var(--s-3)));
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--fs-base);
+}
+
+@media (min-width: 1024px) {
+  .app-notice {
+    top: auto;
+    bottom: var(--s-4);
+    right: var(--s-5);
+  }
+}
+
+.app-notice.danger {
+  border-left-color: var(--danger);
+}
+
+.app-notice p {
+  margin: 0;
+}
+
+.app-notice > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.about-dialog {
+  box-sizing: border-box;
+  width: min(600px, calc(100vw - 2 * var(--s-3)));
+  max-height: calc(100dvh - 2 * var(--s-3));
+  padding: var(--s-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text);
+  overflow-y: auto;
+}
+
+.about-dialog::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.about-dialog header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.about-dialog h2 {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+
+.about-build {
+  color: var(--text-muted);
+  font-weight: 400;
+  font-size: var(--fs-base);
+}
+
+.about-dialog section {
+  margin-top: var(--s-4);
+  font-size: var(--fs-base);
+}
+
+.about-dialog h3 {
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-base);
+}
+
+.about-dialog p {
+  margin: 0 0 var(--s-2);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.about-dialog summary {
+  padding: var(--s-1) 0;
+  cursor: pointer;
+}
+
+.about-dialog pre {
+  max-height: 40dvh;
+  margin: var(--s-1) 0 var(--s-2);
+  padding: var(--s-3);
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--inset);
+  font: var(--fs-sm) / 1.5 var(--mono);
+  white-space: pre-wrap;
+}
+
+@media (pointer: coarse) {
+  .app-notice button,
+  .about-dialog button {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  .about-dialog summary {
+    padding: 12px 0;
+  }
+}

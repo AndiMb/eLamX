@@ -43,6 +43,13 @@ pub fn gauss_rule(n: usize) -> (Vec<f64>, Vec<f64>) {
     (points, weights)
 }
 
+/// Functions and their first two derivatives at the points of a quadrature.
+pub(super) struct Sampled {
+    pub weights: Vec<f64>,
+    /// `[function][derivative][point]`
+    pub values: Vec<[Vec<f64>; 3]>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

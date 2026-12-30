@@ -7,7 +7,8 @@
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { loadableWithLastValue } from "../lib/loadable";
-import type { FailureEnvelopeResponse } from "../lib/types";
+import { DEFAULT_CRITERION_ID } from "../lib/constants";
+import type { CriterionId, FailureEnvelopeResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { materialsAtom } from "./materialsAtoms";
 
@@ -19,6 +20,9 @@ export type FailureBodyKey = string;
 
 export const failureBodyKey = (materialId: string, criterionId: string): FailureBodyKey =>
   `${materialId}|${criterionId}`;
+
+/** The criteria whose bodies a material's page shows, in the order ticked. */
+export const shownCriteriaFamily = atomFamily((_materialId: string) => atom<CriterionId[]>([DEFAULT_CRITERION_ID]));
 
 export const failureBodyFamily = atomFamily((key: FailureBodyKey) =>
   atom<Promise<FailureEnvelopeResponse>>(async (get) => {

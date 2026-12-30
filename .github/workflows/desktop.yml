@@ -68,7 +68,14 @@ jobs:
 
       - name: Build the WASM core
         working-directory: elamx-core/wasm
-        run: wasm-pack build --target web --out-dir ../../web/src/wasm-pkg -- --locked
+        run: |
+          wasm-pack build --target web --out-dir ../../web/src/wasm-pkg -- --locked
+          wasm-pack build --target web --out-dir ../../web/src/wasm-pkg/start -- --locked --no-default-features
+
+      # Its own module, so that the start of the app does not wait for it
+      - name: Build the WASM module for draping and sandwich panels
+        working-directory: elamx-core/wasm-modules
+        run: wasm-pack build --target web --profile modules --out-dir ../../web/src/modules-pkg -- --locked
 
       # web/src/wasm-pkg/ is gitignored, so the packaging jobs cannot check it
       # out - they take it from here instead.
@@ -76,6 +83,12 @@ jobs:
         with:
           name: wasm-pkg
           path: web/src/wasm-pkg
+          retention-days: 1
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: modules-pkg
+          path: web/src/modules-pkg
           retention-days: 1
 
   package:
@@ -111,6 +124,11 @@ jobs:
         with:
           name: wasm-pkg
           path: web/src/wasm-pkg
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: modules-pkg
+          path: web/src/modules-pkg
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:

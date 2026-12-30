@@ -84,6 +84,11 @@ pub fn write_elamx(project: &Project) -> String {
         }
     });
 
+    let sandwiches = !project.sandwiches.is_empty() || !project.unsupported_sandwiches.is_empty();
+    section(project, super::sandwich::LIST, sandwiches, &mut out, |out| {
+        super::sandwich::write(&project.sandwiches, &project.unsupported_sandwiches, out);
+    });
+
     // Only when there is something in it, so a project that uses no web-only
     // feature is written exactly as eLamX 3.x would write it. And not at all
     // when the file already carried one this build could not read: that is a

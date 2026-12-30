@@ -1,4 +1,6 @@
 import { Plus, X } from "lucide-react";
+import { Info } from "./Info";
+import { CheckLine } from "./CheckLine";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { defaultStiffener, withProfile } from "../lib/stiffeners";
 import {
@@ -23,17 +25,37 @@ import { useT } from "../i18n";
 // and a number that is wrong but confidently displayed is worse than no
 // number. The profile hints say what the geometry means instead.
 
+/** The units the core takes the section in; none of them is a setting. */
+const FIELD_UNITS: Record<string, string> = {
+  e: "MPa",
+  g: "MPa",
+  i: "mm⁴",
+  j: "mm⁴",
+  a: "mm²",
+  rho: "t/mm³",
+  w1: "mm",
+  t1: "mm",
+  w2: "mm",
+  t2: "mm",
+};
+
 export function StiffenerPanel({
   stiffeners,
   onChange,
   length,
   width,
+  mass = false,
+  carry,
 }: {
   stiffeners: StiffenerDto[];
   onChange: (next: StiffenerDto[]) => void;
   /** Plate extent, to say when a position has fallen off the plate. */
   length: number;
   width: number;
+  /** Whether the analysis uses the stiffeners' mass. */
+  mass?: boolean;
+  /** Whether the stiffeners take their share of the load; only buckling asks. */
+  carry?: { value: boolean; onChange: (value: boolean) => void };
 }) {
   const t = useT();
 
@@ -56,8 +78,20 @@ export function StiffenerPanel({
 
   return (
     <>
-      <h3>{t("stiffener.title")}</h3>
-      <p className="hint">{t("stiffener.hint")}</p>
+      <h3>
+        {t("stiffener.title")}
+        <Info about={t("stiffener.title")}>
+          <p>{t("stiffener.hint")}</p>
+          <p>{t("stiffener.position.hint")}</p>
+          <p>{t(mass ? "plates.stiffener.mass" : carry ? "plates.stiffener.carryArea" : "plates.stiffener.noMass")}</p>
+        </Info>
+      </h3>
+
+      {carry && (
+        <CheckLine label={t("plates.stiffener.carry")} checked={carry.value} onChange={carry.onChange}>
+          <p>{t("plates.stiffener.carry.info")}</p>
+        </CheckLine>
+      )}
 
       {stiffeners.map((stiffener, index) => {
         const profile = STIFFENER_PROFILES.find((p) => p.id === stiffener.profile);
@@ -105,6 +139,8 @@ export function StiffenerPanel({
                 <span className="field-label">{t("stiffener.position")}</span>
                 <SafeNumberInput
                   value={stiffener.position}
+                  signed
+                  unit="mm"
                   onChange={(v) => update(index, { position: v })}
                 />
               </label>
@@ -114,12 +150,14 @@ export function StiffenerPanel({
                   <span className="field-label">{t(`stiffener.field.${field}`)}</span>
                   <SafeNumberInput
                     value={(stiffener as unknown as Record<string, number>)[field] ?? 0}
+                    unit={FIELD_UNITS[field]}
                     onChange={(v) => update(index, { [field]: v } as Partial<StiffenerDto>)}
                   />
                 </label>
               ))}
               <p className="hint field-grid-note">
                 {t(`stiffener.profile.hint.${stiffener.profile}`)}
+                {carry?.value && stiffener.profile === "direct" && !(stiffener.a > 0) && ` ${t("plates.stiffener.noArea")}`}
                 {outside && ` ${t("stiffener.position.outside", { name: stiffener.name })}`}
               </p>
             </div>
@@ -136,15 +174,6 @@ export function StiffenerPanel({
           </div>
         );
       })}
-
-      {stiffeners.length > 0 && (
-        <>
-          <p className="hint">{t("stiffener.position.hint")}</p>
-          {stiffeners.some((s) => s.profile === "direct") && (
-            <p className="hint">{t("stiffener.mass.hint")}</p>
-          )}
-        </>
-      )}
 
       <div className="flags">
         <button type="button" onClick={add}>

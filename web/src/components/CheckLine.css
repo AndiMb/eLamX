@@ -1,0 +1,25 @@
+.check-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  grid-column: 1 / -1;
+}
+
+.check-line > label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.check-line input {
+  flex: 0 0 auto;
+}
+
+@media (max-width: 1023px) {
+  .check-line > label {
+    min-height: 44px;
+  }
+}

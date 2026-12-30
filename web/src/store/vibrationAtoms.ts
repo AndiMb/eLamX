@@ -6,11 +6,12 @@
 // differs is only what stands beside the stiffness matrix - a geometric
 // stiffness there, a mass matrix here - and that difference lives entirely in
 // the core.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withPlateDefaults } from "../lib/stiffeners";
 import type { VibrationInputDto, VibrationResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -33,8 +34,8 @@ export function defaultVibrationInput(): VibrationInputDto {
     width: 500,
     bc_x: "SS",
     bc_y: "SS",
-    m: 12,
-    n: 12,
+    m: 20,
+    n: 20,
     ansatz: "legendre",
     d_matrix: "standard",
     stiffeners: [],
@@ -49,7 +50,7 @@ const storage = {
 
 export const vibrationStorageKey = (laminateId: string) => `elamx.vibration.${laminateId}`;
 
-export const vibrationInputFamily = atomFamily((laminateId: string) =>
+export const vibrationBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<VibrationInputDto>(
     vibrationStorageKey(laminateId),
     defaultVibrationInput(),
@@ -57,6 +58,10 @@ export const vibrationInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const vibrationInputFamily = activeInputFamily("vibration", vibrationBaseFamily, vibrationStorageKey);
+setDefaultInput("vibration", defaultVibrationInput);
 
 export const vibrationResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<VibrationResponse>>(async (get) => {
@@ -99,6 +104,9 @@ export const vibrationModeListFamily = atomFamily((laminateId: string) =>
     })),
   ),
 );
+
+/** Whether the result shown is from before the last change. */
+export const vibrationStaleFamily = atomFamily((laminateId: string) => staleOf(loadableVibrationFamily(laminateId)));
 
 export const vibrationErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableVibrationFamily(laminateId), (state) =>

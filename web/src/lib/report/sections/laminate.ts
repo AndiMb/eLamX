@@ -1,5 +1,6 @@
 // The laminate itself: its stack, its stiffness, its load cases.
 
+import { isNumber } from "../../chartPath";
 import { shortStackNotation } from "../../angleStack";
 import { criterionName } from "../../types";
 import { abdTable, engineeringConstantsTable, expansionTable, layupTable, loadCasesTable } from "../../tables";
@@ -71,16 +72,20 @@ export function abdSection(results: LaminateResults, materials: MaterialDto[], c
   const blocks: Block[] = [
     { t: "heading", level: 2, text: t("report.section.abd") },
     { t: "table", table: abdTable(base.abd, t) },
-    {
-      t: "figure",
-      caption: t("chart.abdHeatmap.title"),
-      widthMm: 70,
-      request: { kind: "abdHeatmap", abd: base.abd },
-    },
+    ...(base.abd.some((row) => row.some(isNumber))
+      ? [
+          {
+            t: "figure" as const,
+            caption: t("chart.abdHeatmap.title"),
+            widthMm: 70,
+            request: { kind: "abdHeatmap" as const, abd: base.abd },
+          },
+        ]
+      : [{ t: "paragraph" as const, text: t("strength.noNumbers") }]),
     { t: "table", table: engineeringConstantsTable(base.engineering_constants, t) },
     { t: "table", table: expansionTable(base.alpha_global, base.beta_global, t) },
   ];
-  if (results.sweep) {
+  if (results.sweep && results.sweep.a11.some(isNumber)) {
     blocks.push({
       t: "figure",
       caption: t("chart.angleSweep.title"),

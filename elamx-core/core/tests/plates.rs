@@ -155,11 +155,12 @@ fn deflection_of_a_simply_supported_plate() {
         }
     }
     let loads = [NamedLoad::surface("p", p), NamedLoad::point("F", x0 - B / 2.0, y0 - B / 2.0, f)];
-    for (load, expected) in loads.into_iter().zip(expected) {
-        let input = DeformationInput { length: B, width: B, m: 14, n: 14, loads: vec![load], ..Default::default() };
+    // Under the force the moment is infinite, so the series converges slower.
+    for ((load, expected), tolerance) in loads.into_iter().zip(expected).zip([1e-5, 1.5e-3]) {
+        let input = DeformationInput { length: B, width: B, m: 20, n: 20, loads: vec![load], ..Default::default() };
         let result = calculate_deformation(&isotropic(), &input).unwrap();
         // The sampled surface has 41 points; 0.3 and 0.4 of the span are two of them.
-        close(expected, result.surface[16][12], 1e-3);
+        close(expected, result.surface[16][12], tolerance);
     }
 }
 
@@ -295,28 +296,58 @@ fn a_rigid_stiffener_clamps_both_halves() {
 }
 
 /// Twice the terms: the same as solving that size in full, and no change for
-/// an exact solution.
+/// an exact solution. For beam modes the polynomials, where they are lower.
 #[test]
-fn accuracy_is_the_distance_to_twice_the_terms() {
+fn accuracy_is_the_distance_to_better_functions() {
     let angle = carbon(false, 2.0, &[45.0]);
     for load in [[-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [1.0, -0.5, 0.3]] {
         for bc in [SimplySimply, ClampedClamped, ClampedFree] {
-            let mut input = buckling(500.0, 400.0, load, [bc, SimplySimply], Ansatz::Beam, 4);
-            input.n = 5;
-            let coarse = calculate_buckling(&angle, &input).unwrap().critical_factor.unwrap();
-            let accuracy = buckling_accuracy(&angle, &input, coarse).unwrap().unwrap();
-            assert_eq!((accuracy.m, accuracy.n), (8, 10));
-            (input.m, input.n) = (8, 10);
-            let fine = calculate_buckling(&angle, &input).unwrap().critical_factor.unwrap();
-            close(fine, accuracy.refined_factor, 1e-7);
-            assert!((accuracy.change - (1.0 - fine / coarse)).abs() < 1e-7 && accuracy.change > 0.001);
+            for ansatz in [Ansatz::Beam, Ansatz::Legendre] {
+                let mut input = buckling(500.0, 400.0, load, [bc, SimplySimply], ansatz, 4);
+                input.n = 5;
+                let coarse = calculate_buckling(&angle, &input).unwrap().critical_factor;
+                let accuracy = buckling_accuracy(&angle, &input, coarse).unwrap();
+                (input.m, input.n) = (8, 10);
+                let mut fine = smallest(&angle, &input);
+                let mut expected = (ansatz, 8, 10);
+                if ansatz == Ansatz::Beam {
+                    let legendre = smallest(&angle, &BucklingInput { ansatz: Ansatz::Legendre, m: 20, n: 20, ..input });
+                    if legendre < fine {
+                        (fine, expected) = (legendre, (Ansatz::Legendre, 20, 20));
+                    }
+                }
+                assert_eq!((accuracy.ansatz, accuracy.m, accuracy.n), expected);
+                close(fine, accuracy.refined_factor, 1e-7);
+                let change = accuracy.change.unwrap();
+                assert!((change - (1.0 - fine / coarse.unwrap())).abs() < 1e-7);
+                assert_eq!(accuracy.inaccurate, change > 0.05);
+            }
         }
     }
     let exact = buckling(B, B, [-1.0, 0.0, 0.0], [SimplySimply; 2], Ansatz::Beam, 20);
-    let factor = smallest(&isotropic(), &exact);
-    let accuracy = buckling_accuracy(&isotropic(), &exact, factor).unwrap().unwrap();
-    assert_eq!((accuracy.m, accuracy.n), (40, 40));
-    assert!(accuracy.change < 1e-7);
+    let accuracy = buckling_accuracy(&isotropic(), &exact, Some(smallest(&isotropic(), &exact))).unwrap();
+    assert!(accuracy.change.unwrap() < 1e-7 && !accuracy.inaccurate);
+}
+
+/// The case of eLamX's report: 13 % too high, of which twice the beam modes
+/// show 4 %. And a plate whose first terms do not buckle at all.
+#[test]
+fn a_useless_buckling_load_is_marked() {
+    let laminate = checked(false, 1.0, &[45.0]);
+    let input = buckling(500.0, 500.0, [-1.0, 0.0, 0.0], [SimplySimply; 2], Ansatz::Beam, 10);
+    let accuracy = buckling_accuracy(&laminate, &input, Some(smallest(&laminate, &input))).unwrap();
+    assert!(accuracy.inaccurate && accuracy.ansatz == Ansatz::Legendre);
+    assert!((accuracy.change.unwrap() - 0.112).abs() < 5e-4, "{:?}", accuracy.change);
+
+    let shear = buckling(500.0, 500.0, [0.0, 0.0, 1.0], [SimplySimply; 2], Ansatz::Legendre, 1);
+    assert_eq!(BucklingProblem::new(&shear).unwrap().critical_factor(&laminate).unwrap(), None);
+    let accuracy = buckling_accuracy(&laminate, &shear, None).unwrap();
+    assert!(accuracy.inaccurate && accuracy.change.is_none() && accuracy.refined_factor > 0.0);
+
+    // Polynomials refuse this plate, so only twice the terms count.
+    let movable = buckling(500.0, 500.0, [-1.0, 0.0, 0.0], [SimplyFree, FreeFree], Ansatz::Beam, 6);
+    let factor = BucklingProblem::new(&movable).unwrap().critical_factor(&laminate).unwrap();
+    assert!(buckling_accuracy(&laminate, &movable, factor).is_none_or(|a| a.ansatz == Ansatz::Beam));
 }
 
 /// f sqrt(rho) does not depend on the density. With real ones the old solver
@@ -428,7 +459,7 @@ fn a_plate_under_tension_does_not_buckle_through_rounding_errors() {
 }
 
 /// What holds for every plate, whatever its layup: exchanging the axes and
-/// reflecting the plate change nothing, more beam modes never raise a load,
+/// reflecting the plate change nothing, more terms never raise a load,
 /// deflections add up, and two forces may change places (Maxwell and Betti).
 #[test]
 fn symmetries_and_bounds_hold_for_random_plates() {
@@ -479,16 +510,13 @@ fn symmetries_and_bounds_hold_for_random_plates() {
         if let Some(expected) = factor(&original, &input) {
             loads_compared += 1;
             close(expected, factor(&exchanged, &swapped).unwrap(), 1e-7);
-            // Not for two spaces that are not symmetric themselves: one beam
-            // mode of a free plate is neither even nor odd, and a stiffener
-            // can leave an odd term to one of its sides. Below 1 % here.
-            let symmetric = if ansatz == Ansatz::Beam { bc[1] != FreeFree } else { !stiffened };
+            // Not for the beam modes of a free plate, one of which is neither
+            // even nor odd. Below 1 % here.
+            let symmetric = ansatz == Ansatz::Legendre || bc[1] != FreeFree;
             let tolerance = if symmetric { 1e-7 } else { 1e-2 };
             close(expected, factor(&reflected, &mirrored).unwrap(), tolerance);
-            if ansatz == Ansatz::Beam {
-                let finer = factor(&original, &BucklingInput { m: 7, n: 8, ..input.clone() }).unwrap();
-                assert!(finer <= expected * (1.0 + 1e-9), "{run}: {finer} above {expected}");
-            }
+            let finer = factor(&original, &BucklingInput { m: 7, n: 8, ..input.clone() }).unwrap();
+            assert!(finer <= expected * (1.0 + 1e-9), "{run}: {finer} above {expected}");
         }
 
         // Two of the 41 x 41 points of the sampled surface, off the edges.
@@ -504,8 +532,8 @@ fn symmetries_and_bounds_hold_for_random_plates() {
                 bc_y: bc[1],
                 m: 5,
                 n: 6,
-                // A force of its own gets its own division of the plate, so
-                // the two calculations only share a space with beam modes.
+                // A force gets functions of its own, so the two calculations
+                // only share a space with beam modes.
                 ansatz: Ansatz::Beam,
                 loads,
                 stiffeners: input.stiffeners.clone(),
@@ -523,6 +551,245 @@ fn symmetries_and_bounds_hold_for_random_plates() {
         }
     }
     assert!(loads_compared > 60 && deflections_compared > 60, "{loads_compared} {deflections_compared}");
+}
+
+/// The material of the check values that came with eLamX's nested functions.
+fn checked(symmetric: bool, thickness: f64, angles: &[f64]) -> CltLaminate {
+    laminate(Material::new("m", "", 141000.0, 9340.0, 0.35, 4500.0, 1.6e-9), symmetric, thickness, angles)
+}
+
+/// The smallest load factor, the fundamental frequency and the work of a force
+/// for 10, 11, 12 and 20 terms, from eLamX 3.3.
+#[test]
+fn legendre_results_are_those_of_elamx() {
+    let compression = [-1.0, 0.0, 0.0];
+    let plate = |a, b, load, bc| buckling(a, b, load, bc, Ansatz::Legendre, 10);
+    let carrying = |positions: [f64; 2]| {
+        let mut input = plate(500.0, 300.0, compression, [ClampedClamped, SimplySimply]);
+        input.stiffeners = positions.map(|y| stiffener(StiffenerDirection::X, y, 2e6, 1e5, 20.0)).to_vec();
+        input.stiffeners_carry_load = true;
+        input
+    };
+    for (laminate, input, expected) in [
+        (
+            checked(false, 1.0, &[45.0]),
+            plate(500.0, 500.0, compression, [SimplySimply; 2]),
+            [0.5257299, 0.5244509, 0.5234172, 0.5177695],
+        ),
+        (
+            checked(true, 0.125, &[0.0, 45.0, -45.0, 90.0]),
+            plate(600.0, 200.0, [-1.0, 0.0, 0.5], [SimplySimply, ClampedFree]),
+            [1.060474, 1.060469, 1.060463, 1.060452],
+        ),
+        (checked(false, 0.25, &[0.0, 90.0, 0.0]), carrying([-60.0, 90.0]), [2.453596, 2.445234, 2.444443, 2.429008]),
+        (checked(false, 0.25, &[0.0, 90.0, 0.0]), carrying([-75.0, 75.0]), [2.453463, 2.432180, 2.431822, 2.431746]),
+    ] {
+        for (terms, value) in [10, 11, 12, 20].into_iter().zip(expected) {
+            close(value, smallest(&laminate, &BucklingInput { m: terms, n: terms, ..input.clone() }), 6e-7);
+        }
+    }
+
+    let square = checked(true, 0.25, &[45.0, -45.0]);
+    let angle_ply = checked(true, 0.25, &[30.0, -30.0]);
+    for (terms, work, frequency) in
+        [(10, 45.65801, 2.649583), (11, 45.72495, 2.648550), (12, 45.78426, f64::NAN), (20, 45.92001, 2.645395)]
+    {
+        let input = DeformationInput {
+            m: terms,
+            n: terms,
+            loads: vec![NamedLoad::point("F", 100.0, -50.0, 10.0)],
+            ..Default::default()
+        };
+        // One of the 41 x 41 points of the surface.
+        close(work, 10.0 * calculate_deformation(&square, &input).unwrap().surface[16][28], 2e-7);
+        let input = VibrationInput { length: 600.0, width: 300.0, bc_x: ClampedFree, bc_y: FreeFree, m: terms, n: terms, ..Default::default() };
+        let first = calculate_vibration(&angle_ply, &input).unwrap().fundamental_frequency;
+        assert!((first - frequency).abs() < 1e-6 || frequency.is_nan(), "{terms}: {first}");
+    }
+}
+
+/// A plate with up to three stiffeners each way, some of them mirrored.
+struct RandomPlate {
+    laminate: Vec<f64>,
+    symmetric: bool,
+    size: [f64; 2],
+    bc: [BoundaryCondition; 2],
+    load: [f64; 3],
+    stiffeners: Vec<(StiffenerDirection, f64, f64)>,
+    carry: bool,
+    forces: Vec<[f64; 3]>,
+}
+
+impl RandomPlate {
+    fn new(random: &mut impl FnMut(usize) -> usize) -> Self {
+        let conditions = [SimplySimply, ClampedClamped, SimplyClamped, ClampedFree, SimplyFree, FreeFree];
+        let size = [100.0 + random(900) as f64, 100.0 + random(900) as f64];
+        let mut stiffeners = Vec::new();
+        for (direction, across) in [(StiffenerDirection::X, size[1]), (StiffenerDirection::Y, size[0])] {
+            for _ in 0..random(3) {
+                let position = across * (random(960) as f64 / 1000.0 - 0.48);
+                stiffeners.push((direction, position, 10f64.powi(random(5) as i32 + 3)));
+                if random(2) == 0 {
+                    stiffeners.push((direction, -position, 10f64.powi(random(5) as i32 + 3)));
+                }
+            }
+        }
+        RandomPlate {
+            laminate: (0..1 + random(4)).map(|_| 5.0 * random(36) as f64 - 85.0).collect(),
+            symmetric: random(2) == 0,
+            size,
+            bc: [conditions[random(6)], conditions[random(4)]],
+            load: [-1.0, random(11) as f64 / 10.0 - 0.5, random(21) as f64 / 10.0 - 1.0],
+            stiffeners,
+            carry: random(2) == 0,
+            forces: (0..random(4))
+                .map(|_| [size[0] * (random(100) as f64 / 100.0 - 0.5), size[1] * (random(100) as f64 / 100.0 - 0.5), 1.0 + random(9) as f64])
+                .collect(),
+        }
+    }
+
+    /// Reflected at the middle of y, whose edges have to be alike.
+    fn mirrored(&self) -> Self {
+        RandomPlate {
+            laminate: self.laminate.iter().map(|angle| -angle).collect(),
+            load: [self.load[0], self.load[1], -self.load[2]],
+            stiffeners: self
+                .stiffeners
+                .iter()
+                .map(|&(d, at, ei)| (d, if d == StiffenerDirection::X { -at } else { at }, ei))
+                .collect(),
+            forces: self.forces.iter().map(|&[x, y, f]| [x, -y, f]).collect(),
+            ..*self
+        }
+    }
+
+    /// Load factor, the first ten frequencies and the work of the forces, as
+    /// far as the plate has them.
+    fn results(&self, terms: usize) -> (Option<f64>, Vec<f64>, Option<f64>) {
+        let laminate = checked(self.symmetric, 0.25, &self.laminate);
+        let stiffeners: Vec<Stiffener> =
+            self.stiffeners.iter().map(|&(direction, at, ei)| stiffener(direction, at, ei, ei / 20.0, 20.0)).collect();
+        let mut input = buckling(self.size[0], self.size[1], self.load, self.bc, Ansatz::Legendre, terms);
+        input.stiffeners = stiffeners.clone();
+        input.stiffeners_carry_load = self.carry;
+        let factor = BucklingProblem::new(&input).unwrap().critical_factor(&laminate).unwrap();
+        let input = VibrationInput {
+            length: self.size[0],
+            width: self.size[1],
+            bc_x: self.bc[0],
+            bc_y: self.bc[1],
+            m: terms,
+            n: terms,
+            stiffeners: stiffeners.clone(),
+            ..Default::default()
+        };
+        let modes = calculate_vibration(&laminate, &input).unwrap().modes;
+        let mut loads: Vec<NamedLoad> = self.forces.iter().map(|f| NamedLoad::point("F", f[0], f[1], f[2])).collect();
+        loads.push(NamedLoad::surface("p", 0.001));
+        let input = DeformationInput {
+            length: self.size[0],
+            width: self.size[1],
+            bc_x: self.bc[0],
+            bc_y: self.bc[1],
+            m: terms,
+            n: terms,
+            loads,
+            stiffeners,
+            ..Default::default()
+        };
+        let work = DeformationProblem::new(&input).ok().map(|problem| {
+            let shape = problem.calculate(&laminate).unwrap().coefficients.concat();
+            problem.load().iter().zip(shape).map(|(f, a)| f * a).sum()
+        });
+        (factor, modes.iter().take(10).map(|mode| mode.frequency).collect(), work)
+    }
+}
+
+fn generator(seed: u64) -> impl FnMut(usize) -> usize {
+    let mut state = seed;
+    move |n| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (state >> 33) as usize % n
+    }
+}
+
+/// The functions with one term more contain those before, whatever stiffeners
+/// and forces there are. So no load factor and no frequency can rise, and the
+/// work of the forces cannot fall.
+#[test]
+fn more_legendre_terms_never_give_a_worse_result() {
+    let mut random = generator(11);
+    for run in 0..10 {
+        let plate = RandomPlate::new(&mut random);
+        let (mut factor, mut frequencies, mut work): (Option<f64>, Vec<f64>, Option<f64>) = (None, Vec::new(), None);
+        for terms in 4..=16 {
+            let (f, modes, w) = plate.results(terms);
+            assert!(factor.is_none() || f.unwrap() <= factor.unwrap() * (1.0 + 1e-7), "{run}, {terms}: {f:?} above {factor:?}");
+            for (i, (before, now)) in frequencies.iter().zip(&modes).enumerate() {
+                let near_zero = 1e-3 * frequencies.last().unwrap();
+                assert!(*now <= before * (1.0 + 1e-6) + near_zero * 1e-2, "{run}, {terms}, mode {i}: {now} above {before}");
+            }
+            assert!(work.is_none_or(|before| w.unwrap() >= before * (1.0 - 1e-7)), "{run}, {terms}: {w:?} below {work:?}");
+            (factor, frequencies, work) = (f, modes, w);
+        }
+    }
+}
+
+/// A plate and its mirror image have the same results.
+#[test]
+fn legendre_results_do_not_depend_on_the_side_a_plate_is_seen_from() {
+    let mut random = generator(12);
+    for run in 0..40 {
+        let mut plate = RandomPlate::new(&mut random);
+        plate.bc[1] = [SimplySimply, ClampedClamped][random(2)];
+        let terms = 6 + random(9);
+        let (one, other) = (plate.results(terms), plate.mirrored().results(terms));
+        assert_eq!(one.0.is_some(), other.0.is_some());
+        if let (Some(a), Some(b)) = (one.0, other.0) {
+            close(a, b, 1e-6);
+        }
+        for (a, b) in one.1.iter().zip(&other.1) {
+            assert!((a - b).abs() <= 1e-7 * one.1[9], "{run}: {a} {b}");
+        }
+        if let (Some(a), Some(b)) = (one.2, other.2) {
+            close(a, b, 1e-6);
+        }
+    }
+}
+
+/// Before, 1656.9 with 10 and 2412.4 with 11 terms, for a true value of 1541.
+#[test]
+fn eleven_terms_are_not_worse_than_ten() {
+    let laminate = checked(true, 0.006078492748105021, &[90.0, -39.47914296294429, 90.0, -1.1218549931035824]);
+    let load = [0.877990595197395, 0.0, -0.6067883506277384];
+    let mut input = buckling(0.49381058836780817, 1.4152056059516744, load, [SimplyClamped; 2], Ansatz::Legendre, 10);
+    input.d_matrix = DMatrixKind::SpecialOrthotropic;
+    let mut before = smallest(&laminate, &input);
+    for terms in 11..=24 {
+        (input.m, input.n) = (terms, terms);
+        let value = smallest(&laminate, &input);
+        assert!(value <= before * (1.0 + 1e-8), "{terms}: {value} above {before}");
+        before = value;
+    }
+    close(1541.0, before, 0.01);
+}
+
+/// Their functions are almost the same; the matrix has to stay regular.
+#[test]
+fn stiffeners_close_together_do_not_spoil_the_equations() {
+    let laminate = checked(true, 0.25, &[0.0, 45.0, -45.0, 90.0]);
+    let mut before = f64::INFINITY;
+    for terms in [16, 20, 24, 30] {
+        let mut input = buckling(834.0, 109.0, [0.0, -1.0, 0.0], [SimplySimply, FreeFree], Ansatz::Legendre, terms);
+        input.stiffeners = vec![
+            stiffener(StiffenerDirection::X, -27.3, 1.17e8, 1.56e7, 0.0),
+            stiffener(StiffenerDirection::X, -26.0, 1.17e8, 1.56e7, 0.0),
+            stiffener(StiffenerDirection::Y, 208.5, 8.96e8, 1.19e8, 0.0),
+        ];
+        let value = smallest(&laminate, &input);
+        assert!(value <= before * (1.0 + 1e-7), "{terms}: {value} above {before}");
+        before = value;
+    }
 }
 
 /// Every number may come from a file.

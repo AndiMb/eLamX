@@ -21,7 +21,6 @@ export function noteText(note: ReserveFactorNote, t: Translate): string {
       });
     case "invalid_biaxial_strength":
     case "invalid_fracture_angle":
-    case "invalid_slope":
       return t(`reserveNote.${note.kind}`, { value: Number(note.value.toPrecision(4)) });
     default:
       return t(`reserveNote.${note.kind}`);

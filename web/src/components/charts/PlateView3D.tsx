@@ -14,6 +14,7 @@ import { plateImageBlob } from "../../lib/plateScene/exportImage";
 import { saveFile } from "../../lib/saveFile";
 import type { PlateLegendModel } from "./PlateLegend";
 import { heightSampler, type HeightAt } from "../../lib/plateScene/loads";
+import { placeCaptions } from "../../lib/plateScene/captions";
 import { autoBounds } from "../../lib/plateScene/scale";
 import {
   normalisedSurface,
@@ -369,7 +370,7 @@ export const PlateView3D = memo(function PlateView3D({
         y: at.y,
       });
     });
-    return placed;
+    return placeCaptions(placed, canvasSize.width, canvasSize.height);
   }, [loadArrows, camera, canvasSize, layers.loads, t, locale]);
 
   const viewProjection = useMemo(

@@ -31,13 +31,14 @@ export interface LayerRow {
 
 // Base/index pairs rather than pre-rendered strings so each call site can pick
 // the right form for its slot - see lib/symbols.ts for the notation rule.
+// Lower case, as eLamX writes loads per unit width.
 export const DOF_NAMES = [
-  { load: { base: "N", sub: "x" }, strain: { base: "ε", sub: "x" } },
-  { load: { base: "N", sub: "y" }, strain: { base: "ε", sub: "y" } },
-  { load: { base: "N", sub: "xy" }, strain: { base: "γ", sub: "xy" } },
-  { load: { base: "M", sub: "x" }, strain: { base: "κ", sub: "x" } },
-  { load: { base: "M", sub: "y" }, strain: { base: "κ", sub: "y" } },
-  { load: { base: "M", sub: "xy" }, strain: { base: "κ", sub: "xy" } },
+  { load: { base: "n", sub: "x" }, strain: { base: "ε", sub: "x" } },
+  { load: { base: "n", sub: "y" }, strain: { base: "ε", sub: "y" } },
+  { load: { base: "n", sub: "xy" }, strain: { base: "γ", sub: "xy" } },
+  { load: { base: "m", sub: "x" }, strain: { base: "κ", sub: "x" } },
+  { load: { base: "m", sub: "y" }, strain: { base: "κ", sub: "y" } },
+  { load: { base: "m", sub: "xy" }, strain: { base: "κ", sub: "xy" } },
 ] as const satisfies readonly { load: SymbolSpec; strain: SymbolSpec }[];
 
 export const LOAD_FIELDS = ["n_x", "n_y", "n_xy", "m_x", "m_y", "m_xy"] as const;

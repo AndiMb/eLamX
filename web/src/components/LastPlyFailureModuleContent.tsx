@@ -1,26 +1,33 @@
-import { useMemo } from "react";
+import { useState, type ReactNode } from "react";
 import { lastPlyFailureFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
-import { Info, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import {
   lastPlyFailureErrorFamily,
   lastPlyFailureInputFamily,
   lastPlyFailurePathFamily,
+  lastPlyFailurePliesFamily,
   lastPlyFailureSummaryFamily,
   loadableLastPlyFailureFamily,
 } from "../store/lastPlyFailureAtoms";
-import { DOF_NAMES, LOAD_FIELDS } from "../lib/constants";
+import { layerContributionsFamily } from "../store/derivedAtoms";
+import { materialsByIdAtom } from "../store/knownReservesAtoms";
+import { lpfMissingStrengths, lpfUnloaded } from "../lib/lpfVerdict";
 import { criterionName, type FailureType, type LastPlyFailureInputDto } from "../lib/types";
 import { FailureSequenceChart } from "./charts/FailureSequenceChart";
+import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
+import { Expert } from "./Expert";
+import { Info } from "./Info";
+import { LoadFlowFields } from "./LoadFlowFields";
+import { PlyStateTable } from "./PlyStateTable";
 import { Quantity } from "./Quantity";
 import { QuantityDisplay } from "./QuantityDisplay";
+import { ReserveValue } from "./ReserveValue";
 import { SafeNumberInput } from "./SafeNumberInput";
-import { BackLink } from "./BackLink";
 import { Sym } from "./Sym";
-import { ResponsiveTable, type ResponsiveTableColumn } from "./ResponsiveTable";
-import { MobileCollapse } from "./MobileCollapse";
+import { Tabs } from "./Tabs";
 import { HowWasThisComputed } from "./HowWasThisComputed";
-import { NO_VALUE } from "../lib/numberFormat";
+import { formatReserve, NO_VALUE } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { TableActions } from "./TableActions";
 import { failureModeLabel, useLocale, useT, type MessageKey } from "../i18n";
@@ -33,18 +40,8 @@ const FAILURE_TYPE_KEYS: Record<FailureType, MessageKey> = {
   Undamaged: "lpf.type.none",
 };
 
-/** One row of the degradation path, as lastPlyFailurePathFamily builds it. */
-interface PathRow {
-  index: number;
-  layerNumber: number;
-  reserveFactor: number;
-  failureName: string;
-  failureType: FailureType;
-  criterionId: string;
-  matrixFailedCount: number;
-  fibreFailedCount: number;
-  plyCount: number;
-}
+const VIEWS = ["sequence", "path", "plies"] as const;
+type View = (typeof VIEWS)[number];
 
 // The content behind the "lastPlyFailure" entry in MODULE_REGISTRY: how far
 // past its first failed ply the laminate carries the load.
@@ -67,206 +64,240 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
     value: LastPlyFailureInputDto[K],
   ) => setInput((c) => ({ ...c, [key]: value }));
 
-  const updateLoad = (field: (typeof LOAD_FIELDS)[number], value: number) =>
+  const setLoad = (field: keyof LastPlyFailureInputDto["loads"], value: number) =>
     setInput((c) => ({ ...c, loads: { ...c.loads, [field]: value } }));
 
-  const columns = useMemo<ResponsiveTableColumn<PathRow>[]>(
-    () => [
-      { key: "step", label: t("lpf.path.column.step"), render: (r) => r.index },
-      { key: "layer", label: t("lpf.path.column.layer"), render: (r) => r.layerNumber },
-      {
-        key: "type",
-        label: t("lpf.path.column.type"),
-        // "Undamaged" is a real outcome here, not a placeholder: under a load
-        // no criterion reacts to, every step reports it and nothing is
-        // degraded - so it must not be dressed up as an inter-fibre failure.
-        render: (r) => (
-          <span className={`chip${r.failureType === "FiberFailure" ? " danger" : ""}`}>
-            {t(FAILURE_TYPE_KEYS[r.failureType])}
-          </span>
-        ),
-      },
-      {
-        key: "criterion",
-        label: t("lpf.path.column.criterion"),
-        render: (r) => criterionName(r.criterionId, t),
-      },
-      {
-        key: "mode",
-        label: t("lpf.path.column.mode"),
-        render: (r) => failureModeLabel(locale, r.failureName) || "–",
-      },
-      {
-        key: "rf",
-        label: t("lpf.path.column.rf"),
-        numeric: true,
-        render: (r) => <QuantityDisplay category="reserveFactor" value={r.reserveFactor} />,
-      },
-      {
-        key: "damage",
-        label: t("lpf.path.column.damage"),
-        render: (r) =>
-          t("lpf.path.damage", {
-            iff: r.matrixFailedCount,
-            ff: r.fibreFailedCount,
-            total: r.plyCount,
-          }),
-      },
-    ],
-    [t, locale],
-  );
+  const plies = useAtomValue(layerContributionsFamily(laminateId));
+  const iterationPlies = useAtomValue(lastPlyFailurePliesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const [view, setView] = useState<View>("sequence");
+  const [selected, setSelected] = useState(0);
+  // The path shortens when the input changes.
+  const iteration = path ? Math.min(selected, path.length - 1) : 0;
+  const response = loadableState.state === "hasData" ? loadableState.data : null;
+  const missing = response && plies ? lpfMissingStrengths(response.iterations, plies, materials) : [];
+  const unloaded = lpfUnloaded(input);
 
-  const tile = (labelKey: MessageKey, event: { reserve_factor: number } | null) => (
-    <div className="stat-tile">
-      <span className="label">{t(labelKey)}</span>
-      <span className="value">
-        {event ? (
-          <QuantityDisplay category="reserveFactor" value={event.reserve_factor} />
-        ) : (
-          NO_VALUE
-        )}
-      </span>
-    </div>
+  const open = (index: number) => {
+    setSelected(index);
+    setView("plies");
+  };
+
+  const factor = (label: ReactNode, event: { reserve_factor: number } | null) => (
+    <ResultValue label={label}>
+      {event ? <QuantityDisplay category="reserveFactor" value={event.reserve_factor} /> : NO_VALUE}
+    </ResultValue>
   );
 
   return (
-    <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("lpf.intro")}</p>
-
-      {/* Input left and standing, results right and scrolling, from 1024 px
-          up - see .module-split in App.css. */}
-      <div className="module-split">
+    <CalculationPage>
       <section className="panel module-input">
-        <h2>{t("lpf.input.title")}</h2>
-
-        <h3>{t("lpf.loads")}</h3>
-        <p className="hint">{t("lpf.loads.hint")}</p>
-        <div className="field-grid">
-          {LOAD_FIELDS.map((field, i) => (
-            <label key={field}>
-              <span className="field-label">
-                <Sym {...DOF_NAMES[i].load} />
+        <div className="calc-fields">
+          <LoadFlowFields
+            values={input.loads}
+            onChange={setLoad}
+          />
+          <label>
+            ΔT
+            <Quantity category="temperatureDelta" signed value={input.loads.delta_t} onChange={(v) => setLoad("delta_t", v)} />
+          </label>
+          <label>
+            Δc
+            <Quantity category="percent" signed value={input.loads.delta_h} onChange={(v) => setLoad("delta_h", v)} />
+          </label>
+          <div className="calc-note">
+            {t("strength.lpf.loadNote")}
+            <Info about={t("lpf.loads")}>
+              <p>{t("lpf.intro")}</p>
+              <p>{t("lpf.loads.hint")}</p>
+            </Info>
+          </div>
+          <Expert title={t("strength.lpf.expert")}>
+            <label>
+              <span>
+                <Sym base="j" sub="A" />
               </span>
-              {/* Plain number inputs, as in the CLT equation panel: the six
-                  degrees of freedom mix force flows (N/mm) with moment flows
-                  (N·mm/mm), so no single unit category fits them all. */}
-              <SafeNumberInput
-                value={input.loads[field]}
-                onChange={(v) => updateLoad(field, v)}
-              />
+              <SafeNumberInput value={input.j_a} onChange={(v) => update("j_a", v)} />
             </label>
-          ))}
+            <label>
+              {t("strength.lpf.degradationFactor")}
+              <SafeNumberInput value={input.degradation_factor} onChange={(v) => update("degradation_factor", v)} />
+            </label>
+            <label>
+              <span>
+                <Sym base="ε" sub={t("strength.lpf.epsAllow")} />
+              </span>
+              <Quantity category="strain" value={input.epsilon_crit} onChange={(v) => update("epsilon_crit", v)} />
+            </label>
+            <label className="calc-check">
+              <input
+                type="checkbox"
+                checked={input.degrade_all_on_fibre_failure}
+                onChange={(e) => update("degrade_all_on_fibre_failure", e.target.checked)}
+              />
+              {t("strength.lpf.degradeAll")}
+            </label>
+            <label className="calc-check">
+              <input
+                type="checkbox"
+                checked={Boolean(input.keep_hygrothermal_constant)}
+                onChange={(e) => update("keep_hygrothermal_constant", e.target.checked)}
+              />
+              {t("strength.keep")}
+            </label>
+            <div className="calc-note">{t("strength.keep.info")}</div>
+            <div className="calc-note">
+              {t("lpf.degradation")}
+              <Info about={t("lpf.degradation")}>
+                <p>{t("strength.lpf.degradationInfo")}</p>
+              </Info>
+            </div>
+          </Expert>
         </div>
-
-        <h3>{t("lpf.degradation")}</h3>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">{t("lpf.degradationFactor")}</span>
-            <SafeNumberInput
-              value={input.degradation_factor}
-              onChange={(v) => update("degradation_factor", v)}
-            />
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="ε" sub="crit" />
-            </span>
-            <Quantity
-              category="strain"
-              value={input.epsilon_crit}
-              onChange={(v) => update("epsilon_crit", v)}
-            />
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="j" sub="A" />
-            </span>
-            <SafeNumberInput value={input.j_a} onChange={(v) => update("j_a", v)} />
-          </label>
-        </div>
-        <div className="flags">
-          <label>
-            <input
-              type="checkbox"
-              checked={input.degrade_all_on_fibre_failure}
-              onChange={(e) => update("degrade_all_on_fibre_failure", e.target.checked)}
-            />
-            {t("lpf.degradeAllOnFibreFailure")}
-          </label>
-        </div>
-        <p className="hint">{t("lpf.degradation.hint")}</p>
-
-        {/* The analysis drops parts of its own input, exactly as eLamX does.
-            Saying so here is cheaper than letting someone hunt for why a
-            changed Puck parameter moves nothing. */}
-        <p className="hint">
-          <Info size={14} /> {t("lpf.ignores")}
-        </p>
       </section>
 
       <div className="module-results">
-      {error && <p className="error">{t("lpf.error", { message: error })}</p>}
-      {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
+        {error && <p className="error">{t("lpf.error", { message: error })}</p>}
+        {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
+        {unloaded && !error && <p className="hint">{t("strength.lpf.unloaded")}</p>}
+        {missing.length > 0 && !unloaded && (
+          <p className="warning">
+            <TriangleAlert size={14} />{" "}
+            {t("verdict.missingStrengths", { names: missing.map((id) => materials[id]?.name ?? "?").join(", ") })}
+          </p>
+        )}
 
-      {summary && (
-        <section className="panel">
-          <h2>{t("lpf.result.title")}</h2>
-
-          <div className="stat-tiles">
-            {tile("lpf.rfIff", summary.firstMatrixFailure)}
-            {tile("lpf.rfFf", summary.firstFibreFailure)}
-            {tile("lpf.rfEpsilon", summary.firstEpsilon)}
-            {tile("lpf.efLpf", summary.exceedanceFactor)}
-          </div>
-
-          {summary.fibreBeforeMatrixFailure && (
-            <p className="warning">
-              <TriangleAlert size={14} /> {t("lpf.fibreBeforeMatrix")}
-            </p>
-          )}
-          {summary.firstMatrixFailure == null && summary.firstFibreFailure == null && (
-            <p className="hint">{t("lpf.noFailure")}</p>
-          )}
-
-          <HowWasThisComputed
-            {...howProps(lastPlyFailureFormula(input.degradation_factor, summary.steps, { t, locale }))}
-          >
-            <p className="hint">{t("lpf.how.hint", { steps: summary.steps })}</p>
-          </HowWasThisComputed>
-        </section>
-      )}
-
-      {path && path.length > 0 && (
-        <section className="panel">
-          <MobileCollapse title={t("lpf.sequence.title")}>
-            <FailureSequenceChart laminateId={laminateId} />
-          </MobileCollapse>
-        </section>
-      )}
-
-      {path && path.length > 0 && (
-        /* One row per degradation step, so it grows with the stack: a
-           16-ply laminate degrades in 21 steps, which is 3700 px of cards
-           on a phone below the load factors that answer the question. */
-        <MobileCollapse title={t("lpf.path.title")}>
+        {summary && path && path.length > 0 && missing.length === 0 && !unloaded && (
           <Panel
-            title={t("lpf.path.title")}
+            title={t("strength.lpf.result")}
             tools={<TableActions table={() => lpfPathTable(path, t, locale)} name="lpf-pfad" />}
           >
-            <ResponsiveTable
-              variant="records"
-              className="layer-results-table"
-              columns={columns}
-              rows={path}
-              rowKey={(r) => r.index}
+            <ResultValues>
+              {factor(t("lpf.rfIff"), summary.firstMatrixFailure)}
+              {factor(t("lpf.rfFf"), summary.firstFibreFailure)}
+              {factor(t("strength.lpf.epsRf"), summary.firstEpsilon)}
+              {factor(t("lpf.efLpf"), summary.exceedanceFactor)}
+            </ResultValues>
+
+            {summary.fibreBeforeMatrixFailure && (
+              <p className="warning">
+                <TriangleAlert size={14} /> {t("lpf.fibreBeforeMatrix")}
+              </p>
+            )}
+
+            <Tabs
+              label={t("strength.lpf.views")}
+              tabs={VIEWS.map((id) => ({ id, label: t(`strength.lpf.view.${id}`) }))}
+              value={view}
+              onChange={setView}
             />
-            <p className="hint">{t("lpf.path.hint")}</p>
+            {view === "sequence" && <FailureSequenceChart laminateId={laminateId} />}
+            {view === "path" && (
+              <>
+                <p className="hint">
+                  {t("strength.lpf.path.hint")}
+                  {" "}
+                  {t("lpf.path.hint")}
+                </p>
+                <div className="calc-scroll">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>{t("strength.lpf.iteration")}</th>
+                        <th>{t("lpf.path.column.layer")}</th>
+                        <th className="num">RF</th>
+                        <th>{t("lpf.path.column.type")}</th>
+                        <th className="wide-only">{t("lpf.path.column.mode")}</th>
+                        <th className="wide-only">{t("lpf.path.column.criterion")}</th>
+                        <th className="wide-only">{t("lpf.path.column.damage")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {path.map((row) => (
+                        <tr key={row.index} className="selectable" onClick={() => open(row.index)}>
+                          <td>
+                            <button type="button" className="ply-open">
+                              {row.index + 1}
+                            </button>
+                          </td>
+                          <td>{row.layerNumber}</td>
+                          <td className="num">
+                            <ReserveValue value={row.reserveFactor} />
+                          </td>
+                          {/* "Undamaged" is a real outcome here: under a load no
+                              criterion reacts to, nothing is degraded. */}
+                          <td>
+                            <span className={`chip${row.failureType === "FiberFailure" ? " danger" : ""}`}>
+                              {t(FAILURE_TYPE_KEYS[row.failureType])}
+                            </span>
+                          </td>
+                          <td className="wide-only">{failureModeLabel(locale, row.failureName) || NO_VALUE}</td>
+                          <td className="wide-only">{criterionName(row.criterionId, t)}</td>
+                          <td className="wide-only">
+                            {t("lpf.path.damage", {
+                              iff: row.matrixFailedCount,
+                              ff: row.fibreFailedCount,
+                              total: row.plyCount,
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+            {view === "plies" && iterationPlies && plies && (
+              <>
+                <PlyStateTable layers={iterationPlies[iteration]} plies={plies} name={`lpf-iteration-${iteration + 1}`}>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    disabled={iteration === 0}
+                    onClick={() => setSelected(iteration - 1)}
+                    aria-label={t("strength.lpf.previous")}
+                    title={t("strength.lpf.previous")}
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <select
+                    aria-label={t("strength.lpf.iteration")}
+                    value={iteration}
+                    onChange={(e) => setSelected(Number(e.target.value))}
+                  >
+                    {path.map((row) => (
+                      <option key={row.index} value={row.index}>
+                        {t("strength.lpf.iterationOption", {
+                          nr: row.index + 1,
+                          ply: row.layerNumber,
+                          rf: formatReserve(row.reserveFactor, { decimals: 3, notation: "fixed" }, locale),
+                        })}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    disabled={iteration === path.length - 1}
+                    onClick={() => setSelected(iteration + 1)}
+                    aria-label={t("strength.lpf.next")}
+                    title={t("strength.lpf.next")}
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </PlyStateTable>
+                <p className="hint">{t("strength.lpf.plies.hint")}</p>
+              </>
+            )}
+
+            <HowWasThisComputed
+              {...howProps(lastPlyFailureFormula(input.degradation_factor, summary.steps, { t, locale }))}
+            >
+              <p className="hint">{t("lpf.how.hint", { steps: summary.steps })}</p>
+            </HowWasThisComputed>
           </Panel>
-        </MobileCollapse>
-      )}
+        )}
       </div>
-      </div>
-    </>
+    </CalculationPage>
   );
 }

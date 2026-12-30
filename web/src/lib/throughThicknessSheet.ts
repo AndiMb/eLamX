@@ -12,6 +12,7 @@
 import type { FailureMetric } from "./failureMetric";
 import { metricLimit, toMetric } from "./failureMetric";
 import type { LayerResultDto, ReserveFactorDto } from "./types";
+import { isNumber } from "./chartPath";
 
 export type Triple = [number, number, number];
 
@@ -97,6 +98,7 @@ export function valueAt(
 ): number {
   const { lower, upper } = ply[quantity][system];
   const t = (z - ply.zLower) / (ply.zUpper - ply.zLower || 1);
+  if (!isNumber(lower[component]) || !isNumber(upper[component])) return NaN;
   return lower[component] + t * (upper[component] - lower[component]);
 }
 
@@ -108,7 +110,9 @@ export function valueRange(
   system: SheetSystem,
   component: 0 | 1 | 2,
 ): [number, number] {
-  const values = plies.flatMap((p) => [p[quantity][system].lower[component], p[quantity][system].upper[component]]);
+  const values = plies
+    .flatMap((p) => [p[quantity][system].lower[component], p[quantity][system].upper[component]])
+    .filter(isNumber);
   const lo = Math.min(0, ...values);
   const hi = Math.max(0, ...values);
   return lo === hi ? [lo - 1, hi + 1] : [lo, hi];

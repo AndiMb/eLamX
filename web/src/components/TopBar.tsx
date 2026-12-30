@@ -1,9 +1,34 @@
-import { useAtom } from "jotai";
-import { GraduationCap, Languages, Moon, Sun } from "lucide-react";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useNavigate } from "react-router-dom";
+import {
+  Columns3,
+  ExternalLink,
+  FilePlus,
+  FileText,
+  GraduationCap,
+  Info,
+  Languages,
+  Menu as MenuIcon,
+  Moon,
+  Ruler,
+  SaveAll,
+  Search,
+  Sun,
+} from "lucide-react";
 import { studentModeAtom, themeAtom } from "../store/settingsAtoms";
-import { LOCALES, useLocale, useSetLocale, useT, type Locale } from "../i18n";
+import { LOCALES, useLocale, useSetLocale, useT } from "../i18n";
+import { MODULE_REGISTRY, modulePath } from "../lib/moduleRegistry";
+import { runCommand } from "../lib/commands";
+import { desktop } from "../lib/desktop";
+import { useIsNarrow } from "../lib/useIsMobile";
+import { Menu, type MenuItem } from "./Menu";
 import { ProjectActions } from "./ProjectActions";
 import { HistoryButtons } from "./HistoryButtons";
+import { aboutOpenAtom } from "./aboutOpen";
+import { updateStateAtom } from "../lib/offline/serviceWorker";
+import { VERSION } from "../lib/version";
+
+const JAVA_VERSION_URL = "https://github.com/AndiMb/eLamX2";
 
 // Stylized layer stack as the logo mark - inline SVG, no asset. Staggered
 // parallelograms (not equal full-width bars, which would read as a hamburger
@@ -20,47 +45,70 @@ function LogoMark() {
   );
 }
 
-// A native <select> rather than a custom dropdown: it is the one control that
-// must be usable BEFORE the user can read the UI (they may be looking at a
-// language they don't speak), and the platform picker is the widget every
-// user already recognizes - on mobile it also opens as a native wheel/sheet.
-// The options name themselves ("Deutsch", "English"), never "German".
-function LanguagePicker() {
+/** Undo, open, save - and one menu with everything that is needed once a
+ *  session or less. It was ten icons without a word on them. */
+export function TopBar() {
   const t = useT();
   const locale = useLocale();
   const setLocale = useSetLocale();
-
-  return (
-    <label className="language-picker" title={t("topbar.language")}>
-      <Languages size={16} strokeWidth={1.75} aria-hidden="true" />
-      <select
-        value={locale}
-        onChange={(e) => setLocale(e.target.value as Locale)}
-        aria-label={t("topbar.language")}
-      >
-        {LOCALES.map((l) => (
-          <option key={l.id} value={l.id}>
-            {l.short}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-// Slim app bar. The file slot holds opening and saving of .elamx projects;
-// everything else in the session persists itself to browser storage, so the
-// file actions are for moving work OUT of the browser, not for keeping it.
-export function TopBar({ title }: { title?: string }) {
-  const t = useT();
+  const navigate = useNavigate();
+  const narrow = useIsNarrow();
   const [studentMode, setStudentMode] = useAtom(studentModeAtom);
   const [theme, setTheme] = useAtom(themeAtom);
+  const update = useAtomValue(updateStateAtom);
+  const openAbout = useSetAtom(aboutOpenAtom);
 
-  // The toggle cycles the *effective* look; "system" resolves to whatever the
-  // OS currently prefers, so the first click always visibly flips.
-  const systemPrefersDark =
-    typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const effectiveDark = theme === "dark" || (theme === "system" && systemPrefersDark);
+  // "System" resolves to what the OS prefers, so the first press always flips.
+  const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+  const items: MenuItem[] = [
+    { id: "new", label: t("command.newProject"), icon: FilePlus, onSelect: () => void runCommand("file.new") },
+    // A browser only ever downloads; asking where is the desktop shell's.
+    ...(desktop() ? [{ id: "saveAs", label: t("command.saveAs"), icon: SaveAll, onSelect: () => void runCommand("file.saveAs") }] : []),
+    { id: "report", label: t("command.report"), icon: FileText, onSelect: () => void runCommand("report.create") },
+    { id: "compare", label: t("module.compare.label"), icon: Columns3, onSelect: () => navigate(modulePath(MODULE_REGISTRY.compare)) },
+    // Not on a narrow screen, where there is no keyboard to save steps with.
+    ...(narrow ? [] : [{ id: "search", label: t("menu.search"), hint: "Ctrl+K", icon: Search, onSelect: () => void runCommand("app.palette") }]),
+    {
+      id: "student",
+      label: t(studentMode ? "menu.explanations.off" : "menu.explanations.on"),
+      icon: GraduationCap,
+      group: t("nav.settings"),
+      onSelect: () => setStudentMode((v) => !v),
+    },
+    { id: "format", label: t("nav.formatSettings"), icon: Ruler, group: t("nav.settings"), onSelect: () => navigate("/settings/format") },
+    {
+      id: "theme",
+      label: t(dark ? "topbar.theme.light" : "topbar.theme.dark"),
+      icon: dark ? Sun : Moon,
+      group: t("nav.settings"),
+      onSelect: () => setTheme(dark ? "light" : "dark"),
+    },
+    // Each language names itself, for whoever cannot read the current one.
+    ...LOCALES.filter((l) => l.id !== locale).map((l) => ({
+      id: `language-${l.id}`,
+      label: l.label,
+      icon: Languages,
+      group: t("nav.settings"),
+      onSelect: () => setLocale(l.id),
+    })),
+    {
+      id: "java",
+      label: t("menu.java"),
+      hint: t("menu.java.hint"),
+      icon: ExternalLink,
+      group: "eLamX",
+      onSelect: () => void window.open(JAVA_VERSION_URL, "_blank", "noopener"),
+    },
+    {
+      id: "about",
+      label: t("offline.about", { version: VERSION }),
+      hint: t(update ? "offline.about.update" : "offline.about.hint"),
+      icon: Info,
+      group: "eLamX",
+      onSelect: () => openAbout(true),
+    },
+  ];
 
   return (
     <header className="topbar">
@@ -68,36 +116,10 @@ export function TopBar({ title }: { title?: string }) {
         <LogoMark />
         <span className="topbar-brand-text">eLamX</span>
       </span>
-      {title && <span className="topbar-title">{title}</span>}
       <div className="topbar-actions">
         <HistoryButtons />
-        <span className="topbar-sep" aria-hidden="true" />
         <ProjectActions />
-        <span className="topbar-sep" aria-hidden="true" />
-        <button
-          type="button"
-          className={`student-pill${studentMode ? " active" : ""}`}
-          onClick={() => setStudentMode((v) => !v)}
-          title={t("topbar.studentMode.hint")}
-          aria-label={t("topbar.studentMode")}
-        >
-          <GraduationCap size={16} strokeWidth={1.75} />
-          {/* Label collapses to the icon alone on narrow phones - the top bar
-              gained a third control and "Studierenden-Modus" is the longest
-              string competing for that row. */}
-          <span className="student-pill-text">{t("topbar.studentMode")}</span>
-        </button>
-        <span className="topbar-sep" aria-hidden="true" />
-        <LanguagePicker />
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => setTheme(effectiveDark ? "light" : "dark")}
-          aria-label={effectiveDark ? t("topbar.theme.light") : t("topbar.theme.dark")}
-          title={effectiveDark ? t("topbar.theme.light") : t("topbar.theme.dark")}
-        >
-          {effectiveDark ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        <Menu label={t("menu.title")} trigger={<MenuIcon size={20} aria-hidden="true" />} items={items} className="icon-button topbar-menu" />
       </div>
     </header>
   );

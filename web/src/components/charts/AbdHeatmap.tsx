@@ -10,6 +10,8 @@ import { Sym } from "../Sym";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { abdTable } from "../../lib/tables";
 import { Panel } from "../Panel";
+import { isNumber } from "../../lib/chartPath";
+import { NoNumbers } from "../NoNumbers";
 
 const CELL = 40;
 const GAP = 2;
@@ -101,8 +103,9 @@ export function AbdHeatmapView({ abd, colors, locale, aria, svgRef, fluid = fals
                   width={CELL}
                   height={CELL}
                   rx={3}
-                  fill={cellColor(value, max, negVar, midVar, posVar)}
-                  stroke={hover?.i === i && hover?.j === j ? "var(--viz-text-primary)" : "transparent"}
+                  // The neutral colour says "zero", which no number does not.
+                  fill={isNumber(value) ? cellColor(value, max, negVar, midVar, posVar) : "none"}
+                  stroke={hover?.i === i && hover?.j === j ? "var(--viz-text-primary)" : isNumber(value) ? "transparent" : "var(--viz-grid)"}
                   strokeWidth={1.5}
                   onPointerMove={(e) => {
                     const rect = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
@@ -152,6 +155,7 @@ export const AbdHeatmap = memo(function AbdHeatmap({ laminateId }: { laminateId:
         </div>
       }
     >
+      {!abd.some((row) => row.some(isNumber)) && <NoNumbers />}
       <div className="abd-heatmap-stage">
         <AbdHeatmapView abd={abd} colors={colors} locale={locale} aria={t("chart.abdHeatmap.aria")} svgRef={svgRef} fluid />
       </div>

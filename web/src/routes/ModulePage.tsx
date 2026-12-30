@@ -1,55 +1,36 @@
 import { useAtomValue } from "jotai";
 import { useParams } from "react-router-dom";
-import { MODULE_REGISTRY, type ModuleType } from "../lib/moduleRegistry";
-import { FailureBodyModuleContent } from "../components/FailureBodyModuleContent";
-import { ComparePage } from "./ComparePage";
-import { CltModuleContent } from "../components/CltModuleContent";
-import { BucklingModuleContent } from "../components/BucklingModuleContent";
-import { LastPlyFailureModuleContent } from "../components/LastPlyFailureModuleContent";
-import { ModuleContextBar } from "../components/ModuleContextBar";
-import { PressureVesselModuleContent } from "../components/PressureVesselModuleContent";
-import { DeformationModuleContent } from "../components/DeformationModuleContent";
-import { CutoutModuleContent } from "../components/CutoutModuleContent";
-import { ExportModuleContent } from "../components/ExportModuleContent";
-import { CarpetPlotModuleContent } from "../components/CarpetPlotModuleContent";
-import { OptimizationModuleContent } from "../components/OptimizationModuleContent";
-import { SpringInModuleContent } from "../components/SpringInModuleContent";
-import { VibrationModuleContent } from "../components/VibrationModuleContent";
-import { LaminateFailureModuleContent } from "../components/LaminateFailureModuleContent";
+import { LaminateHeader } from "../components/LaminateHeader";
+import { RawDataButton } from "../components/RawDataButton";
+import { StartBanner } from "../components/StartBanner";
+import { openableModule } from "../modules";
 import { laminateExistsFamily } from "../store/laminateAtoms";
 import { useT } from "../i18n";
 
-// Dispatches on :moduleId via MODULE_REGISTRY. A new module type gets a new
-// branch here alongside its MODULE_REGISTRY entry; once this grows past a
-// handful, a Record<ModuleType, Component> lookup beats the switch.
+// The pages of all modules: what one shows is in ../modules/<id>.ts. An
+// address of another scope is a wrong address, not a laminate without that
+// module, and so is one of a module that has nothing to show yet.
 export function ModulePage() {
   const t = useT();
   const { laminateId, moduleId } = useParams<{ laminateId: string; moduleId: string }>();
   const laminateExists = useAtomValue(laminateExistsFamily(laminateId ?? ""));
 
-  if (!laminateId || !moduleId || !(moduleId in MODULE_REGISTRY)) {
-    return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
-  // A module of another scope reached through a laminate URL is a wrong URL,
-  // not a laminate without that module.
-  if (MODULE_REGISTRY[moduleId as ModuleType].scope !== "laminate") {
-    return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
-  if (!laminateExists) {
-    return <p className="empty-note">{t("laminate.notFound")}</p>;
-  }
+  const mod = openableModule("laminate", moduleId);
+  if (!laminateId || !mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
+  if (!laminateExists) return <p className="empty-note">{t("laminate.notFound")}</p>;
 
   return (
     <>
-      {/* Above every module, not inside each one: the laminate is what all of
-          them are about, and it must not disappear when one is opened. */}
       {/* Every page needs a level-one heading; here the visible hierarchy
-          starts at the first panel's h2, and the context bar carries the
+          starts at the first panel's h2, and the header carries the
           laminate. So the module's own name is the h1, for anyone navigating
           by headings. */}
-      <h1 className="visually-hidden">{t(MODULE_REGISTRY[moduleId as ModuleType].labelKey)}</h1>
-      <ModuleContextBar laminateId={laminateId} />
-      <ModuleBody laminateId={laminateId} moduleId={moduleId as ModuleType} />
+      <h1 className="visually-hidden">{t(mod.definition.labelKey)}</h1>
+      {/* Above every module, not inside each one: the laminate is what all of
+          them are about, and it must not disappear when one is opened. */}
+      <LaminateHeader laminateId={laminateId} moduleId={mod.definition.id} />
+      <StartBanner />
+      <mod.view.Content laminateId={laminateId} />
     </>
   );
 }
@@ -58,87 +39,27 @@ export function ModulePage() {
 export function MaterialModulePage() {
   const t = useT();
   const { materialId, moduleId } = useParams<{ materialId: string; moduleId: string }>();
-
-  if (
-    !materialId ||
-    !moduleId ||
-    !(moduleId in MODULE_REGISTRY) ||
-    MODULE_REGISTRY[moduleId as ModuleType].scope !== "material"
-  ) {
-    return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
-
-  switch (moduleId as ModuleType) {
-    case "failureBody":
-      return (
-        <>
-          <h1 className="visually-hidden">{t(MODULE_REGISTRY.failureBody.labelKey)}</h1>
-          <FailureBodyModuleContent materialId={materialId} />
-        </>
-      );
-    case "carpetPlot":
-      return (
-        <>
-          <h1 className="visually-hidden">{t(MODULE_REGISTRY.carpetPlot.labelKey)}</h1>
-          <CarpetPlotModuleContent materialId={materialId} />
-        </>
-      );
-    default:
-      return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
+  const mod = openableModule("material", moduleId);
+  if (!materialId || !mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
+  return (
+    <>
+      <h1 className="visually-hidden">{t(mod.definition.labelKey)}</h1>
+      <RawDataButton moduleId={mod.definition.id} ownerId={materialId} />
+      <mod.view.Content materialId={materialId} />
+    </>
+  );
 }
 
 /** The project-scope counterpart: no owner, just the module. */
 export function ProjectModulePage() {
   const t = useT();
   const { moduleId } = useParams<{ moduleId: string }>();
-
-  if (
-    !moduleId ||
-    !(moduleId in MODULE_REGISTRY) ||
-    MODULE_REGISTRY[moduleId as ModuleType].scope !== "project"
-  ) {
-    return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
-
-  switch (moduleId as ModuleType) {
-    case "compare":
-      return <ComparePage />;
-    case "optimization":
-      return (
-        <>
-          <OptimizationModuleContent />
-        </>
-      );
-    default:
-      return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
-}
-
-function ModuleBody({ laminateId, moduleId }: { laminateId: string; moduleId: ModuleType }) {
-  const t = useT();
-  switch (moduleId) {
-    case "clt":
-      return <CltModuleContent laminateId={laminateId} />;
-    case "buckling":
-      return <BucklingModuleContent laminateId={laminateId} />;
-    case "lastPlyFailure":
-      return <LastPlyFailureModuleContent laminateId={laminateId} />;
-    case "pressureVessel":
-      return <PressureVesselModuleContent laminateId={laminateId} />;
-    case "deformation":
-      return <DeformationModuleContent laminateId={laminateId} />;
-    case "vibration":
-      return <VibrationModuleContent laminateId={laminateId} />;
-    case "springIn":
-      return <SpringInModuleContent laminateId={laminateId} />;
-    case "cutout":
-      return <CutoutModuleContent laminateId={laminateId} />;
-    case "export":
-      return <ExportModuleContent laminateId={laminateId} />;
-    case "laminateFailure":
-      return <LaminateFailureModuleContent laminateId={laminateId} />;
-    default:
-      return <p className="empty-note">{t("modules.unknown")}</p>;
-  }
+  const mod = openableModule("project", moduleId);
+  if (!mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
+  return (
+    <>
+      <RawDataButton moduleId={mod.definition.id} ownerId="" />
+      <mod.view.Content />
+    </>
+  );
 }

@@ -5,10 +5,11 @@
 // the laminate. What is unusual here is how cheap the result is - a handful of
 // multiplications on top of the ABD matrix - so there is no separate summary
 // atom and nothing is sliced out of the response.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { SpringInInputDto, SpringInResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -54,7 +55,7 @@ const storage = {
 
 export const springInStorageKey = (laminateId: string) => `elamx.springIn.${laminateId}`;
 
-export const springInInputFamily = atomFamily((laminateId: string) =>
+export const springInBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<SpringInInputDto>(
     springInStorageKey(laminateId),
     defaultSpringInInput(),
@@ -62,6 +63,10 @@ export const springInInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const springInInputFamily = activeInputFamily("springIn", springInBaseFamily, springInStorageKey);
+setDefaultInput("springIn", defaultSpringInInput);
 
 export const springInResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<SpringInResponse>>(async (get) => {
@@ -78,6 +83,9 @@ export const springInResponseFamily = atomFamily((laminateId: string) =>
 export const loadableSpringInFamily = atomFamily((laminateId: string) =>
   loadableWithLastValue(springInResponseFamily(laminateId)),
 );
+
+/** Whether the result shown is from before the last change. */
+export const springInStaleFamily = atomFamily((laminateId: string) => staleOf(loadableSpringInFamily(laminateId)));
 
 export const springInErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableSpringInFamily(laminateId), (state) =>

@@ -9,7 +9,7 @@
 // AMS).
 
 import type { Locale, MessageKey, MessageParams } from "../../i18n";
-import { isFiniteResult, NO_VALUE, formatFixed, formatScientific, formatSignificant } from "../numberFormat";
+import { isFiniteResult, NO_VALUE, formatFixed, formatReserve, formatScientific, formatSignificant } from "../numberFormat";
 import type { EngineeringConstantsDto, LayerResultDto, MaterialDto } from "../types";
 import { localQMatrix } from "../cltFormulas";
 
@@ -30,8 +30,7 @@ export interface Formula {
 /**
  * A formatted number made safe for TeX: a comma in math mode is punctuation
  * and gets a space after it, which turns "0,25" into "0, 25" - in braces it is
- * an ordinary symbol, whether it is a German decimal comma or an English
- * thousands separator.
+ * an ordinary symbol.
  */
 export function num(text: string): string {
   return text.replace(/,/g, "{,}");
@@ -46,7 +45,7 @@ export function num(text: string): string {
 export function texNumber(locale: Locale): (value: number, decimals?: number) => string {
   return (value, decimals = 2) =>
     isFiniteResult(value)
-      ? num(value.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }))
+      ? num(formatFixed(value, decimals, locale))
       : `\\text{${NO_VALUE}}`;
 }
 
@@ -54,12 +53,12 @@ export function texNumber(locale: Locale): (value: number, decimals?: number) =>
 export function texExp(value: number, locale: Locale, decimals = 3): string {
   if (!isFiniteResult(value)) return `\\text{${NO_VALUE}}`;
   const [mantissa, exponent] = value.toExponential(decimals).split("e");
-  const localizedMantissa = Number(mantissa).toLocaleString(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const localizedMantissa = formatFixed(Number(mantissa), decimals, locale);
   return `${num(localizedMantissa)}\\times 10^{${Number(exponent)}}`;
 }
+
+/** How a reserve factor is written inside a formula. */
+const RESERVE = { decimals: 3, notation: "fixed" } as const;
 
 // --- CLT --------------------------------------------------------------------
 
@@ -160,17 +159,20 @@ export function nuxyFormula(abdInv: number[][], ec: EngineeringConstantsDto, { t
 export function criterionMatrixFormula(layers: readonly LayerResultDto[], { t, locale }: FormulaContext): Formula | null {
   if (!layers.some((l) => l.by_criterion.length > 0)) return null;
   const example = layers.reduce((a, b) => (b.by_criterion.length > a.by_criterion.length ? b : a));
-  const values = example.by_criterion.map((b) => {
-    const value = Math.min(b.rr_lower.minimal_reserve_factor, b.rr_upper.minimal_reserve_factor);
-    return Number.isFinite(value) ? num(formatFixed(value, 3, locale)) : "\\infty";
-  });
+  const shown = (value: number) =>
+    Number.isNaN(value)
+      ? `\\text{${t("strength.undetermined")}}`
+      : Number.isFinite(value)
+        ? num(formatReserve(value, RESERVE, locale))
+        : "\\infty";
+  const values = example.by_criterion.map((b) =>
+    shown(Math.min(b.rr_lower.minimal_reserve_factor, b.rr_upper.minimal_reserve_factor)),
+  );
   const governing = Math.min(example.rr_lower.minimal_reserve_factor, example.rr_upper.minimal_reserve_factor);
   return {
     title: t("criterionMatrix.howTitle"),
     tex: `RF_{\\text{${t("criterionMatrix.word.layer")}}} = \\min_{k\\,\\in\\,\\text{${t("criterionMatrix.word.criteria")}}} \\min\\left(RF_k^{\\text{${t("criterionMatrix.word.bottom")}}},\\; RF_k^{\\text{${t("criterionMatrix.word.top")}}}\\right)`,
-    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${
-      Number.isFinite(governing) ? num(formatFixed(governing, 3, locale)) : "\\infty"
-    }`,
+    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${shown(governing)}`,
     note: t("criterionMatrix.howHint"),
   };
 }

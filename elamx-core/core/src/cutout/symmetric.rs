@@ -61,7 +61,7 @@ pub enum CutoutError {
     TooManyValues { values: usize, maximum: usize },
     /// The hole is longer than the mapping was fitted for.
     AspectRatioTooLarge { ratio: f64, maximum: f64 },
-    /// A side, radius or semi-axis that is zero or negative.
+    /// A side, diameter or axis that is zero or negative.
     NonPositiveGeometry,
     /// A load that is not a number, or not a finite one.
     InvalidLoad,

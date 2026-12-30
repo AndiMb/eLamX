@@ -45,7 +45,7 @@ export function CarpetPlotModuleContent({ materialId }: { materialId: string }) 
         </label>
 
         {error ? (
-          <p className="error">{error}</p>
+          <p className="error">{t("coreError.plain", { message: error })}</p>
         ) : plot ? (
           <CarpetPlotChart plot={plot} />
         ) : (

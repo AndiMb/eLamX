@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:web": "node scripts/check-web.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

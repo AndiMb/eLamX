@@ -5,11 +5,12 @@
 // and editing it must not invalidate the CLT chain, which knows nothing about
 // plates. The laminate itself is read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withPlateDefaults } from "../lib/stiffeners";
 import type { BucklingInputDto, BucklingResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -36,8 +37,8 @@ export function defaultBucklingInput(): BucklingInputDto {
     n_xy: 0,
     bc_x: "SS",
     bc_y: "SS",
-    m: 12,
-    n: 12,
+    m: 20,
+    n: 20,
     ansatz: "legendre",
     d_matrix: "standard",
     stiffeners: [],
@@ -57,7 +58,7 @@ export const bucklingStorageKey = (laminateId: string) => `elamx.buckling.${lami
 
 // Persisted per laminate, like the laminate itself: a plate geometry and its
 // edge conditions are user input, and losing them on reload is losing work.
-export const bucklingInputFamily = atomFamily((laminateId: string) =>
+export const bucklingBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<BucklingInputDto>(
     bucklingStorageKey(laminateId),
     defaultBucklingInput(),
@@ -65,6 +66,10 @@ export const bucklingInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const bucklingInputFamily = activeInputFamily("buckling", bucklingBaseFamily, bucklingStorageKey);
+setDefaultInput("buckling", defaultBucklingInput);
 
 // In the worker, because the time grows with (m*n)^3: 2 ms for 10 x 10 terms and
 // 35 for 20 x 20 on a desktop, four to six times that on a phone. Only the shapes
@@ -148,6 +153,9 @@ export const bucklingSurfaceFamily = atomFamily((laminateId: string) =>
 export const loadableBucklingSurfaceFamily = atomFamily((laminateId: string) =>
   loadableWithLastValue(bucklingSurfaceFamily(laminateId)),
 );
+
+/** Whether the result shown is from before the last change. */
+export const bucklingStaleFamily = atomFamily((laminateId: string) => staleOf(loadableBucklingFamily(laminateId)));
 
 export const bucklingErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableBucklingFamily(laminateId), (state) =>

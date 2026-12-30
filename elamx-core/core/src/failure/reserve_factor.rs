@@ -73,8 +73,6 @@ pub enum ReserveFactorNote {
     NoKinkAngle,
     /// This angle of the fracture plane is not between 0 and 90 degrees.
     InvalidFractureAngle { value: f64 },
-    /// Puck's p_spz R_nor_ten / R_shear, which has to be less than 1.
-    InvalidSlope { value: f64 },
     /// The criterion's equations have no result for this state, for instance
     /// because the state itself is undefined (singular laminate).
     Undefined,
@@ -116,9 +114,6 @@ impl std::fmt::Display for ReserveFactorNote {
             ),
             ReserveFactorNote::InvalidFractureAngle { value } => {
                 write!(f, "alpha_0 = {value} is not admissible, the angle must be between 0 and 90 degrees")
-            }
-            ReserveFactorNote::InvalidSlope { value } => {
-                write!(f, "p_spz R_nor_ten / R_shear = {value} is not possible, the value must be less than 1")
             }
             ReserveFactorNote::Undefined => write!(f, "the criterion is undefined for this state"),
             ReserveFactorNote::NotIsotropic => write!(f, "the material is not isotropic"),

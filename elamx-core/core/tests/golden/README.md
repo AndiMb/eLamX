@@ -358,6 +358,9 @@ it and needs no edit.
 six edges, shear, mixed loads and slender plates, an unsymmetric laminate, and
 stiffeners with and without their share of the load for both families.
 
+The batch also prints how much lower the load is with better functions; where
+that is more than nothing, it is compared to its two decimals.
+
 ### Two tolerances that are not the printed precision
 
 Neither is a concession to the port.
@@ -430,7 +433,7 @@ of what no batch output contains; `../java_dump.rs` compares:
 - ply results and last ply failure with ΔT and Δc held constant,
 - the laminate failure body of twelve stacks, first ply and final failure.
 
-It is made with the branch `robust-3.3` (0a87197), which refuses what a
+It is made with the branch `robust-3.3` (416e27d), which refuses what a
 criterion is not defined for. `../limits.rs` has those cases one by one.
 
 It needs an eLamX build (`ant build` leaves the cluster in `build/cluster`),
@@ -509,6 +512,22 @@ which the ignored test `write_projects_for_the_java_batch` writes. Compile it
 like `DumpExtras.java`; on the class path it also needs the platform's
 `core/org-openide-filesystems.jar` instead of `core/*`, and a file
 `META-INF/services/org.openide.filesystems.Repository` with the line
-`ResaveProject$Layers`. Loading loses what eLamX itself does not read: the
-stiffeners inside the constraints of an optimisation, and source, basis and
-condition of a material.
+`ResaveProject$Layers`. The file it writes has no source, basis and condition of
+a material, which it does not read there.
+
+## Draping and sandwich
+
+`modules/ModulesGolden.java` calls eLamX's own calculators for 221 drapings and
+60 sandwiches with random input and writes `draping.json` and `sandwich.json`;
+`tests/modules_golden.rs` compares. The input stands in the files in this
+crate's own shape. To write them anew, compile and run it with the modules of a
+built eLamX (`build/cluster/modules`), View3DSuite and the NetBeans platform on
+the class path and the sandwich kernel in `elamx.sandwich.kernel`:
+
+    java --enable-native-access=ALL-UNNAMED \
+         -Delamx.sandwich.kernel=<eLamX>/build/cluster/modules/lib \
+         -cp <classes and jars> ModulesGolden <this directory>/modules
+
+Under loads that only pull neither program finds an exact buckling factor in
+reasonable time; both then report one on the safe side. Here it takes fewer
+steps, so that factor is smaller than eLamX's.

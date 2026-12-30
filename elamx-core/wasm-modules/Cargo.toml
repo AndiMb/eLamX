@@ -1,0 +1,28 @@
+[package]
+name = "elamx-modules-wasm"
+version = "0.4.0"
+edition = "2021"
+description = "WebAssembly bindings for draping and sandwich panels, loaded when one of them is opened"
+license = "GPL-3.0-only"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+elamx-core = { path = "../core" }
+wasm-bindgen = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+console_error_panic_hook = "0.1"
+# See core/Cargo.toml: only the type-export test turns this on.
+ts-rs = { version = "12", optional = true }
+
+[features]
+ts = ["dep:ts-rs", "elamx-core/ts"]
+
+[lints]
+workspace = true
+
+# .cargo/config.toml beside this file turns the vector instructions on.
+[package.metadata.wasm-pack.profile.custom]
+wasm-opt = ["-O3", "--enable-simd", "--enable-bulk-memory", "--enable-nontrapping-float-to-int", "--enable-sign-ext", "--enable-mutable-globals", "--enable-multivalue", "--enable-reference-types"]

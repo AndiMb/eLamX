@@ -460,9 +460,10 @@ mod tests {
         let last = result.surface.len() - 1;
         for edge in [&result.surface[0], &result.surface[last]] {
             for value in edge {
-                assert!(value.abs() < 1e-9 * result.max_deflection.abs().max(1.0));
+                assert_eq!(*value, 0.0);
             }
         }
+        assert_eq!(result.min_deflection, 0.0);
     }
 
     #[test]
@@ -539,8 +540,8 @@ mod tests {
             ansatz: Ansatz::Beam,
             ..simply_supported(a.clone())
         };
-        // With polynomials a point load brings a section limit of its own, so
-        // the separate solutions would come from other shape functions.
+        // With polynomials a point load brings functions of its own, so the
+        // separate solutions would come from other shape functions.
         let alone = |load| DeformationInput { ansatz: Ansatz::Beam, ..simply_supported(load) };
         let sum = calculate(&plate, &alone(a)).unwrap().max_deflection
             + calculate(&plate, &alone(b)).unwrap().max_deflection;

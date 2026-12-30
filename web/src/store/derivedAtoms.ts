@@ -15,13 +15,13 @@
 // guarantees editing laminate A never recomputes laminate B - each family
 // member is an independent atom graph that merely happens to also read the
 // shared materialsAtom.
-import { parseCoreResult } from "../lib/coreResults";
+import { parseReserves } from "../lib/reserve";
 import { atom, type Getter } from "jotai";
 import { atomFamily } from "jotai-family";
 import { selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { LOAD_FIELDS, STRAIN_FIELDS } from "../lib/constants";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import {
   emptyLoads,
   emptyStrains,
@@ -152,6 +152,7 @@ export function buildCltRequest(
     loads,
     strains,
     use_strain: loadCase.useStrain as CltRequest["use_strain"],
+    ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
   };
 }
 
@@ -189,7 +190,7 @@ export const variantResponseFamily = atomFamily((key: string) =>
       const snapshot = get(snapshotsAtom).find((s) => s.id === loadCaseId);
       if (!snapshot) return null;
       const json = await elamx.compute_clt(JSON.stringify(snapshotCltRequest(snapshot)), key);
-      return parseCoreResult<CltResponse>(json);
+      return parseReserves<CltResponse>(json);
     }
     const config = get(laminateConfigFamily(laminateId));
     const loadCase = loadCasesOf(config).find((c) => c.id === loadCaseId);
@@ -202,7 +203,7 @@ export const variantResponseFamily = atomFamily((key: string) =>
       JSON.stringify(buildCltRequest(laminate, materials, loadCase)),
       key,
     );
-    return parseCoreResult<CltResponse>(json);
+    return parseReserves<CltResponse>(json);
   }),
 );
 
@@ -218,7 +219,7 @@ export const cltResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<CltResponse>>(async (get) => {
     const request = get(cltRequestFamily(laminateId));
     const json = await elamx.compute_clt(JSON.stringify(request), laminateId);
-    return parseCoreResult<CltResponse>(json);
+    return parseReserves<CltResponse>(json);
   }),
 );
 
@@ -275,6 +276,9 @@ export const solvedStrainsFamily = atomFamily((laminateId: string) =>
 export const layerResultsFamily = atomFamily((laminateId: string) =>
   selectFromResponse(laminateId, (r) => r.layer_results),
 );
+
+/** Whether the result shown is from before the last change. */
+export const cltStaleFamily = atomFamily((laminateId: string) => staleOf(loadableCltResponseFamily(laminateId)));
 
 export const cltErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableCltResponseFamily(laminateId), (state) =>

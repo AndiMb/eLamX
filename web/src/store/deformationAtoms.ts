@@ -5,11 +5,12 @@
 // field at the grid it actually draws on, because the body and the values
 // painted on it have to share one grid. What stays here is the solve and the
 // headline numbers that come straight out of it.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withPlateDefaults } from "../lib/stiffeners";
 import type { DeformationInputDto, DeformationResponse, NamedLoadDto } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -24,8 +25,8 @@ export function defaultDeformationInput(): DeformationInputDto {
     width: 500,
     bc_x: "SS",
     bc_y: "SS",
-    m: 12,
-    n: 12,
+    m: 20,
+    n: 20,
     ansatz: "legendre",
     d_matrix: "standard",
     loads: [{ kind: "Surface", name: "q", force: 0.01 }],
@@ -45,7 +46,7 @@ const storage = {
 
 export const deformationStorageKey = (laminateId: string) => `elamx.deformation.${laminateId}`;
 
-export const deformationInputFamily = atomFamily((laminateId: string) =>
+export const deformationBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<DeformationInputDto>(
     deformationStorageKey(laminateId),
     defaultDeformationInput(),
@@ -53,6 +54,10 @@ export const deformationInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const deformationInputFamily = activeInputFamily("deformation", deformationBaseFamily, deformationStorageKey);
+setDefaultInput("deformation", defaultDeformationInput);
 
 export const deformationResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<DeformationResponse>>(async (get) => {
@@ -87,6 +92,9 @@ export const deformationSummaryFamily = atomFamily((laminateId: string) =>
     symmetryWarning: r.symmetry_warning,
   })),
 );
+
+/** Whether the result shown is from before the last change. */
+export const deformationStaleFamily = atomFamily((laminateId: string) => staleOf(loadableDeformationFamily(laminateId)));
 
 export const deformationErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableDeformationFamily(laminateId), (state) =>

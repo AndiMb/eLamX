@@ -5,6 +5,7 @@
 #[path = "common/random_project.rs"]
 mod random;
 
+use elamx_core::optimization::Constraint;
 use elamx_core::project::{read_elamx, write_elamx, ImportNotice, Project, Unknown};
 use random::{full_project, project};
 use roxmltree::{Document, Node};
@@ -93,12 +94,20 @@ fn invent(xml: &str) -> String {
 #[test]
 fn everything_elamx_writes_is_known_and_written_back() {
     let xml = golden("java/all_fields_java.elamx");
-    for field in ["ansatz", "stiffenerLoad", "keepHygrothermalConstant", "Stiffener", "springIn"] {
+    for field in ["ansatz", "stiffenerLoad", "keepHygrothermalConstant", "Stiffener", "springIn", "sandwiches"] {
         assert!(xml.contains(&format!("<{field}")), "{field}");
     }
     let (read, written) = resave(&xml);
     assert_eq!(read.import_notices, []);
     assert!(read.unknown.is_empty(), "{:?}", read.unknown);
+    // Up to 3.2 eLamX dropped the stiffeners of a constraint.
+    let constraints = read.optimizations.iter().flat_map(|o| &o.input.constraints);
+    let stiffened = constraints.filter(|c| match c {
+        Constraint::Buckling { input, .. } => !input.stiffeners.is_empty(),
+        Constraint::Deformation { input, .. } => !input.stiffeners.is_empty(),
+        _ => false,
+    });
+    assert_eq!(stiffened.count(), 2);
     for l in &read.laminates {
         assert!(l.unsupported_modules.is_empty());
         assert!(l.calculations.iter().all(|c| c.keep_hygrothermal_constant && c.unknown.is_empty()));
@@ -155,6 +164,7 @@ fn an_invented_field_survives_in_every_element() {
         "matrices", "matrix", "calculation", "buckling", "deformation", "vibration",
         "lastplyfailure", "pressurevessel", "tube", "springIn", "cutout", "optimizations", "optimization", "coupontests", "coupontest",
         "Stiffener", "minimalReserverFactorCalculator", "CutoutGeometry", "pointload", "thickness",
+        "sandwiches", "sandwich",
     ] {
         assert!(tags.contains(tag), "{tag} kommt in keiner Datei vor");
     }

@@ -24,27 +24,20 @@
   background: var(--page);
 }
 
-/* Touch targets >=44px on mobile only (see lib/useIsMobile.ts's breakpoint) -
-   desktop doesn't need oversized controls, this is purely a phone-input
-   accommodation. */
-@media (max-width: 640px) {
-  button,
-  select,
-  .tree-node,
-  a.mobile-row {
-    min-height: var(--touch-min);
-  }
-
+/* Phones and tablets; the heights of buttons and fields are at the end of
+   workbench.css, behind every rule that sets a smaller one. */
+@media (max-width: 1023px) {
   /* Die Trefferflaeche gehoert an das Label, nicht an das Kaestchen: ein auf
      44 px aufgeblasenes <input type="checkbox"> skaliert seine Grafik mit und
      stand als leeres Quadrat von der Groesse eines Knopfes in der Zeile. Das
      Label darum herum ist ohnehin klickbar und traegt die Flaeche unsichtbar. */
-  label:has(> input[type="checkbox"]) {
+  label:not(#_):has(> input[type="checkbox"], > input[type="radio"]) {
     min-height: var(--touch-min);
     align-items: center;
   }
 
-  input[type="checkbox"] {
+  input[type="checkbox"],
+  input[type="radio"] {
     width: 20px;
     height: 20px;
   }
@@ -81,16 +74,6 @@
   color: var(--chrome-accent);
 }
 
-.topbar-title {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-md);
-  color: var(--chrome-text-2);
-}
-
 .topbar-actions {
   display: flex;
   align-items: center;
@@ -103,13 +86,6 @@
    aus sieben gleichrangigen Icons. */
 .topbar-actions > .topbar-file-slot + * {
   margin-left: var(--s-1);
-}
-
-.topbar-sep {
-  width: 1px;
-  height: 20px;
-  background: var(--chrome-border);
-  flex: 0 0 auto;
 }
 
 /* Reservierter Slot fuer kuenftige Datei-Aktionen (Neu/Oeffnen/Speichern/
@@ -161,69 +137,7 @@
   align-self: flex-end;
 }
 
-.student-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-h);
-  padding: 0 var(--s-3);
-  border-radius: var(--radius-chip);
-  border: 1px solid var(--chrome-border);
-  background: transparent;
-  color: var(--chrome-text-2);
-  font-size: var(--fs-md);
-  cursor: pointer;
-}
-
-.student-pill:hover:not(:disabled) {
-  background: var(--chrome-2);
-  color: var(--chrome-text);
-}
-
-.student-pill.active,
-.student-pill.active:hover:not(:disabled) {
-  background: var(--chrome-accent-bg);
-  border-color: color-mix(in srgb, var(--chrome-accent) 55%, transparent);
-  color: var(--chrome-accent);
-}
-
-/* Sprachumschalter: Icon + kompakter nativer Select ("DE"/"EN"), damit die
-   Top-Bar auch auf schmalen Telefonen noch alle drei Aktionen traegt. */
-.language-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-1);
-  color: var(--chrome-text-muted);
-}
-
-.language-picker select {
-  padding: 0 4px;
-  min-height: var(--control-h);
-  border: none;
-  background: none;
-  color: var(--chrome-text-2);
-  font-size: var(--fs-md);
-  cursor: pointer;
-}
-
-.language-picker select:hover {
-  color: var(--chrome-text);
-}
-
-.language-picker option {
-  color: var(--text);
-  background: var(--card);
-}
-
 @media (max-width: 640px) {
-  /* Nur der Text weicht - das Icon bleibt als Affordanz stehen. */
-  .student-pill-text {
-    display: none;
-  }
-
-  .student-pill {
-    padding: 0 10px;
-  }
 
   /* Undo und Redo kamen als fuenfte und sechste Taste in die Leiste. Das
      Logo allein reicht als Marke, "Neues Projekt" ist selten und bleibt dem
@@ -237,9 +151,7 @@
     padding-right: 0;
   }
 
-  .topbar-brand-text,
-  .topbar-new,
-  .topbar-sep {
+  .topbar-brand-text {
     display: none;
   }
 
@@ -374,7 +286,7 @@ input[type="checkbox"] {
   height: 16px;
 }
 
-/* --- Sidebar / Baum --- */
+/* --- Baum --- */
 
 .app-body > .sidebar {
   flex: 0 0 264px;
@@ -457,26 +369,6 @@ input[type="checkbox"] {
   background: var(--accent);
 }
 
-.tree-expand {
-  flex: 0 0 auto;
-  width: 20px;
-  min-width: 20px;
-  min-height: 28px;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  color: var(--text-muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.tree-expand:hover {
-  background: none;
-  color: var(--text);
-}
-
 .tree-node {
   flex: 1;
   display: flex;
@@ -504,23 +396,6 @@ input[type="checkbox"] {
 .tree-node.active {
   color: var(--accent);
   font-weight: 600;
-}
-
-.tree-node-actions {
-  display: none;
-  align-items: center;
-  flex: 0 0 auto;
-}
-
-.tree-node-row:hover .tree-node-actions,
-.tree-node-row:focus-within .tree-node-actions {
-  display: inline-flex;
-}
-
-.tree-node-actions .icon-button {
-  width: 24px;
-  min-width: 24px;
-  min-height: 24px;
 }
 
 .tree-rename-input {
@@ -572,7 +447,6 @@ input[type="checkbox"] {
 .subtitle,
 .hint,
 .module-intro,
-.verdict-detail,
 .stat-tile .hint,
 .empty-state p {
   max-width: var(--measure);
@@ -861,56 +735,6 @@ input[type="checkbox"] {
   color: var(--text-2);
 }
 
-/* --- Kontextleiste ueber den Modulseiten --- */
-
-/* Bleibt unter der Topbar stehen (48 px), damit das Laminat sichtbar bleibt,
-   solange man im Modul scrollt - genau die Stelle, an der der Aufbau vorher
-   aus dem Blick verschwand. */
-.module-context-bar {
-  position: sticky;
-  top: var(--topbar-height);
-  z-index: 15;
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-2) var(--s-3);
-  margin-bottom: var(--s-3);
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
-  color: inherit;
-  text-decoration: none;
-}
-
-.module-context-bar:hover {
-  border-color: var(--accent);
-}
-
-.module-context-bar .context-name {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.module-context-bar .context-notation {
-  font-family: var(--mono);
-  color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-
-.module-context-bar .context-facts {
-  margin-left: auto;
-  display: flex;
-  gap: var(--s-4);
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .stack-strip {
   flex: 0 0 auto;
   border-radius: 2px;
@@ -919,11 +743,6 @@ input[type="checkbox"] {
 /* Auf dem Handy zaehlt die Leiste am meisten (ein 16-lagiger Stapel ist dort
    sonst nie als Ganzes sichtbar), aber der Platz ist knapp: Kennzahlen weg,
    Kurzschreibweise bleibt. */
-@media (max-width: 640px) {
-  .module-context-bar .context-facts {
-    display: none;
-  }
-}
 
 /* --- Querlasten der Plattenverformung --- */
 
@@ -1097,25 +916,6 @@ table.compare-table thead th {
   --verdict: var(--danger);
 }
 
-.verdict-headline {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s-3);
-  margin-bottom: var(--s-3);
-}
-
-.verdict-headline .chip {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  padding: 3px 12px;
-}
-
-.verdict-detail {
-  color: var(--text-2);
-  font-size: var(--fs-md);
-}
-
 /* Auf der getoenten Flaeche der Urteilskarte wuerden die Kacheln in --inset
    verschwinden - sie bekommen die Kartenfarbe und eine Kante. */
 .panel.verdict .stat-tile {
@@ -1265,12 +1065,6 @@ table.compare-table thead th {
   width: 10ch;
   padding: 2px 6px;
   font: inherit;
-}
-
-/* The active load case belongs with the laminate's own facts in the context
-   bar - it is the other half of "what am I looking at". */
-.module-context-bar .context-load-case {
-  color: var(--text-2);
 }
 
 /* Fuenf Lastfaelle brauchten auf einem Telefon drei Zeilen und schoben das
@@ -1619,24 +1413,6 @@ table.compare-table thead th {
   white-space: nowrap;
 }
 
-/* The whole stack in 34 px. On a wide screen the preview panel in the right
-   rail does this job, so the strip only earns its place where that rail has
-   dropped below the table. */
-.layer-strip {
-  display: none;
-}
-
-@media (max-width: 900px) {
-  .layer-strip {
-    display: block;
-    margin-bottom: 12px;
-  }
-
-  .layer-strip .stack-viz {
-    max-height: 150px;
-  }
-}
-
 /* On a narrow screen the CLT page reads: what am I looking at, what load, what
    is the answer - and only then the equation that produced it. Measured, the
    verdict sat 1060 px down, past a full screen of input fields.
@@ -1644,7 +1420,7 @@ table.compare-table thead th {
    Order, not DOM position, because on a wide screen the equation IS the
    explanation and belongs above the verdict it derives. Everything not named
    here keeps its document order behind both groups. */
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .module-stack {
     display: flex;
     flex-direction: column;
@@ -1824,14 +1600,6 @@ table.compare-table thead th {
 
 .equation-state-field .quantity {
   width: 140px;
-}
-
-.equation-state-hint {
-  margin: 0 0 16px;
-}
-
-.equation-hygro-hint {
-  margin: 12px 0 0;
 }
 
 /* Derived, not prescribable: same numeric alignment as .equation-computed but
@@ -2229,31 +1997,6 @@ table td.num,
   width: 110px;
 }
 
-.row-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0;
-  opacity: 0;
-}
-
-tr:hover .row-actions,
-tr:focus-within .row-actions,
-.responsive-card .row-actions {
-  opacity: 1;
-}
-
-.row-actions .icon-button {
-  width: 24px;
-  min-width: 24px;
-  min-height: 26px;
-}
-
-@media (max-width: 640px) {
-  .row-actions {
-    opacity: 1;
-  }
-}
-
 /* --- Laminateditor: zweispaltiges Layout (Tabelle links, Werkzeug-Gruppen
    rechts - Gruppierung nach dem Vorbild des Java-Originals: Vorschau /
    Aufbau bearbeiten / Symmetrie & Orientierung) --- */
@@ -2300,7 +2043,7 @@ tr:focus-within .row-actions,
   overflow-y: auto;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .editor-layout {
     grid-template-columns: 1fr;
   }
@@ -2341,15 +2084,6 @@ tr:focus-within .row-actions,
 
 .tool-group > button:last-child {
   margin-bottom: 0;
-}
-
-.add-layer-row {
-  margin-bottom: 8px;
-}
-
-.add-layer-row input {
-  width: 100%;
-  box-sizing: border-box;
 }
 
 .stack-ops {
@@ -2732,75 +2466,6 @@ table.matrix td.block-d {
   font-weight: 600;
 }
 
-/* --- Modul-Liste (LaminatePage, Desktop+Mobile) --- */
-
-/* Kacheln statt einer Liste: eine Zeile je Modul endete bei 70 % der Karte,
-   und zehn Zeilen waren 650 px Hoehe fuer zehn Links. Auf dem Handy bleibt
-   es eine Spalte. */
-.module-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: var(--s-2);
-}
-
-.module-row {
-  display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  height: 100%;
-  box-sizing: border-box;
-  padding: var(--s-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  text-decoration: none;
-  color: var(--text);
-}
-
-.module-row:hover {
-  background: var(--inset);
-  border-color: var(--border-strong);
-}
-
-/* Das Modulsymbol bekommt eine eigene kleine Flaeche: in einer Liste aus
-   sechs Eintraegen ist ein freistehendes Icon nur ein Fleck, ein gerahmtes
-   ist ein Knopf. */
-.module-row svg {
-  color: var(--accent);
-  flex: 0 0 auto;
-  box-sizing: content-box;
-  padding: 7px;
-  border-radius: var(--radius-control);
-  background: var(--accent-bg);
-}
-
-.module-row:hover svg {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
-.module-row .module-desc {
-  font-size: var(--fs-sm);
-  color: var(--text-muted);
-}
-
-.module-row .module-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.module-row .chevron {
-  color: var(--text-muted);
-}
-
-/* Die Startseite ist eine Begruessung, keine Datenflaeche: als Karte ueber
-   die volle Inhaltsbreite war sie ein 1100 px breiter, fast leerer Kasten. */
-.panel.welcome {
-  max-width: 560px;
-  margin: 8vh auto 0;
-}
-
 /* --- Empty State --- */
 
 .empty-state {
@@ -2890,32 +2555,6 @@ table.matrix td.block-d {
   color: var(--text-muted);
   text-decoration: none;
   font-size: 13px;
-}
-
-.mobile-list {
-  list-style: none;
-  margin: 0 0 12px;
-  padding: 0;
-}
-
-.mobile-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 6px;
-  text-decoration: none;
-  color: var(--text);
-  border-bottom: 1px solid var(--border);
-}
-
-.mobile-row svg {
-  color: var(--accent);
-  flex: 0 0 auto;
-}
-
-.mobile-row .chevron {
-  margin-left: auto;
-  color: var(--text-muted);
 }
 
 /* --- dataviz color roles ---
@@ -3109,7 +2748,6 @@ table.matrix td.block-d {
 @media (max-width: 640px) {
   .how-computed-toggle {
     width: 100%;
-    min-height: var(--touch-min);
   }
 }
 
@@ -4468,12 +4106,6 @@ table.matrix td.block-d {
   }
 }
 
-/* --- Metrik-Umschalter, maßgebende Lage, Kriterien-Matrix (F2.2, F2.3) --- */
-
-.verdict-headline .metric-toggle {
-  margin-left: auto;
-}
-
 .results-heading {
   display: flex;
   align-items: center;
@@ -4516,20 +4148,8 @@ table.matrix td.block-d {
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
 
-.critical-marker {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 700;
-  color: var(--warn);
-}
-
 .metric-value.failing {
   color: var(--danger);
-  font-weight: 600;
-}
-
-.governing-criterion.listed {
   font-weight: 600;
 }
 
@@ -4805,7 +4425,7 @@ table.matrix td.block-d {
 
 /* Where four columns stop fitting (the "narrow" breakpoint) they stack,
    each with its own z-axis. */
-@media (max-width: 900px) {
+@media (max-width: 1023px) {
   .tt-sheet,
   .tt-sheet:has(.tt-col:nth-child(3):last-child),
   .tt-sheet:has(.tt-col:nth-child(2):last-child) {
@@ -4930,14 +4550,6 @@ table.matrix td.block-d {
   align-items: center;
   justify-content: space-between;
   gap: var(--s-2);
-}
-
-@media (max-width: 640px) {
-  .table-actions .icon-button {
-    width: var(--touch-min);
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-  }
 }
 
 .format-export-settings {

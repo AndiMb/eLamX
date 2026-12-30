@@ -8,7 +8,7 @@
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { ExportOptionsDto, ExportTargetDto, SolverId } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { namedLaminateRequestFamily } from "./derivedAtoms";
@@ -109,6 +109,9 @@ export const deckFamily = atomFamily((laminateId: string) =>
 export const loadableDeckFamily = atomFamily((laminateId: string) =>
   loadableWithLastValue(deckFamily(laminateId)),
 );
+
+/** Whether the result shown is from before the last change. */
+export const deckStaleFamily = atomFamily((laminateId: string) => staleOf(loadableDeckFamily(laminateId)));
 
 export const deckErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableDeckFamily(laminateId), (state) =>

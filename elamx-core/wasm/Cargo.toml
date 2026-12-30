@@ -18,6 +18,9 @@ console_error_panic_hook = "0.1"
 ts-rs = { version = "12", optional = true }
 
 [features]
+default = ["full"]
+# Every entry point. Without it only the strength calculation: see lib.rs.
+full = []
 ts = ["dep:ts-rs", "elamx-core/ts"]
 
 [lints]

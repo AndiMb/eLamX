@@ -6,7 +6,7 @@ Technische Universitaet Dresden
 Professur fuer Luftfahrzeugtechnik
 https://tu-dresden.de/mw/ilr/lft
 
-Timestamp: Wed Dec 30 00:06:02 CET 2026
+Timestamp: Wed Dec 30 03:03:41 CET 2026
 
 Processed file (MD5): awkward.elamx (557bd9a057d22a303ec1e08371f57254)
 
@@ -663,7 +663,7 @@ critical load
   nxy_crit =  5.7587580847E+01
 
 Accuracy (the error is at least this large):
-  28 x 28 terms: critical load 0.00 % lower
+  20 x 20 terms (Legendre polynomials): critical load 0.00 % lower
 
 Eigenvalues 1 to 196
   Eigenv001 =  1.9195860282E+02
@@ -3094,7 +3094,9 @@ critical load
   nxy_crit =  0.0000000000E+00
 
 Accuracy (the error is at least this large):
-  14 x 26 terms: critical load 2.55 % lower
+  20 x 20 terms (Legendre polynomials): critical load 5.81 % lower
+
+WARNING: Beam mode shapes are too inaccurate here, the critical load is not reliable. The true value is at least 5.8 % lower. Use Legendre polynomials (<ansatz>LEGENDRE</ansatz>).
 
 Eigenvalues 1 to 91
   Eigenv001 =  2.3168181095E+01
@@ -3224,7 +3226,7 @@ critical load
   nxy_crit =  1.3415747438E-01
 
 Accuracy (the error is at least this large):
-  16 x 16 terms: critical load 0.74 % lower
+  20 x 20 terms (Legendre polynomials): critical load 1.67 % lower
 
 Eigenvalues 1 to 64
   Eigenv001 =  3.3539368596E-01
@@ -3670,7 +3672,7 @@ critical load
   nxy_crit =  0.0000000000E+00
 
 Accuracy (the error is at least this large):
-  20 x 20 terms: critical load 0.00 % lower
+  20 x 20 terms (Legendre polynomials): critical load 0.00 % lower
 
 Eigenvalues 1 to 100
   Eigenv001 =  1.2385882555E+00

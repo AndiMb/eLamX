@@ -17,7 +17,7 @@ import {
   type MaterialDto,
 } from "../types";
 import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, toMetric, type FailureMetric } from "../failureMetric";
-import { matrixScale, NEGLIGIBLE_FRACTION } from "../numberFormat";
+import { blockScale, withoutNoise } from "../numberFormat";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
 import { DOF_NAMES } from "../constants";
 import { symText } from "../symbols";
@@ -27,8 +27,7 @@ export type Translate = (key: MessageKey, params?: MessageParams) => string;
 /** A value the arithmetic left behind where there is exactly zero - a
  *  symmetric laminate's B block - as the zero the screen shows. */
 function denoise(matrix: number[][]): number[][] {
-  const scale = matrixScale(matrix);
-  return matrix.map((row) => row.map((v) => (Math.abs(v) < scale * NEGLIGIBLE_FRACTION ? 0 : v)));
+  return matrix.map((row, i) => row.map((v, j) => withoutNoise(v, blockScale(matrix, i, j))));
 }
 
 const AXIS = ["1", "2", "6", "1", "2", "6"];
@@ -37,16 +36,21 @@ function matrixTable(title: string, matrix: number[][]): TableModel {
   return {
     title,
     columns: [{ key: "row", label: "" }, ...AXIS.map((label, j) => ({ key: `c${j}`, label }))],
-    rows: denoise(matrix).map((row, i) => [AXIS[i], ...row]),
+    rows: matrix.map((row, i) => [AXIS[i], ...row]),
   };
 }
 
 export function abdTable(abd: number[][], t: Translate): TableModel {
-  return matrixTable(t("abd.title"), abd);
+  return matrixTable(t("abd.title"), denoise(abd));
+}
+
+/** Both as the core returned them, for the raw data. */
+export function rawMatrixTables(abd: number[][], abdInv: number[][], t: Translate): TableModel[] {
+  return [matrixTable(t("abd.title"), abd), matrixTable(t("info.abdInv"), abdInv)];
 }
 
 export function abdInverseTable(abdInv: number[][], t: Translate): TableModel {
-  return matrixTable(t("info.abdInv"), abdInv);
+  return matrixTable(t("info.abdInv"), denoise(abdInv));
 }
 
 /**
@@ -99,6 +103,12 @@ export function expansionTable(alpha: number[], beta: number[], t: Translate): T
   };
 }
 
+/** A reserve as a cell - in words where it is not known, as on screen: an
+ *  empty cell would leave open whether the ply was checked at all. */
+export function reserveCell(value: number, t: Translate): Cell {
+  return Number.isNaN(value) ? t("strength.undetermined") : value;
+}
+
 /** The ply results as the ply table shows them, in the chosen metric. */
 export function layerResultsTable(
   layers: readonly LayerResultDto[],
@@ -108,7 +118,10 @@ export function layerResultsTable(
   const metricName = t(METRIC_LABEL_KEYS[metric]);
   const critical = criticalLayerIndex(layers);
   const mode = (name: string) => failureModeLabel(locale, name) || null;
-  const status = (l: LayerResultDto) => t(l.failed ? "layerResults.failed" : "layerResults.passed");
+  const status = (l: LayerResultDto) => {
+    const rf = governingSurface(l).rf.minimal_reserve_factor;
+    return Number.isNaN(rf) ? t("strength.undetermined") : t(l.failed ? "layerResults.failed" : "layerResults.passed");
+  };
   const nr = (l: LayerResultDto, i: number) => (i === critical ? `⌖ ${l.layer_number}` : String(l.layer_number));
   if (minOnly) {
     return {
@@ -125,7 +138,7 @@ export function layerResultsTable(
         const g = governingSurface(l);
         return [
           nr(l, i),
-          toMetric(g.rf.minimal_reserve_factor, metric),
+          reserveCell(toMetric(g.rf.minimal_reserve_factor, metric), t),
           t(g.position === "lower" ? "common.bottom" : "common.top"),
           mode(g.rf.failure_name),
           criterionName(g.criterion, t),
@@ -147,9 +160,9 @@ export function layerResultsTable(
     ],
     rows: layers.map((l, i) => [
       nr(l, i),
-      toMetric(l.rr_lower.minimal_reserve_factor, metric),
+      reserveCell(toMetric(l.rr_lower.minimal_reserve_factor, metric), t),
       mode(l.rr_lower.failure_name),
-      toMetric(l.rr_upper.minimal_reserve_factor, metric),
+      reserveCell(toMetric(l.rr_upper.minimal_reserve_factor, metric), t),
       mode(l.rr_upper.failure_name),
       criterionName(governingSurface(l).criterion, t),
       status(l),
@@ -196,9 +209,10 @@ export function criterionMatrixTable(
     rows: layers.map((layer) => {
       const values = ids.map((id) => {
         const value = rf(layer, id);
-        return value === null ? null : toMetric(value, metric);
+        return value === null ? null : reserveCell(toMetric(value, metric), t);
       });
-      return [String(layer.layer_number), ...values, criterionName(governingOf(layer), t)];
+      const known = !Number.isNaN(governingSurface(layer).rf.minimal_reserve_factor);
+      return [String(layer.layer_number), ...values, known ? criterionName(governingOf(layer), t) : null];
     }),
   };
 }
@@ -343,10 +357,10 @@ export function loadCasesTable(cases: readonly LoadCase[], t: Translate): TableM
       { key: "name", label: t("report.loadCase.name") },
       ...DOF_NAMES.map((d, i) => ({ key: `dof${i}`, label: `${symText(d.load)} | ${symText(d.strain)}` })),
       { key: "dt", label: "ΔT", category: "temperatureDelta" as const },
-      { key: "dh", label: "ΔH", category: "percent" as const },
+      { key: "dh", label: "Δc", category: "percent" as const },
     ],
     rows: cases.map((c) => [
-      c.name,
+      c.keepHygrothermalConstant ? `${c.name} (${t("strength.keep")})` : c.name,
       ...c.dofValues.map((v, i) => (c.useStrain[i] ? `${symText(DOF_NAMES[i].strain)} = ${v}` : v)),
       c.deltaT,
       c.deltaH,

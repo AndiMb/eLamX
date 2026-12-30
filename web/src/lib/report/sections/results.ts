@@ -6,6 +6,7 @@ import { criterionName } from "../../types";
 import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTable, type LpfPathRow } from "../../tables";
 import { criterionMatrixFormula, lastPlyFailureFormula, sheetFormula } from "../../formulas";
 import { formatSignificant } from "../../numberFormat";
+import { isNumber } from "../../chartPath";
 import { derivation, quantity, type ReportContext } from "../context";
 import type { LaminateResults, LoadCaseResults } from "../collect";
 import type { Block } from "../model";
@@ -18,9 +19,22 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
     return blocks;
   }
   const layers = lc.clt.layer_results;
+  const missing = lc.missingStrengths ?? [];
   const critical = criticalLayerIndex(layers);
+  // With strengths missing, the smallest known reserve is the laminate's only
+  // where it says "fails" already.
+  const undetermined =
+    critical < 0 || (missing.length > 0 && governingSurface(layers[critical]).rf.minimal_reserve_factor >= 1);
   const metricName = t(METRIC_LABEL_KEYS[ctx.metric]);
-  if (critical >= 0) {
+  if (missing.length > 0) {
+    blocks.push({ t: "paragraph", text: t("verdict.missingStrengths", { names: missing.join(", ") }) });
+  }
+  if (undetermined && layers.length > 0) {
+    blocks.push({
+      t: "keyValue",
+      rows: [[t("report.results.governing", { metric: metricName }), t("strength.undetermined")]],
+    });
+  } else if (critical >= 0) {
     const governing = governingSurface(layers[critical]);
     const failed = layers.filter((l) => l.failed).length;
     blocks.push({
@@ -39,7 +53,13 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
           }),
         ],
         [t("report.results.failedPlies"), `${failed} / ${layers.length}`],
-        [t("report.results.verdict"), t(failed > 0 ? "report.results.fails" : "report.results.holds")],
+        [t("report.results.verdict"), t(
+            lc.verdict?.state === "holds"
+              ? "report.results.holds"
+              : lc.verdict?.state === "fails"
+                ? "report.results.fails"
+                : "report.results.undetermined",
+          )],
       ],
     });
   }
@@ -47,13 +67,15 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
   if (hasCriterionMatrix(layers)) {
     blocks.push({ t: "table", table: criterionMatrixTable(layers, { metric: ctx.metric, t }) });
   }
-  blocks.push({
-    t: "figure",
-    // The chart's legend is outside its SVG on screen; here it is said in words.
-    caption: `${t("report.figure.reserveFactor", { metric: metricName, loadCase: lc.loadCase.name })}. ${t("report.figure.reserveFactorLegend")}`,
-    widthMm: 150,
-    request: { kind: "reserveFactor", layers, metric: ctx.metric },
-  });
+  if (critical >= 0) {
+    blocks.push({
+      t: "figure",
+      // The chart's legend is outside its SVG on screen; here it is said in words.
+      caption: `${t("report.figure.reserveFactor", { metric: metricName, loadCase: lc.loadCase.name })}. ${t("report.figure.reserveFactorLegend")}`,
+      widthMm: 150,
+      request: { kind: "reserveFactor", layers, metric: ctx.metric },
+    });
+  }
   const plies = sheetPlies(lc.clt.layer_contributions, layers);
   blocks.push({
     t: "figure",
@@ -98,7 +120,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
     ...derivation(
       ctx,
       criterionMatrixFormula(layers, ctx),
-      example
+      example && isNumber(example.strain.global.upper[0])
         ? sheetFormula(
             {
               number: example.number,
@@ -126,6 +148,14 @@ export function failureSequenceSection(results: LaminateResults, ctx: ReportCont
   const blocks: Block[] = [{ t: "heading", level: 2, text: t("lpf.sequence.title") }];
   if ("error" in outcome) {
     blocks.push({ t: "paragraph", text: t("lpf.error", { message: outcome.error }) });
+    return blocks;
+  }
+  const missing = results.lastPlyFailureMissing ?? [];
+  if (missing.length > 0) {
+    blocks.push({
+      t: "paragraph",
+      text: `${t("lpf.efLpf")}: ${t("strength.undetermined")}. ${t("verdict.missingStrengths", { names: missing.join(", ") })}`,
+    });
     return blocks;
   }
   const r = outcome.result;

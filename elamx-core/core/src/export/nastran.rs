@@ -195,10 +195,9 @@ impl Value {
 
 /// A real number squeezed into `digits` characters, eLamX's way.
 ///
-/// Transcribed from `FixedFloat`, including what it does rather than what it
-/// looks like it should do: a value that is too long is TRUNCATED, not rounded,
-/// and one below 1 loses its leading zero - which is the Nastran convention,
-/// and the reason the function is not simply a format string.
+/// Transcribed from `FixedFloat`: a value that is too long is rounded, and one
+/// below 1 loses its leading zero - which is the Nastran convention, and the
+/// reason the function is not simply a format string.
 fn fixed_float(value: f64, digits: usize) -> String {
     let plain = java_double(value);
     if plain.len() <= digits {
@@ -218,18 +217,19 @@ fn fixed_float(value: f64, digits: usize) -> String {
         // Java writes 1.0E7 and up with an exponent, which cutting off would
         // turn into another number.
         if value <= max_plain && !plain.contains('E') {
-            return if plain.len() > digits {
-                plain[..digits].to_string()
-            } else {
-                plain
-            };
+            let point = plain.find('.').expect("Java writes one");
+            // 9.99... becomes 10.0..., whose last zero has no room.
+            return rounded(&plain, digits - point - 1)[..digits].to_string();
         }
         return exponential(value, digits);
     }
 
     // Below one: fixed point without the leading zero.
     let fixed = format!("{value:.*}", digits - 1);
-    let fixed = fixed.strip_prefix('0').unwrap_or(&fixed).to_string();
+    let Some(fixed) = fixed.strip_prefix('0').map(str::to_string) else {
+        // Rounded to 1.0.
+        return fixed[..digits].to_string();
+    };
     let zeros = fixed
         .chars()
         .skip(2)
@@ -239,6 +239,18 @@ fn fixed_float(value: f64, digits: usize) -> String {
         return exponential(value, digits);
     }
     fixed
+}
+
+/// A decimal number of at most 17 digits with fewer decimals, half of the last
+/// one rounded up.
+fn rounded(plain: &str, decimals: usize) -> String {
+    let (whole, fraction) = plain.split_once('.').expect("has a point");
+    let surplus = fraction.len() - decimals;
+    let digits: u64 = format!("{whole}{fraction}").parse().expect("only digits");
+    let step = 10u64.pow(surplus as u32);
+    let digits = format!("{:0>1$}", (digits + step / 2) / step, decimals + 1);
+    let point = digits.len() - decimals;
+    format!("{}.{}", &digits[..point], &digits[point..])
 }
 
 /// With an exponent. Beside "E-06" a short field has room for one or two
@@ -393,6 +405,61 @@ mod tests {
         .unwrap()
     }
 
+    fn parse(text: &str) -> f64 {
+        let text = text.trim();
+        // Nastran reads 1.25-6 as 1.25E-6.
+        match text.rfind(['+', '-']).filter(|at| *at > 0 && !text.contains('E')) {
+            Some(at) => format!("{}E{}", &text[..at], &text[at..]).parse().unwrap(),
+            None => text.parse().unwrap(),
+        }
+    }
+
+    /// Every order of magnitude with both signs, and the neighbours of the
+    /// powers of ten, where rounding needs one digit more.
+    #[test]
+    fn every_number_can_be_read_back() {
+        let mut state = 5u64;
+        let mut random = |n: u64| {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 20) % n
+        };
+        for digits in [8usize, 16] {
+            for exponent in -30i32..=30 {
+                for i in 0..200 {
+                    let any = 1.0 + 9.0 * random(1 << 40) as f64 / (1u64 << 40) as f64;
+                    let mantissa = match i % 4 {
+                        0 => any,
+                        1 => 10.0 - 10f64.powi(-(random(16) as i32)),
+                        2 => 1.0 + 10f64.powi(-(random(16) as i32)),
+                        _ => (10.0 * any).round() / 10.0,
+                    };
+                    let value = if random(2) == 0 { mantissa } else { -mantissa } * 10f64.powi(exponent);
+                    let text = fixed_float(value, digits);
+                    assert_eq!(text.len(), digits, "{value}: {text}");
+                    // To the right, without a blank inside and with a point:
+                    // Nastran reads anything else as another number.
+                    let trimmed = text.trim_start();
+                    assert!(!trimmed.contains(' ') && trimmed.contains('.'), "{value}: {text}");
+                    let without_exponent = value.abs() >= 1.0 && value.abs() < 10f64.powi(digits as i32 - 2).min(1e7);
+                    let tolerance = if without_exponent {
+                        // Each digit of the field counts.
+                        let signs = if value < 0.0 { 3 } else { 2 };
+                        0.501 * 10f64.powi(exponent + signs - digits as i32) / value.abs()
+                    } else if digits == 8 {
+                        5.1e-3
+                    } else {
+                        5.1e-9
+                    };
+                    let error = (parse(&text) - value).abs() / value.abs();
+                    assert!(error <= tolerance + 1e-14, "{value}: {text}");
+                }
+            }
+        }
+        assert_eq!(fixed_float(-9.996e-10, 8), " -1.00-9");
+        assert_eq!(fixed_float(0.99999999, 8), "1.000000");
+        assert_eq!(fixed_float(9.99999999, 8), "10.00000");
+    }
+
     /// The format's own rule, checked rather than assumed: a small-field card
     /// is a name and then fields of exactly eight characters, and a card that
     /// breaks the grid is read WRONGLY by Nastran rather than rejected by it.
@@ -535,8 +602,8 @@ PCOMP          1                                                        +
         assert_eq!(fixed_float(0.125, 8), "   0.125");
         // Below one and too long: the leading zero goes, which buys a digit.
         assert_eq!(fixed_float(1.0 / 3.0, 8), ".3333333");
-        // Too long above one: TRUNCATED, not rounded.
-        assert_eq!(fixed_float(123456.789, 8), "123456.7");
+        // Too long above one: rounded.
+        assert_eq!(fixed_float(123456.789, 8), "123456.8");
         // Java's own notation when it is shorter than the field.
         assert_eq!(fixed_float(1.7e-9, 8), "  1.7E-9");
         // Negative values lose a character to the sign.

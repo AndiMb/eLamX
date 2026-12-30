@@ -17,7 +17,9 @@ import { SweepEditor } from "../components/SweepEditor";
 import { SweepResult } from "../components/SweepResult";
 import { TableActions } from "../components/TableActions";
 import { useLocale, useT, type MessageKey } from "../i18n";
+import { materialsAtom } from "../store/materialsAtoms";
 import type { StudyRun } from "../store/studyAtoms";
+import "./StudyPage.css";
 
 // A study: its definition, what running it will cost, and its results.
 //
@@ -33,7 +35,11 @@ export function StudyPage() {
   const { studyId = "" } = useParams<{ studyId: string }>();
   const study = useAtomValue(studiesAtom).find((s) => s.id === studyId);
   if (!study) return <p className="empty-note">{t("study.missing")}</p>;
-  return <StudyBody key={study.id} study={study} />;
+  return (
+    <div className="study-page">
+      <StudyBody key={study.id} study={study} />
+    </div>
+  );
 }
 
 function StudyBody({ study }: { study: StudyDef }) {
@@ -82,6 +88,7 @@ function StudyBody({ study }: { study: StudyDef }) {
 
       {plan && study.kind !== "unknown" && <RunPanel studyId={study.id} plan={plan} run={run} />}
 
+      {run && <MissingStrengths run={run} />}
       {study.kind === "matrix" && plan?.layout?.kind === "matrix" && run && (
         <MatrixResult study={study} layout={plan.layout} run={run} />
       )}
@@ -89,6 +96,27 @@ function StudyBody({ study }: { study: StudyDef }) {
         <SweepResult study={study} layout={plan.layout} run={run} />
       )}
     </>
+  );
+}
+
+function useMaterialName() {
+  const materials = useAtomValue(materialsAtom);
+  return (id: string) => materials.find((m) => m.id === id)?.name ?? id;
+}
+
+/** Points without a reserve factor because a material lacks strengths. Said
+ *  above the result: in a chart they are only a line that is not there. */
+function MissingStrengths({ run }: { run: StudyRun }) {
+  const t = useT();
+  const name = useMaterialName();
+  const lacking = run.points.filter((p) => p?.ok && p.missingStrengths);
+  if (lacking.length === 0) return null;
+  const ids = new Set(lacking.flatMap((p) => (p?.ok && p.missingStrengths) || []));
+  return (
+    <p className="study-unknown" role="status">
+      <TriangleAlert size={16} aria-hidden="true" />
+      {t("comparison.study.unknown.count", { count: lacking.length, names: [...ids].map(name).join(", ") })}
+    </p>
   );
 }
 
@@ -352,6 +380,7 @@ function MatrixResult({
   const metric = useAtomValue(failureMetricAtom);
   const navigate = useNavigate();
   const store = useStore();
+  const materialName = useMaterialName();
   const transpose = study.matrix.transpose;
   const corner = transpose
     ? t(layout.cols[0]?.criterion ? "study.matrix.criterion" : "study.matrix.loadCase")
@@ -374,7 +403,8 @@ function MatrixResult({
         <h2>{t("study.results")}</h2>
         <TableActions table={() => matrixTable(study.name, layout, run.points, metric, transpose, t)} name="matrix" />
       </div>
-      <MatrixView layout={layout} points={run.points} metric={metric} transpose={transpose} corner={corner} onOpen={open} />
+      <MatrixView layout={layout} points={run.points} metric={metric} transpose={transpose} corner={corner} materialName={materialName} onOpen={open} />
+      {run.points.some((p) => p?.ok && p.missingStrengths) && <p className="hint">{t("comparison.study.unknown.hint")}</p>}
       <p className="hint">{t("study.matrix.hint")}</p>
     </section>
   );
