@@ -374,7 +374,7 @@ impl Ply<'_> {
             let local = StressStrainState { stress: multiply(&state.q_local, &strain), strain };
             for (criterion, parameters, level) in &self.criteria {
                 let mut verdict = criterion
-                    .evaluate(&state.material, parameters, Some(&self.context), &local)
+                    .evaluate_stable(&state.material, parameters, Some(&self.context), &local)
                     .map_err(|e| LaminateEnvelopeError::Criterion(e.to_string()))?;
                 verdict.factor /= level;
                 if super::is_more_critical(verdict.factor, worst.factor) {

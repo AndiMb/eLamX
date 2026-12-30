@@ -104,7 +104,7 @@ pub fn failure_envelope(
             // No layer context: the body belongs to the material and its
             // criterion, not to a ply at an angle. That matches the original,
             // which passes null here.
-            row.push(match criterion.evaluate(material, &parameters, None, &state) {
+            row.push(match criterion.evaluate_stable(material, &parameters, None, &state) {
                 Ok(verdict) => {
                     let factor = verdict.factor;
                     if factor.is_finite() {

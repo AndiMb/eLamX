@@ -771,12 +771,12 @@ rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 14 4.340228304750953 
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 15 1.253939388267985 1 FiberFailureTension 1.0957291108023923 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 16 1.5593124344916491 1 FiberFailureTension 1.5395967110276672 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 17 28.699901740041202 2 MatrixFailureCompression 28.735198775536645 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 18 29.571039498879713 2 MatrixFailureTension 7.491165773882865 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 18 28.381330632946906 1 FiberFailureCompression 7.4911657738828845 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 19 0.8406719342565114 2 MatrixFailureTension 0.9183341397546795 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 20 2.4585633301958936 1 FiberFailureCompression 2.020076223167099 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 21 2.483852308635937 1 FiberFailureTension 2.0775406666250134 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 22 0.6942869049946642 2 MatrixFailureTension 0.6942979095167167 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 23 7.781147751188896 2 MatrixFailureTension 7.781147751188896 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 23 7.386712652946975 1 FiberFailureCompression 7.781147751188896 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 24 0.4369212546539667 2 MatrixFailureTension 0.434733615488427 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 25 3.419522035105285 2 MatrixFailureTension 3.4405660573647037 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0 26 0.9865761026016953 1 FiberFailureTension 0.9490124227994885 1 FiberFailureTension
@@ -1245,7 +1245,7 @@ rf de.elamx.laminate.addFailureCriteria.Rotem 1 8 1.161349671274981 2 MatrixFail
 rf de.elamx.laminate.addFailureCriteria.Rotem 1 9 2.7412894034382895 2 MatrixFailureTension 1.0841081015294192 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteria.Rotem 1 10 4.885012196121125 2 MatrixFailureTension 5.307326969327302 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteria.Rotem 1 11 0.9795542106898274 2 MatrixFailureTension 0.8962196884350291 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteria.Rotem 1 12 2.1721489976376875 2 MatrixFailureTension 0.2389139142807729 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteria.Rotem 1 12 2.1721489976376875 2 MatrixFailureTension 0.23891388223989315 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteria.Rotem 1 13 2.6808999599885333 2 MatrixFailureTension 3.6264226107467796 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteria.Rotem 1 14 1.5526959559590816 1 FibreFailureCompression 2.1516807429781504 1 FibreFailureCompression
 rf de.elamx.laminate.addFailureCriteria.Rotem 1 15 0.3009651143933789 2 MatrixFailureTension 0.29618410191684064 2 MatrixFailureTension
@@ -1536,7 +1536,7 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 29 0.699804
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 0 0.35690205475997966 1 FiberFailureCompression 0.2910990642457082 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 1 2.406964049182505 2 MatrixFailureTension 2.0898647243311452 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 2 4.552010634126913 1 FiberFailureTension 4.461695929072649 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 3 573.8504087523537 2 MatrixFailureCompression 571.1456157754388 1 FiberFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 3 571.937925641758 1 FiberFailureCompression 571.1456157754388 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 4 0.3913119532620081 1 FiberFailureCompression 0.32042650721919314 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 5 2.059022536702771 1 FiberFailureCompression 1.8212831105448324 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 6 3.5355149200971563 2 MatrixFailureCompression 3.4035144854415145 2 MatrixFailureCompression
@@ -1553,10 +1553,10 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 16 3.98669570
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 17 1.818669058332767 1 FiberFailureCompression 2.3124547907477186 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 18 2.2343989099673 1 FiberFailureCompression 2.4436375772063434 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 19 1.2985506176578139 2 MatrixFailureTension 1.41623202905504 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 20 17.16854210515342 2 MatrixFailureCompression 18.492556008521607 1 FiberFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 20 17.11132415024938 1 FiberFailureCompression 18.492556008521607 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 21 3.2782820807823096 2 MatrixFailureTension 3.4437910317766653 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 22 6.288164103653426 1 FiberFailureCompression 6.447693229097959 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 23 1.9832381000994506 2 MatrixFailureCompression 1.9229827117666458 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 23 1.977867810068532 1 FiberFailureCompression 1.9229827117666458 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 24 1.2801869444325893 2 MatrixFailureCompression 0.8019222681030327 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 25 1.3866175093914272 1 FiberFailureCompression 0.7606668184309132 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 26 8.580929716857673 2 MatrixFailureTension 8.580929716857675 2 MatrixFailureTension
@@ -1609,7 +1609,7 @@ rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 12 3.316320603380361 
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 13 9.600655573763362 1 FiberFailureCompression 11.567289333855378 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 14 1.9153897647949614 1 FiberFailureCompression 2.2901450181870717 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 15 0.3009049316136731 2 MatrixFailureTension 0.2951446919814865 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 16 6.346341650154103 2 MatrixFailureCompression 5.440515971275086 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 16 6.346341650154103 2 MatrixFailureCompression 5.440515971275088 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 17 10.968443833726505 2 MatrixFailureCompression 8.576498217440845 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 18 3.4485286637537365 1 FiberFailureCompression 3.37792857725371 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 1 19 1.2961289508837166 2 MatrixFailureTension 1.4142116817153103 2 MatrixFailureTension
@@ -2400,7 +2400,7 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 23 1.13330675
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 24 6.496675407930055 2 MatrixFailureTension 6.480305631987167 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 25 2.6000210960054155 2 MatrixFailureCompression 3.883784020172086 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 26 17.740554803789298 2 MatrixFailureTension 13.491154920939652 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 27 8.26597169082925 2 MatrixFailureCompression 6.450008031636463 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 27 8.257523538922468 1 FiberFailureCompression 6.450008031636463 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 28 0.932994170689841 2 MatrixFailureTension 0.9058957781212529 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 29 1.2201106940982764 2 MatrixFailureTension 1.2907817006093125 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysHashin 2 0 1.3864286019759091 2 MatrixFailureTension 1.3864286019759093 2 MatrixFailureTension
@@ -2442,24 +2442,24 @@ rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 5 1.2178522513227683 
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 6 15.105745156713485 2 MatrixFailureTension 9.914870441577717 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 7 11.891854443460948 1 FiberFailureTension 11.891854443460948 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 8 0.9902813629152466 1 FiberFailureTension 1.166169579857294 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 9 19.67968992904848 2 MatrixFailureTension 19.679689929048475 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 9 19.67968992904848 2 MatrixFailureTension 19.67968992904848 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 10 2.730692499387516 1 FiberFailureCompression 2.6249931948642455 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 11 4.359619137639128 1 FiberFailureTension 5.269689643205018 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 12 1.2979400486666213 1 FiberFailureTension 1.3034222477152584 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 13 3.928806082478064 1 FiberFailureCompression 4.280194708528901 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 14 16.88044520598837 2 MatrixFailureTension 11.427790205716208 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 14 16.436678709189696 1 FiberFailureCompression 10.856201584308202 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 15 2.08601892638448 2 MatrixFailureCompression 2.0981451827582074 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 16 1.432620789946833 1 FiberFailureTension 1.4309676808998029 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 17 1.5047191349847886 2 MatrixFailureTension 1.3379797923702603 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 17 1.5047191349847886 2 MatrixFailureTension 1.3379797923702592 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 18 19.836828740200644 1 FiberFailureTension 19.113820669215574 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 19 1.5884599393377574 1 FiberFailureTension 1.5871040832613192 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 20 5.782536795135934 2 MatrixFailureTension 5.782536795135933 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 21 2.276093795091848 1 FiberFailureTension 2.3696945961097398 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 22 1.4253025261915935 2 MatrixFailureTension 1.42455553449364 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 22 1.4101011817432856 1 FiberFailureCompression 1.406045758879218 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 23 1.1337104568388767 2 MatrixFailureTension 0.7044944591800116 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 24 11.888418758061494 2 MatrixFailureTension 11.886092440374268 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 24 9.392534938346513 1 FiberFailureCompression 11.88609244037427 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 25 5.557626081605213 1 FiberFailureCompression 7.026819097123289 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 26 17.740554803789298 2 MatrixFailureTension 13.531711484933695 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 26 17.740554803789298 2 MatrixFailureTension 13.531711484933705 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 27 8.424438630705104 2 MatrixFailureCompression 6.6054743155838755 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 28 1.3194530098046118 2 MatrixFailureTension 1.2932439815096624 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 2 29 1.2201106940982764 2 MatrixFailureTension 1.2907817036634588 2 MatrixFailureTension
@@ -3276,13 +3276,13 @@ rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysHashin 3 29 0.2346303028505189
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 0 4.026008710832753 2 MatrixFailureCompression 3.74907780324805 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 1 0.7174228862607039 1 FiberFailureCompression 0.6157281569979098 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 2 6.74268090932939 1 FiberFailureCompression 0.0 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 3 2.03756134680414 2 MatrixFailureCompression 2.2603381279982058 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 3 1.876321346944005 1 FiberFailureCompression 2.2603381279982058 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 4 30.067280527914658 2 MatrixFailureTension 31.169953148351475 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 5 0.5141548670007112 2 MatrixFailureTension 0.608003346936405 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 6 41.48784072446501 2 MatrixFailureTension 41.487840724465 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 6 36.274248863697174 1 FiberFailureCompression 41.48784072446501 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 7 7.000798617372734 2 MatrixFailureTension 7.000798617372734 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 8 0.29886946441206674 2 MatrixFailureTension 0.2502274826655483 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 9 2.4930369140723205 2 MatrixFailureTension 2.5045361568500963 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 9 2.153412465952067 1 FiberFailureCompression 2.504536156850096 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 10 0.3769028156220425 2 MatrixFailureTension 1.0459691874187822 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 11 1.808195746729782 2 MatrixFailureCompression 1.8152151968616435 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 12 1.1079343201537424 2 MatrixFailureTension 1.0518847685363968 1 FiberFailureCompression
@@ -3293,16 +3293,16 @@ rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 16 2.635534281784254 
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 17 5.339341712572578 2 MatrixFailureCompression 5.334879592700182 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 18 32.99136951256893 2 MatrixFailureCompression 32.99136951256893 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 19 31.154084703301226 1 FiberFailureCompression 27.752073758187 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 20 1.4011171642180646 2 MatrixFailureTension 1.3165859274082374 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 20 1.3701396482511798 1 FiberFailureCompression 1.3165859274082368 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 21 3.0957772981929583 1 FiberFailureCompression 2.6340260420163704 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 22 0.8273608046436322 2 MatrixFailureTension 0.8694451459890208 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 23 12.540538784646202 2 MatrixFailureCompression 26.236561981394754 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 24 2.945431033218054 1 FiberFailureCompression 2.8620463551795123 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 25 32.665049803499976 1 FiberFailureTension 33.598914518935025 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 26 1.104516305450486 2 MatrixFailureTension 1.2400171399064106 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 26 1.104516305450486 2 MatrixFailureTension 1.2400171399064104 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 27 10.816872832098719 2 MatrixFailureTension 10.07840948254206 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 28 0.1813865999420033 2 MatrixFailureTension 0.6179405492669703 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 29 0.37092664947246395 2 MatrixFailureTension 0.43765783749228127 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 3 29 0.3654666629247249 1 FiberFailureCompression 0.43765783749228115 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaMetal.vonMises 3 0 36.1883850235075 4 - 38.598975373304015 4 -
 rf de.elamx.laminate.addFailureCriteriaMetal.vonMises 3 1 1.1979346820848644 4 - 1.1329099917940426 4 -
 rf de.elamx.laminate.addFailureCriteriaMetal.vonMises 3 2 8.866423762435453 4 - 8.789678992058814 4 -
@@ -4292,8 +4292,8 @@ body 3 1 6 150.3179814360233,0.0,150.31798143602333,3 183.58090597017093,129.811
 body 3 1 7 361.6447253837584,0.0,149.79815001464627,3 435.38674277902265,127.52182452125264,127.52182452125267,3 654.595011429967,271.14213159606356,1.6602667178655484E-14,4 414.1724100557662,121.30829032495852,-121.30829032495849,7 287.50029956673455,1.458389295403581E-14,-119.08652326686915,7 235.29038207474372,-68.91495736171876,-68.91495736171879,8 718.4645549330279,-297.5977627376098,-5.4667822135504086E-14,0 502.66017540464816,-147.2257567436021,147.225756743602,3 361.6447253837584,-3.6689964986726317E-14,149.79815001464627,3
 body 3 1 8 859.830861205706,0.0,5.2649455599184E-14,0 859.8308612057058,3.722878707996303E-14,3.7228787079963044E-14,0 859.8308612057053,5.2649455599183957E-14,3.223849363819566E-30,0 859.830861205705,3.722878707996301E-14,-3.7228787079963E-14,0 859.8308612057052,6.447698727639132E-30,-5.264945559918395E-14,0 859.8308612057058,-3.722878707996303E-14,-3.722878707996305E-14,0 859.8308612057061,-5.264945559918401E-14,-9.671548091458707E-30,0 859.8308612057062,-3.722878707996307E-14,3.722878707996305E-14,0 859.830861205706,-1.2895397455278275E-29,5.2649455599184E-14,0
 laminate 4 true true false 0.0 20.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 -35.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 60.0,0.25,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 80.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03
-constant 4 -153.98390069315667 33.47104374219839 -26.293083570653465 0.0 3.030723595957369 0.0 false 0.0 lpf 1.5963644026512236 2.5718061897243882 1,2.5718061897243882,1 5,2.0824971878591754,1 plies 2.5718061897243882,1,2.571806189724388,1 28.433506283537508,1,28.433506283537508,1 11.327659808348999,2,11.327659808348999,2 11.800592969531595,1,11.800592969531595,1 3.414893782443352,1,3.414893782443352,1 11.800592969531595,1,11.800592969531595,1 11.327659808348999,2,11.327659808348999,2 28.433506283537508,1,28.433506283537508,1 2.5718061897243882,1,2.5718061897243882,1
-constant 4 137.47620429271194 -39.43098735999817 40.469788798112006 7.098397383258668 -3.4402209929923657 0.0 false 0.0 lpf 1.43268702534723 5.073760151722069 1,5.073760151722069,1 3,2.954187701738166,2 5,3.112075462567967,1 4,2.204073995852197,1 plies 5.167978005362845,1,5.073760151722069,1 10.414857887259492,2,10.239438651945024,2 7.938472473659798,2,7.518669065569791,2 6.36206275848984,1,6.1528373367976075,1 6.35114415928025,1,6.165590264068365,1 6.825429116888562,1,6.585751557109011,1 9.188962543367689,2,8.650589171289017,2 11.013024614427223,1,11.414136882093626,1 6.346499551501955,1,6.204998855534829,1
+constant 4 -153.98390069315667 33.47104374219839 -26.293083570653465 0.0 3.030723595957369 0.0 false 0.0 lpf 1.5963644026512236 2.5718061897243882 1,2.5718061897243882,1 5,2.0824971878591754,1 plies 2.5718061897243882,1,2.571806189724388,1 28.43350628353751,1,28.43350628353751,1 11.327659808348999,2,11.327659808348999,2 11.800592969531595,1,11.800592969531595,1 3.414893782443352,1,3.414893782443352,1 11.800592969531595,1,11.800592969531595,1 11.327659808348999,2,11.327659808348999,2 28.43350628353751,1,28.43350628353751,1 2.5718061897243882,1,2.5718061897243882,1
+constant 4 137.47620429271194 -39.43098735999817 40.469788798112006 7.098397383258668 -3.4402209929923657 0.0 false 0.0 lpf 1.43268702534723 5.073760151722069 1,5.073760151722069,1 3,2.954187701738166,2 5,3.112075462567967,1 4,2.204073995852197,1 plies 5.167978005362845,1,5.073760151722069,1 10.41485788725949,2,10.239438651945024,2 7.938472473659796,2,7.518669065569791,2 6.36206275848984,1,6.1528373367976075,1 6.35114415928025,1,6.165590264068365,1 6.825429116888562,1,6.585751557109011,1 9.188962543367689,2,8.650589171289017,2 11.013024614427223,1,11.414136882093626,1 6.346499551501955,1,6.204998855534829,1
 constant 4 22.58437261496948 30.725221467153517 -7.428744558599433 0.0 41.402693972092635 0.05169777670790987 true 0.001041565049746155 plies 8.39116826568777,2,8.39116826568777,2 13.224915131255479,1,13.224915131255479,1 11.307572517215439,2,11.307572517215439,2 15.6067586751479,2,15.6067586751479,2 13.618349777171879,1,13.618349777171879,1 15.606758675147898,2,15.6067586751479,2 11.307572517215439,2,11.307572517215439,2 13.224915131255479,1,13.224915131255479,1 8.391168265687762,2,8.391168265687762,2
 body 4 0 0 -610.8045636941602,0.0,3.7400992691632443E-14,0 -610.8045636941602,2.64464955553618E-14,2.6446495555361807E-14,0 -610.8045636941599,3.740099269163243E-14,2.29015029923706E-30,0 -610.8045636941599,2.6446495555361798E-14,-2.644649555536179E-14,0 -610.8045636941599,4.58030059847412E-30,-3.740099269163243E-14,0 -610.8045636941599,-2.644649555536179E-14,-2.64464955553618E-14,0 -610.8045636941602,-3.7400992691632443E-14,-6.870450897711182E-30,0 -610.8045636941602,-2.6446495555361814E-14,2.6446495555361798E-14,0 -610.8045636941602,-9.160601196948244E-30,3.7400992691632443E-14,0
 body 4 0 1 -669.57579858651,0.0,277.34737681132833,4 -544.0451388112426,159.3471318862364,159.34713188623644,0 -447.89269421839026,185.5232284330828,1.1360021393402905E-14,0 -414.3761293133587,121.36795831404909,-121.36795831404906,0 -492.3804987511198,2.497675479734337E-14,-203.95068043074264,0 -696.3033913077982,-203.94254155086398,-203.94254155086406,0 -885.5248518518212,-366.79640345545016,-6.737940621457172E-14,4 -700.8456560012829,-205.2729400776415,205.27294007764135,7 -669.5757985865101,-6.793051545278163E-14,277.3473768113284,4
