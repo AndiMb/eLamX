@@ -39,7 +39,7 @@ import { useIsMobile } from "../lib/useIsMobile";
 import { shortStackNotation } from "../lib/angleStack";
 import { DOF_NAMES } from "../lib/constants";
 import type { CltResponse } from "../lib/types";
-import { formatFixed, formatScientific, formatSignificant, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
+import { formatFixed, formatFixedBeside, formatScientific, formatSignificant, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
 import { Field, FieldSelect } from "../components/Field";
 import { RawDataOf } from "../components/RawDataOf";
 import { Panel } from "../components/Panel";
@@ -71,12 +71,12 @@ const GROUP_KEYS: Record<CompareGroup, MessageKey> = {
   load: "compare.group.load",
 };
 
-const FIGURE_ROWS: Record<ModuleFigureId, { labelKey: MessageKey; digits: number }> = {
-  bucklingFactor: { labelKey: "compare.row.bucklingFactor", digits: 3 },
+const FIGURE_ROWS: Record<ModuleFigureId, { labelKey: MessageKey; digits: number; limit?: number }> = {
+  bucklingFactor: { labelKey: "compare.row.bucklingFactor", digits: 3, limit: 1 },
   maxDeflection: { labelKey: "compare.row.maxDeflection", digits: 3 },
   fundamentalFrequency: { labelKey: "compare.row.fundamentalFrequency", digits: 4 },
-  lpfFirstMatrix: { labelKey: "compare.row.lpfFirstMatrix", digits: 3 },
-  lpfFinal: { labelKey: "compare.row.lpfFinal", digits: 3 },
+  lpfFirstMatrix: { labelKey: "compare.row.lpfFirstMatrix", digits: 3, limit: 1 },
+  lpfFinal: { labelKey: "compare.row.lpfFinal", digits: 3, limit: 1 },
 };
 
 const requestOf = ({ laminateName, request }: CompareColumn) => ({ name: laminateName, request });
@@ -304,6 +304,7 @@ function CellValue({ row, column }: { row: CompareRow; column: CompareColumn }):
   if (row.group === "modules") {
     const value = column.figures[row.key as ModuleFigureId] ?? null;
     const lacks = row.key.startsWith("lpf") && column.missing.length > 0;
+    const { digits, limit } = FIGURE_ROWS[row.key as ModuleFigureId];
     const then = column.variant.snapshotId !== undefined;
     if (!isFiniteResult(value)) {
       const why = lacks
@@ -317,7 +318,7 @@ function CellValue({ row, column }: { row: CompareRow; column: CompareColumn }):
     }
     return (
       <span className={then ? "compare-then" : undefined} title={then ? t("compare.snapshot.then") : undefined}>
-        {formatFixed(value, FIGURE_ROWS[row.key as ModuleFigureId].digits, locale)}
+        {limit === undefined ? formatFixed(value, digits, locale) : formatFixedBeside(value, limit, digits, locale)}
       </span>
     );
   }

@@ -33,7 +33,7 @@ export function DeformationSummary({ laminateId }: { laminateId: string }) {
   }
   const limit = input.max_displacement_z;
   const detail = [
-    limit > 0 ? t("plates.deflection.limit", { value: `${lengthFormat.compact(limit)} ${lengthFormat.unit}` }) : null,
+    limit > 0 ? t("plates.deflection.limit", { value: `${lengthFormat.entered(limit)} ${lengthFormat.unit}` }) : null,
     ...result.doubts.map((doubt) => t(`plates.deflection.reason.${doubt}`)),
   ]
     .filter(Boolean)
@@ -47,7 +47,7 @@ export function DeformationSummary({ laminateId }: { laminateId: string }) {
       values={
         <span className="result-value">
           |w|<sub>max</sub>{" "}
-          <strong>{lengthFormat.compact(result.magnitude)}</strong> {lengthFormat.unit}
+          <strong>{lengthFormat.compact(result.magnitude, limit > 0 ? limit : undefined)}</strong> {lengthFormat.unit}
         </span>
       }
       detail={detail || undefined}

@@ -98,7 +98,7 @@ export function sweepTable(
         return {
           key: o,
           label: info.category ? (info.metric ? outputLabel(o, metric, t) : t(info.labelKey)) : outputLabel(o, metric, t),
-          ...(info.category ? { category: info.category } : { decimals: info.decimals }),
+          ...(info.category ? { category: info.category } : { decimals: info.decimals, limit: info.limit }),
         };
       }),
       ...(anyGap ? [{ key: "reason", label: t("study.gapReason") }] : []),

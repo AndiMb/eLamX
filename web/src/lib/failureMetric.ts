@@ -101,3 +101,10 @@ export function criticalLayerIndex(layers: readonly LayerResultDto[]): number {
   });
   return index;
 }
+
+/** The ply to mark as the governing one, or -1: without a load every ply
+ *  holds alike, and none of them governs. */
+export function markedLayerIndex(layers: readonly LayerResultDto[]): number {
+  const index = criticalLayerIndex(layers);
+  return index >= 0 && governingSurface(layers[index]).rf.minimal_reserve_factor === Infinity ? -1 : index;
+}

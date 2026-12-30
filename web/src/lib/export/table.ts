@@ -9,7 +9,7 @@
 // is), at full precision unless asked for the display's rounding.
 
 import { createQuantityFormatter } from "../quantityFormat";
-import { formatEntered, formatFixed, formatSignificant, NO_VALUE, reserveDecimals } from "../numberFormat";
+import { digitsBeside, formatEntered, formatFixed, formatFixedBeside, formatSignificant, formatSignificantBeside, NO_VALUE, reserveDecimals } from "../numberFormat";
 import type { QuantityCategory } from "../units";
 import type { FormatConfig } from "../../store/formatAtoms";
 import type { Locale } from "../../i18n";
@@ -31,6 +31,9 @@ export interface Column {
    *  none, an angle one. Without it the screen shows four significant
    *  digits. Only the display uses it; a file gets every digit. */
   decimals?: number;
+  /** What the numbers of a column without a category are read against, 1 for
+   *  a load factor: none is rounded onto it or past it. */
+  limit?: number;
   /** Numbers somebody entered: shown with more digits than the setting has
    *  where it would show another number. Only for the display. */
   entered?: true;
@@ -79,7 +82,8 @@ function prepare(table: TableModel, options: SerializeOptions): PreparedColumn[]
     const convert = formatter ? formatter.convert : (v: number) => v;
     const round = (v: number): string => {
       if (options.precision === "display" && !config && column.decimals !== undefined) {
-        return v.toFixed(column.decimals);
+        const { decimals, limit } = column;
+        return v.toFixed(limit === undefined ? decimals : digitsBeside(v, limit, decimals, (d) => v.toFixed(d)));
       }
       if (options.precision === "full" || !config) {
         // The shortest text that reads back as the same double - 17
@@ -207,6 +211,16 @@ export function toDisplayTable(
       return {
         header: formatter.unit ? `${column.label} [${formatter.unit}]` : column.label,
         number: column.entered ? formatter.entered : formatter.text,
+      };
+    }
+    const { limit } = column;
+    if (limit !== undefined) {
+      return {
+        header: column.label,
+        number: (v: number) =>
+          column.decimals !== undefined
+            ? formatFixedBeside(v, limit, column.decimals, options.locale)
+            : formatSignificantBeside(v, limit, 4, options.locale),
       };
     }
     return {

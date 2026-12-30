@@ -4,7 +4,7 @@ import { ChartScatter, FlaskConical } from "lucide-react";
 import type { CouponInput } from "../../lib/generated/CouponInput";
 import { detailError, errorText, isIncomplete } from "../../lib/details/messages";
 import type { RawData } from "../../lib/generated/RawData";
-import { decimalSeparator, formatSignificant, NO_VALUE } from "../../lib/numberFormat";
+import { decimalSeparator, formatSignificant, formatSignificantBeside, NO_VALUE } from "../../lib/numberFormat";
 import { elamx } from "../../lib/wasm";
 import { couponDetail, couponInputFamily } from "../../store/detailAtoms";
 import { useDetailT } from "../../i18n/details";
@@ -156,7 +156,7 @@ export function TestEvaluationContent() {
                   <ResultValue label={t("tests.out.osl")} note={t("tests.out.osl.tip")}>
                     {result.significance === null
                       ? t("tests.out.osl.none")
-                      : t(result.significance >= 0.05 ? "tests.out.osl.yes" : "tests.out.osl.no", { value: formatSignificant(result.significance, 2, locale) })}
+                      : t(result.significance >= 0.05 ? "tests.out.osl.yes" : "tests.out.osl.no", { value: formatSignificantBeside(result.significance, 0.05, 2, locale) })}
                   </ResultValue>
                 </ResultValues>
               </div>

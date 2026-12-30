@@ -9,6 +9,7 @@ import type { Locale } from "../i18n";
 import type { Quantity } from "./generated/Quantity";
 import type { RawData } from "./generated/RawData";
 import type { RawNumber } from "./generated/RawNumber";
+import { symbolIn } from "./rawSymbols";
 import type { Translate } from "./tables";
 
 export interface RawTablesContext {
@@ -26,7 +27,7 @@ function cellOf(value: RawNumber): Cell {
 const withUnit = (text: string, unit: string) => (unit ? `${text} [${unit}]` : text);
 
 function heading({ name, symbol, unit }: Quantity, locale: Locale): string {
-  return withUnit([name[locale], symbol].filter(Boolean).join(" "), unit);
+  return withUnit([name[locale], symbolIn(symbol, locale)].filter(Boolean).join(" "), unit);
 }
 
 /** What a list runs over; two of the same can stand side by side. */
@@ -52,7 +53,7 @@ export function quantityTables(quantities: readonly Quantity[], { t, locale }: R
         { key: "value", label: t("raw.value") },
         { key: "unit", label: t("raw.unit") },
       ],
-      rows: single.map((q) => [q.name[locale], q.symbol, cellOf(q.values[0]), q.unit]),
+      rows: single.map((q) => [q.name[locale], symbolIn(q.symbol, locale), cellOf(q.values[0]), q.unit]),
     });
   }
   const lists = new Map<string, Quantity[]>();
@@ -73,7 +74,7 @@ export function quantityTables(quantities: readonly Quantity[], { t, locale }: R
           { key: "label", label: axis.name[locale] },
           ...together.map((entry) => ({
             key: entry.id,
-            label: alone ? withUnit(entry.symbol || t("raw.value"), entry.unit) : heading(entry, locale),
+            label: alone ? withUnit(symbolIn(entry.symbol, locale) || t("raw.value"), entry.unit) : heading(entry, locale),
           })),
         ],
         rows: axis.labels.map((label, i) => [name(label), ...together.map((entry) => cellOf(entry.values[i]))]),

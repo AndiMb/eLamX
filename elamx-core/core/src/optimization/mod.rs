@@ -241,6 +241,12 @@ pub enum OptimizationError {
     Cancelled,
 }
 
+/// Three decimals, or as many more as it takes not to read "1.000" for a
+/// reserve factor just below 1.
+fn below_one(reserve_factor: f64) -> String {
+    (3..17).map(|digits| format!("{reserve_factor:.digits$}")).find(|text| !text.starts_with('1')).unwrap_or_else(|| reserve_factor.to_string())
+}
+
 impl std::fmt::Display for OptimizationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -275,7 +281,8 @@ impl std::fmt::Display for OptimizationError {
             }
             OptimizationError::NotReachable { reserve_factor, layers } => write!(
                 f,
-                "more plies do not help: with {layers} plies the reserve factor is {reserve_factor:.3}, and it would stay below 1 even with 1000 plies"
+                "more plies do not help: with {layers} plies the reserve factor is {}, and it would stay below 1 even with 1000 plies",
+                below_one(*reserve_factor)
             ),
             OptimizationError::TooLarge { what, maximum } => {
                 write!(f, "too many {what}: at most {maximum} are possible")
@@ -1229,6 +1236,13 @@ mod tests {
 
     /// With a prescribed strain the reserve factor does not depend on the
     /// number of plies. eLamX 3.0 never came back from this.
+    #[test]
+    fn a_reserve_just_below_the_limit_is_not_written_as_the_limit() {
+        let said = |reserve_factor| OptimizationError::NotReachable { reserve_factor, layers: 8 }.to_string();
+        assert!(said(0.99996).contains("is 0.99996, and"), "{}", said(0.99996));
+        assert!(said(0.41234).contains("is 0.412, and"), "{}", said(0.41234));
+    }
+
     #[test]
     fn a_requirement_no_ply_count_can_meet_ends_the_search() {
         let mut input = base(vec![Constraint::Clt {

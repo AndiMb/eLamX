@@ -17,7 +17,7 @@ import {
   type LayerResultDto,
   type MaterialDto,
 } from "../types";
-import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../failureMetric";
+import { markedLayerIndex, governingSurface, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../failureMetric";
 import { blockScale, formatEntered, withoutNoise } from "../numberFormat";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
 import { DOF_NAMES } from "../constants";
@@ -118,13 +118,13 @@ export function layerResultsTable(
 ): TableModel {
   const { metric, minOnly, t, locale } = options;
   const metricName = t(METRIC_LABEL_KEYS[metric]);
-  const smallest = criticalLayerIndex(layers);
-  // Without a load every ply holds alike, and none of them governs.
-  const critical = smallest >= 0 && governingSurface(layers[smallest]).rf.minimal_reserve_factor !== Infinity ? smallest : -1;
+  const critical = markedLayerIndex(layers);
   const middles = layers.some((l) => l.middle);
   const mode = (name: string) => failureModeLabel(locale, name) || null;
   const status = (l: LayerResultDto) => {
     const rf = governingSurface(l).rf.minimal_reserve_factor;
+    // Nothing acts on the ply: there was nothing to pass.
+    if (rf === Infinity) return null;
     return Number.isNaN(rf) ? t("strength.undetermined") : t(l.failed ? "layerResults.failed" : "layerResults.passed");
   };
   const nr = (l: LayerResultDto, i: number) => (i === critical ? `⌖ ${l.layer_number}` : String(l.layer_number));
@@ -307,7 +307,7 @@ export function bucklingModesTable(eigenvalues: readonly number[], t: Translate)
     title: t("buckling.modes.list"),
     columns: [
       { key: "nr", label: t("buckling.modes.column.nr"), decimals: 0 },
-      { key: "factor", label: t("buckling.loadFactor") },
+      { key: "factor", label: t("buckling.loadFactor"), limit: 1 },
       { key: "ratio", label: t("buckling.modes.column.ratio"), decimals: 2 },
     ],
     rows: eigenvalues.map((value, i) => [i + 1, value, value / eigenvalues[0]]),

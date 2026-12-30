@@ -9,7 +9,7 @@
 // AMS).
 
 import type { Locale, MessageKey, MessageParams } from "../../i18n";
-import { isFiniteResult, NO_VALUE, formatFixed, formatReserve, formatScientific, formatSignificant } from "../numberFormat";
+import { formatFixed, formatReserve, formatScientific, formatSignificant, formatSignificantBeside, isFiniteResult, NO_VALUE } from "../numberFormat";
 import type { EngineeringConstantsDto, LayerResultDto, MaterialDto } from "../types";
 import { localQMatrix } from "../cltFormulas";
 
@@ -223,7 +223,7 @@ export function bucklingFormula(
   return {
     title: t("buckling.how.title"),
     tex: "\\left(\\mathbf{K} + \\lambda\\,\\mathbf{K}_g\\right)\\mathbf{a} = \\mathbf{0}",
-    substituted: `\\lambda_{crit} = ${num(formatSignificant(criticalFactor, 6, locale))}`,
+    substituted: `\\lambda_{\\text{${t("buckling.crit")}}} = ${num(formatSignificantBeside(criticalFactor, 1, 6, locale))}`,
     note: t("buckling.how.hint", terms),
   };
 }

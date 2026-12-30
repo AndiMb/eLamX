@@ -2,7 +2,7 @@ import { memo, useMemo, useState, useRef, type Ref } from "react";
 import { useAtomValue } from "jotai";
 import { knownReservesFamily, materialsByIdAtom } from "../../store/knownReservesAtoms";
 import { failureMetricAtom } from "../../store/settingsAtoms";
-import { criticalLayerIndex, metricLimit, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../../lib/failureMetric";
+import { markedLayerIndex, metricLimit, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../../lib/failureMetric";
 import type { FailureType, LayerResultDto } from "../../lib/types";
 import { plyPlaces } from "../../lib/rawData";
 import type { Translate } from "../../lib/tables";
@@ -86,7 +86,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
 
   if (!layerResults || layerResults.length === 0 || !scale) return null;
   const { vMax, vMin, limit, yScale } = scale;
-  const critical = criticalLayerIndex(layerResults);
+  const critical = markedLayerIndex(layerResults);
   const metricName = t(METRIC_LABEL_KEYS[metric]);
 
   // A reserve that is not known gets no bar - at zero it would say "fails".

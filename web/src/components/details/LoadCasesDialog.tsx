@@ -4,7 +4,7 @@ import type { LoadCasesResult } from "../../lib/generated/LoadCasesResult";
 import type { LoadCaseSummary } from "../../lib/generated/LoadCaseSummary";
 import type { PlyPosition } from "../../lib/generated/PlyPosition";
 import { errorText } from "../../lib/details/messages";
-import { formatSignificant, NO_VALUE } from "../../lib/numberFormat";
+import { formatSignificantBeside, NO_VALUE } from "../../lib/numberFormat";
 import { checkName } from "../../lib/types";
 import { loadCasesDetail } from "../../store/detailAtoms";
 import { laminateConfigFamily, loadCasesOf, selectedLoadCaseFamily } from "../../store/laminateAtoms";
@@ -65,7 +65,7 @@ export function LoadCasesDialog({ laminateId, onClose }: { laminateId: string; o
           <div className="calc-stepper">
             <p>
               {worst?.reserve_factor != null
-                ? t("cases.worst", { value: formatSignificant(worst.reserve_factor, 4, locale), name: worst.name })
+                ? t("cases.worst", { value: formatSignificantBeside(worst.reserve_factor, 1, 4, locale), name: worst.name })
                 : t("cases.none")}
               {result.incomplete && <> {t("cases.incomplete")}</>}
             </p>

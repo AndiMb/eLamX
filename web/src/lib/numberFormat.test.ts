@@ -6,7 +6,9 @@ import {
   formatMatrixEntry,
   formatNumber,
   formatRaw,
+  formatFixedBeside,
   formatReserve,
+  formatSignificantBeside,
   formatScientific,
   formatSignificant,
   isFiniteResult,
@@ -17,6 +19,7 @@ import {
   readNumber,
   withoutNoise,
 } from "./numberFormat";
+import { createQuantityFormatter } from "./quantityFormat";
 
 describe("formatEditable", () => {
   it("keeps every digit and only swaps the decimal separator", () => {
@@ -243,5 +246,35 @@ describe("rounding hides nothing", () => {
     expect(text(2, 3)).toBe("3.000E-6");
     expect(text(4, 5)).toBe("1.000E-9");
     expect(text(0, 1)).toBe("0.0");
+  });
+});
+
+describe("a value read against a limit", () => {
+  it("is on the same side of it as the text", () => {
+    expect(formatSignificantBeside(0.99996, 1, 4, "de")).toBe("0,99996");
+    expect(formatSignificantBeside(1.00004, 1, 4, "en")).toBe("1.00004");
+    expect(formatSignificantBeside(1, 1, 4, "en")).toBe("1");
+    expect(formatSignificantBeside(0.51782, 1, 4, "en")).toBe("0.5178");
+    // A series rejected at the 5 % level, and a flow just below the applied one.
+    expect(formatSignificantBeside(0.0496, 0.05, 2, "en")).toBe("0.0496");
+    expect(formatSignificantBeside(-99.996, -100, 4, "en")).toBe("-99.996");
+    expect(formatFixedBeside(0.9996, 1, 3, "de")).toBe("0,9996");
+    // 5 plies of 52 where a tenth is asked for.
+    expect(formatFixedBeside(9.615, 10, 0, "en")).toBe("9.6");
+    expect(formatFixedBeside(12.5, 10, 0, "en")).toBe("13");
+    expect(formatSignificantBeside(NaN, 1, 4, "en")).toBe(formatFixedBeside(null, 1, 4, "en"));
+  });
+
+  it("keeps a raw reserve factor off 1, but not the arithmetic's noise", () => {
+    expect(formatRaw(0.99999961, "en")).toBe("0.9999996");
+    expect(formatRaw(1 - 2 ** -52, "en")).toBe("1");
+    expect(formatRaw(0.9995, "en")).toBe("0.9995");
+  });
+
+  it("holds for a deflection and its limit in the user's unit", () => {
+    const format = createQuantityFormatter("thickness", { unitId: null, decimals: 3, notation: "fixed" }, "en");
+    expect(format.compact(5.00004, 5)).toBe("5.00004");
+    expect(format.compact(4.2, 5)).toBe("4.200");
+    expect(format.compact(5.00004)).toBe("5.000");
   });
 });

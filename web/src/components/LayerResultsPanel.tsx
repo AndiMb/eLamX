@@ -5,7 +5,7 @@ import { layerContributionsFamily } from "../store/derivedAtoms";
 import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { checkName } from "../lib/types";
-import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
+import { markedLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
 import { plyPlaces, plyStateTable } from "../lib/rawData";
 import { plyMiddleFamily } from "../store/detailAtoms";
@@ -48,7 +48,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
   const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
   const results = known?.layers;
   if (!known || !results || !contributions || results.length === 0) return null;
-  const critical = criticalLayerIndex(results);
+  const critical = markedLayerIndex(results);
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
   return (

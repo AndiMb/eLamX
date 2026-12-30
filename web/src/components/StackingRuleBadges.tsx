@@ -11,7 +11,7 @@ import {
 import type { RuleResult } from "../lib/generated/RuleResult";
 import type { StackingRule } from "../lib/generated/StackingRule";
 import type { OrientationFamily } from "../lib/generated/OrientationFamily";
-import { formatFixed } from "../lib/numberFormat";
+import { formatEntered, formatFixed, formatFixedBeside } from "../lib/numberFormat";
 import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { historyStep } from "../lib/history";
@@ -35,16 +35,21 @@ const FAMILY_LABELS: Record<OrientationFamily, string> = {
   ninety: "90°",
 };
 
+/** Without the noise of the arithmetic, which would decide the side. */
+const clean = (percent: number) => Number(percent.toPrecision(12));
+
 function useRuleText() {
   const t = useT();
   const locale = useLocale();
   const settings = useAtomValue(effectiveRuleSettingsAtom);
   const angle = (a: number) => `${formatFixed(a, Number.isInteger(a) ? 0 : 1, locale)}°`;
-  const percent = (share: number) => `${formatFixed(share * 100, 0, locale)} %`;
+  // A share just below the least one is not written as that one.
+  const least = clean(settings.min_fraction * 100);
+  const percent = (share: number) => `${formatFixedBeside(clean(share * 100), least, 0, locale)} %`;
 
   const label = (rule: StackingRule) =>
     t(RULE_KEYS[rule].label, {
-      percent: percent(settings.min_fraction),
+      percent: `${formatEntered(least, locale)} %`,
       count: settings.max_consecutive,
     });
 

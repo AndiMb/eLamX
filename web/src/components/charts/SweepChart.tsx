@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import type { ChartColors } from "../../lib/chartColors";
 import { metricLimit, type FailureMetric } from "../../lib/failureMetric";
-import { formatSignificant } from "../../lib/numberFormat";
+import { formatSignificant, formatSignificantBeside } from "../../lib/numberFormat";
 import type { PointResult, StudyOutput } from "../../lib/study/evaluate";
 import { OUTPUT_INFO, outputValue, variationValue } from "../../lib/study/outputs";
 import type { SweepLayout } from "../../lib/study/sweep";
@@ -120,6 +120,9 @@ export function SweepChartView({ layout, points, output, metric, locale, colors,
     return d.trim();
   });
 
+  // A reading, unlike a tick, may be just short of the limit.
+  const against = limit ?? OUTPUT_INFO[output].limit;
+  const reading = (v: number) => (against === undefined ? fmt(v) : formatSignificantBeside(v, against, 4, locale));
   const fmt = (v: number) => formatSignificant(v, 4, locale);
 
   // Curves that coincide - an output the second input does not affect, like
@@ -316,7 +319,7 @@ export function SweepChartView({ layout, points, output, metric, locale, colors,
             return (
               <div key={j} className="chart-tooltip-row">
                 {layout.y ? `${seriesName(j)}: ` : ""}
-                {v !== null ? fmt(v) : point && !point.ok ? `${labels.gap}: ${translate(locale as Locale, "coreError.plain", { message: point.reason })}` : "…"}
+                {v !== null ? reading(v) : point && !point.ok ? `${labels.gap}: ${translate(locale as Locale, "coreError.plain", { message: point.reason })}` : "…"}
               </div>
             );
           })}

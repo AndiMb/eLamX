@@ -19,12 +19,14 @@ export interface OutputInfo {
   /** Read in the failure metric (RF, IRF, MoS) the user chose. */
   metric?: boolean;
   decimals?: number;
+  /** What a load factor is read against; a metric has its own limit. */
+  limit?: number;
 }
 
 export const OUTPUT_INFO: Record<StudyOutput, OutputInfo> = {
   min_rf: { labelKey: "study.output.min_rf", category: "reserveFactor", metric: true },
   lpf: { labelKey: "study.output.lpf", category: "reserveFactor", metric: true },
-  buckling_factor: { labelKey: "study.output.buckling_factor", decimals: 3 },
+  buckling_factor: { labelKey: "study.output.buckling_factor", decimals: 3, limit: 1 },
   f1: { labelKey: "study.output.f1", unit: "Hz", decimals: 2 },
   ex: { labelKey: "study.output.ex", category: "stiffness" },
   ey: { labelKey: "study.output.ey", category: "stiffness" },

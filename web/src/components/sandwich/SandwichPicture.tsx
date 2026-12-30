@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { deflectionOn, evenGrid, reservesOn } from "../../lib/sandwich/field";
 import type { BoundaryConditionId } from "../../lib/types";
-import { formatFixed, formatSignificant } from "../../lib/numberFormat";
+import { formatFixed, formatSignificant, formatSignificantBeside } from "../../lib/numberFormat";
 import { peakOf } from "../../lib/plateScene/scale";
 import type { SandwichResult } from "../../store/sandwichAtoms";
 import { useLocale, useT } from "../../i18n";
@@ -32,10 +32,12 @@ export function SandwichPicture({ result }: { result: SandwichResult }) {
   const mode = field.startsWith("mode") ? Number(field.slice(4)) : null;
   const reserve = field === "face_top" || field === "face_bottom" || field === "core";
 
+  // Load factors and reserve factors are read against 1.
   const number = (v: number) => formatSignificant(v, 4, locale);
+  const againstOne = (v: number) => formatSignificantBeside(v, 1, 4, locale);
   const nameOf = (id: FieldId) =>
     id.startsWith("mode")
-      ? t("sandwich.field.mode", { number: Number(id.slice(4)) + 1, factor: number(eigenvalues[Number(id.slice(4))]) })
+      ? t("sandwich.field.mode", { number: Number(id.slice(4)) + 1, factor: againstOne(eigenvalues[Number(id.slice(4))]) })
       : t(`sandwich.field.${id as Exclude<FieldId, `mode${number}`>}`);
   const name = nameOf(field);
 
@@ -52,7 +54,7 @@ export function SandwichPicture({ result }: { result: SandwichResult }) {
   const legend = useMemo((): PlateLegendModel => {
     if (reserves) {
       const all = reserves.flat().filter((v) => v !== null);
-      const text = (v: number) => (v >= 1e6 ? "∞" : formatSignificant(v, 4, locale));
+      const text = (v: number) => (v >= 1e6 ? "∞" : formatSignificantBeside(v, 1, 4, locale));
       return {
         title: name,
         unit: null,
@@ -151,7 +153,7 @@ export function SandwichPicture({ result }: { result: SandwichResult }) {
           onToggleLayer={(layer) => setLayers((v) => ({ ...v, [layer]: !v[layer] }))}
           readoutText={({ x: px, y: py, value }) =>
             t("sandwich.readout", {
-              value: value === null ? "–" : value >= 1e6 ? "∞" : `${number(value)}${legend.unit ? ` ${legend.unit}` : ""}`,
+              value: value === null ? "–" : value >= 1e6 ? "∞" : `${(reserve ? againstOne : number)(value)}${legend.unit ? ` ${legend.unit}` : ""}`,
               // The core counts from the middle of the plate
               x: formatFixed(px - x / 2, 0, locale),
               y: formatFixed(py - y / 2, 0, locale),

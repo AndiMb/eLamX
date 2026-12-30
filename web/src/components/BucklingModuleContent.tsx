@@ -31,7 +31,7 @@ import { StiffenerPanel } from "./StiffenerPanel";
 import { AnsatzField } from "./PlateSupportFields";
 import { BucklingAccuracy } from "./BucklingAccuracy";
 import { hasBlockingCheck, plateChecks } from "../lib/plateChecks";
-import { formatFixed, formatSignificant } from "../lib/numberFormat";
+import { formatFixed, formatSignificantBeside } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { useLocale, useT } from "../i18n";
 import { bucklingModesTable } from "../lib/tables";
@@ -216,7 +216,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
                         onClick={() => setSelectedMode(i)}
                       >
                         <td>{i + 1}</td>
-                        <td>{formatSignificant(mode.eigenvalue, 5, locale)}</td>
+                        <td>{formatSignificantBeside(mode.eigenvalue, 1, 5, locale)}</td>
                         <td>{formatFixed(mode.eigenvalue / modes[0].eigenvalue, 2, locale)}</td>
                       </tr>
                     ))}

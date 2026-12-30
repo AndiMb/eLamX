@@ -27,8 +27,9 @@ import type { DetailNote } from "../../generated/DetailNote";
 import type { Quantity } from "../../generated/Quantity";
 import { hasEndCaps } from "../../isTube";
 import type { LaminateConfig } from "../../../store/laminateAtoms";
-import { ENTERED_DIGITS, formatEntered, formatSignificant, isFiniteResult } from "../../numberFormat";
+import { ENTERED_DIGITS, formatEntered, formatSignificant, formatSignificantBeside, isFiniteResult } from "../../numberFormat";
 import { plyName } from "../../plyName";
+import { symbolIn } from "../../rawSymbols";
 import { cornerChange } from "../../springIn";
 import { governingText } from "../../strengthText";
 import { layerResultsTable } from "../../tables";
@@ -299,8 +300,8 @@ export const othersTitle = (ctx: ReportContext) => translateDetail(ctx.locale, "
 
 /** An input with the digits it was entered with. Not every one says that it
  *  is one, but a number of a few digits is no rounded result either. */
-const singleValue = (id: string, value: number, locale: Locale) =>
-  id.includes("input.") || Number(value.toPrecision(ENTERED_DIGITS)) === value ? formatEntered(value, locale) : formatSignificant(value, 5, locale);
+const singleValue = (id: string, symbol: string, value: number, locale: Locale) =>
+  symbol === "RF" ? formatSignificantBeside(value, 1, 5, locale) : id.includes("input.") || Number(value.toPrecision(ENTERED_DIGITS)) === value ? formatEntered(value, locale) : formatSignificant(value, 5, locale);
 
 /** Every single value of a calculation, entered and calculated, in the units
  *  the core has them in - the raw data's first table, rounded. */
@@ -317,8 +318,8 @@ function valuesTable(quantities: readonly Quantity[], title: string, ctx: Report
       .filter((q) => q.axes.length === 0)
       .map(({ id, name, symbol, values: [value], unit }) => [
         name[ctx.locale],
-        symbol,
-        value === null ? null : typeof value === "number" ? singleValue(id, value, ctx.locale) : value.replace("-", "−").replace("Infinity", "∞"),
+        symbolIn(symbol, ctx.locale),
+        value === null ? null : typeof value === "number" ? singleValue(id, symbol, value, ctx.locale) : value.replace("-", "−").replace("Infinity", "∞"),
         unit.replace("^2", "²").replace("^3", "³"),
       ]),
   };

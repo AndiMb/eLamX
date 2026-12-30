@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useAtomValue } from "jotai";
 import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "./units";
 import { formatConfigFamily, type FormatConfig } from "../store/formatAtoms";
-import { formatEntered, formatNumber, formatReserve, formatScientific } from "./numberFormat";
+import { digitsBeside, formatEntered, formatNumber, formatReserve, formatScientific } from "./numberFormat";
 import { translate, useLocale, type Locale } from "../i18n";
 
 export interface QuantityFormat {
@@ -30,8 +30,11 @@ export interface QuantityFormat {
    * decimal setting prints as "0,00", and a reserve factor at an unloaded edge
    * prints as seventeen digits of noise; both are the format setting being
    * applied outside the range it was chosen for.
+   *
+   * With a `limit`, in the canonical unit too, the text is on the same side of
+   * it as the value.
    */
-  compact: (value: number) => string;
+  compact: (value: number, limit?: number) => string;
 }
 
 /** Outside this band a fixed-decimal setting stops carrying information. */
@@ -65,9 +68,15 @@ export function createQuantityFormatter(
       const shown = convert(value);
       return Number.isFinite(shown) && loses(shown) ? formatEntered(shown, locale) : write(shown, format, locale);
     },
-    compact: (value: number) => {
+    compact: (value: number, limit?: number) => {
       const shown = convert(value);
       const magnitude = Math.abs(shown);
+      if (limit !== undefined && Number.isFinite(shown)) {
+        const scientific = format.notation === "scientific";
+        const round = (digits: number) => (scientific ? shown.toExponential(digits) : shown.toFixed(digits));
+        const decimals = digitsBeside(shown, convert(limit), format.decimals, round);
+        if (decimals > format.decimals) return write(shown, { ...format, decimals }, locale);
+      }
       return magnitude !== 0 && (magnitude >= COMPACT_MAX || magnitude < COMPACT_MIN)
         ? formatScientific(shown, 2, locale)
         : write(shown, format, locale);

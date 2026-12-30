@@ -22,7 +22,7 @@ import type { Block, ReportDoc } from "../model";
 import { toDisplayTable, type SerializeOptions } from "../../export/table";
 import type { Locale } from "../../../i18n";
 import { texToSvg } from "./math";
-import { notationPieces, rowsOnThisPage } from "./setting";
+import { notationPieces, roomUnderHeading, rowsOnThisPage } from "./setting";
 
 /** The family name both weights are registered under. */
 export const FONT = "ElamxSans";
@@ -139,6 +139,11 @@ class Writer {
     if (this.y + height > this.bottom) this.newPage();
   }
 
+  heightOf(text: string, size: number): number {
+    this.font("normal", size);
+    return (this.doc.splitTextToSize(text, this.width) as string[]).length * size * PT * 1.35;
+  }
+
   /** Keeps a short paragraph on one page. */
   together(text: string, size: number) {
     this.font("normal", size);
@@ -160,17 +165,17 @@ class Writer {
   }
 }
 
-/** What has to fit under a heading: the longest table that is not divided,
- *  with its title and header, else a few lines. */
-const UNDER_HEADING = { table: 48, other: 25 };
+/** The notes under a table that are kept with it, in mm. */
+const MAX_NOTES = 45;
 
-function heading(w: Writer, level: 1 | 2 | 3, label: string, next: Block | undefined) {
+function heading(w: Writer, level: 1 | 2 | 3, label: string, following: readonly Block[]) {
   const { size, gap } = HEADING[level];
   const lineH = size * PT * 1.3;
   // Kept with what follows: a heading alone at the foot of a page is a
   // heading for the next page.
   if (w.y !== MARGIN.top) w.y += gap;
-  w.ensure(lineH + (next?.t === "table" ? UNDER_HEADING.table : UNDER_HEADING.other));
+  const [next, ...after] = following;
+  w.ensure(lineH + (next?.t === "table" ? roomUnderHeading(next.table.rows.length, notesHeight(w, after)) : roomUnderHeading()));
   if (level <= 2) w.toc.push({ level: level as 1 | 2, label, page: w.page, y: w.y });
   w.text(label, size, "bold");
   if (level === 1) {
@@ -204,7 +209,19 @@ function lastY(w: Writer): number {
 const CELL_PADDING = 1.2;
 const MIN_TABLE_SIZE = 5;
 
-function table(w: Writer, block: Extract<Block, { t: "table" }>, env: RenderEnv) {
+/** The height of the notes right under a table, up to a few lines: more is
+ *  a text of its own. */
+function notesHeight(w: Writer, following: readonly Block[]): number {
+  let height = 4;
+  for (const block of following) {
+    if (block.t !== "paragraph") break;
+    height += w.heightOf(block.text, BODY_SIZE) + 2;
+    if (height > MAX_NOTES) return 0;
+  }
+  return height > 4 ? height : 0;
+}
+
+function table(w: Writer, block: Extract<Block, { t: "table" }>, following: readonly Block[], env: RenderEnv) {
   const shown = toDisplayTable(block.table, { locale: env.locale, formats: env.formats });
   const columns = shown.headers.length;
   // A wide table is set smaller rather than broken across the page width.
@@ -256,12 +273,13 @@ function table(w: Writer, block: Extract<Block, { t: "table" }>, env: RenderEnv)
   const titleH = block.table.title ? BODY_SIZE * PT * 1.35 + 1 : 0;
   const above = titleH + layout.getHeadHeight(layout.columns);
   const emptyPage = w.bottom - MARGIN.top - above;
+  const notes = notesHeight(w, following);
   let room = w.bottom - w.y - above;
-  let here = rowsOnThisPage(heights, room, emptyPage);
+  let here = rowsOnThisPage(heights, room, emptyPage, notes);
   if (here === 0 && heights.length > 0) {
     w.newPage();
     room = emptyPage;
-    here = rowsOnThisPage(heights, room, emptyPage);
+    here = rowsOnThisPage(heights, room, emptyPage, notes);
   }
   if (block.table.title) {
     w.text(block.table.title, BODY_SIZE, "bold");
@@ -403,10 +421,10 @@ async function formula(w: Writer, block: Extract<Block, { t: "formula" }>, env: 
   w.y += 2.5;
 }
 
-async function blockOut(w: Writer, block: Block, next: Block | undefined, env: RenderEnv, doc: ReportDoc) {
+async function blockOut(w: Writer, block: Block, following: readonly Block[], env: RenderEnv, doc: ReportDoc) {
   switch (block.t) {
     case "heading":
-      heading(w, block.level, block.text, next);
+      heading(w, block.level, block.text, following);
       return;
     case "paragraph":
       w.together(block.text, BODY_SIZE);
@@ -417,7 +435,7 @@ async function blockOut(w: Writer, block: Block, next: Block | undefined, env: R
       keyValue(w, block.rows);
       return;
     case "table":
-      table(w, block, env);
+      table(w, block, following, env);
       return;
     case "figure":
       await figure(w, block, env);
@@ -577,15 +595,15 @@ export async function renderPdf(doc: ReportDoc, env: RenderEnv): Promise<Uint8Ar
   const total = doc.sections.length;
   for (const [index, section] of doc.sections.entries()) {
     w.newPage();
-    heading(w, 1, `${index + 1}  ${section.title}`, section.blocks[0]);
+    heading(w, 1, `${index + 1}  ${section.title}`, section.blocks);
     let sub = 0;
     for (const [i, block] of section.blocks.entries()) {
-      const next = section.blocks[i + 1];
+      const following = section.blocks.slice(i + 1);
       if (block.t === "heading" && block.level === 2) {
         sub += 1;
-        await blockOut(w, { ...block, text: `${index + 1}.${sub}  ${block.text}` }, next, env, doc);
+        await blockOut(w, { ...block, text: `${index + 1}.${sub}  ${block.text}` }, following, env, doc);
       } else {
-        await blockOut(w, block, next, env, doc);
+        await blockOut(w, block, following, env, doc);
       }
     }
     env.onProgress?.(index + 1, total);

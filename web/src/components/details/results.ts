@@ -136,7 +136,7 @@ export function sharesTable(result: TubeResult, t: DetailT) {
       { key: "classic", label: t("tube.classic") },
       { key: "gamma", label: t("tube.gamma") },
       { key: "allowable", label: t("tube.allowable") },
-      { key: "ratio", label: t("tube.ratio") },
+      { key: "ratio", label: t("tube.ratio"), limit: 1 },
       { key: "waves", label: t("tube.waves") },
     ],
     rows: result.shares.map((s) => [t(`tube.share.${s.kind}`), s.present, s.classic, s.knock_down, s.allowable, s.ratio, wave(s)]),

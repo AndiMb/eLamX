@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { formatSignificant } from "../../lib/numberFormat";
+import { formatSignificant, formatSignificantBeside } from "../../lib/numberFormat";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
 import { hasEndCaps, isTube, withTubeField, type TubeField } from "../../lib/isTube";
 import { tubeDetail } from "../../store/detailAtoms";
@@ -117,11 +117,12 @@ function TubeResults({ laminateId }: { laminateId: string }) {
                 {result.shares.map((share) => (
                   <tr key={share.kind}>
                     <td>{t(`tube.share.${share.kind}`)}</td>
-                    {[share.present, share.classic, share.knock_down, share.allowable, share.ratio].map((v, i) => (
+                    {[share.present, share.classic, share.knock_down, share.allowable].map((v, i) => (
                       <td key={i} className="num">
                         {text(v)}
                       </td>
                     ))}
+                    <td className={share.ratio > 1 ? "num failing" : "num"}>{formatSignificantBeside(share.ratio, 1, 4, locale)}</td>
                     <td className="num">{wave(share)}</td>
                   </tr>
                 ))}

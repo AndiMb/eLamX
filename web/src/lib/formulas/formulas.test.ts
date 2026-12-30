@@ -102,7 +102,7 @@ describe("the explanations show what they showed before the registry, the comma 
   });
 
   test("the modules' one-liners", () => {
-    expect(bucklingFormula(1.234567891, { m: 5, n: 5 }, de).substituted).toBe("\\lambda_{crit} = 1{,}23457");
+    expect(bucklingFormula(1.234567891, { m: 5, n: 5 }, de).substituted).toBe("\\lambda_{\\text{krit}} = 1{,}23457");
     expect(vibrationFormula(123.4567891, { m: 5, n: 5 }, de).substituted).toBe("f_1 = 123{,}457\\ \\mathrm{Hz}");
     expect(lastPlyFailureFormula(1e-6, 3, de).substituted).toBe("\\eta = 0{,}000001");
   });

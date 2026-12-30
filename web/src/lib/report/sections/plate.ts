@@ -1,7 +1,7 @@
 // The laminate as a plate: buckling, vibration, deflection - each only when
 // the laminate is configured for it.
 
-import { formatEntered, formatFixed, formatSignificant, formatScientific } from "../../numberFormat";
+import { formatEntered, formatFixedBeside, formatScientific, formatSignificant, formatSignificantBeside } from "../../numberFormat";
 import { bucklingModesTable, vibrationModesTable } from "../../tables";
 import { bucklingFormula, deformationFormula, vibrationFormula } from "../../formulas";
 import { calculationTitle, derivation, enteredLoads, enteredQuantity, quantity, type ReportContext } from "../context";
@@ -100,12 +100,12 @@ function bucklingBlocks(results: LaminateResults, { name, outcome, shape }: Lami
   rows.push([t("report.buckling.load"), enteredLoads(ctx, [["nx", input.n_x], ["ny", input.n_y], ["nxy", input.n_xy]])]);
   rows.push([
     t("buckling.loadFactor"),
-    result.critical_factor === null ? "–" : formatSignificant(result.critical_factor, 5, locale),
+    result.critical_factor === null ? "–" : formatSignificantBeside(result.critical_factor, 1, 5, locale),
   ]);
   if (result.n_crit) {
     rows.push([
       t("report.buckling.nCrit"),
-      result.n_crit.map((v, i) => `n${["x", "y", "xy"][i]},crit = ${formatFixed(v, 3, locale)}`).join(locale === "de" ? "; " : ", "),
+      result.n_crit.map((v, i) => `n${["x", "y", "xy"][i]},${t("buckling.crit")} = ${formatFixedBeside(v, [input.n_x, input.n_y, input.n_xy][i], 3, locale)}`).join(locale === "de" ? "; " : ", "),
     ]);
   }
   blocks.push({ t: "keyValue", rows });
@@ -121,7 +121,7 @@ function bucklingBlocks(results: LaminateResults, { name, outcome, shape }: Lami
         deflectionFraction: 0.12,
         load: { kind: "inPlane", nx: input.n_x, ny: input.n_y, nxy: input.n_xy },
         legend: modeLegend(t("buckling.legend.title")),
-        caption: t("report.figure.bucklingMode", { factor: formatSignificant(eigenvalues[0], 5, locale) }),
+        caption: t("report.figure.bucklingMode", { factor: formatSignificantBeside(eigenvalues[0], 1, 5, locale) }),
       }),
     );
   }
@@ -162,6 +162,13 @@ export function deformationSection(results: LaminateResults, ctx: ReportContext)
   return results.deformation.flatMap((calculation) => deformationBlocks(results, calculation, ctx));
 }
 
+/** The deflection, never rounded onto a limit it exceeds. */
+function deflection(value: number, limit: number, ctx: ReportContext): string {
+  if (!(limit > 0) || !Number.isFinite(value)) return quantity(ctx, "thickness", value);
+  const format = createQuantityFormatter("thickness", ctx.formats("thickness"), ctx.locale);
+  return `${format.compact(value, Math.sign(value) * limit)} ${format.unit}`;
+}
+
 function deformationBlocks(results: LaminateResults, { name, outcome, shape }: LaminateResults["deformation"][number], ctx: ReportContext): Block[] {
   const { t, locale } = ctx;
   const blocks: Block[] = [{ t: "heading", level: 2, text: calculationTitle(t("report.section.deformation"), name) }];
@@ -170,7 +177,7 @@ function deformationBlocks(results: LaminateResults, { name, outcome, shape }: L
   const rows = plateRows(input, ctx);
   rows.push(
     [t("report.deformation.loads"), input.loads.map((l) => `${l.name}: ${formatEntered(l.force, locale)}`).join("; ") || "–"],
-    [t("report.deformation.max"), quantity(ctx, "thickness", result.max_deflection)],
+    [t("report.deformation.max"), deflection(result.max_deflection, input.max_displacement_z, ctx)],
     [
       t("deformation.maxAt"),
       `${formatScientific(result.max_at[0], 3, locale)} / ${formatScientific(result.max_at[1], 3, locale)}`,

@@ -180,6 +180,30 @@ export function formatSignificant(
   return numberFormatter(locale, { maximumSignificantDigits: digits }).format(value);
 }
 
+/**
+ * `digits`, or as many more as it takes for the text to be on the same side of
+ * the limit as the value: a load factor of 0.99996 is not "1", and a
+ * deflection of 5.0004 not "5" beside a limit of 5.
+ */
+export function digitsBeside(value: number, limit: number, digits: number, round: (digits: number) => string): number {
+  const side = Math.sign(value - limit);
+  let enough = digits;
+  while (enough < 17 && Math.sign(Number(round(enough)) - limit) !== side) enough++;
+  return enough;
+}
+
+/** `formatSignificant` for a value that is read against `limit`. */
+export function formatSignificantBeside(value: number | null | undefined, limit: number, digits: number, locale: string): string {
+  if (!isFiniteResult(value)) return NO_VALUE;
+  return formatSignificant(value, digitsBeside(value, limit, digits, (d) => value.toPrecision(d)), locale);
+}
+
+/** `formatFixed` for a value that is read against `limit`. */
+export function formatFixedBeside(value: number | null | undefined, limit: number, digits: number, locale: string): string {
+  if (!isFiniteResult(value)) return NO_VALUE;
+  return formatFixed(value, digitsBeside(value, limit, digits, (d) => value.toFixed(d)), locale);
+}
+
 /** Digits nobody types more of: a number shown with them reads as the one
  *  that was entered. The raw data has them all. */
 export const ENTERED_DIGITS = 7;
@@ -218,9 +242,11 @@ export function matrixScale(matrix: number[][]): number {
 }
 
 /** A raw value: six significant digits, and a power of ten where the zeros of
- *  the plain form would have to be counted. Nothing is rounded to zero. */
+ *  the plain form would have to be counted. Nothing is rounded to zero, nor
+ *  to 1 - beyond the arithmetic's noise, a reserve factor may be just below. */
 export function formatRaw(value: number, locale: string): string {
   const magnitude = Math.abs(value);
+  if (Math.abs(value - 1) > 1e-12 && Math.abs(value - 1) < 1e-3) return formatSignificantBeside(value, 1, 6, locale);
   return magnitude !== 0 && (magnitude < 1e-3 || magnitude >= 1e9)
     ? formatScientific(value, 5, locale)
     : formatSignificant(value, 6, locale);

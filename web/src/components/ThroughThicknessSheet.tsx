@@ -9,7 +9,7 @@ import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAt
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { hoverZFamily } from "../store/uiAtoms";
 import {
-  criticalLayerIndex,
+  markedLayerIndex,
   isFailing,
   metricLimit,
   METRIC_LABEL_KEYS,
@@ -420,7 +420,7 @@ export const ThroughThicknessSheet = memo(function ThroughThicknessSheet({ lamin
   );
   if (plies.length === 0 || !results || !known) return null;
 
-  const critical = criticalLayerIndex(results);
+  const critical = markedLayerIndex(results);
   const strainSym = STRAIN_SYMBOLS[options.system][options.component];
   const stressSym = STRESS_SYMBOLS[options.system][options.component];
   const metricName = t(METRIC_LABEL_KEYS[metric]);
