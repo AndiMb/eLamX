@@ -4,6 +4,7 @@
 // the laminate itself read from laminateRequestFamily. No load case is
 // involved - the vessel's load IS its pressure and radius, and the wall's
 // curvature is prescribed rather than loaded.
+import { parseCoreResult } from "../lib/coreResults";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -45,7 +46,7 @@ export const pressureVesselResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return JSON.parse(json) as PressureVesselResponse;
+    return parseCoreResult<PressureVesselResponse>(json);
   }),
 );
 

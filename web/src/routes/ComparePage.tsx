@@ -1,3 +1,4 @@
+import { parseCoreResult } from "../lib/coreResults";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { ArrowDown, ArrowUp, Camera, Pin, Trash2, X } from "lucide-react";
@@ -297,11 +298,11 @@ function usePin() {
     const materials = store.get(materialsAtom);
     let clt: CltResponse | null = null;
     try {
-      clt = JSON.parse(
+      clt = parseCoreResult<CltResponse>(
         await elamx.compute_clt(
           JSON.stringify(buildCltRequest(laminateDtoOf(config), Object.fromEntries(materials.map((m) => [m.id, m])), loadCase)),
         ),
-      ) as CltResponse;
+      );
     } catch {
       clt = null;
     }

@@ -31,7 +31,7 @@ const buckling = (terms, ansatz, extra) => plate(terms, ansatz, { n_x: -100, n_y
 
 const constraint = {
   clt: { kind: "clt", loads: loads({ n_x: 900, n_xy: 200 }) },
-  buckling: (terms, ansatz) => ({ kind: "buckling", input: buckling(terms, ansatz, { n_x: -60, n_xy: 10 }) }),
+  buckling: (terms, ansatz) => ({ kind: "buckling", input: buckling(terms, ansatz, { n_x: -20, n_y: -5, n_xy: 5 }) }),
 };
 const search = (optimizer, constraints, extra = {}) => ({
   materials,

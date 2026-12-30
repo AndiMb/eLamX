@@ -190,6 +190,9 @@ fn descend(
     Ok(())
 }
 
+/// Todoroki's search keeps every partial stack that passes, some 100 bytes each.
+const MAX_SURVIVORS: usize = 1_000_000;
+
 /// See [`super::todoroki`].
 pub(super) fn todoroki(search: &mut Evaluator) -> Result<OptimizationResult, OptimizationError> {
     // As in eLamX the sequential search comes first. Its answer is one to show
@@ -218,6 +221,12 @@ pub(super) fn todoroki(search: &mut Evaluator) -> Result<OptimizationResult, Opt
                 if factor >= 1.0 {
                     if angles.len() == count {
                         search.offer(&angles, factor);
+                    }
+                    if next.len() == MAX_SURVIVORS {
+                        return Err(OptimizationError::TooLarge {
+                            what: "partly filled stacks that carry the load",
+                            maximum: MAX_SURVIVORS,
+                        });
                     }
                     next.push((angles, factor));
                 }
