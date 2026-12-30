@@ -66,6 +66,28 @@ pub struct DrapingFigures {
     pub body_area: f64,
 }
 
+/// One cell, for a table or a pointer over it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct DrapingCell {
+    pub index: usize,
+    /// Counted from the start point along warp and weft, -1 before it.
+    pub number: [i32; 2],
+    /// Degrees; the sign says which way.
+    pub shear: f32,
+    pub warp_deviation: f32,
+    /// Nothing for a unidirectional ply.
+    pub weft_deviation: Option<f32>,
+    /// On the body, mm².
+    pub area: f64,
+    pub thickness_factor: f64,
+    /// The middle of its part on the body: in space, in the flat pattern and as a
+    /// start point.
+    pub point: [f64; 3],
+    pub pattern_point: [f64; 2],
+    pub coordinates: [f64; 2],
+}
+
 /// Triangles for drawing. Every cell has corners of its own, so that it can have
 /// one colour; `cells` names the cell of each corner.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -352,6 +374,27 @@ impl DrapedNet {
             }
         }
         t
+    }
+
+    /// What there is to say about one cell.
+    pub fn describe(&self, cell: usize, surface: &Surface) -> DrapingCell {
+        // The middle of what is on the body, which is what a pointer can be over
+        let outline = self.outline(cell);
+        let middle = [0, 1].map(|d| outline.iter().map(|p| p[d]).sum::<f64>() / outline.len() as f64);
+        let point = self.point(cell, middle);
+        let weft = self.weft[cell];
+        DrapingCell {
+            index: cell,
+            number: self.number(cell),
+            shear: self.shear[cell],
+            warp_deviation: self.warp[cell],
+            weft_deviation: (!weft.is_nan()).then_some(weft),
+            area: self.area[cell],
+            thickness_factor: self.thickness_factor(cell),
+            coordinates: surface.coordinates(&point),
+            point,
+            pattern_point: self.pattern_point(cell, middle),
+        }
     }
 
     /// Yarns to draw so that about 30 show each way.

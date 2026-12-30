@@ -16,9 +16,9 @@ mod tests;
 
 pub use body::{Body, BodyParameter, BODIES};
 pub use calculate::drape;
-pub use net::{DrapedNet, DrapingFigures, DrapingQuantity, Triangles, Yarns};
+pub use net::{DrapedNet, DrapingCell, DrapingFigures, DrapingQuantity, Triangles, Yarns};
 pub use raw::raw_data;
-pub use surface::Surface;
+pub use surface::{BodyMesh, Surface};
 
 use serde::{Deserialize, Serialize};
 

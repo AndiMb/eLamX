@@ -511,6 +511,21 @@ fn triangles_and_yarns_show_the_net() {
 }
 
 #[test]
+fn cells_and_body_can_be_shown() {
+    let s = surface(Body::Dome);
+    let net = net(&s, [0.1, 0.0], 20.0, 50.0, Fabric::Unidirectional);
+    let cell = net.describe(7, &s);
+    assert_eq!((cell.index, cell.weft_deviation), (7, None));
+    let p = s.point(cell.coordinates[0], cell.coordinates[1]);
+    // The middle of a cell lies a little under the curved body
+    assert!(norm(&minus(&p, &cell.point)) < 0.5 * net.input().spacing);
+
+    let mesh = s.mesh(48);
+    assert_eq!((mesh.positions.len(), mesh.normals.len(), mesh.indices.len()), (3 * 49 * 49, 3 * 49 * 49, 6 * 48 * 48));
+    assert!(mesh.indices.iter().all(|i| *i < 49 * 49));
+}
+
+#[test]
 fn colours_are_those_of_the_java_version() {
     let s = surface(Body::Hemisphere);
     let net = net(&s, [0.0; 2], 0.0, 60.0, Fabric::Unidirectional);

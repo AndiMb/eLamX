@@ -52,6 +52,19 @@ fn rotate(t: &Vec3, n: &Vec3, degrees: f64) -> Vec3 {
     [0, 1, 2].map(|k| c * t[k] + s * b[k])
 }
 
+/// Sine and cosine of an angle turned on by `d`. The steps are mostly small, and
+/// the functions themselves take most of the time in a browser.
+fn turn(s: f64, c: f64, d: f64) -> (f64, f64) {
+    let (sd, cd) = if d.abs() < 0.02 {
+        let q = d * d;
+        // The next terms are below 1e-17
+        (d * (1.0 - q / 6.0 * (1.0 - q / 20.0 * (1.0 - q / 42.0))), 1.0 - q / 2.0 * (1.0 - q / 12.0 * (1.0 - q / 30.0 * (1.0 - q / 56.0))))
+    } else {
+        d.sin_cos()
+    };
+    (s * cd + c * sd, c * cd - s * sd)
+}
+
 /// A circle m + r (cos φ e + sin φ q).
 struct Circle {
     m: Vec3,
@@ -77,9 +90,9 @@ impl Tracer<'_> {
     fn intersect(&self, circle: &Circle, guess: f64) -> Option<(f64, Node)> {
         let Circle { m, e, q, r } = circle;
         let mut phi = guess;
+        let (mut sin, mut cos) = phi.sin_cos();
         for _ in 0..12 {
-            let (s, c) = phi.sin_cos();
-            let (s, c) = (r * s, r * c);
+            let (s, c) = (r * sin, r * cos);
             let (f, g) = self.shape.value(&[0, 1, 2].map(|k| m[k] + c * e[k] + s * q[k]));
             let slope = dot(&g, &[0, 1, 2].map(|k| c * q[k] - s * e[k]));
             let step = f / slope;
@@ -87,9 +100,10 @@ impl Tracer<'_> {
             if !(phi.abs() < 1.2) {
                 break;
             }
+            (sin, cos) = turn(sin, cos, -step);
             // It converges quadratically: the next step would be below 1e-11
             if step.abs() < 1.0e-6 {
-                return self.at(circle, phi);
+                return self.node(circle, r * sin, r * cos).map(|node| (phi, node));
             }
         }
         self.search(circle)
@@ -132,11 +146,14 @@ impl Tracer<'_> {
 
     fn at(&self, circle: &Circle, phi: f64) -> Option<(f64, Node)> {
         let (s, c) = phi.sin_cos();
-        let (s, c) = (circle.r * s, circle.r * c);
+        self.node(circle, circle.r * s, circle.r * c).map(|node| (phi, node))
+    }
+
+    fn node(&self, circle: &Circle, s: f64, c: f64) -> Option<Node> {
         let p = [0, 1, 2].map(|k| circle.m[k] + c * circle.e[k] + s * circle.q[k]);
         let (_, g) = self.shape.value(&p);
         let l = norm(&g);
-        (l > 0.0 && (l + p[0] + p[1] + p[2]).is_finite()).then(|| (phi, (p, g.map(|v| v / l))))
+        (l > 0.0 && (l + p[0] + p[1] + p[2]).is_finite()).then(|| (p, g.map(|v| v / l)))
     }
 
     /// A geodesic line of chords of equal length. Its principal normal is at right
@@ -210,11 +227,13 @@ impl Net {
             let mut q = self.heads[self.bucket(cell)];
             while q != NOTHING {
                 let node = q as usize;
-                if (node / nj).abs_diff(i) + (node % nj).abs_diff(j) > OVERLAP_DISTANCE {
-                    let d = minus(&self.lattice.nodes[node], &p);
-                    if dot(&self.lattice.normals[node], &g) > 0.0 && dot(&d, &d) < OVERLAP * OVERLAP * self.h * self.h {
-                        return;
-                    }
+                let d = minus(&self.lattice.nodes[node], &p);
+                // The distance first: it rules out most, and the divisions are slow
+                if dot(&d, &d) < OVERLAP * OVERLAP * self.h * self.h
+                    && (node / nj).abs_diff(i) + (node % nj).abs_diff(j) > OVERLAP_DISTANCE
+                    && dot(&self.lattice.normals[node], &g) > 0.0
+                {
+                    return;
                 }
                 q = self.next[node];
             }

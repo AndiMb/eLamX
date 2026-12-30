@@ -66,6 +66,16 @@ pub trait Shape {
     }
 }
 
+/// Triangles of a body.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct BodyMesh {
+    /// x, y, z of each point.
+    pub positions: Vec<f32>,
+    pub normals: Vec<f32>,
+    /// Three points to a triangle.
+    pub indices: Vec<u32>,
+}
+
 pub struct Surface {
     shape: Box<dyn Shape>,
     area: OnceCell<f64>,
@@ -118,6 +128,28 @@ impl Surface {
         let (xy, xz, yz) = (h[4] * h[5] - h[3] * h[2], h[3] * h[5] - h[4] * h[1], h[3] * h[4] - h[5] * h[0]);
         let s = dot(&g, &g);
         (g[0] * g[0] * xx + g[1] * g[1] * yy + g[2] * g[2] * zz + 2.0 * (g[0] * g[1] * xy + g[0] * g[2] * xz + g[1] * g[2] * yz)) / (s * s)
+    }
+
+    /// The body to draw under the net, `steps` cells each way. It lies a little
+    /// deeper than it is, or it would show through the flat cells.
+    pub fn mesh(&self, steps: usize) -> BodyMesh {
+        const SINK: f64 = 0.006;
+        let n = steps.clamp(1, 400);
+        let mut mesh = BodyMesh::default();
+        for (i, j) in (0..=n).flat_map(|i| (0..=n).map(move |j| (i, j))) {
+            let p = self.point(2.0 * i as f64 / n as f64 - 1.0, 2.0 * j as f64 / n as f64 - 1.0);
+            let normal = self.normal(&p);
+            for (p, normal) in p.iter().zip(normal) {
+                mesh.positions.push((p - SINK * self.size() * normal) as f32);
+                mesh.normals.push(normal as f32);
+            }
+            if i < n && j < n {
+                let a = (i * (n + 1) + j) as u32;
+                let across = n as u32 + 1;
+                mesh.indices.extend([a, a + across, a + across + 1, a, a + across + 1, a + 1]);
+            }
+        }
+        mesh
     }
 
     /// Area of the body, mm². Worked out once.
@@ -409,7 +441,8 @@ impl Dome {
     }
 
     fn single(&self, x: f64, y: f64) -> [f64; 6] {
-        let r = x.hypot(y);
+        // Faster than hypot, and nothing here can overflow
+        let r = (x * x + y * y).sqrt();
         if r >= self.outer {
             return [0.0; 6];
         }
@@ -504,7 +537,7 @@ impl Shape for Field {
 
     fn margin(&self, p: &Vec3) -> f64 {
         if self.disc {
-            self.a - p[0].hypot(p[1])
+            self.a - (p[0] * p[0] + p[1] * p[1]).sqrt()
         } else {
             (self.a - p[0].abs()).min(self.b - p[1].abs())
         }

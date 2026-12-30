@@ -17,4 +17,8 @@ layer: string | null, reason: StaleLayerCriteriaReason,
 /**
  * The criteria that were dropped.
  */
-extra: Array<string>, } | { "kind": "unknown_layer_criterion", laminate: string, layer: string, criterion: string, };
+extra: Array<string>, } | { "kind": "unknown_layer_criterion", laminate: string, layer: string, criterion: string, } | { "kind": "unreadable_sandwich", name: string, 
+/**
+ * The element that is wrong or missing.
+ */
+field: string, };

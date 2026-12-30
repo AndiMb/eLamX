@@ -18,7 +18,7 @@ mod tests;
 
 pub use calculate::{calculate, SandwichSolution, Strip};
 pub use input::{
-    CoreTemplate, EdgeSupport, SandwichInput, SandwichMesh, SandwichRequest, SandwichStructure, SandwichValue, CORE_TEMPLATES, SANDWICH_VALUES,
+    CoreTemplate, EdgeSupport, Range, SandwichInput, SandwichMesh, SandwichRequest, SandwichStructure, SandwichValue, CORE_TEMPLATES, SANDWICH_VALUES,
 };
 pub use raw::raw_data;
 
