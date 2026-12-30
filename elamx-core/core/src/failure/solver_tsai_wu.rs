@@ -25,9 +25,12 @@ impl Criterion for SolverTsaiWu {
         &self.parameters
     }
 
-    fn input_error(&self, material: &Material, &[_, sig_biax, ..]: &Parameters) -> Option<ReserveFactorNote> {
+    fn input_error(&self, material: &Material, &[f12_star, sig_biax, ..]: &Parameters) -> Option<ReserveFactorNote> {
         missing_strengths(self.required_strengths(), material).or_else(|| {
-            (sig_biax > 0.0 && !quadratic::is_biaxial_strength_possible(material, sig_biax))
+            if !(sig_biax > 0.0) {
+                return quadratic::open_tensor(material, quadratic::normalized_f12(material, f12_star));
+            }
+            (!quadratic::is_biaxial_strength_possible(material, sig_biax))
                 .then_some(ReserveFactorNote::InvalidBiaxialStrength { value: sig_biax })
         })
     }

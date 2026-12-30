@@ -39,7 +39,7 @@ use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use crate::clt::{CltLaminate, CltLayer};
+use crate::clt::{CltLaminate, CltLayer, LaminateError};
 use crate::failure::{Criterion, FailureType, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::mathtools;
 use crate::model::{Laminate, Material, StressStrainState};
@@ -85,7 +85,7 @@ impl Default for LaminateEnvelopeInput {
 pub struct LaminateEnvelopePoint {
     /// The load flows the laminate fails at: [n_x, n_y, n_xy] in N/mm. `None`
     /// where the surface has no point: no load in this direction leads to
-    /// failure, or a criterion has no answer there.
+    /// failure.
     pub load: Option<[f64; 3]>,
     /// Stacking-order index of the ply that governed, `None` without a point.
     pub layer: Option<usize>,
@@ -109,7 +109,8 @@ pub struct LaminateEnvelope {
 #[derive(Debug, Clone, PartialEq)]
 pub enum LaminateEnvelopeError {
     NoLayers,
-    MissingMaterial(String),
+    /// The intact laminate has no stiffness matrix to calculate with.
+    Laminate(LaminateError),
     MissingCriterion(String),
     /// Fewer than two steps in a direction leaves no surface to draw.
     ResolutionTooLow { alpha_steps: usize, beta_steps: usize },
@@ -118,9 +119,7 @@ pub enum LaminateEnvelopeError {
     ResolutionTooHigh { alpha_steps: usize, beta_steps: usize },
     /// The rows asked for are not in the grid, or not all of it is there.
     RowsOutOfRange { rows: usize },
-    /// The intact laminate has no positive definite stiffness matrix.
-    SingularStiffness,
-    /// A criterion cannot answer for this ply (stacking-order index) at all.
+    /// A criterion cannot answer for this ply (stacking-order index).
     NoReserveFactor { layer: usize, note: ReserveFactorNote },
     /// A criterion refused: a parameter is missing or out of range.
     Criterion(String),
@@ -132,7 +131,7 @@ impl std::fmt::Display for LaminateEnvelopeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LaminateEnvelopeError::NoLayers => write!(f, "the laminate has no layers"),
-            LaminateEnvelopeError::MissingMaterial(id) => write!(f, "unknown material '{id}'"),
+            LaminateEnvelopeError::Laminate(e) => write!(f, "{e}"),
             LaminateEnvelopeError::MissingCriterion(id) => write!(f, "unknown criterion '{id}'"),
             LaminateEnvelopeError::ResolutionTooLow { alpha_steps, beta_steps } => write!(
                 f,
@@ -144,9 +143,6 @@ impl std::fmt::Display for LaminateEnvelopeError {
             ),
             LaminateEnvelopeError::RowsOutOfRange { rows } => {
                 write!(f, "the surface has {rows} rows, and other ones were given or asked for")
-            }
-            LaminateEnvelopeError::SingularStiffness => {
-                write!(f, "the laminate's stiffness matrix is not positive definite")
             }
             LaminateEnvelopeError::NoReserveFactor { layer, note } => {
                 write!(f, "no reserve factor for ply {}: {note}", layer + 1)
@@ -315,7 +311,7 @@ pub fn laminate_rf_along(
 
 /// How far one direction reaches: the factor on the direction vector and which
 /// ply governed how. No ply means no point on the surface; the factor is
-/// infinite then, or NaN if a criterion had no answer.
+/// infinite then.
 struct Reach {
     factor: f64,
     layer: Option<usize>,
@@ -427,7 +423,7 @@ impl<'a> FailureBody<'a> {
         kind: LaminateFailureKind,
     ) -> Result<Self, LaminateEnvelopeError> {
         let clt = CltLaminate::new(laminate, materials)
-            .map_err(|e| LaminateEnvelopeError::MissingMaterial(e.0))?;
+            .map_err(LaminateEnvelopeError::Laminate)?;
         if clt.layers().is_empty() {
             return Err(LaminateEnvelopeError::NoLayers);
         }
@@ -478,7 +474,7 @@ impl<'a> FailureBody<'a> {
             FailureBody { plies, kind, longest: UNBOUNDED * stiffness, stiffnesses: HashMap::new() };
         let intact = vec![0; body.plies.len().div_ceil(64)];
         if body.stiffness(&intact).inverse.is_none() {
-            return Err(LaminateEnvelopeError::SingularStiffness);
+            return Err(LaminateEnvelopeError::Laminate(LaminateError::Singular));
         }
         Ok(body)
     }
@@ -515,8 +511,12 @@ impl<'a> FailureBody<'a> {
             for (index, ply) in self.plies.iter().enumerate() {
                 let state = if is_failed(&failed, index) { &ply.matrix_failed } else { &ply.intact };
                 let verdict = ply.verdict(state, &strains)?;
-                if verdict.factor.is_nan() {
-                    return Ok(Reach::none(f64::NAN));
+                // Otherwise the ply would drop out of the comparison unseen.
+                if !(verdict.factor >= 0.0) {
+                    return Err(LaminateEnvelopeError::NoReserveFactor {
+                        layer: index,
+                        note: ReserveFactorNote::Undefined,
+                    });
                 }
                 per_ply[index] = verdict;
                 if verdict.factor < governing {

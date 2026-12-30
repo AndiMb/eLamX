@@ -1,6 +1,9 @@
 //! A small random number generator for the property tests, so that they need no
 //! dependency and every failure can be repeated from its seed.
 
+// Not every test that includes this file needs all of it.
+#![allow(dead_code)]
+
 use elamx_core::failure::default_additional_values;
 use elamx_core::model::Material;
 

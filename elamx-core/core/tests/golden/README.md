@@ -417,6 +417,9 @@ of what no batch output contains; `../java_dump.rs` compares:
 - ply results and last ply failure with ΔT and Δc held constant,
 - the laminate failure body of twelve stacks, first ply and final failure.
 
+It is made with the branch `robust-3.3` (0a87197), which refuses what a
+criterion is not defined for. `../limits.rs` has those cases one by one.
+
 It needs an eLamX build (`ant build` leaves the cluster in `build/cluster`),
 the View3D cluster, a NetBeans platform and a JDK 25:
 

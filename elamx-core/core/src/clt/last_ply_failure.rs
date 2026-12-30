@@ -44,10 +44,10 @@
 use super::calculator::{
     determine_values, layer_results_of_parts, LayerResult, LayerResultError, StrainParts,
 };
-use super::laminate::CltLaminate;
+use super::laminate::{CltLaminate, LaminateError};
 use super::loads::Loads;
 use super::strains::Strains;
-use crate::failure::{is_more_critical, CriterionRegistry, FailureType};
+use crate::failure::{CriterionRegistry, FailureType};
 use crate::model::{Laminate, Layer, Material};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -59,9 +59,8 @@ pub struct LastPlyFailureInput {
     /// The applied load including `delta_t` and `delta_h`, held constant over
     /// the whole analysis.
     pub loads: Loads,
-    /// Factor a degraded ply's stiffness is multiplied by (`degFac`). Small
-    /// but non-zero: a ply that carried nothing at all would make the ABD
-    /// matrix singular.
+    /// Factor a degraded ply's stiffness is multiplied by (`degFac`). Within
+    /// 0..=1; 0 counts as 1e-9.
     pub degradation_factor: f64,
     /// Fibre-direction strain treated as the allowable one (`epsAllow`), used
     /// for the strain-based reserve factor.
@@ -150,8 +149,12 @@ pub struct LastPlyFailureResult {
 pub enum LastPlyFailureError {
     /// The laminate has no layers, so there is nothing to degrade.
     NoLayers,
-    /// A layer references a material that is not in the catalog.
-    MissingMaterial(String),
+    /// There is no stiffness matrix to begin with.
+    Laminate(LaminateError),
+    /// The degradation factor is not within 0..=1.
+    DegradationFactor(f64),
+    /// The loads are not finite numbers, or too large for the strains to be.
+    NotFinite,
     /// A ply could not be evaluated - see [`LayerResultError`].
     Layer(LayerResultError),
 }
@@ -160,7 +163,13 @@ impl std::fmt::Display for LastPlyFailureError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LastPlyFailureError::NoLayers => write!(f, "the laminate has no layers"),
-            LastPlyFailureError::MissingMaterial(id) => write!(f, "material '{id}' not found"),
+            LastPlyFailureError::Laminate(e) => write!(f, "{e}"),
+            LastPlyFailureError::DegradationFactor(value) => {
+                write!(f, "the degradation factor {value} must be between 0 and 1")
+            }
+            LastPlyFailureError::NotFinite => {
+                write!(f, "the loads or strains are not finite numbers or too large")
+            }
             LastPlyFailureError::Layer(e) => write!(f, "{e}"),
         }
     }
@@ -172,6 +181,20 @@ impl From<LayerResultError> for LastPlyFailureError {
     fn from(e: LayerResultError) -> Self {
         LastPlyFailureError::Layer(e)
     }
+}
+
+/// The smallest factor the stiffness of a failed ply is multiplied with.
+const MIN_DEGRADATION_FACTOR: f64 = 1.0e-9;
+
+/// Relative distance up to which two plies count as equally loaded.
+const TIE_TOLERANCE: f64 = 1.0e-9;
+
+/// Whether a ply fails before the one found so far. A factor that could not be
+/// determined comes first; of equally loaded plies it is the first one. Without
+/// the tolerance rounding errors would decide, and with them the size of the
+/// load about everything that follows.
+fn fails_before(value: f64, best: f64) -> bool {
+    !best.is_nan() && (value.is_nan() || value < best * (1.0 - TIE_TOLERANCE))
 }
 
 /// Runs the degradation loop. `materials` must contain every material the
@@ -195,6 +218,12 @@ pub(crate) fn calculate_observed(
     input: &LastPlyFailureInput,
     mut observe: impl FnMut(&CltLaminate, &Strains),
 ) -> Result<LastPlyFailureResult, LastPlyFailureError> {
+    if !(0.0..=1.0).contains(&input.degradation_factor) {
+        return Err(LastPlyFailureError::DegradationFactor(input.degradation_factor));
+    }
+    // With exactly 0, nue21 = nue12 E2 / E1 would be 0/0 after fibre failure.
+    let degradation_factor = input.degradation_factor.max(MIN_DEGRADATION_FACTOR);
+
     let (working_laminate, mut working_materials) = expand(laminate, materials)?;
     let layer_count = working_laminate.layers.len();
     // Every ply has a material of its own here, so the working laminate no
@@ -217,8 +246,13 @@ pub(crate) fn calculate_observed(
 
     // Two per ply is the upper bound: each ply can fail once in each mode.
     for iteration in 0..2 * layer_count {
-        let mut clt = CltLaminate::new(&working_laminate, &working_materials)
-            .map_err(|e| LastPlyFailureError::MissingMaterial(e.0))?;
+        let mut clt = match CltLaminate::new(&working_laminate, &working_materials) {
+            Ok(clt) => clt,
+            // The rest of the laminate does not carry every load any more, so
+            // there is no further load level.
+            Err(_) if iteration > 0 => break,
+            Err(e) => return Err(LastPlyFailureError::Laminate(e)),
+        };
         for (layer, thickness) in clt.layers_mut().iter_mut().zip(&embedded_thicknesses) {
             layer.embedded_thickness = *thickness;
         }
@@ -226,6 +260,9 @@ pub(crate) fn calculate_observed(
         // Load control throughout - the Java input never exposes the
         // prescribed-strain flags its Loads/Strains pair would allow.
         determine_values(&clt, &mut loads, &mut strains, &[false; 6]);
+        if !strains.epsilon_kappa_vector().iter().all(|v| v.is_finite()) {
+            return Err(LastPlyFailureError::NotFinite);
+        }
         observe(&clt, &strains);
         let parts = if input.keep_hygrothermal_constant {
             StrainParts::of(&clt, &loads, &strains, &[false; 6])
@@ -253,8 +290,8 @@ pub(crate) fn calculate_observed(
                 if matrix_failed[index] {
                     true
                 } else {
-                    material.e_nor *= input.degradation_factor;
-                    material.g *= input.degradation_factor;
+                    material.e_nor *= degradation_factor;
+                    material.g *= degradation_factor;
                     matrix_failed[index] = true;
                     j_a_applied = input.j_a;
                     false
@@ -264,16 +301,16 @@ pub(crate) fn calculate_observed(
                 if fibre_failed[index] {
                     true
                 } else {
-                    material.e_par *= input.degradation_factor;
+                    material.e_par *= degradation_factor;
                     fibre_failed[index] = true;
                     if input.degrade_all_on_fibre_failure {
-                        material.e_nor *= input.degradation_factor;
-                        material.g *= input.degradation_factor;
+                        material.e_nor *= degradation_factor;
+                        material.g *= degradation_factor;
                         matrix_failed[index] = true;
                     } else {
                         // Keeps nue21 as it is. Otherwise 1 - nue12 nue21, and
                         // with it the stiffness, would become negative.
-                        material.nue12 *= input.degradation_factor;
+                        material.nue12 *= degradation_factor;
                     }
                     false
                 }
@@ -282,9 +319,9 @@ pub(crate) fn calculate_observed(
                 if fibre_failed[index] || matrix_failed[index] {
                     true
                 } else {
-                    material.e_par *= input.degradation_factor;
-                    material.e_nor *= input.degradation_factor;
-                    material.g *= input.degradation_factor;
+                    material.e_par *= degradation_factor;
+                    material.e_nor *= degradation_factor;
+                    material.g *= degradation_factor;
                     matrix_failed[index] = true;
                     fibre_failed[index] = true;
                     false
@@ -397,7 +434,8 @@ fn expand(
     for (index, ply) in resolved.iter().enumerate() {
         let source = materials
             .get(ply.material_id)
-            .ok_or_else(|| LastPlyFailureError::MissingMaterial(ply.material_id.to_string()))?;
+            .ok_or_else(|| LaminateError::MissingMaterial(ply.material_id.to_string()))
+            .map_err(LastPlyFailureError::Laminate)?;
 
         let id = material_id(index);
         let material = Material { id: id.clone(), micro: None, ..source.clone() };
@@ -427,12 +465,12 @@ fn governing_reserve_factor(
     let mut criterion = results[0].governing_lower.as_str();
     let mut index = 0;
     for (i, result) in results.iter().enumerate() {
-        if is_more_critical(result.rr_lower.minimal_reserve_factor, governing.minimal_reserve_factor) {
+        if fails_before(result.rr_lower.minimal_reserve_factor, governing.minimal_reserve_factor) {
             governing = &result.rr_lower;
             criterion = &result.governing_lower;
             index = i;
         }
-        if is_more_critical(result.rr_upper.minimal_reserve_factor, governing.minimal_reserve_factor) {
+        if fails_before(result.rr_upper.minimal_reserve_factor, governing.minimal_reserve_factor) {
             governing = &result.rr_upper;
             criterion = &result.governing_upper;
             index = i;
@@ -674,7 +712,7 @@ mod tests {
             &tension(200.0),
         )
         .expect_err("the material is not in the catalog");
-        assert_eq!(error, LastPlyFailureError::MissingMaterial("nope".into()));
+        assert_eq!(error, LastPlyFailureError::Laminate(LaminateError::MissingMaterial("nope".into())));
     }
 
     /// The criteria see the material the user described, not a copy with the
@@ -970,18 +1008,18 @@ mod tests {
                             step.reserve_factor
                         };
                         assert!(
-                            (raw - minimum).abs() <= 1e-12 * minimum.abs(),
+                            (raw - minimum).abs() <= 1.1 * TIE_TOLERANCE * minimum.abs(),
                             "{criteria:?} {angles:?}: step RF {raw} vs minimum {minimum}"
                         );
                         // The degraded mode is the one of a criterion that
-                        // reaches the minimum on the degraded ply.
+                        // reaches the minimum on the degraded ply, ties included.
                         let degraded = &step.layer_results[step.layer_number - 1];
                         let reaches = degraded
                             .by_criterion
                             .iter()
                             .flat_map(|b| [(&b.id, &b.rr_lower), (&b.id, &b.rr_upper)])
                             .any(|(id, r)| {
-                                r.minimal_reserve_factor == minimum
+                                (r.minimal_reserve_factor - minimum).abs() <= 1.1 * TIE_TOLERANCE * minimum
                                     && r.failure_type == step.failure_type
                                     && *id == step.criterion_id
                             });

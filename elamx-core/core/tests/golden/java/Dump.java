@@ -13,6 +13,7 @@ import de.elamx.laminate.failure.ReserveFactor;
 import de.elamx.laminatfailurebody.PlyFailureCriterion;
 import java.awt.Color;
 import java.io.PrintStream;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -303,7 +304,16 @@ public class Dump {
         PlyFailureCriterion body = new PlyFailureCriterion(laminate, colors, kind, 8);
         Method method = PlyFailureCriterion.class.getDeclaredMethod("getPointInformation");
         method.setAccessible(true);
-        double[][][] points = (double[][][]) method.invoke(body);
+        double[][][] points;
+        try {
+            points = (double[][][]) method.invoke(body);
+        } catch (InvocationTargetException ex) {
+            if (!(ex.getCause() instanceof ArithmeticException)) {
+                throw ex;
+            }
+            OUT.println("body " + i + " " + kind + " refused");      // a ply without a reserve factor
+            return;
+        }
         for (int a = 0; a < points.length; a++) {
             OUT.print("body " + i + " " + kind + " " + a);
             for (double[] p : points[a]) {

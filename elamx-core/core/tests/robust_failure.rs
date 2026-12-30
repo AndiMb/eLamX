@@ -77,7 +77,11 @@ fn for_all(count: u64, mut check: impl FnMut(&str, &dyn Criterion, &Material, &L
     for (id, criterion) in criteria() {
         for seed in 0..count {
             let mut random = Random::new(seed);
-            let material = random.material("m");
+            // `limits.rs` has the materials a criterion refuses.
+            let mut material = random.material("m");
+            while criterion.input_error(&material, &criterion.resolve(&material).unwrap()).is_some() {
+                material = random.material("m");
+            }
             let ctx = context(&mut random);
             let s = random_state(&mut random, &material);
             check(&id, criterion.as_ref(), &material, &ctx, &s, &mut random);

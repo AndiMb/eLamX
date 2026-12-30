@@ -1,7 +1,7 @@
 //! Puck failure criterion - the application's default criterion for new plies.
 //! Reference: eLamX2/Laminate/src/de/elamx/laminate/failure/Puck.java
 
-use super::{non_negative, Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{missing_strengths, non_negative, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const PSPD: &str = "puck.p_spd";
@@ -14,6 +14,16 @@ pub struct Puck;
 impl Criterion for Puck {
     fn parameters(&self) -> &'static [&'static str] {
         &[PSPD, PSPZ, A0, LAMBDA_MIN]
+    }
+
+    fn input_error(&self, material: &Material, &[_, p_spz, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material).or_else(|| {
+            // From 1 on the ellipse of mode A turns round: across the fibres
+            // the ply would fail before its strength is reached.
+            let value = p_spz * material.r_nor_ten / material.r_shear;
+            let possible = value < 1.0;
+            (!possible).then_some(ReserveFactorNote::InvalidSlope { value })
+        })
     }
 
     fn evaluate(
