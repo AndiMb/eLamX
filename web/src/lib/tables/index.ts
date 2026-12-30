@@ -10,16 +10,18 @@ import type { Cell, Column, TableModel } from "../export/table";
 import type { MessageKey, MessageParams, Locale } from "../../i18n";
 import { failureModeLabel } from "../../i18n";
 import {
+  checkName,
   criterionName,
   type EngineeringConstantsDto,
   type FailureType,
   type LayerResultDto,
   type MaterialDto,
 } from "../types";
-import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, toMetric, type FailureMetric } from "../failureMetric";
+import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../failureMetric";
 import { blockScale, withoutNoise } from "../numberFormat";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
 import { DOF_NAMES } from "../constants";
+import { checksOf } from "../criteriaList";
 import { symText } from "../symbols";
 
 export type Translate = (key: MessageKey, params?: MessageParams) => string;
@@ -117,6 +119,7 @@ export function layerResultsTable(
   const { metric, minOnly, t, locale } = options;
   const metricName = t(METRIC_LABEL_KEYS[metric]);
   const critical = criticalLayerIndex(layers);
+  const middles = layers.some((l) => l.middle);
   const mode = (name: string) => failureModeLabel(locale, name) || null;
   const status = (l: LayerResultDto) => {
     const rf = governingSurface(l).rf.minimal_reserve_factor;
@@ -139,9 +142,9 @@ export function layerResultsTable(
         return [
           nr(l, i),
           reserveCell(toMetric(g.rf.minimal_reserve_factor, metric), t),
-          t(g.position === "lower" ? "common.bottom" : "common.top"),
+          t(PLACE_KEYS[g.position]),
           mode(g.rf.failure_name),
-          criterionName(g.criterion, t),
+          checkName(g.criterion, g.level, t, locale),
           status(l),
         ];
       }),
@@ -153,6 +156,12 @@ export function layerResultsTable(
       { key: "nr", label: t("layers.column.nr") },
       { key: "rf-lower", label: t("layerResults.metricLower", { metric: metricName }), category: "reserveFactor" },
       { key: "mode-lower", label: t("layerResults.modeLower") },
+      ...(middles
+        ? [
+            { key: "rf-middle", label: t("strength.metricMiddle", { metric: metricName }), category: "reserveFactor" as const },
+            { key: "mode-middle", label: t("strength.modeMiddle") },
+          ]
+        : []),
       { key: "rf-upper", label: t("layerResults.metricUpper", { metric: metricName }), category: "reserveFactor" },
       { key: "mode-upper", label: t("layerResults.modeUpper") },
       { key: "criterion", label: t("layerResults.criterion") },
@@ -162,9 +171,12 @@ export function layerResultsTable(
       nr(l, i),
       reserveCell(toMetric(l.rr_lower.minimal_reserve_factor, metric), t),
       mode(l.rr_lower.failure_name),
+      ...(middles
+        ? [reserveCell(toMetric(l.middle?.rr.minimal_reserve_factor ?? NaN, metric), t), mode(l.middle?.rr.failure_name ?? "")]
+        : []),
       reserveCell(toMetric(l.rr_upper.minimal_reserve_factor, metric), t),
       mode(l.rr_upper.failure_name),
-      criterionName(governingSurface(l).criterion, t),
+      checkName(governingSurface(l).criterion, governingSurface(l).level, t, locale),
       status(l),
     ]),
   };
@@ -176,43 +188,70 @@ export function hasCriterionMatrix(layers: readonly LayerResultDto[]): boolean {
   return layers.some((l) => l.by_criterion.length > 0);
 }
 
+/** A column of the criterion matrix. The same criterion at another load level
+ *  is another one: its reserve factor contains the level. */
+export interface MatrixCheck {
+  key: string;
+  id: string;
+  level: number;
+}
+
+const matrixCheck = (id: string, level = 1): MatrixCheck => ({ key: `${id}|${level}`, id, level });
+
+/** What governs a ply as a whole. */
+export function governingCheck(layer: LayerResultDto): MatrixCheck {
+  const { criterion, level } = governingSurface(layer);
+  return matrixCheck(criterion, level);
+}
+
+/** The columns in the order the criteria first appear, primary ones first. */
+export function matrixChecks(layers: readonly LayerResultDto[]): MatrixCheck[] {
+  const checks = new Map<string, MatrixCheck>();
+  for (const layer of layers) {
+    const own = layer.by_criterion.length > 0 ? layer.by_criterion.map((b) => matrixCheck(b.id, b.level)) : [governingCheck(layer)];
+    for (const check of own) if (!checks.has(check.key)) checks.set(check.key, check);
+  }
+  return [...checks.values()];
+}
+
+/** A ply's value for one of them, its smaller surface - or its middle, where
+ *  that governs the ply; null where it is not checked so. A ply with one criterion has no list, its own value is that
+ *  criterion's. */
+export function matrixReserve(layer: LayerResultDto, key: string): number | null {
+  const entry =
+    layer.by_criterion.length > 0
+      ? layer.by_criterion.find((b) => matrixCheck(b.id, b.level).key === key)
+      : governingCheck(layer).key === key
+        ? layer
+        : undefined;
+  if (!entry) return null;
+  const governing = governingSurface(layer);
+  if (governing.position === "middle" && governingCheck(layer).key === key) return governing.rf.minimal_reserve_factor;
+  return Math.min(entry.rr_lower.minimal_reserve_factor, entry.rr_upper.minimal_reserve_factor);
+}
+
 /** Every criterion's own value per ply (F2.3); an empty cell where a ply is
  *  not checked against that criterion. See CriterionMatrix. */
 export function criterionMatrixTable(
   layers: readonly LayerResultDto[],
-  options: { metric: FailureMetric; t: Translate },
+  options: { metric: FailureMetric; t: Translate; locale: Locale },
 ): TableModel {
-  const { metric, t } = options;
-  const governingOf = (l: LayerResultDto) =>
-    l.rr_upper.minimal_reserve_factor < l.rr_lower.minimal_reserve_factor ? l.governing_upper : l.governing_lower;
-  const ids: string[] = [];
-  for (const layer of layers) {
-    const own = layer.by_criterion.length > 0 ? layer.by_criterion.map((b) => b.id) : [governingOf(layer)];
-    for (const id of own) if (!ids.includes(id)) ids.push(id);
-  }
-  const rf = (layer: LayerResultDto, id: string): number | null => {
-    if (layer.by_criterion.length === 0) {
-      return id === governingOf(layer)
-        ? Math.min(layer.rr_lower.minimal_reserve_factor, layer.rr_upper.minimal_reserve_factor)
-        : null;
-    }
-    const entry = layer.by_criterion.find((b) => b.id === id);
-    return entry ? Math.min(entry.rr_lower.minimal_reserve_factor, entry.rr_upper.minimal_reserve_factor) : null;
-  };
+  const { metric, t, locale } = options;
+  const checks = matrixChecks(layers);
   return {
     title: t("criterionMatrix.title"),
     columns: [
       { key: "nr", label: t("layers.column.nr") },
-      ...ids.map((id) => ({ key: id, label: criterionName(id, t), category: "reserveFactor" as const })),
+      ...checks.map((c) => ({ key: c.key, label: checkName(c.id, c.level, t, locale), category: "reserveFactor" as const })),
       { key: "governing", label: t("layerResults.criterion") },
     ],
     rows: layers.map((layer) => {
-      const values = ids.map((id) => {
-        const value = rf(layer, id);
+      const values = checks.map(({ key }) => {
+        const value = matrixReserve(layer, key);
         return value === null ? null : reserveCell(toMetric(value, metric), t);
       });
       const known = !Number.isNaN(governingSurface(layer).rf.minimal_reserve_factor);
-      return [String(layer.layer_number), ...values, known ? criterionName(governingOf(layer), t) : null];
+      return [String(layer.layer_number), ...values, known ? checkName(governingSurface(layer).criterion, governingSurface(layer).level, t, locale) : null];
     }),
   };
 }
@@ -324,8 +363,7 @@ export function materialsTable(materials: readonly MaterialDto[], t: Translate):
 export function layupTable(
   config: LaminateConfig,
   materials: readonly MaterialDto[],
-  t: Translate,
-): TableModel {
+  t: Translate, locale: Locale): TableModel {
   const materialName = (id: string) => materials.find((m) => m.id === id)?.name ?? id;
   return {
     title: t("report.layup.title"),
@@ -343,7 +381,7 @@ export function layupTable(
       materialName(l.materialId),
       l.angle,
       l.thickness,
-      [l.criterionId, ...(l.extraCriteria ?? [])].map((c) => criterionName(c, t)).join(", "),
+      checksOf(l).map((c) => checkName(c.id, c.level, t, locale)).join(", "),
     ]),
   };
 }
@@ -351,17 +389,20 @@ export function layupTable(
 /** One row per load case, each degree of freedom as the load or the strain
  *  it prescribes. */
 export function loadCasesTable(cases: readonly LoadCase[], t: Translate): TableModel {
+  const forces = cases.some((c) => c.transverse);
   return {
     title: t("report.section.loadCases"),
     columns: [
       { key: "name", label: t("report.loadCase.name") },
       ...DOF_NAMES.map((d, i) => ({ key: `dof${i}`, label: `${symText(d.load)} | ${symText(d.strain)}` })),
+      ...(forces ? ["Qx", "Qy"].map((label) => ({ key: label, label })) : []),
       { key: "dt", label: "ΔT", category: "temperatureDelta" as const },
       { key: "dh", label: "Δc", category: "percent" as const },
     ],
     rows: cases.map((c) => [
       c.keepHygrothermalConstant ? `${c.name} (${t("strength.keep")})` : c.name,
       ...c.dofValues.map((v, i) => (c.useStrain[i] ? `${symText(DOF_NAMES[i].strain)} = ${v}` : v)),
+      ...(forces ? [c.transverse?.q_x ?? 0, c.transverse?.q_y ?? 0] : []),
       c.deltaT,
       c.deltaH,
     ]),

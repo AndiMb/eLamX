@@ -30,7 +30,7 @@ import {
 import { angleColor } from "../lib/stackLayout";
 import { symText, type SymbolSpec } from "../lib/symbols";
 import { formatFixed, formatScientific, formatSignificant } from "../lib/numberFormat";
-import { criterionName, type FailureType } from "../lib/types";
+import { checkName, type FailureType } from "../lib/types";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { failureModeLabel, useLocale, useT } from "../i18n";
@@ -328,23 +328,24 @@ export function ThroughThicknessSheetView({
         ))}
         {/* A reserve that is not known has no place on the axis: no mark. */}
         {plies.map((p) => {
-          const points = (["lower", "upper"] as const).flatMap((side) => {
+          const points = (["lower", "middle", "upper"] as const).flatMap((side) => {
             const rf = p.rf[side];
+            if (!rf) return [];
             const value = toMetric(rf.minimal_reserve_factor, metric);
             if (Number.isNaN(value)) return [];
             return [{
               side,
               value,
               type: rf.failure_type,
-              y: TOP + scale.y(side === "lower" ? p.zLower : p.zUpper),
+              y: TOP + scale.y({ lower: p.zLower, middle: (p.zLower + p.zUpper) / 2, upper: p.zUpper }[side]),
               clipped: !Number.isFinite(value) || value > hi || value < lo,
             }];
           });
           return (
             <g key={p.number}>
-              {points.length === 2 && (
-                <line x1={x(points[0].value)} x2={x(points[1].value)} y1={points[0].y} y2={points[1].y} className="tt-metric-line" />
-              )}
+              {points.slice(1).map((pt, i) => (
+                <line key={pt.side} x1={x(points[i].value)} x2={x(pt.value)} y1={points[i].y} y2={pt.y} className="tt-metric-line" />
+              ))}
               {points.map((pt) => (
                 <TypeMarker
                   key={pt.side}
@@ -605,7 +606,7 @@ function SheetReadout({
         <span key={side}>
           {metricName} {t(side === "upper" ? "common.top" : "common.bottom")} ={" "}
           <ReserveValue value={toMetric(ply.rf[side].minimal_reserve_factor, metric)} />{" "}
-          ({criterionName(ply.criterion[side], t)}, {failureModeLabel(locale, ply.rf[side].failure_name) || "–"})
+          ({checkName(ply.criterion[side], ply.level?.[side], t, locale)}, {failureModeLabel(locale, ply.rf[side].failure_name) || "–"})
         </span>
       ))}
     </div>

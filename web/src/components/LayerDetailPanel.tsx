@@ -58,6 +58,9 @@ export function LayerDetailPanel({
       reserveFactor: result.rr_upper.minimal_reserve_factor,
       label: t("common.top"),
     },
+    ...(result.middle
+      ? [{ stress: result.middle.sss.stress, reserveFactor: result.middle.rr.minimal_reserve_factor, label: t("strength.middle.side") }]
+      : []),
     {
       stress: result.sss_lower.stress,
       reserveFactor: result.rr_lower.minimal_reserve_factor,

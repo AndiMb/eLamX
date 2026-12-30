@@ -1,13 +1,14 @@
 import { Fragment, memo, useEffect, useRef, useState } from "react";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { Crosshair, TriangleAlert } from "lucide-react";
 import { layerContributionsFamily } from "../store/derivedAtoms";
 import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
-import { criterionName } from "../lib/types";
+import { checkName } from "../lib/types";
 import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
-import { plyStateTable } from "../lib/rawData";
+import { plyPlaces, plyStateTable } from "../lib/rawData";
+import { plyMiddleFamily } from "../store/detailAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
@@ -44,8 +45,9 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
     if (selected !== null) detail.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
   const results = known?.layers;
-  if (!results || !contributions || results.length === 0) return null;
+  if (!known || !results || !contributions || results.length === 0) return null;
   const critical = criticalLayerIndex(results);
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
@@ -68,6 +70,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                 {t(`layerResults.${value}`)}
               </button>
             ))}
+          </div>
+          <div className="segmented">
+            <button type="button" aria-pressed={middle} className={middle ? "active" : undefined} onClick={() => setMiddle(!middle)}>
+              {t("strength.middle")}
+            </button>
           </div>
           <MetricToggle />
           <TableActions
@@ -100,11 +107,10 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
             const governing = governingSurface(r).position;
             return (
               <Fragment key={r.layer_number}>
-                {(["upper", "lower"] as const).map((side) => {
-                  const rf = side === "upper" ? r.rr_upper : r.rr_lower;
-                  const state = side === "upper" ? r.sss_upper : r.sss_lower;
+                {plyPlaces(r).map(({ side, offset, local: state, rf, governing: criterion, level }, _, places) => {
                   const shown = toMetric(rf.minimal_reserve_factor, metric);
-                  const decides = index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
+                  const decides =
+                    index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
                   const className = [
                     side,
                     decides ? "critical" : null,
@@ -117,7 +123,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                     <tr key={side} className={className} onClick={() => setSelected((s) => (s === index ? null : index))}>
                       {side === "upper" && (
                         <>
-                          <td rowSpan={2}>
+                          <td rowSpan={places.length}>
                             <button
                               type="button"
                               className="ply-open"
@@ -127,13 +133,13 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                               {r.layer_number}
                             </button>
                           </td>
-                          <td rowSpan={2} className="num">
+                          <td rowSpan={places.length} className="num">
                             <QuantityDisplay category="angle" value={ply.angle_deg} />
                           </td>
                         </>
                       )}
                       <td className="num wide-only">
-                        {formatSignificant(ply.zm + ((side === "upper" ? 1 : -1) * ply.thickness) / 2, 4, locale)}
+                        {formatSignificant(ply.zm + (offset * ply.thickness) / 2, 4, locale)}
                       </td>
                       {state[quantity].map((value, i) => (
                         <td className="num" key={i}>
@@ -146,7 +152,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                       </td>
                       <td className="wide-only">{failureModeLabel(locale, rf.failure_name) || "–"}</td>
                       <td className="wide-only widest-only">
-                        {criterionName(side === "upper" ? r.governing_upper : r.governing_lower, t)}
+                        {checkName(criterion, level, t, locale)}
                       </td>
                     </tr>
                   );

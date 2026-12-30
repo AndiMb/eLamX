@@ -42,7 +42,7 @@ fn geometry(r: &mut Random) -> CutoutGeometry {
 fn input(r: &mut Random) -> CutoutInput {
     let mut load = || if r.yes() { r.between(-300.0, 300.0) } else { 0.0 };
     let [n_x, n_y, n_xy, m_x, m_y, m_xy] = std::array::from_fn(|_| load());
-    CutoutInput { geometry: geometry(r), n_x, n_y, n_xy, m_x, m_y, m_xy, values: 25 }
+    CutoutInput { geometry: geometry(r), n_x, n_y, n_xy, m_x, m_y, m_xy, values: 25, ..Default::default() }
 }
 
 fn resultants(plate: &CltLaminate, input: &CutoutInput) -> Vec<[f64; 6]> {

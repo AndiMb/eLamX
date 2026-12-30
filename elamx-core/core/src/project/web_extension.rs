@@ -104,8 +104,14 @@ pub struct LayerCriteriaEntry {
     /// A fingerprint: if the file now says something else, the layer was
     /// edited in eLamX 3.x and the extra criteria no longer belong to it.
     pub primary: String,
-    /// Criteria 2..n, in the order the user put them.
+    /// The criteria after those in the layer itself, in the order the user put
+    /// them: from the third on, or from the second in files from before eLamX
+    /// had `<criterion2>`.
     pub extra: Vec<String>,
+    /// Load levels of `extra`; 1 where the list ends.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<f64>>"))]
+    pub levels: Vec<f64>,
 }
 
 /// A report configuration the user saved under a name: what a report of this
@@ -590,10 +596,14 @@ pub(super) fn apply_layer_criteria(
             });
             continue;
         }
-        let mut extra = Vec::with_capacity(entry.extra.len());
-        for criterion in entry.extra {
+        for (i, criterion) in entry.extra.into_iter().enumerate() {
             if super::naming::criterion_to_java(&criterion).is_some() {
-                extra.push(criterion);
+                let level = entry.levels.get(i).copied().filter(|level| crate::model::is_level(*level)).unwrap_or(1.0);
+                layer.extra_criteria.push(criterion);
+                if level != 1.0 {
+                    layer.extra_levels.resize(layer.extra_criteria.len() - 1, 1.0);
+                    layer.extra_levels.push(level);
+                }
             } else {
                 notices.push(ImportNotice::UnknownLayerCriterion {
                     laminate: laminate_name.clone(),
@@ -602,24 +612,28 @@ pub(super) fn apply_layer_criteria(
                 });
             }
         }
-        layer.extra_criteria = extra;
     }
 }
 
-/// The reverse: one entry per layer that has extra criteria, fingerprinted
+/// The reverse: one entry per layer that has more criteria than its element can
+/// hold, fingerprinted
 /// with the criterion its `<criterion>` element is written with.
 pub(super) fn collect_layer_criteria(laminates: &[super::ProjectLaminate]) -> Vec<LayerCriteriaEntry> {
     laminates
         .iter()
         .flat_map(|entry| {
             let laminate = &entry.laminate;
-            laminate.layers.iter().filter(|l| !l.extra_criteria.is_empty()).map(|layer| {
-                LayerCriteriaEntry {
+            laminate.layers.iter().filter_map(|layer| {
+                let first = usize::from(super::write::second_criterion(layer).is_some());
+                let extra = layer.extra_criteria.get(first..).filter(|extra| !extra.is_empty())?;
+                let levels = layer.extra_levels.get(first..).unwrap_or_default();
+                Some(LayerCriteriaEntry {
                     laminate_uuid: laminate.id.clone(),
                     layer_uuid: layer.id.clone(),
                     primary: written_criterion(layer).to_string(),
-                    extra: layer.extra_criteria.clone(),
-                }
+                    extra: extra.to_vec(),
+                    levels: if levels.iter().any(|level| *level != 1.0) { levels.to_vec() } else { Vec::new() },
+                })
             })
         })
         .collect()

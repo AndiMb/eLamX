@@ -79,7 +79,7 @@ fn a_vessel_needs_an_inner_radius() {
     let solve = |thickness, radius, radius_type, pressure| {
         let (laminate, materials) = stack(cfrp(), thickness);
         let lam = CltLaminate::new(&laminate, &materials).unwrap();
-        let input = PressureVesselInput { pressure, radius, radius_type };
+        let input = PressureVesselInput { pressure, radius, radius_type, ..Default::default() };
         pressure_vessel::calculate(&lam, &materials, &default_criterion_registry(), &input)
     };
     for (thickness, radius, kind) in [
@@ -152,6 +152,7 @@ fn a_project_file_never_says_nan() {
         strains: Strains { kappa_x: f64::NAN, ..Default::default() },
         use_strain: [false; 6],
         keep_hygrothermal_constant: false,
+        transverse: Default::default(),
         unknown: Default::default(),
     };
     let mut project = read_elamx(

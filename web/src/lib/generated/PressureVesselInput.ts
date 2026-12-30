@@ -5,4 +5,21 @@ export type PressureVesselInput = {
 /**
  * Internal pressure.
  */
-pressure: number, radius: number, radius_type: RadiusType, };
+pressure: number, radius: number, radius_type: RadiusType, 
+/**
+ * Tension is positive, in N. With this or one of the fields below it is a
+ * tube, see [`crate::detail::tube`].
+ */
+axial_force?: number, 
+/**
+ * In N mm, like the torque.
+ */
+bending_moment?: number, torque?: number, 
+/**
+ * Between the simply supported edges; buckling is not checked without it.
+ */
+length?: number, 
+/**
+ * Whether end caps lead the pressure into the wall.
+ */
+end_caps?: boolean, };

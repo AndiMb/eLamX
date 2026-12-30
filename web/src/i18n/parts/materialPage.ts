@@ -38,6 +38,13 @@ export const en = {
   "materialPage.micro.fibreFirst": "Needs at least one fibre and one matrix in the project.",
   "materialPage.micro.about": "Properties with a model are computed and cannot be typed in. For “Manual input” they can.",
 
+  "materialPage.interlaminar": "Interlaminar strengths",
+  "materialPage.interlaminar.hint": "For shear from transverse forces and for corner unfolding. 0: not known.",
+  "materialPage.r13": "Shear along the fibres",
+  "materialPage.r23": "Shear across the fibres",
+  "materialPage.r33t": "Tension across the plies",
+  "materialPage.plyThickness": "Calculate ply thickness…",
+  "materialPage.origin.test": "{strength} from tests",
   "materialPage.origin": "Where the values come from",
   "materialPage.origin.match": "All values equal the entry “{name}” of the material database.",
   "materialPage.origin.kept": "Taken from the material database. No entry there has exactly these values, so check them against the source.",
@@ -124,6 +131,13 @@ export const de: Record<keyof typeof en, string> = {
   "materialPage.micro.about":
     "Eigenschaften mit einem Modell werden berechnet und lassen sich nicht eintippen, bei „manuelle Eingabe“ schon.",
 
+  "materialPage.interlaminar": "Interlaminare Festigkeiten",
+  "materialPage.interlaminar.hint": "Für Schub aus Querkräften und für das Eckenaufreißen. 0: nicht bekannt.",
+  "materialPage.r13": "Schub längs der Faser",
+  "materialPage.r23": "Schub quer zur Faser",
+  "materialPage.r33t": "Zug quer zu den Lagen",
+  "materialPage.plyThickness": "Lagendicke berechnen …",
+  "materialPage.origin.test": "{strength} aus Versuch",
   "materialPage.origin": "Herkunft der Werte",
   "materialPage.origin.match": "Alle Werte stimmen mit dem Eintrag „{name}“ der Materialdatenbank überein.",
   "materialPage.origin.kept":

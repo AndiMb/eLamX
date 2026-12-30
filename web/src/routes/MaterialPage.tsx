@@ -1,9 +1,9 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAtom, useSetAtom } from "jotai";
 import { Link, useParams } from "react-router-dom";
 import { modulePath } from "../lib/moduleRegistry";
 import { availableModules } from "../modules";
-import { Diamond } from "lucide-react";
+import { Calculator, Diamond } from "lucide-react";
 import { lastMaterialAtom, materialsAtom } from "../store/materialsAtoms";
 import {
   MAX_STRAIN_KEYS,
@@ -32,6 +32,17 @@ import { Info } from "../components/Info";
 import { Sym } from "../components/Sym";
 import { materialChecks } from "../lib/materialChecks";
 import type { QuantityCategory } from "../lib/units";
+import { lazyPage } from "../lib/lazyPage";
+
+const PlyThicknessDialog = lazyPage(() => import("../components/details/PlyThicknessDialog").then((m) => m.PlyThicknessDialog), true);
+
+/** Strengths between the plies, for shear from transverse forces and for
+ *  corners. They stand with the further values, as in the file. */
+const INTERLAMINAR = [
+  { key: "interlaminar.r13", sub: "13", name: "materialPage.r13" },
+  { key: "interlaminar.r23", sub: "23", name: "materialPage.r23" },
+  { key: "interlaminar.r33t", sub: "33,t", name: "materialPage.r33t" },
+] as const;
 
 type PropertyKey =
   | "rho"
@@ -89,6 +100,7 @@ export function MaterialPage() {
   const { materialId } = useParams<{ materialId: string }>();
   const [materials, setMaterials] = useAtom(materialsAtom);
   const material = materials.find((m) => m.id === materialId);
+  const [thickness, setThickness] = useState(false);
   const setLast = useSetAtom(lastMaterialAtom);
   useEffect(() => setLast(materialId ?? null), [materialId, setLast]);
 
@@ -165,6 +177,10 @@ export function MaterialPage() {
           {property("rho")}
           <MicroMechanicsFields material={material} />
         </PropertyList>
+        <button type="button" className="ply-thickness-button" onClick={() => setThickness(true)}>
+          <Calculator size={16} aria-hidden="true" /> {t("materialPage.plyThickness")}
+        </button>
+        {thickness && <PlyThicknessDialog material={material} onClose={() => setThickness(false)} />}
       </section>
 
       <section className="panel span-6">
@@ -199,6 +215,20 @@ export function MaterialPage() {
         </h2>
         <PropertyList>
           {(["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as const).map(property)}
+          <details className="property-more" open={INTERLAMINAR.some(({ key }) => material.additional_values[key] > 0) || undefined}>
+            <summary>{t("materialPage.interlaminar")}</summary>
+            <p className="hint">{t("materialPage.interlaminar.hint")}</p>
+            {INTERLAMINAR.map(({ key, sub, name }) => (
+              <Property
+                key={key}
+                name={t(name)}
+                symbol={<Sym base="R" sub={sub} />}
+                category="stress"
+                value={material.additional_values[key] ?? 0}
+                onChange={(v) => updateAdditionalValue(key, v)}
+              />
+            ))}
+          </details>
         </PropertyList>
       </section>
 

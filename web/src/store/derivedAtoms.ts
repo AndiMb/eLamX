@@ -21,6 +21,7 @@ import { atomFamily } from "jotai-family";
 import { selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { LOAD_FIELDS, STRAIN_FIELDS } from "../lib/constants";
+import { levelsDto } from "../lib/criteriaList";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import {
   emptyLoads,
@@ -57,6 +58,7 @@ export function laminateDtoOf(config: LaminateConfig): LaminateDto {
       material_id: l.materialId,
       criterion_id: l.criterionId,
       extra_criteria: l.extraCriteria ?? [],
+      ...levelsDto(l),
     })),
     symmetric: config.symmetric,
     with_middle_layer: config.withMiddleLayer,

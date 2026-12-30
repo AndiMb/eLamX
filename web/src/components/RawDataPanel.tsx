@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { atom, useAtomValue, useStore } from "jotai";
+import { selectAtom } from "jotai/utils";
+import equal from "fast-deep-equal";
 import { Braces, FileSpreadsheet, X } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -110,7 +112,16 @@ export function RawDataPanel({
   const [large, setLarge] = useState(false);
 
   const view = MODULE_VIEWS[moduleId];
-  const source = view.raw ?? CLT;
+  const page = view.raw ?? CLT;
+  const also = useAtomValue(
+    useMemo(() => selectAtom(atom((get) => ("also" in page ? page.also?.filter((a) => a.active(get, ownerId)) : []) ?? []), (a) => a, equal), [page, ownerId]),
+  );
+  const [chosen, setChosen] = useState<string | null>(null);
+  const source = useMemo<RawSource>(() => {
+    const wanted = chosen ?? also.find((a) => a.first)?.entry;
+    const other = also.find((a) => a.instead || a.entry === wanted);
+    return other ? { entry: other.entry } : page;
+  }, [also, chosen, page]);
   const layup = useAtomValue(useMemo(() => atom((get) => (view.scope === "laminate" ? get(laminateConfigFamily(ownerId)) : null)), [view, ownerId]));
   const { asked, loaded } = useRawData(source, ownerId, large);
   const data = loaded && "data" in loaded ? loaded.data : null;
@@ -138,6 +149,19 @@ export function RawDataPanel({
       }
       onClose={onClose}
     >
+      {also.some((a) => !a.instead) && "entry" in page && (
+        <label>
+          {t("rawData.of")}{" "}
+          <select value={"entry" in source ? source.entry : page.entry} onChange={(e) => setChosen(e.target.value)}>
+            <option value={page.entry}>{t(MODULE_REGISTRY[moduleId].labelKey)}</option>
+            {also.map((a) => (
+              <option key={a.entry} value={a.entry}>
+                {t(a.label)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {data && LARGE.includes(data.method) && (
         <label className="checkbox" title={t("rawData.large.hint")}>
           <input type="checkbox" checked={large} onChange={(e) => setLarge(e.target.checked)} /> {t("rawData.large")}

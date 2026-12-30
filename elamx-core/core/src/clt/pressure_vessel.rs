@@ -42,6 +42,38 @@ pub struct PressureVesselInput {
     pub pressure: f64,
     pub radius: f64,
     pub radius_type: RadiusType,
+    /// Tension is positive, in N. With this or one of the fields below it is a
+    /// tube, see [`crate::detail::tube`].
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub axial_force: f64,
+    /// In N mm, like the torque.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub bending_moment: f64,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub torque: f64,
+    /// Between the simply supported edges; buckling is not checked without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub length: Option<f64>,
+    /// Whether end caps lead the pressure into the wall.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub end_caps: bool,
+}
+
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(value: &bool) -> bool {
+    *value
 }
 
 impl Default for PressureVesselInput {
@@ -51,6 +83,11 @@ impl Default for PressureVesselInput {
             pressure: 0.0,
             radius: 1.0,
             radius_type: RadiusType::Mean,
+            axial_force: 0.0,
+            bending_moment: 0.0,
+            torque: 0.0,
+            length: None,
+            end_caps: true,
         }
     }
 }
@@ -64,6 +101,28 @@ impl PressureVesselInput {
             RadiusType::Mean => self.radius,
             RadiusType::Outer => self.radius - thickness / 2.0,
         }
+    }
+
+    /// Whether there is more than a vessel under internal pressure has.
+    pub fn is_tube(&self) -> bool {
+        let loads = [self.axial_force, self.bending_moment, self.torque];
+        loads.iter().any(|load| *load != 0.0) || self.length.is_some() || !self.end_caps
+    }
+
+    /// Forces per width in the wall. `side` is 1 where bending pulls and −1
+    /// on the other side.
+    pub(crate) fn wall_loads(&self, thickness: f64, side: f64) -> Loads {
+        let r = self.mean_radius(thickness);
+        let area = std::f64::consts::PI * r * r;
+        let mut loads = Loads { n_y: self.pressure * r, ..Default::default() };
+        if self.end_caps {
+            loads.n_x = self.pressure * r / 2.0;
+        }
+        if self.is_tube() {
+            loads.n_x += self.axial_force / (2.0 * std::f64::consts::PI * r) + side * self.bending_moment.abs() / area;
+            loads.n_xy = self.torque / (2.0 * area);
+        }
+        loads
     }
 }
 
@@ -90,6 +149,8 @@ pub enum PressureVesselError {
     NonPositiveRadius(f64),
     /// The pressure is not a finite number.
     InvalidPressure(f64),
+    /// The input has loads that only [`crate::detail::tube`] calculates with.
+    IsTube,
     Layer(LayerResultError),
 }
 
@@ -102,6 +163,7 @@ impl std::fmt::Display for PressureVesselError {
             PressureVesselError::InvalidPressure(p) => {
                 write!(f, "the pressure is not a finite number: {p}")
             }
+            PressureVesselError::IsTube => write!(f, "axial force, bending, torque and length need the calculation of a tube"),
             PressureVesselError::Layer(e) => write!(f, "{e}"),
         }
     }
@@ -132,13 +194,11 @@ pub fn calculate(
     if !input.pressure.is_finite() {
         return Err(PressureVesselError::InvalidPressure(input.pressure));
     }
+    if input.is_tube() {
+        return Err(PressureVesselError::IsTube);
+    }
 
-    let mut loads = Loads {
-        n_x: input.pressure * mean_radius / 2.0,
-        n_y: input.pressure * mean_radius,
-        n_xy: 0.0,
-        ..Default::default()
-    };
+    let mut loads = input.wall_loads(lam.tges(), 1.0);
     let mut strains = Strains::default();
 
     // Forces prescribed, curvatures prescribed to zero: the wall stays
@@ -195,7 +255,7 @@ mod tests {
         let lam = vessel(&[0.0, 90.0]);
         let result = run(
             &lam,
-            &PressureVesselInput { pressure: 0.5, radius: 200.0, radius_type: RadiusType::Mean },
+            &PressureVesselInput { pressure: 0.5, radius: 200.0, radius_type: RadiusType::Mean, ..Default::default() },
         );
         assert!((result.loads.n_y - 2.0 * result.loads.n_x).abs() < 1e-9);
         assert!((result.loads.n_x - 0.5 * 200.0 / 2.0).abs() < 1e-9);
@@ -206,7 +266,7 @@ mod tests {
     fn an_inner_or_outer_radius_is_moved_half_a_wall() {
         let lam = vessel(&[0.0, 90.0]);
         let thickness = lam.tges();
-        let inner = PressureVesselInput { pressure: 0.5, radius: 200.0, radius_type: RadiusType::Inner };
+        let inner = PressureVesselInput { pressure: 0.5, radius: 200.0, radius_type: RadiusType::Inner, ..Default::default() };
         let outer = PressureVesselInput { radius_type: RadiusType::Outer, ..inner };
 
         assert!((inner.mean_radius(thickness) - (200.0 + thickness / 2.0)).abs() < 1e-12);
@@ -219,7 +279,7 @@ mod tests {
         let lam = vessel(&[0.0, 90.0, 45.0]);
         let result = run(
             &lam,
-            &PressureVesselInput { pressure: 0.4, radius: 150.0, radius_type: RadiusType::Mean },
+            &PressureVesselInput { pressure: 0.4, radius: 150.0, radius_type: RadiusType::Mean, ..Default::default() },
         );
         for curvature in [result.strains.kappa_x, result.strains.kappa_y, result.strains.kappa_xy] {
             assert!(curvature.abs() < 1e-12, "curvature {curvature} should be prescribed to zero");
@@ -236,7 +296,7 @@ mod tests {
         let lam = vessel(&[0.0, 90.0]);
         let result = run(
             &lam,
-            &PressureVesselInput { pressure: 2.0, radius: 20.0, radius_type: RadiusType::Mean },
+            &PressureVesselInput { pressure: 2.0, radius: 20.0, radius_type: RadiusType::Mean, ..Default::default() },
         );
         let first = &result.layer_results[0];
         // Layer 0 sits at the largest z, i.e. the outer surface: its upper
@@ -250,7 +310,7 @@ mod tests {
     fn a_thicker_vessel_is_less_strained_by_the_same_pressure() {
         let thin = vessel(&[0.0, 90.0]);
         let thick = vessel(&[0.0, 90.0, 0.0, 90.0, 0.0, 90.0]);
-        let input = PressureVesselInput { pressure: 1.0, radius: 300.0, radius_type: RadiusType::Mean };
+        let input = PressureVesselInput { pressure: 1.0, radius: 300.0, radius_type: RadiusType::Mean, ..Default::default() };
         assert!(run(&thick, &input).strains.epsilon_y < run(&thin, &input).strains.epsilon_y);
     }
 
@@ -261,7 +321,7 @@ mod tests {
             &lam,
             &materials(),
             &default_criterion_registry(),
-            &PressureVesselInput { pressure: 1.0, radius: 0.0, radius_type: RadiusType::Mean },
+            &PressureVesselInput { pressure: 1.0, radius: 0.0, radius_type: RadiusType::Mean, ..Default::default() },
         )
         .expect_err("a vessel of no radius is not a vessel");
         assert!(matches!(error, PressureVesselError::NonPositiveRadius(_)));

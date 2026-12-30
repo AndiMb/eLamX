@@ -7,7 +7,7 @@
 //! a different criterion than the file asked for is a wrong answer that looks
 //! like a right one.
 
-use super::naming;
+use super::{details, naming};
 use super::{
     NamedBuckling, NamedCalculation, NamedDeformation, NamedLastPlyFailure, NamedPressureVessel,
     NamedCutout, NamedOptimization, NamedSpringIn, NamedVibration, Project, ProjectLaminate,
@@ -26,6 +26,7 @@ use crate::plate::{
 };
 use crate::cutout::{CutoutGeometry, CutoutInput};
 use crate::optimization::{Constraint, OptimizationInput};
+use crate::detail::interlaminar::TransverseForces;
 use crate::spring_in::{SpringInInput, SpringInModel};
 use roxmltree::{Document, Node};
 use std::borrow::Cow;
@@ -44,6 +45,8 @@ pub enum ReadError {
     NotANumber { context: String, text: String },
     /// A count, an index or a code that is a number but not a whole one.
     NotAWholeNumber { context: String, text: String },
+    /// A value of an input that nothing can be calculated with.
+    NotAllowed { context: String, text: String },
     /// Elements nested deeper than any eLamX file nests them.
     TooDeep { limit: usize },
     /// A criterion / D-matrix class name or edge-condition index the format
@@ -70,6 +73,9 @@ impl std::fmt::Display for ReadError {
             ReadError::NotAWholeNumber { context, text } => {
                 write!(f, "{context}: '{text}' ist keine ganze Zahl")
             }
+            ReadError::NotAllowed { context, text } => {
+                write!(f, "{context}: der Wert '{text}' ist nicht zulässig")
+            }
             ReadError::TooDeep { limit } => {
                 write!(f, "die Elemente sind tiefer als {limit} Ebenen verschachtelt")
             }
@@ -93,7 +99,7 @@ impl std::fmt::Display for ReadError {
 
 impl std::error::Error for ReadError {}
 
-type Result<T> = std::result::Result<T, ReadError>;
+pub(super) type Result<T> = std::result::Result<T, ReadError>;
 
 /// How deep an element may sit. eLamX's own files reach about eight levels
 /// (`<elamx>`, `<laminates>`, `<laminat>`, a module element, its constraint,
@@ -194,7 +200,7 @@ pub(super) fn whole_number(value: f64, context: &str, text: &str) -> Result<i64>
 }
 
 /// A whole, non-negative number from an element's text.
-fn count(node: Node, tag: &str, context: &str) -> Result<usize> {
+pub(super) fn count(node: Node, tag: &str, context: &str) -> Result<usize> {
     let value = number(node, tag, context)?;
     let context = format!("{context}, <{tag}>");
     let raw = text(node, tag).unwrap_or_default();
@@ -309,6 +315,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         laminates,
         unsupported_sections,
         optimizations: read_optimizations(root)?,
+        coupon_tests: details::read_coupon_tests(root)?,
         sandwiches,
         unsupported_sandwiches,
         web_extension,
@@ -356,7 +363,7 @@ fn complete_parameters(materials: &mut [Material], notices: &mut Vec<ImportNotic
 
 /// Every `<item>` of every `<section>`. eLamX collects them from the whole
 /// document, so a second section of the same name counts there and here.
-fn read_all<T>(
+pub(super) fn read_all<T>(
     root: Node,
     section: &str,
     item: &str,
@@ -596,6 +603,7 @@ fn read_material(node: Node) -> Result<Material> {
         }
     }
 
+    material.origins = details::read_origins(node, &material);
     Ok(material)
 }
 
@@ -630,6 +638,9 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
     let mut vibrations = Vec::new();
     let mut spring_ins = Vec::new();
     let mut cutouts = Vec::new();
+    let mut bolted_joints = Vec::new();
+    let mut bonded_joints = Vec::new();
+    let mut profiles = Vec::new();
     let mut unsupported_modules = Vec::new();
 
     for element in node.children().filter(|n| n.is_element()) {
@@ -638,11 +649,14 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
             "calculation" => calculations.push(read_calculation(element, &ctx)?),
             "buckling" => bucklings.push(read_buckling(element, &ctx)?),
             "lastplyfailure" => last_ply_failures.push(read_last_ply_failure(element, &ctx)?),
-            "pressurevessel" => pressure_vessels.push(read_pressure_vessel(element, &ctx)?),
+            "pressurevessel" | "tube" => pressure_vessels.push(read_pressure_vessel(element, &ctx)?),
             "deformation" => deformations.push(read_deformation(element, &ctx)?),
             "vibration" => vibrations.push(read_vibration(element, &ctx)?),
             "springIn" => spring_ins.push(read_spring_in(element, &ctx)?),
             "cutout" => cutouts.push(read_cutout(element, &ctx)?),
+            "boltedjoint" => bolted_joints.push(details::read_bolted_joint(element, &ctx)?),
+            "bondedjoint" => bonded_joints.push(details::read_bonded_joint(element, &ctx)?),
+            "profile" => profiles.push(details::read_profile(element, &ctx)?),
             _ => unsupported_modules.push(raw(element)),
         }
     }
@@ -667,6 +681,9 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
         vibrations,
         spring_ins,
         cutouts,
+        bolted_joints,
+        bonded_joints,
+        profiles,
         unsupported_modules,
     })
 }
@@ -699,19 +716,35 @@ fn read_layer(node: Node, materials: &HashSet<&str>, parent: &str) -> Result<Lay
 
     // Absent means "the original's default", which is Puck (DataLayer's
     // constructor). An unknown name is an error rather than that default.
-    layer.criterion_id = match text(node, "criterion") {
-        None => Some(crate::failure::PUCK_ID.to_string()),
-        Some(java) => Some(
-            naming::criterion_from_java(&java)
-                .ok_or_else(|| ReadError::Unknown {
-                    context: format!("{ctx}, Versagenskriterium"),
-                    value: java.to_string(),
-                })?
-                .to_string(),
-        ),
-    };
+    layer.criterion_id = Some(match text(node, "criterion") {
+        None => crate::failure::PUCK_ID.to_string(),
+        Some(java) => criterion(&java, &format!("{ctx}, Versagenskriterium"))?,
+    });
+    layer.criterion_level = criterion_level(text(node, "criterion_level").as_deref(), &ctx)?;
+    // The further ones come from the web extension.
+    if let Some(java) = text(node, "criterion2") {
+        layer.extra_criteria = vec![criterion(&java, &format!("{ctx}, zweites Versagenskriterium"))?];
+        let level = criterion_level(child(node, "criterion2").and_then(|n| attr(n, "level")), &ctx)?;
+        if level != 1.0 {
+            layer.extra_levels = vec![level];
+        }
+    }
 
     Ok(layer)
+}
+
+pub(super) fn criterion(java: &str, context: &str) -> Result<String> {
+    let id = naming::criterion_from_java(java);
+    id.map(str::to_string).ok_or_else(|| ReadError::Unknown { context: context.to_string(), value: java.to_string() })
+}
+
+/// The load level of a criterion, 1 if none is given. eLamX refuses the same.
+pub(super) fn criterion_level(value: Option<&str>, context: &str) -> Result<f64> {
+    let Some(value) = value.map(str::trim).filter(|v| !v.is_empty()) else { return Ok(1.0) };
+    finite(value).filter(|level| crate::model::is_level(*level)).ok_or_else(|| ReadError::NotAllowed {
+        context: format!("{context}, Lastniveau"),
+        text: value.to_string(),
+    })
 }
 
 /// The load tags a `<calculation>` carries.
@@ -753,6 +786,10 @@ fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
         },
         use_strain: read_use_strain(node),
         keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
+        transverse: TransverseForces {
+            q_x: optional_number(node, "q_x", &ctx)?.unwrap_or(0.0),
+            q_y: optional_number(node, "q_y", &ctx)?.unwrap_or(0.0),
+        },
         name,
         unknown: Default::default(),
     })
@@ -969,6 +1006,7 @@ fn read_spring_in(node: Node, parent: &str) -> Result<NamedSpringIn> {
             // Boolean.parseBoolean again: anything but "true" is false.
             use_auto_calc_alphat_thick: boolean(node, "useAutoCalcAlphat_thick"),
             zero_deg_as_circum_dir: boolean(node, "zeroDegAsCircumDir"),
+            opening_moment: optional_number(node, "opening_moment", &ctx)?.unwrap_or(0.0),
         },
     })
 }
@@ -1020,6 +1058,7 @@ fn read_cutout(node: Node, parent: &str) -> Result<NamedCutout> {
             m_y: number(node, "m_yy", &ctx)?,
             m_xy: number(node, "m_xy", &ctx)?,
             values: count(node, "val", &ctx)?,
+            notch: details::read_notch(node, &ctx)?,
         },
     })
 }
@@ -1146,6 +1185,7 @@ fn read_constraint(node: Node, parent: &str) -> Result<Constraint> {
         }
         "buckling" => Constraint::Buckling { input: read_buckling_input(node, &ctx)? },
         "deformation" => Constraint::Deformation { input: read_deformation_input(node, &ctx)? },
+        "tube" => Constraint::Tube { input: read_tube_input(node, &ctx)? },
         _ => Constraint::PressureVessel { input: read_pressure_vessel_input(node, &ctx)? },
     })
 }
@@ -1240,32 +1280,56 @@ fn read_stiffeners(node: Node, parent: &str) -> Result<Vec<Stiffener>> {
 /// The tags a `<pressurevessel>` carries, shared with the optimisation
 /// constraint.
 fn read_pressure_vessel_input(node: Node, ctx: &str) -> Result<PressureVesselInput> {
+    read_vessel(node, ctx, ["pressure", "radius", "radiustype"])
+}
+
+/// The tags of a `<tube>`. eLamX writes that for a vessel with further loads,
+/// so that older versions do not show it without them.
+fn read_tube_input(node: Node, ctx: &str) -> Result<PressureVesselInput> {
+    let vessel = read_vessel(node, ctx, ["tube_pressure", "tube_radius", "tube_radiustype"])?;
+    let length = optional_number(node, "length", ctx)?;
+    if let Some(length) = length.filter(|length| *length <= 0.0) {
+        return Err(ReadError::NotAllowed { context: format!("{ctx}, <length>"), text: length.to_string() });
+    }
+    Ok(PressureVesselInput {
+        axial_force: optional_number(node, "axial_force", ctx)?.unwrap_or(0.0),
+        bending_moment: optional_number(node, "bending_moment", ctx)?.unwrap_or(0.0),
+        torque: optional_number(node, "torque", ctx)?.unwrap_or(0.0),
+        length,
+        end_caps: text(node, "end_caps").is_none() || boolean(node, "end_caps"),
+        ..vessel
+    })
+}
+
+fn read_vessel(node: Node, ctx: &str, [pressure, radius, radiustype]: [&str; 3]) -> Result<PressureVesselInput> {
     // The format stores the radius type as the Java constant's own value
     // (1/2/4), not as an index - see PressureVesselInput.
-    let raw = number(node, "radiustype", ctx)?;
+    let raw = number(node, radiustype, ctx)?;
     let radius_type = match whole_number(raw, ctx, &raw.to_string())? {
         1 => RadiusType::Inner,
         2 => RadiusType::Mean,
         4 => RadiusType::Outer,
         other => {
             return Err(ReadError::Unknown {
-                context: format!("{ctx}, <radiustype>"),
+                context: format!("{ctx}, <{radiustype}>"),
                 value: other.to_string(),
             })
         }
     };
 
     Ok(PressureVesselInput {
-        pressure: number(node, "pressure", ctx)?,
-        radius: number(node, "radius", ctx)?,
+        pressure: number(node, pressure, ctx)?,
+        radius: number(node, radius, ctx)?,
         radius_type,
+        ..Default::default()
     })
 }
 
 fn read_pressure_vessel(node: Node, parent: &str) -> Result<NamedPressureVessel> {
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Drucktank '{name}'");
-    let input = read_pressure_vessel_input(node, &ctx)?;
+    let tube = node.tag_name().name() == "tube";
+    let input = if tube { read_tube_input(node, &ctx) } else { read_pressure_vessel_input(node, &ctx) }?;
     Ok(NamedPressureVessel { name, input, unknown: Default::default() })
 }
 
@@ -1273,7 +1337,7 @@ fn read_pressure_vessel(node: Node, parent: &str) -> Result<NamedPressureVessel>
 // Small helpers
 // ---------------------------------------------------------------------------
 
-fn child<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Node<'a, 'a>> {
+pub(super) fn child<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Node<'a, 'a>> {
     node.children().find(|n| n.has_tag_name(tag))
 }
 
@@ -1333,7 +1397,7 @@ fn number(node: Node, tag: &str, context: &str) -> Result<f64> {
     parse_number(text(node, tag), tag, context)
 }
 
-fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> {
+pub(super) fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> {
     match text(node, tag) {
         None => Ok(None),
         some => parse_number(some, tag, context).map(Some),

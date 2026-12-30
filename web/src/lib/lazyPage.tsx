@@ -9,8 +9,10 @@ import { t } from "../i18n";
  * have is not triggered.
  *
  *   Content: lazyPage(() => import("../components/X").then((m) => m.X)),
+ *
+ * `quiet`: a part of a page that is already there, which waits without a word.
  */
-export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>): ComponentType<P> {
+export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>, quiet = false): ComponentType<P> {
   const Page = lazy(() =>
     load().then(
       (component) => ({ default: component }),
@@ -23,7 +25,7 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
   );
   return function LazyPage(props: P) {
     return (
-      <Suspense fallback={<p className="empty-note" role="status">{t("offline.loadingPage")}</p>}>
+      <Suspense fallback={quiet ? null : <p className="empty-note" role="status">{t("offline.loadingPage")}</p>}>
         <Page {...props} />
       </Suspense>
     );

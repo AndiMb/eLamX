@@ -13,6 +13,12 @@ export type LayerCriteriaEntry = { laminate_uuid: string, layer_uuid: string,
  */
 primary: string, 
 /**
- * Criteria 2..n, in the order the user put them.
+ * The criteria after those in the layer itself, in the order the user put
+ * them: from the third on, or from the second in files from before eLamX
+ * had `<criterion2>`.
  */
-extra: Array<string>, };
+extra: Array<string>, 
+/**
+ * Load levels of `extra`; 1 where the list ends.
+ */
+levels?: Array<number>, };

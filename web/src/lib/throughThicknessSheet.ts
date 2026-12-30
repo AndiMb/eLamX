@@ -26,8 +26,9 @@ export interface SheetPly {
   zUpper: number;
   strain: { local: { lower: Triple; upper: Triple }; global: { lower: Triple; upper: Triple } };
   stress: { local: { lower: Triple; upper: Triple }; global: { lower: Triple; upper: Triple } };
-  rf: { lower: ReserveFactorDto; upper: ReserveFactorDto };
+  rf: { lower: ReserveFactorDto; middle?: ReserveFactorDto; upper: ReserveFactorDto };
   criterion: { lower: string; upper: string };
+  level?: { lower?: number; upper?: number };
 }
 
 export type SheetSystem = "local" | "global";
@@ -125,7 +126,7 @@ export function valueRange(
 export function metricRange(plies: readonly SheetPly[], metric: FailureMetric): [number, number] {
   const limit = metricLimit(metric);
   const values = plies
-    .flatMap((p) => [p.rf.lower.minimal_reserve_factor, p.rf.upper.minimal_reserve_factor])
+    .flatMap((p) => [p.rf.lower, p.rf.middle, p.rf.upper].map((rf) => rf?.minimal_reserve_factor ?? NaN))
     .map((rf) => toMetric(rf, metric))
     .filter(Number.isFinite);
   const cap = 10 * Math.max(1, Math.abs(limit));
@@ -155,8 +156,9 @@ export function sheetPlies(
         local: { lower: r.sss_lower.stress as Triple, upper: r.sss_upper.stress as Triple },
         global: { lower: r.sss_lower_global.stress as Triple, upper: r.sss_upper_global.stress as Triple },
       },
-      rf: { lower: r.rr_lower, upper: r.rr_upper },
+      rf: { lower: r.rr_lower, middle: r.middle?.rr, upper: r.rr_upper },
       criterion: { lower: r.governing_lower, upper: r.governing_upper },
+      level: { lower: r.level_lower, upper: r.level_upper },
     };
   });
 }

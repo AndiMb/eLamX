@@ -97,6 +97,7 @@ fn the_edge_of_the_hole_matches_elamx() {
             m_y: f[4],
             m_xy: f[5],
             values: 25,
+            ..Default::default()
         };
         let result = cutout::calculate(&plate, &input).unwrap_or_else(|e| panic!("{head:?} {stack}: {e}"));
         let expected: Vec<Vec<f64>> = std::iter::from_fn(|| {

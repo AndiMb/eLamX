@@ -5,6 +5,12 @@
 
 use elamx_core::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
 use elamx_core::cutout::{CutoutGeometry, CutoutInput};
+use elamx_core::detail::bolted_joint::{BoltedJointInput, BoltedPartner, Fastener};
+use elamx_core::detail::coupon::CouponInput;
+use elamx_core::detail::bonded_joint::{BondedJointInput, LapType};
+use elamx_core::detail::interlaminar::TransverseForces;
+use elamx_core::detail::notch::{NotchInput, NotchMethod};
+use elamx_core::detail::profile::{ProfileInput, ProfileShape};
 use elamx_core::micromechanics::{self, Fibre, MatrixMaterial, MicroMechanics, Model};
 use elamx_core::model::{Laminate, Layer, Material};
 use elamx_core::optimization::{Constraint, OptimizationInput};
@@ -216,6 +222,19 @@ fn pressure_vessel(r: &mut Random) -> PressureVesselInput {
         pressure: r.between(0.1, 20.0),
         radius: r.between(50.0, 1000.0),
         radius_type: r.pick(&[RadiusType::Inner, RadiusType::Mean, RadiusType::Outer]),
+        ..Default::default()
+    }
+}
+
+/// More than a vessel has.
+fn tube(r: &mut Random) -> PressureVesselInput {
+    PressureVesselInput {
+        axial_force: r.pick(&[0.0, -1500.5]),
+        bending_moment: r.pick(&[0.0, 2.0e6]),
+        torque: r.pick(&[0.0, -3.0e5]),
+        length: r.yes().then(|| r.between(10.0, 1e4)),
+        end_caps: false,
+        ..pressure_vessel(r)
     }
 }
 
@@ -293,6 +312,13 @@ fn build(r: &mut Random) -> Project {
                     r.between(0.1, 0.3),
                 );
                 layer.criterion_id = Some(r.pick(&CRITERIA).to_string());
+                layer.criterion_level = r.pick(&[1.0, 0.6]);
+                for _ in 0..r.below(4) {
+                    layer.extra_criteria.push(r.pick(&CRITERIA).to_string());
+                }
+                if r.yes() && !layer.extra_criteria.is_empty() {
+                    layer.extra_levels = vec![0.75; layer.extra_criteria.len()];
+                }
                 laminate.layers.push(layer);
             }
             ProjectLaminate {
@@ -305,6 +331,7 @@ unknown: Default::default(),
                         strains: strains(r),
                         use_strain: std::array::from_fn(|_| r.below(4) == 0 || r.full),
                         keep_hygrothermal_constant: r.yes(),
+                        transverse: TransverseForces { q_x: r.pick(&[0.0, 12.5]), q_y: r.pick(&[0.0, -3.0]) },
                     })
                     .collect(),
                 bucklings: (0..r.some(1))
@@ -324,8 +351,8 @@ unknown: Default::default(),
                         },
                     })
                     .collect(),
-                pressure_vessels: (0..r.some(1))
-                    .map(|_| NamedPressureVessel { unknown: Default::default(),name: "Tank".into(), input: pressure_vessel(r) })
+                pressure_vessels: (0..r.some(2))
+                    .map(|i| NamedPressureVessel { unknown: Default::default(),name: "Tank".into(), input: if i == 1 { tube(r) } else { pressure_vessel(r) } })
                     .collect(),
                 deformations: (0..r.some(1))
                     .map(|_| NamedDeformation { unknown: Default::default(),name: "Verformung".into(), input: deformation(r) })
@@ -359,6 +386,7 @@ unknown: Default::default(),
                             },
                             angle: r.between(10.0, 170.0),
                             zero_deg_as_circum_dir: r.yes(),
+                            opening_moment: r.pick(&[0.0, 100.0]),
                             ..Default::default()
                         },
                     })
@@ -383,10 +411,19 @@ unknown: Default::default(),
                                 m_y: r.between(-10.0, 10.0),
                                 m_xy: r.between(-10.0, 10.0),
                                 values: 1 + r.below(800),
+                                notch: NotchInput {
+                                    strength0: optional(r),
+                                    method: r.pick(&NotchMethod::ALL),
+                                    distance: optional(r),
+                                    width: optional(r),
+                                },
                             },
                         }
                     })
                     .collect(),
+                bolted_joints: (0..r.some(1)).map(|_| bolted_joint(r)).collect(),
+                bonded_joints: (0..r.some(1)).map(|_| bonded_joint(r)).collect(),
+                profiles: (0..r.some(1)).map(|_| profile(r)).collect(),
                 unsupported_modules: Vec::new(),
             }
         })
@@ -404,6 +441,7 @@ unknown: Default::default(),
                 Constraint::Buckling { input: buckling(r) },
                 Constraint::Deformation { input: deformation(r) },
                 Constraint::PressureVessel { input: pressure_vessel(r) },
+                Constraint::Tube { input: tube(r) },
             ];
             NamedOptimization {
 unknown: Default::default(),
@@ -423,6 +461,8 @@ unknown: Default::default(),
         })
         .collect();
 
+    // Only what eLamX has no place for needs the extension.
+    let extended = laminates.iter().any(|l| l.laminate.layers.iter().any(|layer| layer.extra_criteria.len() > 1));
     let sandwiches = (0..r.some(2))
         .map(|_| NamedSandwich {
             name: r.pick(&NAMES).into(),
@@ -448,12 +488,89 @@ unknown: Default::default(),
 
     Project {
         version: "1".into(),
+        web_extension: extended.then(WebExtension::new),
         sandwiches,
         materials,
         fibres,
         matrices,
         laminates,
         optimizations,
+        coupon_tests: (0..r.some(2)).map(|_| coupon_test(r)).collect(),
         ..Default::default()
+    }
+}
+
+fn optional(r: &mut Random) -> Option<f64> {
+    r.yes().then(|| r.between(0.1, 5000.0))
+}
+
+fn other_laminate(r: &mut Random) -> Option<String> {
+    r.yes().then(|| format!("anderes {}", r.below(100)))
+}
+
+fn bolted_joint(r: &mut Random) -> NamedBoltedJoint {
+    let partner = match r.below(3) {
+        0 => BoltedPartner::Same,
+        1 => BoltedPartner::Laminate { uuid: "x & \"y\"".into() },
+        _ => BoltedPartner::Plate { e: r.between(1.0, 2e5), t: r.between(0.1, 10.0) },
+    };
+    let input = BoltedJointInput {
+        load: r.yes().then(|| r.between(-1e4, 1e4)),
+        diameter: r.between(1.0, 10.0),
+        pitch_width: r.between(1.0, 50.0),
+        edge_distance: r.between(1.0, 50.0),
+        pitch_length: r.between(1.0, 50.0),
+        partner,
+        bolt_e: r.between(1e4, 2e5),
+        allow_bolt_shear: optional(r),
+        allow_tension: optional(r),
+        allow_bearing: optional(r),
+        allow_shearout: optional(r),
+        relief_c: r.between(0.0, 1.0),
+        bolts: 1 + r.below(10),
+        shear_planes: 1 + r.below(2),
+        fastener: r.pick(&Fastener::ALL),
+    };
+    NamedBoltedJoint { name: "Bolzen <1>".into(), input, unknown: Default::default() }
+}
+
+fn bonded_joint(r: &mut Random) -> NamedBondedJoint {
+    let input = BondedJointInput {
+        joint_type: r.pick(&LapType::ALL),
+        load: r.yes().then(|| r.between(-1e3, 1e3)),
+        overlap: r.between(1.0, 100.0),
+        bond_thickness: r.between(0.01, 5.0),
+        adhesive_e: optional(r),
+        adhesive_g: optional(r),
+        allow_shear: optional(r),
+        allow_peel: optional(r),
+        partner: other_laminate(r),
+    };
+    NamedBondedJoint { name: "Klebung".into(), input, unknown: Default::default() }
+}
+
+fn profile(r: &mut Random) -> NamedProfile {
+    let input = ProfileInput {
+        shape: r.pick(&ProfileShape::ALL),
+        web_height: r.between(1.0, 100.0),
+        flange_width_top: r.between(1.0, 100.0),
+        flange_width_bottom: r.between(1.0, 100.0),
+        length: r.between(1.0, 5000.0),
+        fixity: r.between(0.2, 4.0),
+        force_n: r.between(-1e5, 1e5),
+        moment_y: r.between(-1e5, 1e5),
+        moment_z: r.between(-1e5, 1e5),
+        torque: r.between(-1e5, 1e5),
+        flange: other_laminate(r),
+    };
+    NamedProfile { name: "Profil".into(), input, unknown: Default::default() }
+}
+
+fn coupon_test(r: &mut Random) -> NamedCouponTest {
+    let values: Vec<String> = (0..r.below(8)).map(|_| format!("{:?}", 1.0 + r.below(100_000) as f64 / 100.0)).collect();
+    NamedCouponTest {
+        name: r.pick(&NAMES).to_string(),
+        input: CouponInput { values: values.join(" "), unit: r.pick(&["MPa", "ksi", "N/mm²"]).to_string(), modified_cv: r.yes(), decimal: None },
+        unknown: Default::default(),
     }
 }

@@ -1,17 +1,78 @@
 // What the plies do under each load case, and in which order they give way.
 
-import { criticalLayerIndex, METRIC_LABEL_KEYS, toMetric, governingSurface } from "../../failureMetric";
+import { criticalLayerIndex, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, governingSurface } from "../../failureMetric";
 import { sheetPlies } from "../../throughThicknessSheet";
-import { criterionName } from "../../types";
+import { checkName, criterionName } from "../../types";
 import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTable, type LpfPathRow } from "../../tables";
 import { criterionMatrixFormula, lastPlyFailureFormula, sheetFormula } from "../../formulas";
+import { plyName } from "../../plyName";
 import { formatSignificant } from "../../numberFormat";
 import { isNumber } from "../../chartPath";
 import { calculationTitle, derivation, quantity, type ReportContext } from "../context";
+import { shearTable, shearVerdict } from "../../details/shear";
+import { detailError, errorText, noteText } from "../../details/messages";
+import { translateDetail, type DetailT } from "../../../i18n/details";
+import type { LaminateConfig } from "../../../store/laminateAtoms";
 import type { LaminateResults, LoadCaseResults } from "../collect";
 import type { Block } from "../model";
 
-function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
+const VERDICT_KEYS = {
+  holds: "report.results.holds",
+  fails: "report.results.fails",
+  unknown: "report.results.undetermined",
+} as const;
+
+function middleError(error: string, { locale }: ReportContext): string {
+  return errorText(detailError(error), { t: (key, params) => translateDetail(locale, key, params), locale });
+}
+
+function strengthRow({ verdict }: LoadCaseResults, { t }: ReportContext): [string, string] {
+  const state = verdict?.state === "holds" || verdict?.state === "fails" ? verdict.state : "unknown";
+  return [t("report.results.verdict"), t(VERDICT_KEYS[state])];
+}
+
+/** What the plies and the shear between them say together, for the top of a
+ *  load case with transverse forces. */
+function strengthWithShear({ shear, verdict }: LoadCaseResults, config: LaminateConfig, ctx: ReportContext): Block[] {
+  if (!shear || !verdict) return [];
+  const t: DetailT = (key, params) => translateDetail(ctx.locale, key, params);
+  const row = (state: keyof typeof VERDICT_KEYS): [string, string] => [t("shear.strength"), t(VERDICT_KEYS[state])];
+  if ("error" in shear) return [{ t: "keyValue", rows: [row(verdict.state === "fails" ? "fails" : "unknown")] }];
+  const both = shearVerdict(verdict, shear.result);
+  const rows = [row(both.state)];
+  if (both.reserve !== null && both.state !== "unknown") {
+    const value = quantity(ctx, "reserveFactor", toMetric(both.reserve, ctx.metric));
+    const place = both.shear ? ` (${t("shear.governing", { ply: plyName(both.shear.layer_number, config, ctx.t) })})` : "";
+    rows.push([t("report.results.governing", { metric: t(METRIC_LABEL_KEYS[ctx.metric]) }), value + place]);
+  }
+  return [{ t: "keyValue", rows }];
+}
+
+/** The shear between the plies from the transverse forces of a load case. */
+function shearBlocks({ shear, clt, loadCase }: LoadCaseResults, ctx: ReportContext): Block[] {
+  if (!shear) return [];
+  const t: DetailT = (key, params) => translateDetail(ctx.locale, key, params);
+  const context = { t, locale: ctx.locale };
+  const blocks: Block[] = [{ t: "heading", level: 3, text: `${t("strength.shear")}, ${loadCase.name}` }];
+  if ("error" in shear) {
+    blocks.push({ t: "paragraph", text: t("report.error", { message: errorText(detailError(shear.error), context) }) });
+    return blocks;
+  }
+  const { result, input } = shear;
+  const number = (value: number) => `${formatSignificant(value, 4, ctx.locale)} N/mm`;
+  const rows: [string, string][] = [["Qx, Qy", `${number(input.q_x)}, ${number(input.q_y)}`]];
+  if (result.stiffness) {
+    const [[h11, h12], [, h22]] = result.stiffness;
+    rows.push(["H11, H22, H12", [h11, h22, h12].map(number).join(", ")]);
+  }
+  if (result.correction) rows.push(["k1, k2", result.correction.map((k) => formatSignificant(k, 4, ctx.locale)).join(", ")]);
+  const angles = clt?.layer_contributions.map((ply) => ply.angle_deg) ?? [];
+  blocks.push({ t: "keyValue", rows }, { t: "table", table: shearTable(result, angles, t) });
+  for (const note of result.notes) blocks.push({ t: "paragraph", text: noteText(note, context) });
+  return blocks;
+}
+
+function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportContext): Block[] {
   const { t } = ctx;
   const blocks: Block[] = [{ t: "heading", level: 2, text: t("report.results.title", { loadCase: lc.loadCase.name }) }];
   if (!lc.clt) {
@@ -26,13 +87,28 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
   const undetermined =
     critical < 0 || (missing.length > 0 && governingSurface(layers[critical]).rf.minimal_reserve_factor >= 1);
   const metricName = t(METRIC_LABEL_KEYS[ctx.metric]);
+  const reserveLabel = lc.shear
+    ? translateDetail(ctx.locale, "shear.plies", { metric: metricName })
+    : t("report.results.governing", { metric: metricName });
   if (missing.length > 0) {
     blocks.push({ t: "paragraph", text: t("verdict.missingStrengths", { names: missing.join(", ") }) });
   }
+  if (lc.middles) {
+    blocks.push({
+      t: "paragraph",
+      text: "error" in lc.middles ? t("report.error", { message: `${t("strength.middle")}: ${middleError(lc.middles.error, ctx)}` }) : t("strength.scope.middle"),
+    });
+  }
+  blocks.push(...strengthWithShear(lc, config, ctx));
   if (undetermined && layers.length > 0) {
     blocks.push({
       t: "keyValue",
-      rows: [[t("report.results.governing", { metric: metricName }), t("strength.undetermined")]],
+      rows: [
+        [
+          reserveLabel,
+          t("strength.undetermined"),
+        ],
+      ],
     });
   } else if (critical >= 0) {
     const governing = governingSurface(layers[critical]);
@@ -41,37 +117,33 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
       t: "keyValue",
       rows: [
         [
-          t("report.results.governing", { metric: metricName }),
+          reserveLabel,
           quantity(ctx, "reserveFactor", toMetric(governing.rf.minimal_reserve_factor, ctx.metric)),
         ],
         [
           t("layerResults.critical"),
           t("report.results.criticalPly", {
             nr: layers[critical].layer_number,
-            surface: t(governing.position === "lower" ? "common.bottom" : "common.top"),
-            criterion: criterionName(governing.criterion, t),
+            surface: t(PLACE_KEYS[governing.position]),
+            criterion: checkName(governing.criterion, governing.level, t, ctx.locale),
           }),
         ],
         [t("report.results.failedPlies"), `${failed} / ${layers.length}`],
-        [t("report.results.verdict"), t(
-            lc.verdict?.state === "holds"
-              ? "report.results.holds"
-              : lc.verdict?.state === "fails"
-                ? "report.results.fails"
-                : "report.results.undetermined",
-          )],
+        // With transverse forces the plies alone do not decide it.
+        ...(lc.shear ? [] : [strengthRow(lc, ctx)]),
       ],
     });
   }
   blocks.push({ t: "table", table: layerResultsTable(layers, { metric: ctx.metric, minOnly: false, t, locale: ctx.locale }) });
   if (hasCriterionMatrix(layers)) {
-    blocks.push({ t: "table", table: criterionMatrixTable(layers, { metric: ctx.metric, t }) });
+    blocks.push({ t: "table", table: criterionMatrixTable(layers, { metric: ctx.metric, t, locale: ctx.locale }) });
   }
+  blocks.push(...shearBlocks(lc, ctx));
   if (critical >= 0) {
     blocks.push({
       t: "figure",
       // The chart's legend is outside its SVG on screen; here it is said in words.
-      caption: `${t("report.figure.reserveFactor", { metric: metricName, loadCase: lc.loadCase.name })}. ${t("report.figure.reserveFactorLegend")}`,
+      caption: `${t("report.figure.reserveFactor", { metric: metricName, loadCase: lc.loadCase.name })}. ${layers.some((l) => l.middle) ? `${t("strength.middleBar")} ` : ""}${t("report.figure.reserveFactorLegend")}`,
       widthMm: 150,
       request: { kind: "reserveFactor", layers, metric: ctx.metric },
     });
@@ -106,6 +178,15 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
             reserveFactor: governingPly.rr_upper.minimal_reserve_factor,
             label: t("common.top"),
           },
+          ...(governingPly.middle
+            ? [
+                {
+                  stress: governingPly.middle.sss.stress,
+                  reserveFactor: governingPly.middle.rr.minimal_reserve_factor,
+                  label: t("strength.middle.side"),
+                },
+              ]
+            : []),
           {
             stress: governingPly.sss_lower.stress,
             reserveFactor: governingPly.rr_lower.minimal_reserve_factor,
@@ -138,7 +219,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
 }
 
 export function layerResultsSection(results: LaminateResults, ctx: ReportContext): Block[] {
-  return results.cases.flatMap((lc) => caseResults(lc, ctx));
+  return results.cases.flatMap((lc) => caseResults(lc, results.config, ctx));
 }
 
 export function failureSequenceSection(results: LaminateResults, ctx: ReportContext): Block[] {

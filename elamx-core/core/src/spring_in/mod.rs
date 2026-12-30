@@ -141,6 +141,15 @@ pub struct SpringInInput {
     /// Whether the laminate's 0 degree direction runs around the bend. If not,
     /// the 90 degree direction does.
     pub zero_deg_as_circum_dir: bool,
+    /// Moment per width in N that opens the corner, for the stress across the
+    /// plies (`detail::corner`); 0 if that is not asked for.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub opening_moment: f64,
+}
+
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
 }
 
 fn default_model_name() -> String {
@@ -160,6 +169,7 @@ impl Default for SpringInInput {
             hardening_temp: 180.0,
             use_auto_calc_alphat_thick: false,
             zero_deg_as_circum_dir: true,
+            opening_moment: 0.0,
         }
     }
 }

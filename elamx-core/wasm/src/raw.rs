@@ -7,7 +7,7 @@
 
 use super::*;
 use elamx_core::raw::{CoreVersion, Quantity, RawData, RawOptions, Text};
-use elamx_core::{raw_clt, raw_misc, raw_optimization, raw_plate};
+use elamx_core::{detail, raw_clt, raw_misc, raw_optimization, raw_plate};
 use serde::de::DeserializeOwned;
 
 /// Name and version of the core, and the eLamX version its results are checked
@@ -145,7 +145,11 @@ pub(crate) fn compute_raw_impl(method: &str, request_json: &str, options_json: &
                 raw_optimization::optimization(r.method(), &r.input, &r.materials, &criteria, r.budget).map_err(text)?;
             (input, serde_json::to_string(&result).map_err(text)?, (quantities, notes))
         }
-        other => return Err(format!("there are no raw data for '{other}'")),
+        other => {
+            let parts = detail::requests::raw(other, request_json);
+            let (input, result, quantities) = parts.ok_or_else(|| format!("there are no raw data for '{other}'"))?.map_err(text)?;
+            (input, result, (quantities, Vec::new()))
+        }
     };
     let mut raw = RawData::new(method, input, serde_json::from_str(&result).map_err(text)?);
     raw.quantities = quantities;

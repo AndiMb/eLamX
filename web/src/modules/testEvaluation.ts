@@ -1,7 +1,7 @@
+import { lazyPage } from "../lib/lazyPage";
 import type { ProjectModule } from "./types";
 
-// Nothing to show yet: set `Content` once there is.
 export const testEvaluation: ProjectModule = {
   scope: "project",
-  Content: null,
+  Content: lazyPage(() => import("../components/details/TestEvaluationContent").then((m) => m.TestEvaluationContent)),
 };

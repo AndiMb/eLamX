@@ -45,6 +45,7 @@ struct LoadCase {
     /// that needs a missing one refuses rather than taking a zero for it.
     given: [bool; 6],
     keep_hygrothermal_constant: bool,
+    transverse: crate::detail::interlaminar::TransverseForces,
     /// The ultimate-load factor. Only the last-ply-failure analysis reads it,
     /// as its `j_a`; a plain calculation ignores it.
     ul_factor: Option<f64>,
@@ -95,8 +96,44 @@ impl Definitions {
 struct MaterialEntry {
     material: Material,
     thickness: Option<f64>,
-    criterion_id: Option<String>,
+    criteria: Criteria,
     buckling: Option<Material>,
+}
+
+/// The criteria a layer or a material names; a layer takes from its material
+/// what it does not name itself.
+#[derive(Default)]
+struct Criteria {
+    first: Option<String>,
+    level: Option<f64>,
+    second: Option<String>,
+    second_level: Option<f64>,
+}
+
+impl Criteria {
+    /// Whether `tag` belongs here; it is read then.
+    fn read(&mut self, tag: &str, node: Node, context: &str) -> Result<bool> {
+        let level = || super::read::criterion_level(Some(&text(node)), context).map(Some);
+        match tag {
+            "criterion" => self.first = Some(super::read::criterion(&text(node), context)?),
+            "criterion_level" => self.level = level()?,
+            "criterion2" => self.second = Some(super::read::criterion(&text(node), context)?),
+            "criterion2_level" => self.second_level = level()?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    fn apply(&self, material: &Criteria, layer: &mut Layer) {
+        layer.criterion_id = self.first.clone().or_else(|| material.first.clone());
+        layer.criterion_level = self.level.or(material.level).unwrap_or(1.0);
+        if let Some(second) = self.second.as_ref().or(material.second.as_ref()) {
+            layer.extra_criteria = vec![second.clone()];
+            if let Some(level) = self.second_level.or(material.second_level).filter(|level| *level != 1.0) {
+                layer.extra_levels = vec![level];
+            }
+        }
+    }
 }
 
 /// Reads a `.elamxb` into the same `Project` a `.elamx` reads into.
@@ -179,7 +216,7 @@ fn read_material(node: Node, notices: &mut Vec<ImportNotice>) -> Result<Material
     // has and this crate does not.
     material.additional_values = crate::failure::default_additional_values();
     let mut thickness = None;
-    let mut criterion_id = None;
+    let mut criteria = Criteria::default();
     let mut buckling_node = None;
 
     for child in node.children().filter(Node::is_element) {
@@ -188,16 +225,7 @@ fn read_material(node: Node, notices: &mut Vec<ImportNotice>) -> Result<Material
             buckling_node = Some(child);
             continue;
         }
-        if tag == "criterion" {
-            let java = text(child);
-            criterion_id = Some(
-                naming::criterion_from_java(&java)
-                    .ok_or_else(|| ReadError::Unknown {
-                        context: format!("Material '{name}'"),
-                        value: java.clone(),
-                    })?
-                    .to_string(),
-            );
+        if criteria.read(&tag, child, &format!("Material '{name}'"))? {
             continue;
         }
         let value = number(child, &name)?;
@@ -229,6 +257,9 @@ fn read_material(node: Node, notices: &mut Vec<ImportNotice>) -> Result<Material
             "puck.pspd" => add(&mut material, crate::failure::PSPD, value),
             "puck.lambda_min" => add(&mut material, crate::failure::LAMBDA_MIN, value),
             "tsai_wu.f12star" => add(&mut material, crate::failure::F12_STAR, value),
+            "r13" => add(&mut material, crate::model::R13, value),
+            "r23" => add(&mut material, crate::model::R23, value),
+            "r33t" => add(&mut material, crate::model::R33T, value),
             _ => ignored(child, notices),
         }
     }
@@ -265,7 +296,7 @@ fn read_material(node: Node, notices: &mut Vec<ImportNotice>) -> Result<Material
     Ok(MaterialEntry {
         material,
         thickness,
-        criterion_id,
+        criteria,
         buckling,
     })
 }
@@ -302,6 +333,9 @@ fn read_laminate(
         vibrations: Vec::new(),
         spring_ins: Vec::new(),
         cutouts: Vec::new(),
+        bolted_joints: Vec::new(),
+        bonded_joints: Vec::new(),
+        profiles: Vec::new(),
         unsupported_modules: Vec::new(),
     };
     // Built at the first buckling analysis, not here: the original copies the
@@ -316,22 +350,14 @@ fn read_laminate(
                 let mut angle = None;
                 let mut thickness = None;
                 let mut material_name = String::new();
-                let mut criterion = None;
+                let mut criteria = Criteria::default();
                 for value_node in child.children().filter(Node::is_element) {
                     let tag = value_node.tag_name().name().to_lowercase();
+                    if criteria.read(&tag, value_node, &format!("Lage '{layer_name}'"))? {
+                        continue;
+                    }
                     match tag.as_str() {
                         "material" => material_name = text(value_node),
-                        "criterion" => {
-                            let java = text(value_node);
-                            criterion = Some(
-                                naming::criterion_from_java(&java)
-                                    .ok_or_else(|| ReadError::Unknown {
-                                        context: format!("Lage '{layer_name}'"),
-                                        value: java.clone(),
-                                    })?
-                                    .to_string(),
-                            );
-                        }
                         "angle" => angle = Some(number(value_node, &layer_name)?),
                         "thickness" => thickness = Some(number(value_node, &layer_name)?),
                         _ => ignored(value_node, &mut project.import_notices),
@@ -360,7 +386,7 @@ fn read_laminate(
                         .or(material.thickness)
                         .ok_or_else(|| missing(&context, "thickness"))?,
                 );
-                layer.criterion_id = criterion.or_else(|| material.criterion_id.clone());
+                criteria.apply(&material.criteria, &mut layer);
                 entry.laminate.layers.push(layer);
             }
             "loadcase" => {
@@ -385,6 +411,8 @@ fn read_laminate(
                         "m_xy" => case.loads.m_xy = value,
                         "deltat" => case.loads.delta_t = value,
                         "deltah" => case.loads.delta_h = value,
+                        "q_x" => case.transverse.q_x = value,
+                        "q_y" => case.transverse.q_y = value,
                         "ul_factor" => case.ul_factor = Some(value),
                         _ => ignored(value_node, &mut project.import_notices),
                     }
@@ -404,6 +432,7 @@ unknown: Default::default(),
                     // freedom is load-controlled.
                     use_strain: [false; 6],
                     keep_hygrothermal_constant: case.keep_hygrothermal_constant,
+                    transverse: case.transverse,
                 });
             }
             "buckling" => {
@@ -508,6 +537,9 @@ fn degraded_copy(entry: &ProjectLaminate, twin_of: &HashMap<String, String>) -> 
         vibrations: Vec::new(),
         spring_ins: Vec::new(),
         cutouts: Vec::new(),
+        bolted_joints: Vec::new(),
+        bonded_joints: Vec::new(),
+        profiles: Vec::new(),
         unsupported_modules: Vec::new(),
     }
 }

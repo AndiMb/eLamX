@@ -22,6 +22,8 @@ function loaded(kind: ConstraintDto["kind"]): ConstraintDto {
       return { ...constraint, input: { ...constraint.input, loads: [{ kind: "Surface", name: "q", force: 0.01 }] } };
     case "pressure_vessel":
       return { ...constraint, input: { ...constraint.input, pressure: 0.5 } };
+    case "tube":
+      return { ...constraint, input: { ...constraint.input, axial_force: -1000 } };
   }
 }
 
@@ -127,7 +129,7 @@ describe("the highest reserve with N plies", () => {
   });
 
   it("scales every kind of requirement", async () => {
-    for (const kind of ["clt", "buckling", "deformation", "pressure_vessel"] as const) {
+    for (const kind of ["clt", "buckling", "deformation", "pressure_vessel", "tube"] as const) {
       const constraint = loaded(kind);
       // One angle and one stack to judge: eight plies of it.
       const s = setup({ question: "reserve", plies: 8, symmetric: true, angles: [0], constraints: [constraint] });
@@ -140,7 +142,8 @@ describe("the highest reserve with N plies", () => {
       expect((await under(0.9999))!.layer_count, kind).toBeLessThanOrEqual(8);
       expect(await under(1.006), kind).toBeNull();
     }
-  });
+    // The buckling of a tube is a search of its own for each stack.
+  }, 30_000);
 });
 
 describe("the smallest thickness", () => {

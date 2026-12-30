@@ -139,6 +139,14 @@ pub struct ReserveFactor {
 }
 
 impl ReserveFactor {
+    /// For a criterion that has to hold at a share of the load only.
+    pub fn at_level(mut self, level: f64) -> Self {
+        if level != 1.0 {
+            self.minimal_reserve_factor /= level;
+        }
+        self
+    }
+
     /// No load is acting in any of the evaluated directions, so the criterion
     /// cannot govern failure - an infinite reserve.
     pub fn undamaged() -> Self {

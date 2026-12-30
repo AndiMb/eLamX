@@ -23,14 +23,16 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The sections under `<elamx>` this crate reads. Every other one is kept as
 /// a [`RawElement`] in `Project::unsupported_sections`.
-pub const SECTIONS: [&str; 7] =
-    ["materials", "laminates", "fibres", "matrices", "optimizations", sandwich::LIST, WEB_EXTENSION_TAG];
+pub const SECTIONS: [&str; 8] =
+    ["materials", "laminates", "fibres", "matrices", "optimizations", "coupontests", sandwich::LIST, WEB_EXTENSION_TAG];
 
 /// Fields that are read, and written only where they say something. Absent
 /// from the rendering they are at their default and not lost. `wholed` is what
 /// `dmatrixservice` was before.
-const LEFT_OUT: [&str; 6] =
-    ["ansatz", "stiffenerLoad", "keepHygrothermalConstant", "deltat", "deltah", "wholed"];
+const LEFT_OUT: [&str; 14] =
+    ["notch_method", "criterion_level", "q_x", "q_y", "opening_moment",
+     "de.elamx.laminate.Interlaminar.r13", "de.elamx.laminate.Interlaminar.r23", "de.elamx.laminate.Interlaminar.r33t",
+     "ansatz", "stiffenerLoad", "keepHygrothermalConstant", "deltat", "deltah", "wholed"];
 
 /// Attributes that are written with a value of this crate's own because nothing
 /// computes with them. The file's is put back.
@@ -143,6 +145,7 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
         ("fibres", "fibre"),
         ("matrices", "matrix"),
         ("optimizations", "optimization"),
+        ("coupontests", "coupontest"),
     ] {
         let target = section_of(section_tag);
         let mut items = target.into_iter().flat_map(|s| elements(s)).filter(|n| n.has_tag_name(item_tag));
@@ -159,7 +162,7 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
                 }
                 // An exact repetition was dropped on reading.
                 let id = item.attribute("uuid").unwrap_or_default();
-                if !["laminate", "optimization"].contains(&item_tag)
+                if !["laminate", "optimization", "coupontest"].contains(&item_tag)
                     && !id.trim().is_empty()
                     && !ids.insert(id)
                 {
@@ -177,6 +180,9 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
                     }
                     "optimization" => {
                         project.optimizations[index].unknown = finder.compare(item, written);
+                    }
+                    "coupontest" => {
+                        project.coupon_tests[index].unknown = finder.compare(item, written);
                     }
                     _ => {
                         let class = item.attribute("class").unwrap_or_default();
@@ -254,22 +260,24 @@ impl Finder<'_> {
         project: &mut Project,
         index: usize,
     ) -> Vec<(String, Unknown)> {
-        let mut targets: HashMap<&str, Vec<Node>> = HashMap::new();
+        // These two share a list.
+        let list = |node: Node<'_, '_>| if node.has_tag_name("tube") { "pressurevessel".to_string() } else { node.tag_name().name().to_string() };
+        let mut targets: HashMap<String, Vec<Node>> = HashMap::new();
         for node in elements(written) {
-            targets.entry(node.tag_name().name()).or_default().push(node);
+            targets.entry(list(node)).or_default().push(node);
         }
-        let mut used: HashMap<&str, usize> = HashMap::new();
+        let mut used: HashMap<String, usize> = HashMap::new();
         let mut layers = Vec::new();
         let entry = &mut project.laminates[index];
         for node in elements(source) {
-            let tag = node.tag_name().name();
-            let n = used.entry(tag).or_default();
+            let tag = list(node);
+            let n = used.entry(tag.clone()).or_default();
             let i = *n;
             *n += 1;
-            let Some(target) = targets.get(tag).and_then(|all| all.get(i)).copied() else {
+            let Some(target) = targets.get(&tag).and_then(|all| all.get(i)).copied() else {
                 continue;
             };
-            let slot = match tag {
+            let slot = match tag.as_str() {
                 "layer" => {
                     let unknown = self.compare(node, target);
                     if !unknown.is_empty() {
@@ -288,6 +296,9 @@ impl Finder<'_> {
                 "vibration" => &mut entry.vibrations[i].unknown,
                 "springIn" => &mut entry.spring_ins[i].unknown,
                 "cutout" => &mut entry.cutouts[i].unknown,
+                "boltedjoint" => &mut entry.bolted_joints[i].unknown,
+                "bondedjoint" => &mut entry.bonded_joints[i].unknown,
+                "profile" => &mut entry.profiles[i].unknown,
                 // A module kept as it stands.
                 _ => continue,
             };
@@ -362,6 +373,8 @@ impl Finder<'_> {
                         continue;
                     }
                 }
+                // Known; it goes once the list can be read.
+                None if (tag, attribute.name()) == ("coupontest", super::details::AS_TYPED) => continue,
                 None => self.notice(tag, format!("@{}", attribute.name())),
             }
             kept.push(UnknownAttribute {

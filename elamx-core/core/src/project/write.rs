@@ -5,7 +5,7 @@
 //! eLamX 3.x itself writes, so that a file saved here is a small diff against
 //! the same file saved there - not a reformatting of the whole document.
 
-use super::naming;
+use super::{details, naming};
 use super::unknown::{self, Unknown};
 use super::web_extension::{
     collect_layer_criteria, to_cdata, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
@@ -21,6 +21,8 @@ use crate::micromechanics::{Fibre, MatrixMaterial};
 use crate::model::{Laminate, Material};
 use crate::cutout::CutoutGeometry;
 use crate::optimization::Constraint;
+use crate::detail::interlaminar::TransverseForces;
+use crate::model::{R13, R23, R33T};
 use crate::spring_in::SpringInModel;
 use std::collections::BTreeMap;
 
@@ -71,6 +73,14 @@ pub fn write_elamx(project: &Project) -> String {
             let start = out.len();
             write_optimization(optimization, out);
             unknown::insert(out, start, Some(&optimization.unknown));
+        }
+    });
+
+    section(project, "coupontests", !project.coupon_tests.is_empty(), &mut out, |out| {
+        for test in &project.coupon_tests {
+            let start = out.len();
+            details::write_coupon_test(test, out);
+            unknown::insert(out, start, Some(&test.unknown));
         }
     });
 
@@ -175,6 +185,13 @@ fn write_laminate(
             .and_then(naming::criterion_to_java)
             .unwrap_or_else(|| naming::criterion_to_java(crate::failure::PUCK_ID).unwrap());
         tag(out, 16, "criterion", criterion);
+        if layer.criterion_level != 1.0 {
+            tag(out, 16, "criterion_level", &num(layer.criterion_level));
+        }
+        if let Some(java) = second_criterion(layer) {
+            let level = layer.extra_levels.first().copied().unwrap_or(1.0);
+            out.push_str(&format!("                <criterion2 level=\"{}\">{java}</criterion2>\n", num(level)));
+        }
         out.push_str("            </layer>\n");
         if !unknown_by_key.is_empty() {
             let key = unknown::layer_key(&lam.id, &layer.id);
@@ -222,6 +239,21 @@ fn write_laminate(
         write_cutout(analysis, out);
         unknown::insert(out, start, Some(&analysis.unknown));
     }
+    for joint in &entry.bolted_joints {
+        let start = out.len();
+        details::write_bolted_joint(joint, out);
+        unknown::insert(out, start, Some(&joint.unknown));
+    }
+    for joint in &entry.bonded_joints {
+        let start = out.len();
+        details::write_bonded_joint(joint, out);
+        unknown::insert(out, start, Some(&joint.unknown));
+    }
+    for profile in &entry.profiles {
+        let start = out.len();
+        details::write_profile(profile, out);
+        unknown::insert(out, start, Some(&profile.unknown));
+    }
     for raw in &entry.unsupported_modules {
         out.push_str("            ");
         out.push_str(&raw.xml);
@@ -255,7 +287,18 @@ fn write_calculation(calculation: &NamedCalculation, out: &mut String) {
         escape(&calculation.name)
     ));
     write_clt_input(l, s, &calculation.use_strain, calculation.keep_hygrothermal_constant, out);
+    let TransverseForces { q_x, q_y } = calculation.transverse;
+    for (name, value) in [("q_x", q_x), ("q_y", q_y)] {
+        if value != 0.0 {
+            tag(out, 16, name, &num(value));
+        }
+    }
     out.push_str("            </calculation>\n");
+}
+
+/// The Java name of a layer's first extra criterion, which eLamX 3.3 knows.
+pub(super) fn second_criterion(layer: &crate::model::Layer) -> Option<&'static str> {
+    naming::criterion_to_java(layer.extra_criteria.first()?)
 }
 
 /// The tags a `<calculation>` carries, shared with the optimisation's CLT
@@ -448,7 +491,8 @@ fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
             }
             Constraint::Buckling { input } => write_buckling_input(input, &mut body),
             Constraint::Deformation { input } => write_deformation_input(input, &mut body),
-            Constraint::PressureVessel { input } => write_pressure_vessel_input(input, &mut body),
+            Constraint::PressureVessel { input } => write_pressure_vessel_input(input, "", &mut body),
+            Constraint::Tube { input } => write_tube_input(input, &mut body),
         }
         out.push_str(&body);
         out.push_str("            </minimalReserverFactorCalculator>\n");
@@ -463,6 +507,7 @@ fn constraint_code(constraint: &Constraint) -> &'static str {
         Constraint::Buckling { .. } => "buckling",
         Constraint::Deformation { .. } => "deformation",
         Constraint::PressureVessel { .. } => "pressure_vessel",
+        Constraint::Tube { .. } => "tube",
     }
 }
 
@@ -509,6 +554,7 @@ fn write_cutout(analysis: &NamedCutout, out: &mut String) {
     }
     out.push_str("                </CutoutGeometry>
 ");
+    details::write_notch(&input.notch, out);
     out.push_str("            </cutout>
 ");
 }
@@ -551,6 +597,9 @@ fn write_spring_in(analysis: &NamedSpringIn, out: &mut String) {
         "zeroDegAsCircumDir",
         &input.zero_deg_as_circum_dir.to_string(),
     );
+    if input.opening_moment != 0.0 {
+        tag(out, 16, "opening_moment", &num(input.opening_moment));
+    }
     out.push_str(&format!(
         "                <SpringInModel name=\"{}\" classname=\"{}\">
 ",
@@ -622,13 +671,13 @@ fn write_deformation(analysis: &NamedDeformation, out: &mut String) {
 
 /// The tags a `<pressurevessel>` carries, shared with the optimisation
 /// constraint.
-fn write_pressure_vessel_input(input: &PressureVesselInput, out: &mut String) {
-    tag(out, 16, "pressure", &num(input.pressure));
-    tag(out, 16, "radius", &num(input.radius));
+fn write_pressure_vessel_input(input: &PressureVesselInput, prefix: &str, out: &mut String) {
+    tag(out, 16, &format!("{prefix}pressure"), &num(input.pressure));
+    tag(out, 16, &format!("{prefix}radius"), &num(input.radius));
     tag(
         out,
         16,
-        "radiustype",
+        &format!("{prefix}radiustype"),
         match input.radius_type {
             RadiusType::Inner => "1",
             RadiusType::Mean => "2",
@@ -637,13 +686,30 @@ fn write_pressure_vessel_input(input: &PressureVesselInput, out: &mut String) {
     );
 }
 
+fn write_tube_input(input: &PressureVesselInput, out: &mut String) {
+    write_pressure_vessel_input(input, "tube_", out);
+    tag(out, 16, "axial_force", &num(input.axial_force));
+    tag(out, 16, "bending_moment", &num(input.bending_moment));
+    tag(out, 16, "torque", &num(input.torque));
+    if let Some(length) = input.length {
+        tag(out, 16, "length", &num(length));
+    }
+    tag(out, 16, "end_caps", &input.end_caps.to_string());
+}
+
 fn write_pressure_vessel(analysis: &NamedPressureVessel, out: &mut String) {
+    let tube = analysis.input.is_tube();
+    let element = if tube { "tube" } else { "pressurevessel" };
     out.push_str(&format!(
-        "            <pressurevessel name=\"{}\">\n",
+        "            <{element} name=\"{}\">\n",
         escape(&analysis.name)
     ));
-    write_pressure_vessel_input(&analysis.input, out);
-    out.push_str("            </pressurevessel>\n");
+    if tube {
+        write_tube_input(&analysis.input, out);
+    } else {
+        write_pressure_vessel_input(&analysis.input, "", out);
+    }
+    out.push_str(&format!("            </{element}>\n"));
 }
 
 fn write_fibre(fibre: &Fibre, out: &mut String) {
@@ -695,9 +761,10 @@ fn write_material(material: &Material, out: &mut String) {
         None => naming::MATERIAL,
     };
     out.push_str(&format!(
-        "        <material class=\"{class}\" name=\"{}\" uuid=\"{}\">\n",
+        "        <material class=\"{class}\" name=\"{}\" uuid=\"{}\"{}>\n",
         escape(&material.name),
-        escape(&material.id)
+        escape(&material.id),
+        details::origin_attributes(material)
     ));
 
     // First, in the original's order: which fibre, which matrix, how much of
@@ -752,7 +819,9 @@ fn write_material(material: &Material, out: &mut String) {
         // Keys this crate does not know were read from the file under their
         // Java name and go back out unchanged.
         let java = naming::additional_value_to_java(key).unwrap_or(key.as_str());
-        if is_tag_name(java) {
+        // Of these, 0 means not given.
+        let missing = *value == 0.0 && [R13, R23, R33T].contains(&key.as_str());
+        if is_tag_name(java) && !missing {
             tag(out, 12, java, &num(*value));
         }
     }

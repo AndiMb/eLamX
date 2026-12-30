@@ -35,6 +35,7 @@ export function knownReserves(
       failed: false,
       rr_lower: unknown(layer.rr_lower),
       rr_upper: unknown(layer.rr_upper),
+      ...(layer.middle ? { middle: { ...layer.middle, rr: unknown(layer.middle.rr) } } : {}),
       by_criterion: layer.by_criterion.map((c) =>
         has(c.id) ? c : { ...c, rr_lower: unknown(c.rr_lower), rr_upper: unknown(c.rr_upper) },
       ),

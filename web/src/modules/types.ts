@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type { Getter } from "jotai";
+import type { MessageKey } from "../i18n";
 import type { elamx } from "../lib/wasm";
 
 /** Where the raw data of a page comes from. */
@@ -9,6 +10,16 @@ export type RawSource =
       entry: keyof typeof elamx;
       /** The key the call is made with, where that is not the owner's id. */
       slot?: (get: Getter, ownerId: string) => string;
+      /** What the page calculates besides, for as long as it does. */
+      also?: {
+        entry: keyof typeof elamx;
+        label: MessageKey;
+        active: (get: Getter, ownerId: string) => boolean;
+        /** Then the page's own calculation does not run. */
+        instead?: boolean;
+        /** Then this is shown first, as the page's numbers are from it. */
+        first?: boolean;
+      }[];
     }
   /** For what is calculated outside the core's entry points: the same
    *  `RawData` as JSON, or null while there is no result. The function must

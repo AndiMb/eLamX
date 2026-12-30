@@ -21,6 +21,8 @@ function plyLike(template: LayerRow | undefined, angle: number, index: number, o
     materialId: template?.materialId ?? options.materialId,
     criterionId: template?.criterionId ?? DEFAULT_CRITERION_ID,
     ...(template?.extraCriteria ? { extraCriteria: template.extraCriteria } : {}),
+    ...(template?.criterionLevel !== undefined ? { criterionLevel: template.criterionLevel } : {}),
+    ...(template?.extraLevels ? { extraLevels: template.extraLevels } : {}),
     id: options.newId(),
     name: options.plyName(index),
     angle,

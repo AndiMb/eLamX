@@ -2,7 +2,8 @@
 
 import { isNumber } from "../../chartPath";
 import { shortStackNotation } from "../../angleStack";
-import { criterionName } from "../../types";
+import { checksOf } from "../../criteriaList";
+import { checkName } from "../../types";
 import { abdTable, engineeringConstantsTable, expansionTable, layupTable, loadCasesTable } from "../../tables";
 import { aMatrixFormula, exFormula, localQFormula, nuxyFormula, qBarFormula } from "../../formulas";
 import { derivation, quantity, type ReportContext } from "../context";
@@ -22,11 +23,8 @@ export function laminateNotation(results: LaminateResults): string {
 
 /** Every criterion the laminate's plies are checked against, in order. */
 export function laminateCriteria(results: LaminateResults, ctx: ReportContext): string[] {
-  const ids: string[] = [];
-  for (const layer of results.config.layers) {
-    for (const id of [layer.criterionId, ...(layer.extraCriteria ?? [])]) if (!ids.includes(id)) ids.push(id);
-  }
-  return ids.map((id) => criterionName(id, ctx.t));
+  const names = results.config.layers.flatMap((layer) => checksOf(layer).map((c) => checkName(c.id, c.level, ctx.t, ctx.locale)));
+  return [...new Set(names)];
 }
 
 export function laminateSection(results: LaminateResults, materials: MaterialDto[], ctx: ReportContext): Block[] {
@@ -47,7 +45,7 @@ export function laminateSection(results: LaminateResults, materials: MaterialDto
   const blocks: Block[] = [
     { t: "heading", level: 2, text: t("report.layup.title") },
     { t: "keyValue", rows },
-    { t: "table", table: layupTable(config, materials, t) },
+    { t: "table", table: layupTable(config, materials, t, ctx.locale) },
   ];
   if (config.symmetric) blocks.push({ t: "paragraph", text: t("report.layup.symmetricNote"), muted: true });
   blocks.push({

@@ -55,13 +55,14 @@ export function ConstraintEditor({
     );
   }
 
-  if (constraint.kind === "pressure_vessel") {
+  if (constraint.kind === "pressure_vessel" || constraint.kind === "tube") {
     const set = (patch: Partial<typeof constraint.input>) =>
-      onChange({ ...constraint, input: { ...constraint.input, ...patch } });
+      onChange({ ...constraint, input: { ...constraint.input, ...patch } } as ConstraintDto);
+    const { input } = constraint;
     return (
       <div className="field-grid">
         <Field label={t("vessel.pressure")}>
-          <SafeNumberInput unit="MPa" value={constraint.input.pressure} onChange={(pressure) => set({ pressure })} />
+          <SafeNumberInput signed unit="MPa" value={constraint.input.pressure} onChange={(pressure) => set({ pressure })} />
         </Field>
         <Field label={t("comparison.opt.radius")}>
           <Quantity category="thickness" value={constraint.input.radius} onChange={(radius) => set({ radius })} />
@@ -79,6 +80,29 @@ export function ConstraintEditor({
             ))}
           </select>
         </label>
+        {constraint.kind === "tube" ? (
+          <>
+            <Field label={t("constraint.tube.length")}>
+              <Quantity category="thickness" value={input.length ?? 0} onChange={(length) => set({ length })} />
+            </Field>
+            <Field label={t("constraint.tube.force")}>
+              <SafeNumberInput signed unit="N" value={input.axial_force ?? 0} onChange={(axial_force) => set({ axial_force })} />
+            </Field>
+            <Field label={t("constraint.tube.moment")}>
+              <SafeNumberInput signed unit="N·mm" value={input.bending_moment ?? 0} onChange={(bending_moment) => set({ bending_moment })} />
+            </Field>
+            <Field label={t("constraint.tube.torque")}>
+              <SafeNumberInput signed unit="N·mm" value={input.torque ?? 0} onChange={(torque) => set({ torque })} />
+            </Field>
+            <CheckLine
+              label={t("constraint.tube.endCaps")}
+              checked={input.end_caps ?? true}
+              onChange={(end_caps) => set({ end_caps })}
+            />
+          </>
+        ) : (
+          input.pressure < 0 && <p className="hint">{t("constraint.pressureVessel.noBuckling")}</p>
+        )}
       </div>
     );
   }

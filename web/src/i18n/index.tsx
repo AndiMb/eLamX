@@ -120,7 +120,11 @@ function templateOf(locale: Locale, key: MessageKey): string {
 }
 
 export function translate(locale: Locale, key: MessageKey, params?: MessageParams): string {
-  const template = templateOf(locale, key);
+  return fillTemplate(locale, templateOf(locale, key), params);
+}
+
+/** Puts the parameters into a text, for the texts a page brings itself too. */
+export function fillTemplate(locale: Locale, template: string, params?: MessageParams): string {
   if (!params) return template;
   return template.replace(PLACEHOLDER, (match, name: string) => {
     const value = params[name];

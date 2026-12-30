@@ -22,6 +22,7 @@ import { toDelimited, toHtmlTable, type TableModel } from "./export/table";
 import type { FormatConfig } from "../store/formatAtoms";
 import { CRITERIA, type CriterionId, type MaterialDto } from "./types";
 import { DEFAULT_CRITERION_ID, type LayerRow } from "./constants";
+import { isLevel } from "./criteriaList";
 import { translate, type Locale } from "../i18n";
 
 /** The version of the `data-elamx-layup` payload. */
@@ -35,6 +36,8 @@ interface PayloadPly {
   criterionId: CriterionId;
   /** Absent in a payload written before extra criteria existed. */
   extraCriteria?: CriterionId[];
+  criterionLevel?: number;
+  extraLevels?: number[];
 }
 
 interface LayupPayload {
@@ -42,6 +45,15 @@ interface LayupPayload {
   plies: PayloadPly[];
   /** The definitions of the materials the plies use. */
   materials: MaterialDto[];
+}
+
+/** The load levels, as far as they are any: a payload may come from anywhere. */
+function levelsOf(ply: Pick<PayloadPly, "criterionLevel" | "extraLevels">): Pick<PayloadPly, "criterionLevel" | "extraLevels"> {
+  const { criterionLevel, extraLevels } = ply;
+  return {
+    ...(criterionLevel !== undefined && isLevel(criterionLevel) ? { criterionLevel } : {}),
+    ...(Array.isArray(extraLevels) && extraLevels.every(isLevel) ? { extraLevels } : {}),
+  };
 }
 
 /** One ply as the clipboard described it; what it did not say is absent. */
@@ -55,6 +67,8 @@ export interface ClipboardPly {
   criterion?: CriterionId;
   /** Only an eLamX payload carries these. */
   extraCriteria?: CriterionId[];
+  criterionLevel?: number;
+  extraLevels?: number[];
   name?: string;
 }
 
@@ -149,6 +163,7 @@ export function layupClipboardData(
       materialId: l.materialId,
       criterionId: l.criterionId,
       ...(l.extraCriteria?.length ? { extraCriteria: l.extraCriteria } : {}),
+      ...levelsOf(l),
     })),
     materials: materials.filter((m) => used.has(m.id)),
   };
@@ -181,6 +196,7 @@ function fromPayload(html: string): ParsedLayup | null {
         ...(Array.isArray(p.extraCriteria) && p.extraCriteria.length > 0
           ? { extraCriteria: p.extraCriteria }
           : {}),
+        ...levelsOf(p),
         name: p.name,
       })),
       symmetric: false,
@@ -470,6 +486,7 @@ export function resolvePaste(
     materialId: materialFor(ply),
     criterionId: ply.criterion ?? defaults.criterionId,
     ...(ply.criterion && ply.extraCriteria ? { extraCriteria: ply.extraCriteria } : {}),
+    ...(ply.criterion ? levelsOf(ply) : {}),
   }));
   return { layers, newMaterials };
 }

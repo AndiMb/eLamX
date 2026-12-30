@@ -35,6 +35,8 @@ use elamx_core::plate::{
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
 #[cfg(feature = "full")]
+mod detail;
+#[cfg(feature = "full")]
 mod raw;
 #[cfg(test)]
 mod robust;

@@ -14,7 +14,8 @@ import {
   reserveCell,
   type Translate,
 } from "./tables";
-import { criterionName, type BucklingResponse, type CltRequest, type CltResponse, type LayerResultDto, type MaterialDto } from "./types";
+import { PLACE_KEYS } from "./failureMetric";
+import { checkName, type BucklingResponse, type CltRequest, type CltResponse, type LayerResultDto, type MaterialDto } from "./types";
 import type { BucklingRequest } from "./generated/BucklingRequest";
 import type { Locale } from "../i18n";
 import { failureModeLabel } from "../i18n";
@@ -38,6 +39,17 @@ function namedMaterials(materials: CltRequest["materials"], names: Names): Mater
 const LOCAL = { stress: ["σ∥", "σ⊥", "τ∥⊥"], strain: ["ε∥", "ε⊥", "γ∥⊥"] } as const;
 const GLOBAL = { stress: ["σx", "σy", "τxy"], strain: ["εx", "εy", "γxy"] } as const;
 
+/** The places of a ply with a result: its surfaces, and its middle where that
+ *  was calculated. */
+export function plyPlaces(r: LayerResultDto) {
+  const { middle } = r;
+  return [
+    { side: "upper", offset: 1, local: r.sss_upper, global: r.sss_upper_global, rf: r.rr_upper, governing: r.governing_upper, level: r.level_upper },
+    ...(middle ? [{ side: "middle", offset: 0, local: middle.sss, global: middle.sss_global, rf: middle.rr, governing: middle.governing, level: middle.level } as const] : []),
+    { side: "lower", offset: -1, local: r.sss_lower, global: r.sss_lower_global, rf: r.rr_lower, governing: r.governing_lower, level: r.level_lower },
+  ] as const;
+}
+
 /** Stresses or strains of every ply at its upper and its lower surface, with
  *  the reserve factor there - eLamX's own ply table, two rows per ply. */
 export function plyStateTable(
@@ -59,19 +71,18 @@ export function plyStateTable(
   ];
   const rows: Cell[][] = results.flatMap((r, i) => {
     const ply = contributions[i];
-    return (["upper", "lower"] as const).map((side) => {
-      const state = side === "upper" ? (system === "local" ? r.sss_upper : r.sss_upper_global) : system === "local" ? r.sss_lower : r.sss_lower_global;
-      const rf = side === "upper" ? r.rr_upper : r.rr_lower;
-      const half = ((side === "upper" ? 1 : -1) * ply.thickness) / 2;
+    return plyPlaces(r).map(({ side, offset, local, global, rf, governing, level }) => {
+      const state = system === "local" ? local : global;
+      const half = (offset * ply.thickness) / 2;
       return [
         r.layer_number,
         ply.angle_deg,
-        t(side === "upper" ? "common.top" : "common.bottom"),
+        t(PLACE_KEYS[side]),
         ply.zm + half,
         ...state[quantity],
         reserveCell(rf.minimal_reserve_factor, t),
         failureModeLabel(locale, rf.failure_name) || null,
-        criterionName(side === "upper" ? r.governing_upper : r.governing_lower, t),
+        checkName(governing, level, t, locale),
       ];
     });
   });

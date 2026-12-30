@@ -35,10 +35,11 @@ pub struct CltLayer {
     pub embedded: bool,
     /// See [`crate::model::ResolvedLayer::embedded_thickness`].
     pub embedded_thickness: f64,
-    material_id: String,
+    pub(super) material_id: String,
     criterion_id: Option<String>,
     /// Criteria checked besides `criterion_id` - see `model::Layer::extra_criteria`.
     extra_criteria: Vec<String>,
+    levels: Vec<f64>,
     q_local: Matrix,
     alpha_t_par: f64,
     alpha_t_nor: f64,
@@ -73,6 +74,7 @@ impl CltLayer {
             material_id: material.id.clone(),
             criterion_id,
             extra_criteria: Vec::new(),
+            levels: Vec::new(),
             q_local,
             alpha_t_par: material.alpha_t_par,
             alpha_t_nor: material.alpha_t_nor,
@@ -93,6 +95,27 @@ impl CltLayer {
     }
     pub fn set_extra_criteria(&mut self, extra_criteria: Vec<String>) {
         self.extra_criteria = extra_criteria;
+    }
+    /// Load levels of the criteria, primary first; 1 where the list ends. See
+    /// `model::Layer::criterion_level`.
+    pub fn levels(&self) -> &[f64] {
+        &self.levels
+    }
+    pub fn set_levels(&mut self, levels: Vec<f64>) {
+        self.levels = levels;
+    }
+    /// Like [`CltLayer::criterion_ids`], each with its load level. The same
+    /// criterion may be there twice at different levels.
+    pub fn checks<'a>(&'a self, primary: &'a str) -> Vec<(&'a str, f64)> {
+        let mut checks = Vec::with_capacity(1 + self.extra_criteria.len());
+        let ids = std::iter::once(primary).chain(self.extra_criteria.iter().map(String::as_str));
+        for (i, id) in ids.enumerate() {
+            let check = (id, self.levels.get(i).copied().unwrap_or(1.0));
+            if !checks.contains(&check) {
+                checks.push(check);
+            }
+        }
+        checks
     }
     /// Every criterion this ply is checked against, primary first: `primary`
     /// (the caller's reading of `criterion_id`, fallback included) followed by

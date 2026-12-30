@@ -21,6 +21,7 @@
 //! does not know inside something it does read are kept as well (see
 //! `unknown`), and the user is told, because they may matter to the analysis.
 
+mod details;
 pub mod naming;
 mod read;
 mod reduced;
@@ -45,6 +46,11 @@ use crate::micromechanics::{Fibre, MatrixMaterial};
 use crate::model::{Laminate, Material};
 use crate::plate::{BucklingInput, DeformationInput, VibrationInput};
 use crate::cutout::CutoutInput;
+use crate::detail::coupon::CouponInput;
+use crate::detail::interlaminar::TransverseForces;
+use crate::detail::bolted_joint::BoltedJointInput;
+use crate::detail::bonded_joint::BondedJointInput;
+use crate::detail::profile::ProfileInput;
 use crate::optimization::OptimizationInput;
 use crate::sandwich::SandwichInput;
 use crate::spring_in::SpringInInput;
@@ -74,6 +80,10 @@ pub struct Project {
     /// laminate module: a search is not about a stack, it is looking for one.
     #[serde(default)]
     pub optimizations: Vec<NamedOptimization>,
+    /// `<coupontests>`: series of tests, evaluated for the whole project.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<NamedCouponTest>>"))]
+    pub coupon_tests: Vec<NamedCouponTest>,
     /// `<sandwiches>`: sandwich plates and bending specimens.
     #[serde(default)]
     pub sandwiches: Vec<NamedSandwich>,
@@ -98,6 +108,18 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<BTreeMap<String, Unknown>>"))]
     pub unknown: BTreeMap<String, Unknown>,
+}
+
+/// One series of tests.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedCouponTest {
+    pub name: String,
+    pub input: CouponInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One saved search.
@@ -168,6 +190,12 @@ pub struct ProjectLaminate {
     pub spring_ins: Vec<NamedSpringIn>,
     #[serde(default)]
     pub cutouts: Vec<NamedCutout>,
+    #[serde(default)]
+    pub bolted_joints: Vec<NamedBoltedJoint>,
+    #[serde(default)]
+    pub bonded_joints: Vec<NamedBondedJoint>,
+    #[serde(default)]
+    pub profiles: Vec<NamedProfile>,
     /// Module data from modules this crate does not implement, kept as raw XML
     /// so a read/write cycle is lossless. Order is the order in the file.
     #[serde(default)]
@@ -188,6 +216,11 @@ pub struct NamedCalculation {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     pub keep_hygrothermal_constant: bool,
+    /// For the shear between the plies; the rest of the calculation does not
+    /// use it.
+    #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+    pub transverse: TransverseForces,
     /// What the file has here beyond the input, to be handed back as it came.
     #[serde(default, skip_serializing_if = "Unknown::is_empty")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
@@ -272,6 +305,42 @@ pub struct NamedSpringIn {
 pub struct NamedCutout {
     pub name: String,
     pub input: CutoutInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
+}
+
+/// One bolted joint of this laminate and a second part.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedBoltedJoint {
+    pub name: String,
+    pub input: BoltedJointInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
+}
+
+/// One bonded joint of this laminate and a second part.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedBondedJoint {
+    pub name: String,
+    pub input: BondedJointInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
+}
+
+/// One profile with webs of this laminate.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedProfile {
+    pub name: String,
+    pub input: ProfileInput,
     /// What the file has here beyond the input, to be handed back as it came.
     #[serde(default, skip_serializing_if = "Unknown::is_empty")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]

@@ -3,6 +3,7 @@ import type { Fibre } from "./Fibre";
 import type { ImportNotice } from "./ImportNotice";
 import type { Material } from "./Material";
 import type { MatrixMaterial } from "./MatrixMaterial";
+import type { NamedCouponTest } from "./NamedCouponTest";
 import type { NamedOptimization } from "./NamedOptimization";
 import type { NamedSandwich } from "./NamedSandwich";
 import type { ProjectLaminate } from "./ProjectLaminate";
@@ -37,6 +38,10 @@ unsupported_sections: Array<RawElement>,
  * laminate module: a search is not about a stack, it is looking for one.
  */
 optimizations: Array<NamedOptimization>, 
+/**
+ * `<coupontests>`: series of tests, evaluated for the whole project.
+ */
+coupon_tests?: Array<NamedCouponTest>, 
 /**
  * `<sandwiches>`: sandwich plates and bending specimens.
  */

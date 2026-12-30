@@ -154,6 +154,8 @@ export const SECTION_KINDS = [
   "buckling",
   "vibration",
   "deformation",
+  "proofs",
+  "testEvaluation",
   "comparison",
   "studies",
 ] as const;

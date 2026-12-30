@@ -315,7 +315,7 @@ fn extreme_input_gives_a_factor_or_a_reason() {
                 assert!(event.reserve_factor >= 0.0, "seed {seed}: {event:?}");
             }
         }
-        let vessel = PressureVesselInput { pressure: if random.chance(3) { random.extreme() } else { 1.0 }, radius: if random.chance(3) { random.extreme() } else { 100.0 }, radius_type: RadiusType::Mean };
+        let vessel = PressureVesselInput { pressure: if random.chance(3) { random.extreme() } else { 1.0 }, radius: if random.chance(3) { random.extreme() } else { 100.0 }, radius_type: RadiusType::Mean, ..Default::default() };
         let _ = calculate_pressure_vessel(&clt, &case.materials, &registry, &vessel);
         let body = LaminateEnvelopeInput { kind: LaminateFailureKind::Final, alpha_steps: 4, beta_steps: 4 };
         if let Ok(body) = laminate_envelope(&case.laminate, &case.materials, &registry, &body) {

@@ -383,7 +383,8 @@ describe("Zusatzkriterien je Lage in der Datei", () => {
   });
 
   /// A change of the layer's criterion in eLamX 3.x leaves the extension in
-  /// place but no longer true, so the extras go and the user is told.
+  /// place but no longer true, so its extras go and the user is told. The first
+  /// extra criterion is eLamX's own second one and stays.
   it("werden verworfen, wenn eLamX 3.x das Kriterium geändert hat", async () => {
     const opened = await importProject(REFERENCE);
     const laminate = opened.laminates[0];
@@ -391,7 +392,7 @@ describe("Zusatzkriterien je Lage in der Datei", () => {
     const written = await exportProject({
       ...opened,
       laminates: [
-        { ...laminate, layers: [{ ...first, extraCriteria: ["puck"] }, ...laminate.layers.slice(1)] },
+        { ...laminate, layers: [{ ...first, extraCriteria: ["tsai_wu", "puck"] }, ...laminate.layers.slice(1)] },
         ...opened.laminates.slice(1),
       ],
     });
@@ -400,7 +401,7 @@ describe("Zusatzkriterien je Lage in der Datei", () => {
       "<criterion>de.elamx.laminate.addFailureCriteria.Hoffman</criterion>",
     );
     const reopened = await importProject(javaEdited);
-    expect(reopened.laminates[0].layers[0].extraCriteria).toBeUndefined();
+    expect(reopened.laminates[0].layers[0].extraCriteria).toEqual(["tsai_wu"]);
     expect(reopened.laminates[0].layers[0].criterionId).toBe("hoffman");
     expect(reopened.importNotices).toEqual([
       {

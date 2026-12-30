@@ -77,6 +77,19 @@ export function scaleLoads(constraint: ConstraintDto, factor: number): Constrain
       };
     case "pressure_vessel":
       return { ...constraint, input: { ...constraint.input, pressure: constraint.input.pressure * factor } };
+    case "tube": {
+      const { pressure, axial_force = 0, bending_moment = 0, torque = 0 } = constraint.input;
+      return {
+        ...constraint,
+        input: {
+          ...constraint.input,
+          pressure: pressure * factor,
+          axial_force: axial_force * factor,
+          bending_moment: bending_moment * factor,
+          torque: torque * factor,
+        },
+      };
+    }
   }
 }
 
@@ -91,6 +104,10 @@ function isUnloaded(constraint: ConstraintDto): boolean {
       return constraint.input.loads.every((l) => l.force === 0);
     case "pressure_vessel":
       return constraint.input.pressure === 0;
+    case "tube": {
+      const { pressure, axial_force = 0, bending_moment = 0, torque = 0 } = constraint.input;
+      return [pressure, axial_force, bending_moment, torque].every((v) => v === 0);
+    }
   }
 }
 
@@ -116,7 +133,7 @@ export function setupProblem(
   const material = materials.find((m) => m.id === setup.material_id);
   // Without a strength the core still has a number, and it is the wrong one:
   // some criteria then never see a failure at all.
-  const judgesStrength = setup.constraints.some((c) => c.kind === "clt" || c.kind === "pressure_vessel");
+  const judgesStrength = setup.constraints.some((c) => c.kind === "clt" || c.kind === "pressure_vessel" || c.kind === "tube");
   const criteria = [setup.criterion_id, ...(setup.extra_criteria ?? [])];
   if (material && judgesStrength && !criteria.every((c) => hasStrengthsFor(material, c))) {
     return { key: "comparison.opt.strengthMissing", params: { name: material.name } };
