@@ -46,6 +46,13 @@ describe("the calculations of a laminate", () => {
     expect(seen.slice(-2)).toEqual([["buckling 0 "], []]);
   });
 
+  it("are saved from the first edit on, however they came to be", () => {
+    store.sub(projectSnapshotAtom, () => {});
+    expect(store.get(projectSnapshotAtom).bucklings).toEqual({});
+    setLength(700);
+    expect(store.get(projectSnapshotAtom).bucklings[ID]?.length).toBe(700);
+  });
+
   it("can be several of one kind, and the page works on the open one", () => {
     store.set(addAnalysisAtom, { ...buckling, label });
     setLength(700);

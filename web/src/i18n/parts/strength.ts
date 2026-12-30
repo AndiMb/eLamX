@@ -146,7 +146,7 @@ export const de: Record<keyof typeof en, string> = {
   "strength.body.intersections": "Schnittpunkte",
   "strength.body.warning": "Diese Werte dürfen nie in einem anderen Versagenskriterium als Festigkeiten verwendet werden!",
   "strength.body.missing": "Versagenskörper nicht bestimmbar: Festigkeitswerte fehlen bei {names}.",
-  "strength.body.incomplete": "In einigen Richtungen liefert der Versagenskörper keine Zahl, die kleinsten Lasten sind also nicht bekannt. Prüfe die Festigkeitswerte der Materialien.",
+  "strength.body.incomplete": "In einigen Richtungen liefert der Versagenskörper keine Zahl, die kleinsten Lasten sind also nicht bekannt. Prüfen Sie die Festigkeitswerte der Materialien.",
   "strength.body.inside": "Last im Versagenskörper",
   "strength.body.outside": "Last außerhalb des Versagenskörpers",
   "strength.body.mechanicalInside": "Mechanische Last im Versagenskörper",

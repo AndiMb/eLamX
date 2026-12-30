@@ -61,7 +61,7 @@ export const de: Record<keyof typeof en, string> = {
   "plates.load.force": "Kraft",
   "plates.load.x": "x Position",
   "plates.load.y": "y Position",
-  "plates.load.none": "Ohne Last gibt es keine Durchbiegung. Füge eine hinzu.",
+  "plates.load.none": "Ohne Last gibt es keine Durchbiegung. Fügen Sie eine hinzu.",
   "plates.limit.label": "Zulässige Durchbiegung",
   "plates.limit.note": "0 = keine Grenze",
   "plates.limit.info": "Eine Grenze, keine Last: Sie ändert die Rechnung nicht. Mit ihr sagt die Ergebniszeile, ob die Durchbiegung darunter bleibt, und die Optimierung nutzt sie als Ziel.",

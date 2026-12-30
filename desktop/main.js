@@ -367,8 +367,21 @@ ipcMain.on("desktop:ready", (event) => {
   pendingOpen = null;
 });
 
+/** The text in the encoding the file names, as web/src/lib/decodeXml.ts has it:
+ *  letters must not get lost silently. */
+function decodeXml(bytes) {
+  const start = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
+  const marked = bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : bytes[0] === 0xfe && bytes[1] === 0xff ? "utf-16be" : null;
+  const encoding = marked ?? /^(?:ï»¿)?<\?xml[^>]*\sencoding\s*=\s*["']([\w.:-]+)["']/.exec(start)?.[1] ?? "utf-8";
+  try {
+    return new TextDecoder(encoding, { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error(`The file cannot be read as ${encoding}. Save it as UTF-8.`);
+  }
+}
+
 async function readProject(filePath) {
-  const xml = await fs.readFile(filePath, "utf8");
+  const xml = decodeXml(await fs.readFile(filePath));
   grant(filePath);
   return {
     xml,
@@ -419,7 +432,7 @@ const LABELS = {
     copy: "Kopieren",
     paste: "Einfügen",
     selectAll: "Alles auswählen",
-    report: "Report erstellen …",
+    report: "Bericht erstellen …",
   },
   en: {
     file: "File",

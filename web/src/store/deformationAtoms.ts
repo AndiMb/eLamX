@@ -5,10 +5,11 @@
 // field at the grid it actually draws on, because the body and the values
 // painted on it have to share one grid. What stays here is the solve and the
 // headline numbers that come straight out of it.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withPlateDefaults } from "../lib/stiffeners";
@@ -36,7 +37,7 @@ export function defaultDeformationInput(): DeformationInputDto {
 
 // Wrapped for the same reason as the buckling input: anything persisted before
 // stiffeners existed has no list, and the editor reads it before the core does.
-const json = createJSONStorage<DeformationInputDto>(() => localStorage);
+const json = projectStorage<DeformationInputDto>();
 const storage = {
   ...json,
   getItem: (key: string, initial: DeformationInputDto) =>

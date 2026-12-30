@@ -10,6 +10,7 @@
 // not do. It is in the `.elamx` file too, in the `<webExtension>` element
 // eLamX 3.x carries without reading (see lib/projectFile.ts), so a comparison
 // set up for a project travels with it.
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { Snapshot } from "../lib/compare/snapshot";
@@ -43,7 +44,7 @@ export const MAX_VARIANTS = 4;
 // An explicit storage rather than the default one: jotai's default reaches for
 // `window` and quietly becomes a no-op without it, which is exactly the
 // environment the tests run in - see src/test/setup.ts.
-const storage = createJSONStorage<Variant[]>(() => localStorage);
+const storage = projectStorage<Variant[]>();
 
 export const comparisonVariantsAtom = atomWithStorage<Variant[]>("elamx.comparison", [], storage, {
   // Without this the page paints an empty comparison first and fills it a tick
@@ -92,7 +93,7 @@ export const removeVariantAtom = atom(null, (get, set, index: number) => {
 
 export const SNAPSHOTS_STORAGE_KEY = "elamx.snapshots";
 
-const snapshotJson = createJSONStorage<Snapshot[]>(() => localStorage);
+const snapshotJson = projectStorage<Snapshot[]>();
 
 export const snapshotsAtom = atomWithStorage<Snapshot[]>(
   SNAPSHOTS_STORAGE_KEY,

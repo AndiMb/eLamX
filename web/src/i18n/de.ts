@@ -36,6 +36,9 @@ export const de: Messages = {
   "palette.group.module": "Modul von {name}",
   "palette.group.loadCase": "Lastfall von {name}",
   "history.label.opened": "Projekt geöffnet",
+  "project.tooLarge": "„{name}“ ist zu groß für den Browserspeicher. Ihr Projekt ist unverändert.",
+  "project.foreign": "In einem anderen Fenster wurde ein Projekt geöffnet. Dieses Fenster zeigt jetzt „{name}“; Rückgängig beginnt von vorn.",
+  "project.encoding": "„{name}“ lässt sich nicht öffnen: Die Zeichen der Datei sind nicht als {encoding} lesbar. Ihr Projekt ist unverändert. Speichern Sie die Datei als UTF-8.",
   "project.broken": "„{name}“ lässt sich nicht öffnen. Die Datei ist beschädigt oder keine eLamX-Datei. Ihr Projekt ist unverändert. (Meldung beim Lesen: {message})",
   "hygrothermal.noExpansion": "ΔT wirkt nicht: Alle Wärmeausdehnungskoeffizienten der verwendeten Materialien sind 0.",
   "hygrothermal.noSwelling": "Δc wirkt nicht: Alle Quellkoeffizienten der verwendeten Materialien sind 0.",
@@ -101,6 +104,7 @@ export const de: Messages = {
   "sheet.readout.none": "Zeiger auf das Blatt führen – oder das Blatt fokussieren und die Pfeiltasten nutzen –, um die Werte an einer Stelle zu lesen.",
   "sheet.readout.ply": "Lage {nr} ({angle}°)",
   "lpf.path.column.criterion": "Kriterium",
+  "lpf.sequence.none": "Keine Versagensreihenfolge: Für keinen Schritt gibt es einen endlichen Reservefaktor.",
   "lpf.sequence.title": "Versagensreihenfolge",
   "lpf.sequence.aria": "Versagensreihenfolge: Lastfaktor je Degradationsschritt und Lage",
   "lpf.sequence.xAxis": "Lastfaktor (RF des Schritts)",
@@ -165,7 +169,7 @@ export const de: Messages = {
   "project.readError": "{message}",
   "project.readError.title": "Diese Datei konnte nicht geöffnet werden",
   "project.dismiss": "Schließen",
-  "project.notices.title": "Hinweise zur geöffneten Datei",
+  "project.notices.title": "{count} Hinweise zur geöffneten Datei",
   "project.notice.unknownWebExtensionSchema":
     "Die Datei enthält Daten der Web-Version in einem neueren Format (Schema {schema}). Sie bleiben beim Speichern unverändert erhalten, werden hier aber nicht angezeigt; was diese Version ergänzen würde, etwa der Vergleich, wird nicht in diese Datei gespeichert.",
   "project.notice.invalidWebExtension":
@@ -185,7 +189,7 @@ export const de: Messages = {
   "project.notice.unknownMaterialClass":
     "Das Material „{material}“ ist von einer Art, die diese Version nicht kennt ({class}). Es wird als gewöhnliches Material behandelt.",
   "project.notice.missingParameters":
-    "Der Datei fehlen Kriterienwerte für {criteria} (Material: {materials}). Dafür gelten jetzt die Vorgaben von eLamX. Sie stehen auf der Seite des Materials und werden mit dem Projekt gespeichert.",
+    "{materials}: Der Datei fehlen Werte für {criteria}; es gelten die Vorgaben von eLamX (siehe Seite des Materials).",
   "project.notice.duplicateLaminateId":
     "Das Laminat „{laminate}“ hatte dieselbe Kennung wie ein anderes und hat eine neue erhalten.",
   "project.notice.unreadableSandwich":
@@ -227,6 +231,7 @@ export const de: Messages = {
   "material.hygrothermal": "Hygrothermale Koeffizienten",
   "material.hygrothermal.hint": "Thermische (α) und hygrische (β) Ausdehnungskoeffizienten, parallel und quer zur Faser. Erst sie machen aus einer Temperatur- oder Feuchteänderung einen hygrothermalen Lastvektor — bleiben sie 0, bleiben ΔT/Δc wirkungslos.",
   "material.criterionParams": "Zusatzparameter je Versagenskriterium",
+  "material.criterionParams.defaults": "In der geöffneten Datei fehlten Werte für: {criteria}. Dafür gelten die Vorgaben von eLamX; sie werden mit dem Projekt gespeichert.",
   "material.criterionParams.hint":
     "Gelten materialweit für jedes Laminat, das dieses Material verwendet – abhängig davon, welches Kriterium die jeweilige Lage auswählt. Standardmäßig eingeklappt: nur nötig, wenn eine Lage tatsächlich dieses Kriterium verwendet.",
   "material.maxStrain.useGlobal": "global (statt lokal)",
@@ -309,6 +314,7 @@ export const de: Messages = {
   "paste.apply": "Übernehmen",
   "paste.error.empty": "Nichts zu lesen.",
   "paste.error.angle": "An Zeichen {at} wurde ein Winkel erwartet.",
+  "paste.error.turn": "Der Winkel an Zeichen {at} liegt nicht zwischen −360° und 360°.",
   "paste.error.unclosed": "Die Klammer an Zeichen {at} wird nicht geschlossen.",
   "paste.error.unexpected": "Unerwarteter Text ab Zeichen {at}.",
   "paste.error.middle": "Der Mittellagen-Strich an Zeichen {at} passt nur auf den letzten Winkel eines symmetrischen Aufbaus.",
@@ -384,8 +390,8 @@ export const de: Messages = {
   "plate.check.freeEdges":
     "Alle vier Ränder sind frei - die Platte ist nirgends gelagert. Diese Randbedingung lässt eLamX nicht zu; wählen Sie für mindestens eine Richtung eine Lagerung.",
   "plate.check.terms":
-    "Das Seitenverhältnis der Platte ist größer als die Termanzahl in x oder kleiner als 1 durch sie. Die Ritz-Lösung ist eine obere Schranke: zu wenige Terme lassen die Platte fester erscheinen, als sie ist. Erhöhe die Termanzahl, bis sich das Ergebnis nicht mehr ändert.",
-  "buckling.symmetryWarning": "Die gewählte Biegesteifigkeit setzt ein symmetrisches Laminat voraus, dieses ist aber unsymmetrisch. Nutze stattdessen D̃ oder mache den Lagenaufbau symmetrisch.",
+    "Das Seitenverhältnis der Platte ist größer als die Termanzahl in x oder kleiner als 1 durch sie. Die Ritz-Lösung ist eine obere Schranke: zu wenige Terme lassen die Platte fester erscheinen, als sie ist. Erhöhen Sie die Termanzahl, bis sich das Ergebnis nicht mehr ändert.",
+  "buckling.symmetryWarning": "Die gewählte Biegesteifigkeit setzt ein symmetrisches Laminat voraus, dieses ist aber unsymmetrisch. Nutzen Sie stattdessen D̃ oder machen Sie den Lagenaufbau symmetrisch.",
   "buckling.symmetryWarning.link": "Lagenaufbau öffnen",
   "buckling.how.title": "Beul-Eigenwertproblem",
   "buckling.how.hint": "Die Verschiebung senkrecht zur Plattenebene wird durch eine Ritz-Reihe aus {m}·{n} Produkten von Balken-Ansatzfunktionen angenähert. Damit wird die Stabilitätsaufgabe zu einem verallgemeinerten Eigenwertproblem; der kleinste positive Eigenwert ist der kritische Laststeigerungsfaktor.",
@@ -555,7 +561,7 @@ export const de: Messages = {
   "compare.fails": "hält nicht",
 
   "module.pressureVessel.label": "Drucktank",
-  "module.pressureVessel.description": "Dünnwandiger Zylinder aus diesem Laminat unter Innendruck",
+  "module.pressureVessel.description": "Dünnwandiger Zylinder unter Innendruck; auch als Rohr mit Längskraft, Biegung und Torsion samt Rohrbeulen",
   "vessel.intro": "Ein dünnwandiger Zylinder aus diesem Laminat. Die Last wird nicht vorgegeben, sondern folgt aus der Kesselformel: in Umfangsrichtung fließt doppelt so viel wie in Achsrichtung. Die Wand wird dabei geradegehalten, also weist die Rechnung auch die Momente aus, die das kostet.",
   "vessel.input.title": "Tank",
   "vessel.pressure": "Innendruck",
@@ -1088,7 +1094,7 @@ export const de: Messages = {
   // --- Materialdatenbank ---------------------------------------------------
   "catalog.open": "Aus der Datenbank …",
   "catalog.title": "Materialdatenbank",
-  "catalog.intro": "Die mitgelieferte Sammlung aus eLamX: 33 Einzelschichten aus der Literatur und 23 Mittelwerte aus den öffentlichen NCAMP-Berichten, benannt nach Faser und Matrix. Wähle eine oder mehrere aus, um sie als eigene Materialien in dieses Projekt zu übernehmen — danach sind sie ganz normal änderbar.",
+  "catalog.intro": "Die mitgelieferte Sammlung aus eLamX: 33 Einzelschichten aus der Literatur und 23 Mittelwerte aus den öffentlichen NCAMP-Berichten, benannt nach Faser und Matrix. Wählen Sie eine oder mehrere aus, um sie als eigene Materialien in dieses Projekt zu übernehmen — danach sind sie ganz normal änderbar.",
   "catalog.search": "Suche",
   "catalog.search.placeholder": "Faser, Matrix oder Name, z. B. AS4 oder PEEK",
   "catalog.kind": "Halbzeug",
@@ -1182,6 +1188,10 @@ export const de: Messages = {
   "table.copied": "Tabelle kopiert",
   "table.csv": "Als CSV speichern",
   "table.csv.hint": "Tabelle als CSV-Datei speichern, in den angezeigten Einheiten",
+  "report.overview.title": "Übersicht der Reservefaktoren",
+  "report.overview.check": "Nachweis",
+  "report.overview.state": "Ergebnis",
+  "report.overview.governing": "Maßgebend",
   "report.section.materials": "Materialien",
   "report.material.name": "Material",
   "report.layup.title": "Lagenaufbau",
@@ -1192,7 +1202,7 @@ export const de: Messages = {
   "report.section.loadCases": "Lastfälle",
   "report.loadCase.name": "Lastfall",
   "format.export.title": "Tabellen: Kopieren und CSV",
-  "format.export.hint": "Kopierte und gespeicherte Tabellen verwenden die oben gewählten Einheiten. Volle Genauigkeit schreibt jede Stelle des Ergebnisses, sodass ein wieder eingelesener Wert der berechnete ist; „wie angezeigt“ rundet wie der Bildschirm und der Report.",
+  "format.export.hint": "Kopierte und gespeicherte Tabellen verwenden die oben gewählten Einheiten. Volle Genauigkeit schreibt jede Stelle des Ergebnisses, sodass ein wieder eingelesener Wert der berechnete ist; „wie angezeigt“ rundet wie der Bildschirm und der Bericht.",
   "format.export.precision": "Genauigkeit",
   "format.export.precision.full": "Voll",
   "format.export.precision.display": "Wie angezeigt",
@@ -1260,8 +1270,8 @@ export const de: Messages = {
   "report.deformation.max": "Größte Durchbiegung",
   "report.materials.hint": "Elastische Konstanten und Festigkeiten der verwendeten Materialien; den vollständigen Datensatz enthält die Projektdatei.",
   "report.compare.laminate": "Laminat",
-  "command.report": "Report erstellen (PDF) …",
-  "report.dialog.title": "Report erstellen",
+  "command.report": "Bericht erstellen (PDF) …",
+  "report.dialog.title": "Bericht erstellen",
   "report.dialog.template": "Vorlage",
   "report.dialog.template.pick": "Gespeicherte Vorlage laden …",
   "report.dialog.template.delete": "Vorlage {name} löschen",
@@ -1281,7 +1291,7 @@ export const de: Messages = {
   "report.dialog.stage.compute": "Berechnen",
   "report.dialog.stage.figures": "Abbildungen zeichnen",
   "report.dialog.stage.pdf": "PDF setzen",
-  "report.dialog.error": "Der Report konnte nicht erstellt werden: {message}",
+  "report.dialog.error": "Der Bericht konnte nicht erstellt werden: {message}",
   "report.figure.reserveFactorLegend": "Farbe nach Versagensart: rot Faserbruch, orange Zwischenfaserbruch, violett allgemeines Materialversagen, grün unbeschädigt; die markierte Lagennummer ist die maßgebende Lage",
   "report.figure.bucklingMode": "Erste Beulform (Eigenwert {factor}), auf 1 normiert; Standardansicht mit Lagerung und Kraftflüssen",
   "report.figure.vibrationMode": "Erste Eigenform ({frequency} Hz), auf 1 normiert; Standardansicht mit Lagerung",

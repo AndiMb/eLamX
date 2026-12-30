@@ -552,6 +552,8 @@ function LaminateEditor({ id }: { id: string }) {
       render: (l) => (
         <Quantity
           category="angle"
+          min={-360}
+          max={360}
           value={l.angle}
           aria-label={fieldLabel(t("layers.column.angle"), l.index)}
           onChange={(v) => updateLayerField(l.id, "angle", v)}
@@ -695,6 +697,8 @@ function LaminateEditor({ id }: { id: string }) {
                       <span className="bulk-angle">
                         <Quantity
                           category="angle"
+                          min={-360}
+                          max={360}
                           value={bulkAngle}
                           onChange={bulkSetAngle}
                           aria-label={t("layers.bulk.setAngle")}

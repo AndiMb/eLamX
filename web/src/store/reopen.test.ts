@@ -1,10 +1,15 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createStore } from "jotai";
-import { emptyProject, loadProjectAtom } from "./projectAtoms";
+import { emptyProject, filledCriteriaAtom, importNoticesAtom, loadProjectAtom, projectSnapshotAtom } from "./projectAtoms";
 import { cltRequestFamily } from "./derivedAtoms";
 import { bucklingInputFamily, defaultBucklingInput } from "./bucklingAtoms";
 import { activeLoadCaseFamily, laminateConfigFamily } from "./laminateAtoms";
 import { DEFAULT_LAMINATE_ID as ID } from "../lib/constants";
+import { importProject } from "../lib/projectFile";
+
+const REFERENCE = readFileSync(fileURLToPath(new URL("../../../elamx-core/core/tests/golden/reference.elamx", import.meta.url)), "utf8");
 
 // Opening a file whose laminate has the id of one already open - the same
 // file again, or a later state of it - must not leave a result standing that
@@ -32,5 +37,28 @@ describe("opening a project over one with the same ids", () => {
     expect(seen.at(-1)).toEqual(angles());
     expect(store.get(activeLoadCaseFamily(ID)).id).toBe(next.laminates[0].loadCases[0].id);
     expect(store.get(bucklingInputFamily(ID)).length).toBe(777);
+  });
+
+  it("leaves no optimisation of the one before", async () => {
+    const store = createStore();
+    store.set(loadProjectAtom, await importProject(REFERENCE));
+    expect(store.get(projectSnapshotAtom).optimization?.name).toBe("GM-Opt-SDA");
+    store.set(loadProjectAtom, emptyProject());
+    expect(store.get(projectSnapshotAtom).optimization).toBeUndefined();
+  });
+
+  it("says that values were filled in only for a criterion that is used", async () => {
+    const store = createStore();
+    const project = await importProject(REFERENCE);
+    const missing = () => store.get(importNoticesAtom).filter((n) => n.kind === "missing_parameters");
+    store.set(loadProjectAtom, project);
+    expect(missing()).toEqual([{ kind: "missing_parameters", materials: ["GM-CFK-UD"], criteria: ["rotem"] }]);
+    expect(store.get(filledCriteriaAtom)["GM-CFK-UD"]).toEqual(["rotem"]);
+
+    const [first, ...others] = project.laminates;
+    const { id: materialId } = project.materials.find((m) => m.name === "GM-GFK-UD")!;
+    const layers = [{ ...first.layers[0], materialId, criterionId: "rotem" as const }, ...first.layers.slice(1)];
+    store.set(loadProjectAtom, { ...project, laminates: [{ ...first, layers }, ...others] });
+    expect(missing()).toEqual([{ kind: "missing_parameters", materials: ["GM-CFK-UD", "GM-GFK-UD"], criteria: ["rotem"] }]);
   });
 });

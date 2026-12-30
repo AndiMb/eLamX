@@ -6,9 +6,10 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFun
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultMaterial } from "../lib/constants";
 import { ModulePage } from "../routes/ModulePage";
-import { activeAnalysisIndex, addAnalysisAtom, selectAnalysisAtom } from "../store/analysisAtoms";
+import { activeAnalysisIndex, addAnalysisAtom, removeAnalysisAtom, selectAnalysisAtom } from "../store/analysisAtoms";
 import { activeLoadCaseFamily, addLaminateAtom, addLoadCaseAtom, laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
+import { placeAtom } from "../store/workspaceAtoms";
 import { ProjectTree } from "./ProjectTree";
 
 // Which of several calculations is open belongs to the address: a reload, the
@@ -129,5 +130,14 @@ describe("the address of a calculation", () => {
   it("marks one row of the tree as the current page", async () => {
     await click("Beulen 2");
     expect(current()).toEqual(["Beulen 2"]);
+  });
+
+  it("leads to the laminate where there is no such calculation", async () => {
+    await act(async () => void (await go(`/laminates/${laminateId}/modules/vibration`)));
+    expect(address).toBe(`/laminates/${laminateId}`);
+    await click("Beulen 2");
+    for (let i = 0; i < 3; i++) await act(async () => store.set(removeAnalysisAtom, { kind: "buckling", ownerId: laminateId, index: 0 }));
+    expect(address).toBe(`/laminates/${laminateId}`);
+    expect(store.get(placeAtom)?.moduleId).toBe("clt");
   });
 });

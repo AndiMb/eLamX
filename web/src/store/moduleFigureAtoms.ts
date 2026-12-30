@@ -12,6 +12,7 @@
 // Inside an atom a branch is just a branch: jotai records exactly the atoms a
 // computation actually read, so an unconfigured figure never touches a
 // summary atom at all, and a buckling row never touches the deformation one.
+import { isStored } from "../lib/projectStorage";
 import { atom, type Atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { bucklingInputFamily, bucklingStorageKey, bucklingSummaryFamily } from "./bucklingAtoms";
@@ -89,12 +90,7 @@ export const moduleConfiguredFamily = atomFamily((key: ConfiguredKey) =>
   atom((get) => {
     const [module, laminateId] = splitKey(key);
     get(INPUT_FAMILY[module](laminateId));
-    try {
-      return localStorage.getItem(STORAGE_KEY[module](laminateId)) !== null;
-    } catch {
-      // Blocked site data: nothing was stored, so nothing was configured.
-      return false;
-    }
+    return isStored(STORAGE_KEY[module](laminateId));
   }),
 );
 

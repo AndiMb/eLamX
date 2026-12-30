@@ -12,7 +12,7 @@ import { exampleLaminateConfig, laminateConfigFamily, laminateIdsAtom, laminateS
 import { materialsAtom } from "./materialsAtoms";
 import { storedPlaceAtom, type Place } from "./lastPlace";
 import { hasStoredInput } from "./projectAtoms";
-import { analysesOf, CARRIED_KINDS } from "./analysisAtoms";
+import { analysesOf, CARRIED_KINDS, isAnalysisKind } from "./analysisAtoms";
 import { LISTED_KINDS } from "./analyses";
 import { DEFAULT_LAMINATE_ID, DEFAULT_MATERIAL_ID } from "../lib/constants";
 
@@ -52,7 +52,11 @@ export const placeAtom = atom(
   (get): Place | null => {
     const ids = get(laminateIdsAtom);
     const stored = get(storedPlaceAtom);
-    if (stored && ids.includes(stored.laminateId)) return stored;
+    if (stored && ids.includes(stored.laminateId)) {
+      // A calculation that is gone has no page.
+      const gone = isAnalysisKind(stored.moduleId) && get(analysesOf(stored.moduleId, stored.laminateId)).length === 0;
+      return gone ? { ...stored, moduleId: "clt" } : stored;
+    }
     return ids.length > 0 ? { laminateId: ids[0], moduleId: "clt" } : null;
   },
   (get, set, next: Place) => {

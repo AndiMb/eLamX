@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { startedAtom } from "../store/workspaceAtoms";
 import { FolderOpen, Save, Undo2 } from "lucide-react";
 import { downloadProject, exportProject, importProject } from "../lib/projectFile";
 import type { ProjectFormat } from "../lib/projectFile";
+import { decodeXml, EncodingError } from "../lib/decodeXml";
 import { desktop, type DesktopProject } from "../lib/desktop";
 import { registerCommand } from "../lib/commands";
 import { historyAtom, historyStep, undoProject } from "../lib/history";
+import { isQuotaError } from "../lib/offline/storage";
 import type { ImportNotice } from "../lib/webExtension";
 import { criterionName } from "../lib/types";
 import {
+  foreignProjectAtom,
   importNoticesAtom,
   loadProjectAtom,
   newProjectAtom,
@@ -19,6 +23,14 @@ import {
   projectSnapshotAtom,
 } from "../store/projectAtoms";
 import { useLocale, useT } from "../i18n";
+
+/** Where the notices stand: in the page, between the bar and the work, so that
+ *  they push it down instead of covering a result. */
+export const NOTICES_ID = "project-notices";
+const notice = (content: ReactNode) => {
+  const place = document.getElementById(NOTICES_ID);
+  return place && createPortal(content, place);
+};
 
 // Opening and saving `.elamx` files, in the top bar's reserved file slot.
 //
@@ -113,6 +125,7 @@ export function ProjectActions() {
   const [filePath, setFilePath] = useAtom(projectFilePathAtom);
   const [error, setError] = useState<string | null>(null);
   const [notices, setNotices] = useAtom(importNoticesAtom);
+  const [foreign, setForeign] = useAtom(foreignProjectAtom);
   // What was just opened, for as long as that is the last step taken: the work
   // it replaced is one press away.
   const history = useAtomValue(historyAtom);
@@ -134,11 +147,11 @@ export function ProjectActions() {
   };
 
   const load = useCallback(
-    async (project: DesktopProject | { xml: string; name: string; filePath?: string }) => {
+    async (project: DesktopProject | { xml: string; name: string; filePath?: string }, file = project.filePath ?? "") => {
       setBusy(true);
       setError(null);
       try {
-        const read = await importProject(project.xml, formatOf(project.name));
+        const read = await importProject(project.xml, formatOf(file));
         historyStep(t("history.label.opened"), () => loadProject(read));
         setOpened(t("project.opened", { name: project.name }));
         setProjectName(project.name);
@@ -147,7 +160,11 @@ export function ProjectActions() {
         setStarted(true);
         navigate("/");
       } catch (e) {
-        setError(t("project.broken", { name: project.name, message: e instanceof Error ? e.message : String(e) }));
+        setError(
+          isQuotaError(e)
+            ? t("project.tooLarge", { name: project.name })
+            : t("project.broken", { name: project.name, message: e instanceof Error ? e.message : String(e) }),
+        );
       } finally {
         setBusy(false);
       }
@@ -155,8 +172,21 @@ export function ProjectActions() {
     [loadProject, setOpened, setProjectName, setFilePath, setStarted, navigate, t],
   );
 
-  const openFromBrowser = async (file: File) =>
-    load({ xml: await file.text(), name: file.name.replace(/\.elamxb?$/i, "") });
+  const openFromBrowser = async (file: File) => {
+    const name = file.name.replace(/\.elamxb?$/i, "");
+    let xml: string;
+    try {
+      xml = decodeXml(new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      setError(
+        e instanceof EncodingError
+          ? t("project.encoding", { name, encoding: e.encoding })
+          : t("project.broken", { name, message: e instanceof Error ? e.message : String(e) }),
+      );
+      return;
+    }
+    await load({ xml, name }, file.name);
+  };
 
   const open = useCallback(async () => {
     if (!shell) {
@@ -307,26 +337,36 @@ export function ProjectActions() {
           <span>{t("topbar.save")}</span>
         </button>
       </div>
-      {(notices.length > 0 || opened) && !error && (
-        // What was read but could not be used. Not an error - the project is
-        // open - but nothing the user should find out about by its absence.
-        <div className="project-error project-notice" role="status">
-          {opened && (
-            <span className="project-opened">
-              {opened}{" "}
-              <button type="button" onClick={() => undoProject()}>
-                <Undo2 size={16} aria-hidden="true" /> {t("command.undo")}
-              </button>
-            </span>
-          )}
-          {notices.length > 0 && <strong>{t("project.notices.title")}</strong>}
-          {notices.map((notice, i) => (
-            <span key={i}>{noticeText(notice, t)}</span>
-          ))}
-          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null))}>
+      {(notices.length > 0 || opened || foreign) && !error && notice(
+        // What was read but could not be used, or who opened it. Not an error -
+        // the project is open - but nothing to find out about by its absence.
+        <div className="project-notice" role="status">
+          <div>
+            {opened && (
+              <p>
+                {opened}{" "}
+                <button type="button" onClick={() => undoProject()}>
+                  <Undo2 size={16} aria-hidden="true" /> {t("command.undo")}
+                </button>
+              </p>
+            )}
+            {foreign && <p>{t("project.foreign", { name: projectName })}</p>}
+            {notices.length === 1 && <p>{noticeText(notices[0], t)}</p>}
+            {notices.length > 1 && (
+              <details>
+                <summary>{t("project.notices.title", { count: notices.length })}</summary>
+                <ul>
+                  {notices.map((item, i) => (
+                    <li key={i}>{noticeText(item, t)}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null), setForeign(false))}>
             {t("project.dismiss")}
           </button>
-        </div>
+        </div>,
       )}
       {error && (
         <div className="project-error" role="alert">

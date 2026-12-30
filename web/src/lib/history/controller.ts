@@ -14,8 +14,10 @@ import equal from "fast-deep-equal";
 import {
   projectSnapshotV2Atom,
   restoreProjectAtom,
+  takenOverAtom,
   type ProjectSnapshotV2,
 } from "../../store/projectAtoms";
+import { onProjectTakenOver, takeOverProject } from "../projectStorage";
 import { t } from "../../i18n";
 import { isTextField } from "../commands/shortcuts";
 import { describeChange } from "./changePath";
@@ -119,8 +121,15 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
 
   store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
   const stopProject = store.sub(projectSnapshotV2Atom, onChange);
+  // Another window has opened another project: what could be undone here was
+  // done to the one that is gone.
+  const stopTakeOver = onProjectTakenOver(() => {
+    store.set(takenOverAtom);
+    store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
+  });
   return () => {
     stopProject();
+    stopTakeOver();
     if (active === controller) active = null;
   };
 }
@@ -139,6 +148,7 @@ export function checkpointHistory() {
  */
 export function historyStep<T>(label: string, action: () => T): T {
   const controller = active;
+  takeOverProject();
   if (!controller) return action();
   checkpointHistory();
   controller.label = label;
@@ -153,7 +163,7 @@ export function historyStep<T>(label: string, action: () => T): T {
 
 function travel(direction: typeof undo): boolean {
   const controller = active;
-  if (!controller) return false;
+  if (!controller || takeOverProject()) return false;
   const { store } = controller;
   const state = store.get(historyAtom);
   if (!state) return false;

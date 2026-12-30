@@ -5,10 +5,11 @@
 // also solves a complex 4x4 system. It still comes back in well under a
 // second, so there is no resolution picker - unlike the laminate failure body,
 // where the cost is in the sweep itself.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { CutoutInputDto, CutoutResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -46,7 +47,7 @@ function normalise(input: CutoutInputDto): CutoutInputDto {
   return { ...fallback, ...input, geometry };
 }
 
-const json = createJSONStorage<CutoutInputDto>(() => localStorage);
+const json = projectStorage<CutoutInputDto>();
 const storage = {
   ...json,
   getItem: (key: string, initial: CutoutInputDto) => normalise(json.getItem(key, initial)),

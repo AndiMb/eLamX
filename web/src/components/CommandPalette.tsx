@@ -11,6 +11,8 @@ import {
   shortcutsOf,
 } from "../lib/commands";
 import { rankEntries } from "../lib/commands/fuzzy";
+import { historyStep } from "../lib/history";
+import { addAnalysisAtom, analysesOf, isAnalysisKind } from "../store/analysisAtoms";
 import { laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { modulePath } from "../lib/moduleRegistry";
@@ -100,7 +102,14 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
           id: `mod:${mod.id}`,
           label: t(mod.labelKey),
           group: t("palette.group.module", { name: config.name }),
-          run: go(modulePath(mod, current)),
+          run: () => {
+            if (isAnalysisKind(mod.id) && store.get(analysesOf(mod.id, current)).length === 0) {
+              historyStep(t("calculation.add"), () =>
+                store.set(addAnalysisAtom, { kind: mod.id, ownerId: current, label: t(mod.labelKey) }),
+              );
+            }
+            navigate(modulePath(mod, current));
+          },
         });
       }
       for (const loadCase of loadCasesOf(config)) {
