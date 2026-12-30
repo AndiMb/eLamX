@@ -82,10 +82,10 @@ export function BondedJointContent({ laminateId }: { laminateId: string }) {
               <SafeNumberInput optional unit="N/mm" signed value={input.load} onChange={(load) => set({ load })} />
             </Field>
             <Field label={t("joints.in.overlap")}>
-              <Quantity category="thickness" value={input.overlap} onChange={(overlap) => set({ overlap })} />
+              <Quantity category="thickness" min={0} value={input.overlap} onChange={(overlap) => set({ overlap })} />
             </Field>
             <Field label={t("joints.in.bond.thickness")}>
-              <Quantity category="thickness" value={input.bond_thickness} onChange={(bond_thickness) => set({ bond_thickness })} />
+              <Quantity category="thickness" min={0} value={input.bond_thickness} onChange={(bond_thickness) => set({ bond_thickness })} />
             </Field>
             <Explained
               about={t("page.inputs")}
@@ -100,18 +100,18 @@ export function BondedJointContent({ laminateId }: { laminateId: string }) {
           <div className="calc-fields">
             {single && (
               <Field label={t("joints.in.adhesive.e")}>
-                <Quantity optional category="stiffness" value={input.adhesive_e} onChange={(adhesive_e) => set({ adhesive_e })} />
+                <Quantity optional category="stiffness" min={0} value={input.adhesive_e} onChange={(adhesive_e) => set({ adhesive_e })} />
               </Field>
             )}
             <Field label={t("joints.in.adhesive.g")}>
-              <Quantity optional category="stiffness" value={input.adhesive_g} onChange={(adhesive_g) => set({ adhesive_g })} />
+              <Quantity optional category="stiffness" min={0} value={input.adhesive_g} onChange={(adhesive_g) => set({ adhesive_g })} />
             </Field>
             <Field label={t("joints.in.allow.shear")}>
-              <Quantity optional category="stress" value={input.allow_shear} onChange={(allow_shear) => set({ allow_shear })} />
+              <Quantity optional category="stress" min={0} value={input.allow_shear} onChange={(allow_shear) => set({ allow_shear })} />
             </Field>
             {single && (
               <Field label={t("joints.in.allow.peel")}>
-                <Quantity optional category="stress" value={input.allow_peel} onChange={(allow_peel) => set({ allow_peel })} />
+                <Quantity optional category="stress" min={0} value={input.allow_peel} onChange={(allow_peel) => set({ allow_peel })} />
               </Field>
             )}
             <Explained

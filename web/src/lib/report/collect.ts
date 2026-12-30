@@ -32,6 +32,8 @@ import type { ProjectSnapshot } from "../projectFile";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import type { ReportTemplate, SectionKind } from "./model";
+import { isCoveredByProof, isProof, solveProofs, solveTests, type Proof, type TestSeries } from "./proofs";
+import type { WasmEntryPoint } from "../wasm.worker";
 import type { ModuleType } from "../moduleRegistry";
 import { CARRIED, CARRIED_KINDS, type AnalysisEntry, type CarriedKind } from "../../store/analysisAtoms";
 import { snapshotCltRequest } from "../compare/snapshot";
@@ -61,6 +63,7 @@ export interface ReportCompute {
   compute_vibration_surface(request: string): Promise<string>;
   compute_deformation_field(request: string): Promise<string>;
   compute_failure_envelope(request: string): Promise<string>;
+  compute_raw(method: WasmEntryPoint, request: string): Promise<string>;
 }
 
 /** A module's input and its result - or why there is none. */
@@ -109,7 +112,9 @@ export interface LaminateResults {
   buckling: (Named & { outcome: ModuleOutcome<BucklingInputDto, BucklingResponse>; shape: number[][] | null })[];
   vibration: (Named & { outcome: ModuleOutcome<VibrationInputDto, VibrationResponse>; shape: number[][] | null })[];
   deformation: (Named & { outcome: ModuleOutcome<DeformationInputDto, DeformationResponse>; shape: PlateFieldResponse | null })[];
-  /** The laminate's calculations a report has no part for. */
+  /** The checks of joints, profiles, holes, tubes and corners. */
+  proofs: Proof[];
+  /** The laminate's calculations this report has no part for. */
   notCovered: CalculationOf[];
 }
 
@@ -156,6 +161,15 @@ export function calculationsOf(project: ReportProject, config: LaminateConfig, o
     .flatMap(([kind, entries]) => entries.map(({ name, input }, i) => ({ kind, name, input, key: `${config.id}|${kind}|${i}` })));
 }
 
+/** The calculations of a laminate that a report with these parts shows. */
+export function reportedCalculations(project: ReportProject, config: LaminateConfig, sections: readonly SectionKind[]): CalculationOf[] {
+  return calculationsOf(project, config).filter(
+    (c) =>
+      REPORTED_KINDS.some((kind) => kind === c.kind && sections.includes(kind === "lastPlyFailure" ? "failureSequence" : kind)) ||
+      (sections.includes("proofs") && isProof(c)),
+  );
+}
+
 export const loadCaseKey = (laminateId: string, loadCaseId: string) => `${laminateId}|clt|${loadCaseId}`;
 
 export interface ComparisonColumn {
@@ -173,6 +187,8 @@ export interface CollectedResults {
   /** The project's studies, with their results. Empty unless the template
    *  asks for them. */
   studies: CollectedStudy[];
+  /** The project's series of tests. */
+  tests: TestSeries[];
 }
 
 /** How the report gets a study's results: its plan against the project, and
@@ -188,7 +204,7 @@ export type ReportProject = Pick<
   ProjectSnapshot,
   "materials" | "laminates" | "bucklings" | "vibrations" | "deformations" | "lastPlyFailures" | "comparison" | "studies" | "snapshots"
 > &
-  Partial<Pick<ProjectSnapshot, "cutouts" | "pressureVessels" | "springIns">>;
+  Partial<Pick<ProjectSnapshot, "cutouts" | "pressureVessels" | "springIns" | "analyses">>;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -406,7 +422,9 @@ export async function collectResults(
         const outcome = await run<DeformationInputDto, DeformationResponse>(input, compute.compute_deformation, plate);
         return { outcome, shape: await deflectionField(plate, outcome, compute) };
       }),
-      notCovered: calculations.filter((c) => !(REPORTED_KINDS as readonly string[]).includes(c.kind)),
+      proofs: wants("proofs") ? await solveProofs(calculations, config, project.laminates, materials, compute.compute_raw) : [],
+      // A check that is left out is named: nobody should take it for made.
+      notCovered: calculations.filter((c) => !(REPORTED_KINDS as readonly string[]).includes(c.kind) && !(wants("proofs") && isCoveredByProof(c))),
     });
     onProgress?.(index + 1, configs.length);
   }
@@ -445,7 +463,9 @@ export async function collectResults(
     }
   }
 
+  const tests = wants("testEvaluation") ? await solveTests(project.analyses?.testEvaluation ?? [], compute.compute_raw) : [];
+
   // Only the materials the covered laminates use.
   const used = new Set(configs.flatMap((c) => c.layers.map((l) => l.materialId)));
-  return { materials: project.materials.filter((m) => used.has(m.id)), laminates, comparison, studies };
+  return { materials: project.materials.filter((m) => used.has(m.id)), laminates, comparison, studies, tests };
 }

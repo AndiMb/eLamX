@@ -63,16 +63,16 @@ export function NotchSection({ laminateId }: { laminateId: string }) {
           </FieldSelect>
         </Field>
         <Field label={t("field.strength0")}>
-          <Quantity optional category="stress" value={notch.strength0} onChange={(strength0) => set({ strength0 })} />
+          <Quantity optional category="stress" min={0} value={notch.strength0} onChange={(strength0) => set({ strength0 })} />
         </Field>
         <Field label={t("notch.distance", { name: distanceName })}>
-          <Quantity optional category="thickness" value={notch.distance} onChange={(distance) => set({ distance })} />
+          <Quantity optional category="thickness" min={0} value={notch.distance} onChange={(distance) => set({ distance })} />
         </Field>
         <Field label={t("field.width")}>
-          <Quantity optional category="thickness" value={notch.width} onChange={(width) => set({ width })} />
+          <Quantity optional category="thickness" min={0} value={notch.width} onChange={(width) => set({ width })} />
         </Field>
         <Field label={t("field.measured")}>
-          <Quantity optional category="stress" value={measured} onChange={setMeasured} />
+          <Quantity optional category="stress" min={0} value={measured} onChange={setMeasured} />
         </Field>
         <Explained
           about={t("page.inputs")}

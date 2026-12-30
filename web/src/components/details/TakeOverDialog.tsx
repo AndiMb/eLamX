@@ -93,7 +93,7 @@ export function TakeOverDialog({ input, testName, onClose }: { input: CouponInpu
           </FieldSelect>
         </Field>
         <Field label={t("tests.take.factor")}>
-          <SafeNumberInput value={factor} onChange={setFactor} />
+          <SafeNumberInput min={0} value={factor} onChange={setFactor} />
         </Field>
         <Field label={t("tests.take.name")} className="full">
           <FieldText value={name} onChange={(e) => setTypedName(e.target.value)} />

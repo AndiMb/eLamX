@@ -75,7 +75,7 @@ export function PlyThicknessDialog({ material, onClose }: { material: MaterialDt
     <DetailDialog title={t("plyThickness.title")} icon={Calculator} onClose={onClose}>
       <div className="calc-fields">
         <Field label={t("field.areal_weight")}>
-          <SafeNumberInput value={weight} unit="g/m²" onChange={setWeight} />
+          <SafeNumberInput min={0} value={weight} unit="g/m²" onChange={setWeight} />
         </Field>
         <Field label={t("plyThickness.given")}>
           <FieldSelect value={given} onChange={(e) => setGiven(e.target.value as typeof given)}>
@@ -84,13 +84,13 @@ export function PlyThicknessDialog({ material, onClose }: { material: MaterialDt
           </FieldSelect>
         </Field>
         <Field label={t(given === "phi" ? "plyThickness.phi" : "plyThickness.resin")}>
-          <SafeNumberInput value={shares[given]} onChange={(share) => setShares((s) => ({ ...s, [given]: share }))} />
+          <SafeNumberInput min={0} max={1} value={shares[given]} onChange={(share) => setShares((s) => ({ ...s, [given]: share }))} />
         </Field>
         <Field label={t("field.fibre_density")}>
-          <Quantity category="density" value={fibreDensity} onChange={setFibreDensity} />
+          <Quantity category="density" min={0} value={fibreDensity} onChange={setFibreDensity} />
         </Field>
         <Field label={t("field.matrix_density")}>
-          <Quantity category="density" value={matrixDensity} onChange={setMatrixDensity} />
+          <Quantity category="density" min={0} value={matrixDensity} onChange={setMatrixDensity} />
         </Field>
       </div>
       {request === null && <p className="hint details-incomplete">{t("plyThickness.missing")}</p>}

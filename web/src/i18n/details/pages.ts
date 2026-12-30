@@ -27,6 +27,12 @@ export const en = {
   "line.incomplete": "{what}: input incomplete",
   "line.missingStrengths": "strengths are missing",
 
+  "report.proofs.verdict": "Result",
+  "report.proofs.incomplete": "not completely checked",
+  "report.proofs.unloaded": "not checked, there is no load",
+  "report.proofs.sameLaminate": "this laminate",
+  "report.proofs.values": "Values",
+
   "page.inputs": "Inputs",
   "page.close": "Close",
   "page.sameLaminate": "this laminate ({name})",
@@ -140,6 +146,12 @@ export const de: Record<keyof typeof en, string> = {
   "line.unknown": "{what}: nicht vollständig nachgewiesen",
   "line.incomplete": "{what}: Eingaben unvollständig",
   "line.missingStrengths": "Festigkeiten fehlen",
+
+  "report.proofs.verdict": "Nachweis",
+  "report.proofs.incomplete": "nicht vollständig nachgewiesen",
+  "report.proofs.unloaded": "kein Nachweis, die Last fehlt",
+  "report.proofs.sameLaminate": "dieses Laminat",
+  "report.proofs.values": "Werte",
 
   "page.inputs": "Eingaben",
   "page.close": "Schließen",

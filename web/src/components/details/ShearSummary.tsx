@@ -44,9 +44,11 @@ export function ShearSummary({
   return (
     <ReserveLine
       what={what}
-      reserve={verdict.reserve}
-      complete={verdict.state !== "unknown"}
-      detail={[about, governing, verdict.strengthMissing ? t("line.missingStrengths") : null].filter(Boolean).join(" · ")}
+      answer={{
+        reserve: verdict.reserve,
+        complete: verdict.state !== "unknown",
+        detail: [about, governing, verdict.strengthMissing ? t("line.missingStrengths") : null].filter(Boolean).join(" · "),
+      }}
       scope={`${scope} ${t("shear.scope")}`}
       stale={stale || shear.stale}
     />

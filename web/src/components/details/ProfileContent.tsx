@@ -2,11 +2,10 @@ import { useState } from "react";
 import { useAtom } from "jotai";
 import { Grid2x2Plus } from "lucide-react";
 import type { ProfileInput } from "../../lib/generated/ProfileInput";
-import type { ProfileResult } from "../../lib/generated/ProfileResult";
 import type { ProfileShape } from "../../lib/generated/ProfileShape";
 import { formatSignificant, NO_VALUE } from "../../lib/numberFormat";
 import { profileDetail, profileInputFamily } from "../../store/detailAtoms";
-import { useDetailT, type DetailT } from "../../i18n/details";
+import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
 import { CalculationPage, ResultValue, ResultValues } from "../CalculationPage";
 import { Panel } from "../Panel";
@@ -19,7 +18,7 @@ import { Explained, Failure, Field, Label, Notes } from "./common";
 import { LaminateSelect } from "./LaminateSelect";
 import { ProfileSketch } from "./ProfileSketch";
 import { StiffenerDialog } from "./StiffenerDialog";
-import { HAS_TOP, HAS_BOTTOM, profileCritical } from "./results";
+import { HAS_TOP, HAS_BOTTOM, profileCritical, wallTable } from "./results";
 import { useDetail } from "./useDetail";
 import { FieldSelect } from "../Field";
 
@@ -28,19 +27,6 @@ const SHAPES: readonly ProfileShape[] = ["i", "c", "t", "l", "hat", "box", "rect
 const FIXITIES = [1, 2.046, 4, 0.25] as const;
 
 type Tab = "section" | "loads";
-
-function wallTable(result: ProfileResult, t: DetailT) {
-  return {
-    title: t("profile.out.title"),
-    columns: [
-      { key: "wall", label: t("profile.out.wall") },
-      { key: "ncrit", label: `${t("profile.out.local")} [N/mm]` },
-      { key: "rfb", label: t("profile.out.reserve.local"), category: "reserveFactor" as const },
-      { key: "rfs", label: t("profile.out.reserve.strength"), category: "reserveFactor" as const },
-    ],
-    rows: result.walls.map((w) => [t(`profile.part.${w.part}`), w.buckling_load, w.buckling_reserve, w.strength_reserve]),
-  };
-}
 
 export function ProfileContent({ laminateId }: { laminateId: string }) {
   const t = useDetailT();
@@ -81,16 +67,16 @@ export function ProfileContent({ laminateId }: { laminateId: string }) {
               </FieldSelect>
             </Field>
             <Field label={t("profile.in.web.height")}>
-              <Quantity category="thickness" value={input.web_height} onChange={(web_height) => set({ web_height })} />
+              <Quantity category="thickness" min={0} value={input.web_height} onChange={(web_height) => set({ web_height })} />
             </Field>
             {top && (
               <Field label={t("profile.in.flange.width.top")}>
-                <Quantity category="thickness" value={input.flange_width_top} onChange={(flange_width_top) => set({ flange_width_top })} />
+                <Quantity category="thickness" min={0} value={input.flange_width_top} onChange={(flange_width_top) => set({ flange_width_top })} />
               </Field>
             )}
             {bottom && (
               <Field label={t("profile.in.flange.width.bottom")}>
-                <Quantity category="thickness" value={input.flange_width_bottom} onChange={(flange_width_bottom) => set({ flange_width_bottom })} />
+                <Quantity category="thickness" min={0} value={input.flange_width_bottom} onChange={(flange_width_bottom) => set({ flange_width_bottom })} />
               </Field>
             )}
             {(top || bottom) && (
@@ -115,7 +101,7 @@ export function ProfileContent({ laminateId }: { laminateId: string }) {
         ) : (
           <div className="calc-fields">
             <Field label={t("profile.in.length")}>
-              <Quantity category="thickness" value={input.length} onChange={(length) => set({ length })} />
+              <Quantity category="thickness" min={0} value={input.length} onChange={(length) => set({ length })} />
             </Field>
             <Field label={t("profile.in.fixity")}>
               <FieldSelect value={input.fixity} onChange={(e) => set({ fixity: Number(e.target.value) })}>

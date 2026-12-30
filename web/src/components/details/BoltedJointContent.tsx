@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useAtom } from "jotai";
 import type { BoltedJointInput } from "../../lib/generated/BoltedJointInput";
-import type { BoltedJointResult } from "../../lib/generated/BoltedJointResult";
 import type { BoltedPartner } from "../../lib/generated/BoltedPartner";
 import type { Fastener } from "../../lib/generated/Fastener";
 import { formatSignificant, NO_VALUE } from "../../lib/numberFormat";
 import { boltedJointDetail, boltedJointInputFamily } from "../../store/detailAtoms";
-import { useDetailT, type DetailT } from "../../i18n/details";
+import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
 import { CalculationPage, ResultValue, ResultValues } from "../CalculationPage";
 import { Panel } from "../Panel";
@@ -19,7 +18,7 @@ import { Tabs } from "../Tabs";
 import { BoltedSketch } from "./BoltedSketch";
 import { Explained, Failure, Field, Notes } from "./common";
 import { LaminateSelect } from "./LaminateSelect";
-import { worstBolt } from "./results";
+import { worstBolt, checkTable } from "./results";
 import { useDetail } from "./useDetail";
 import { FieldSelect } from "../Field";
 
@@ -34,23 +33,6 @@ const PLATE: BoltedPartner = { kind: "plate", e: 70_000, t: 5 };
 
 type Tab = "joint" | "parts" | "strength";
 
-/** One line per check, as copied and as shown. */
-function checkTable(result: BoltedJointResult, t: DetailT) {
-  return {
-    title: t("joints.out.title"),
-    columns: [
-      { key: "check", label: t("joints.out.check") },
-      { key: "stress", label: t("joints.out.stress"), category: "stress" as const },
-      { key: "rf", label: t("joints.out.reserve"), category: "reserveFactor" as const },
-      { key: "bolt", label: t("joints.out.bolt"), decimals: 0 },
-    ],
-    rows: result.checks.map((check) => {
-      const at = worstBolt(check);
-      return [t(`bolted.check.${check.check}`), check.stresses[at], check.reserve_factors?.[at] ?? null, at + 1];
-    }),
-  };
-}
-
 export function BoltedJointContent({ laminateId }: { laminateId: string }) {
   const t = useDetailT();
   const locale = useLocale();
@@ -61,7 +43,7 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
   const { partner } = input;
   const strength = (key: "allow_tension" | "allow_bearing" | "allow_shearout" | "allow_bolt_shear", label: string) => (
     <Field label={label}>
-      <Quantity optional category="stress" value={input[key]} onChange={(value) => set({ [key]: value })} />
+      <Quantity optional category="stress" min={0} value={input[key]} onChange={(value) => set({ [key]: value })} />
     </Field>
   );
 
@@ -95,18 +77,18 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
               <Quantity optional category="force" signed value={input.load} onChange={(load) => set({ load })} />
             </Field>
             <Field label={t("joints.in.diameter")}>
-              <Quantity category="thickness" value={input.diameter} onChange={(diameter) => set({ diameter })} />
+              <Quantity category="thickness" min={0} value={input.diameter} onChange={(diameter) => set({ diameter })} />
             </Field>
             <Field label={t("joints.in.pitch.width")}>
-              <Quantity category="thickness" value={input.pitch_width} onChange={(pitch_width) => set({ pitch_width })} />
+              <Quantity category="thickness" min={0} value={input.pitch_width} onChange={(pitch_width) => set({ pitch_width })} />
             </Field>
             {input.bolts > 1 && (
               <Field label={t("joints.in.pitch.length")}>
-                <Quantity category="thickness" value={input.pitch_length} onChange={(pitch_length) => set({ pitch_length })} />
+                <Quantity category="thickness" min={0} value={input.pitch_length} onChange={(pitch_length) => set({ pitch_length })} />
               </Field>
             )}
             <Field label={t("joints.in.edge.distance")}>
-              <Quantity category="thickness" value={input.edge_distance} onChange={(edge_distance) => set({ edge_distance })} />
+              <Quantity category="thickness" min={0} value={input.edge_distance} onChange={(edge_distance) => set({ edge_distance })} />
             </Field>
             <Explained
               about={t("page.inputs")}
@@ -134,10 +116,10 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
             {partner.kind === "plate" ? (
               <>
                 <Field label={t("joints.in.partner.e")}>
-                  <Quantity category="stiffness" value={partner.e} onChange={(e) => set({ partner: { ...partner, e } })} />
+                  <Quantity category="stiffness" min={0} value={partner.e} onChange={(e) => set({ partner: { ...partner, e } })} />
                 </Field>
                 <Field label={t("joints.in.partner.t")}>
-                  <Quantity category="thickness" value={partner.t} onChange={(thickness) => set({ partner: { ...partner, t: thickness } })} />
+                  <Quantity category="thickness" min={0} value={partner.t} onChange={(thickness) => set({ partner: { ...partner, t: thickness } })} />
                 </Field>
               </>
             ) : (
@@ -150,7 +132,7 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
               />
             )}
             <Field label={t("joints.in.bolt.e")}>
-              <Quantity category="stiffness" value={input.bolt_e} onChange={(bolt_e) => set({ bolt_e })} />
+              <Quantity category="stiffness" min={0} value={input.bolt_e} onChange={(bolt_e) => set({ bolt_e })} />
             </Field>
             <Field label={t("joints.in.fastener")}>
               <FieldSelect value={input.fastener} onChange={(e) => set({ fastener: e.target.value as Fastener })}>
@@ -178,7 +160,7 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
             {strength("allow_shearout", t("joints.in.allow.shearout"))}
             {strength("allow_bolt_shear", t("joints.in.allow.bolt.shear"))}
             <Field label={t("joints.in.relief.c")}>
-              <SafeNumberInput value={input.relief_c} onChange={(relief_c) => set({ relief_c })} />
+              <SafeNumberInput min={0} value={input.relief_c} onChange={(relief_c) => set({ relief_c })} />
             </Field>
             <Explained
               about={t("page.inputs")}

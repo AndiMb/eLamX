@@ -6,7 +6,7 @@ import { reportDraftAtom, reportTemplatesAtom } from "../store/reportAtoms";
 import { projectNameAtom, projectSnapshotAtom } from "../store/projectAtoms";
 import { comparisonLoadAtom } from "../store/comparisonColumns";
 import { MODULE_REGISTRY } from "../lib/moduleRegistry";
-import { calculationsOf, loadCaseKey, REPORTED_KINDS } from "../lib/report/collect";
+import { loadCaseKey, reportedCalculations } from "../lib/report/collect";
 import { activeLoadCaseFamily, loadCasesOf, type LaminateConfig } from "../store/laminateAtoms";
 import { plyMiddleFamily } from "../store/detailAtoms";
 import { studyResultsFamily } from "../store/studyAtoms";
@@ -35,6 +35,8 @@ const SECTION_KEYS: Record<SectionKind, MessageKey> = {
   buckling: "report.section.buckling",
   vibration: "report.section.vibration",
   deformation: "report.section.deformation",
+  proofs: "report.section.proofs",
+  testEvaluation: "testEvaluation.label",
   comparison: "compare.title",
   studies: "report.section.studies",
 };
@@ -87,9 +89,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
     ...(draft.loadCases === "all" && (draft.sections.includes("loadCases") || draft.sections.includes("layerResults"))
       ? loadCasesOf(l).map((c) => ({ key: loadCaseKey(l.id, c.id), label: c.name }))
       : []),
-    ...REPORTED_KINDS.filter((kind) => draft.sections.includes(kind === "lastPlyFailure" ? "failureSequence" : kind)).flatMap((kind) =>
-      calculationsOf(project, l, kind).map(({ key, name }) => ({ key, label: name || t(MODULE_REGISTRY[kind].labelKey) })),
-    ),
+    ...reportedCalculations(project, l, draft.sections).map(({ kind, key, name }) => ({ key, label: name || t(MODULE_REGISTRY[kind].labelKey) })),
   ];
   const [progress, setProgress] = useState<{ stage: ReportStage; done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);

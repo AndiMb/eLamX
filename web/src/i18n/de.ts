@@ -1231,6 +1231,7 @@ export const de: Messages = {
   "report.section.buckling": "Beulen",
   "report.section.vibration": "Eigenfrequenzen",
   "report.section.deformation": "Durchbiegung",
+  "report.section.proofs": "Verbindungen, Profile, Löcher, Rohre, Ecken",
   "report.laminate.notation": "Aufbau",
   "report.laminate.plies": "Anzahl Lagen",
   "report.laminate.thickness": "Gesamtdicke",

@@ -15,6 +15,7 @@ import { abdSection, laminateCriteria, laminateNotation, laminateSection, loadCa
 import { failureSequenceSection, layerResultsSection } from "./sections/results";
 import { bucklingSection, deformationSection, vibrationSection } from "./sections/plate";
 import { comparisonSection, materialsSection } from "./sections/project";
+import { proofsSection, testsSection } from "./sections/proofs";
 import { studiesSection } from "./sections/studies";
 
 export interface ReportInfo {
@@ -35,6 +36,7 @@ const LAMINATE_PARTS: [SectionKind, (r: LaminateResults, c: CollectedResults, ct
   ["buckling", (r, _c, ctx) => bucklingSection(r, ctx)],
   ["vibration", (r, _c, ctx) => vibrationSection(r, ctx)],
   ["deformation", (r, _c, ctx) => deformationSection(r, ctx)],
+  ["proofs", (r, _c, ctx) => proofsSection(r, ctx)],
 ];
 
 /** The units the report's numbers are in, for its header. */
@@ -79,6 +81,10 @@ export function buildReport(
         blocks,
       });
     }
+  }
+  if (wants("testEvaluation")) {
+    const blocks = testsSection(collected, ctx);
+    if (blocks.length > 0) sections.push({ id: "testEvaluation", title: t("testEvaluation.label"), blocks });
   }
   if (wants("comparison")) {
     const blocks = comparisonSection(collected, ctx);

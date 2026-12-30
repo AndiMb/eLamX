@@ -6,34 +6,31 @@ import { failureMetricAtom } from "../../store/settingsAtoms";
 import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
 import { QuantityDisplay } from "../QuantityDisplay";
+import { proofState, type ProofAnswer } from "./results";
 import { ResultLine } from "../ResultLine";
 
 /** The answer of a proof with a reserve factor, in one line. */
 export function ReserveLine({
   what,
-  reserve,
-  complete,
-  detail,
+  answer,
   scope,
   stale,
 }: {
   /** What was proved, "Bolzenverbindung". */
   what: string;
-  /** The smallest reserve factor, null without any. */
-  reserve: number | null;
-  /** Whether everything that has to be checked was: "holds" says so. */
-  complete: boolean;
-  detail?: string;
+  answer: ProofAnswer;
   scope: string;
   stale: boolean;
 }) {
   const t = useDetailT();
   const metric = useAtomValue(failureMetricAtom);
-  const tone = reserve !== null && reserve < 1 ? "fails" : reserve !== null && complete ? "holds" : "unknown";
+  const { reserve, detail } = answer;
+  const state = proofState(answer);
+  if (state === "unloaded") return <ResultLine tone="neutral" verdict={t("verdict.unloaded")} scope={scope} stale={stale} />;
   return (
     <ResultLine
-      tone={tone}
-      verdict={t(`line.${tone}`, { what })}
+      tone={state}
+      verdict={t(`line.${state}`, { what })}
       values={
         reserve !== null && (
           <span className="result-value">
@@ -46,6 +43,7 @@ export function ReserveLine({
         )
       }
       detail={detail}
+      about={t("verdict.rfHelp")}
       scope={scope}
       stale={stale}
     />
