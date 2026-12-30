@@ -16,8 +16,8 @@ import type { WebExtension } from "./WebExtension";
  */
 export type Project = { 
 /**
- * Format version from the `<elamx version="...">` attribute. Written back
- * as read so a file does not silently change format generation.
+ * Format version from the `<elamx version="...">` attribute, as read. What
+ * is written goes by the content alone, see `project::version`.
  */
 version: string, materials: Array<Material>, 
 /**

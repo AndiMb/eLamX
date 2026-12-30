@@ -173,7 +173,7 @@ impl<'a, C: Criterion + ?Sized> LoadFactorSearch<'a, C> {
             stress: combine(&self.constant.stress, &self.variable.stress),
             strain: combine(&self.constant.strain, &self.variable.strain),
         };
-        self.criterion.evaluate(self.material, self.parameters, self.context, &state)
+        self.criterion.evaluate_stable(self.material, self.parameters, self.context, &state)
     }
 
     fn at(&self, factor: f64) -> Result<Point, CriterionError> {
@@ -190,7 +190,7 @@ impl<'a, C: Criterion + ?Sized> LoadFactorSearch<'a, C> {
         let state =
             StressStrainState { stress: pick(&self.variable.stress), strain: pick(&self.variable.strain) };
         let factor =
-            self.criterion.evaluate(self.material, self.parameters, self.context, &state)?.factor;
+            self.criterion.evaluate_stable(self.material, self.parameters, self.context, &state)?.factor;
         Ok(if factor > 0.0 { factor } else { f64::INFINITY })
     }
 

@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { startedAtom } from "../store/workspaceAtoms";
 import { FolderOpen, Save, Undo2 } from "lucide-react";
-import { downloadProject, exportProject, importProject } from "../lib/projectFile";
+import { downloadProject, exportProject, importProject, isNewerFile, needsNewerElamx } from "../lib/projectFile";
 import type { ProjectFormat } from "../lib/projectFile";
 import { decodeXml, EncodingError } from "../lib/decodeXml";
 import { desktop, type DesktopProject } from "../lib/desktop";
@@ -138,6 +138,9 @@ export function ProjectActions() {
     return () => clearTimeout(timer);
   }, [openedAt]);
   const opened = openedAt && history && openedAt.depth > 0 && history.past.length === openedAt.depth ? openedAt.text : null;
+  // Said at the first save that makes the file one older versions do not open.
+  const toldNewer = useRef(false);
+  const [savedNewer, setSavedNewer] = useState(false);
   const [busy, setBusy] = useState(false);
   // Saved while a field held a text it could not use.
   const [savedBefore, setSavedBefore] = useState(false);
@@ -156,6 +159,8 @@ export function ProjectActions() {
       try {
         const read = await importProject(project.xml, formatOf(file));
         historyStep(t("history.label.opened"), () => loadProject(read));
+        toldNewer.current = false;
+        setSavedNewer(false);
         setOpened(t("project.opened", { name: project.name }));
         setProjectName(project.name);
         setFilePath(project.filePath ?? null);
@@ -166,7 +171,9 @@ export function ProjectActions() {
         setError(
           isQuotaError(e)
             ? t("project.tooLarge", { name: project.name })
-            : t("project.broken", { name: project.name, message: e instanceof Error ? e.message : String(e) }),
+            : isNewerFile(e)
+              ? t("coreError.plain", { message: e instanceof Error ? e.message : String(e) })
+              : t("project.broken", { name: project.name, message: e instanceof Error ? e.message : String(e) }),
         );
       } finally {
         setBusy(false);
@@ -212,9 +219,15 @@ export function ProjectActions() {
       setSavedBefore(false);
       try {
         const xml = await exportProject(snapshot);
+        const tell = () => {
+          if (toldNewer.current || snapshot.version === "2" || !needsNewerElamx(xml)) return;
+          toldNewer.current = true;
+          setSavedNewer(true);
+        };
         if (!shell) {
           downloadProject(xml, projectName || "eLamX");
           setSavedBefore(unfinished);
+          tell();
           return;
         }
         const saved = await shell.saveProject(
@@ -226,6 +239,7 @@ export function ProjectActions() {
           setFilePath(saved.filePath);
           setProjectName(saved.name);
           setSavedBefore(unfinished);
+          tell();
         }
       } catch (e) {
         report(e);
@@ -238,6 +252,8 @@ export function ProjectActions() {
 
   const startNew = useCallback(() => {
     setError(null);
+    toldNewer.current = false;
+    setSavedNewer(false);
     historyStep(t("command.newProject"), () => newProject());
     setOpened(t("project.started"));
     setStarted(true);
@@ -344,7 +360,7 @@ export function ProjectActions() {
           <span>{t("topbar.save")}</span>
         </button>
       </div>
-      {(notices.length > 0 || opened || foreign || savedBefore) && !error && notice(
+      {(notices.length > 0 || opened || foreign || savedNewer || savedBefore) && !error && notice(
         // What was read but could not be used, or who opened it. Not an error -
         // the project is open - but nothing to find out about by its absence.
         <div className="project-notice" role="status">
@@ -358,6 +374,7 @@ export function ProjectActions() {
               </p>
             )}
             {savedBefore && <p>{t("input.saved")}</p>}
+            {savedNewer && <p>{t("project.savedNewer")}</p>}
             {foreign && <p>{t("project.foreign", { name: projectName })}</p>}
             {notices.length === 1 && <p>{noticeText(notices[0], t)}</p>}
             {notices.length > 1 && (
@@ -371,7 +388,7 @@ export function ProjectActions() {
               </details>
             )}
           </div>
-          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null), setForeign(false), setSavedBefore(false))}>
+          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null), setForeign(false), setSavedNewer(false), setSavedBefore(false))}>
             {t("project.dismiss")}
           </button>
         </div>,

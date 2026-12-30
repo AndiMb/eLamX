@@ -27,6 +27,10 @@ pub(super) fn export(
     layout: AnsysLayout,
 ) -> String {
     let mut out = String::new();
+    if options.hygrothermal {
+        out.push_str("! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration\n");
+        out.push_str("! or multiply them by 100/density to get length^3/mass.\n");
+    }
     for (index, material) in materials.iter().enumerate() {
         out.push_str(&material_properties(material, index + 1, options));
     }
@@ -63,11 +67,11 @@ fn material_properties(material: &Material, number: usize, options: ExportOption
     }
     if options.hygrothermal {
         if isotropic {
-            out.push_str(&property("BTEX", number, material.beta_par));
+            out.push_str(&property("BETX", number, material.beta_par));
             out.push_str(&property("CTEX", number, material.alpha_t_par));
         } else {
-            out.push_str(&property("BTEX", number, material.beta_par));
-            out.push_str(&property("BTEY", number, material.beta_nor));
+            out.push_str(&property("BETX", number, material.beta_par));
+            out.push_str(&property("BETY", number, material.beta_nor));
             out.push_str(&property("CTEX", number, material.alpha_t_par));
             out.push_str(&property("CTEY", number, material.alpha_t_nor));
         }
@@ -223,7 +227,7 @@ RMODIF,1,25,1,0.0,0.125
         );
         assert!(text.contains("MP, CTEX,1,1.0E-6\n"), "{text}");
         assert!(text.contains("MP, CTEY,1,3.5E-5\n"), "{text}");
-        assert!(text.contains("MP, BTEY,1,0.38\n"), "{text}");
+        assert!(text.contains("MP, BETY,1,0.38\n"), "{text}");
         // The aluminium expands the same way in both directions, so it stays
         // isotropic and writes one coefficient.
         assert!(text.contains("MP, CTEX,2,2.3E-5\n"), "{text}");

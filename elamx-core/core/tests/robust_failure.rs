@@ -271,3 +271,63 @@ fn material_bodies_consist_of_surface_points() {
         }
     }
 }
+
+// ---- where a stress changes its sign ----
+
+const METAL: [&str; 2] = ["vonMises", "Tresca"];
+
+/// The Java name of a criterion without its package.
+fn java_name(id: &str) -> &'static str {
+    elamx_core::project::naming::criterion_to_java(id).unwrap().rsplit('.').next().unwrap()
+}
+
+/// eLamX's own values for stresses that are 0 or a rounding error away from
+/// it. `rf_ohne_regel` is what the bare formula gives.
+#[test]
+fn a_stress_of_about_zero_counts_as_in_elamx() {
+    let criteria: HashMap<&str, Box<dyn Criterion>> = criteria().into_iter().map(|(id, c)| (java_name(&id), c)).collect();
+    let mut rows = 0;
+    for line in include_str!("golden/java/sign_change_java.csv").lines().skip(1) {
+        let words: Vec<&str> = line.split(';').collect();
+        let v: Vec<f64> = words[1..].iter().map(|w| w.replace("Infinity", "inf").parse().unwrap()).collect();
+        let metal = METAL.contains(&words[0]);
+        let mut m = if metal {
+            Material::new("m", "M", 70_000.0, 70_000.0, 0.3, 70_000.0 / 2.6, 0.0)
+        } else {
+            Material::new("m", "M", 141_000.0, 9_340.0, 0.35, 4_500.0, 0.0)
+        };
+        (m.r_par_ten, m.r_par_com, m.r_nor_ten, m.r_nor_com, m.r_shear) =
+            if metal { (300.0, 300.0, 300.0, 300.0, 170.0) } else { (2080.0, 1250.0, v[0], v[1], v[2]) };
+        m.additional_values = default_additional_values();
+        let rf = criteria[words[0]].reserve_factor(&m, None, &state(&m, [v[3], v[4], v[5]])).unwrap().minimal_reserve_factor;
+        let expected = v[6];
+        assert!(rf == expected || (rf - expected).abs() <= 1e-9 * expected.abs(), "{line}: {rf}");
+        rows += 1;
+    }
+    assert_eq!(rows, 2340);
+}
+
+/// Noise as the laminate analysis leaves it does not move a reserve factor,
+/// whatever the strengths: with Hashin the jump is there only where the
+/// transverse compressive strength is more than twice the shear strength.
+#[test]
+fn rounding_does_not_decide_about_a_reserve_factor() {
+    for (id, criterion) in criteria() {
+        for seed in 0..3000 {
+            let mut random = Random::new(seed);
+            let mut m = random.material("m");
+            if METAL.contains(&java_name(&id)) {
+                (m.e_nor, m.nue12, m.g) = (m.e_par, 0.3, m.e_par / 2.6);
+            }
+            // Every pattern of stresses that are 0 and others.
+            let pattern = seed % 7 + 1;
+            let size = [m.r_par_com, m.r_nor_ten, m.r_shear];
+            let stress: [f64; 3] = std::array::from_fn(|i| if (pattern >> i) & 1 == 1 { random.within(-1.5, 1.5) * size[i] } else { 0.0 });
+            let noise = 1e-12 * stress.iter().fold(0.0, |a: f64, b| a.max(b.abs()));
+            let moved = stress.map(|s| s + noise * random.within(-1.0, 1.0));
+            let rf = |s| criterion.reserve_factor(&m, None, &state(&m, s)).unwrap().minimal_reserve_factor;
+            let (a, b) = (rf(stress), rf(moved));
+            assert!(a == b || (a.is_nan() && b.is_nan()) || (a - b).abs() <= 1e-6 * a, "{id}, seed {seed}: {stress:?} {a}, {moved:?} {b}");
+        }
+    }
+}

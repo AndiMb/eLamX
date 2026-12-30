@@ -75,7 +75,14 @@ fn example(name: &str) -> (Project, Value) {
     assert_eq!(project.import_notices, [], "{name}");
     assert!(project.unsupported_sections.is_empty() && project.unknown.is_empty(), "{name}");
     assert!(project.laminates.iter().all(|l| l.unsupported_modules.is_empty()), "{name}");
-    let written = write_elamx(&project);
+    same_content(name, &xml, &write_elamx(&project));
+    let json = serde_json::to_value(&project).unwrap();
+    (project, json)
+}
+
+/// Every element with something in it is in both files, with the same text and
+/// attributes.
+fn same_content(name: &str, xml: &str, written: &str) {
     let normal = |xml: &str| {
         let document = roxmltree::Document::parse(xml).unwrap();
         let mut lines: Vec<String> = document
@@ -94,12 +101,32 @@ fn example(name: &str) -> (Project, Value) {
         lines.sort();
         lines
     };
-    let (before, after) = (normal(&xml), normal(&written));
+    let (before, after) = (normal(xml), normal(written));
     let lost: Vec<_> = before.iter().filter(|l| !after.contains(l)).collect();
     let new: Vec<_> = after.iter().filter(|l| !before.contains(l)).collect();
     assert!(lost.is_empty() && new.is_empty() && before.len() == after.len(), "{name}: verloren {lost:?}, neu {new:?}");
-    let json = serde_json::to_value(&project).unwrap();
-    (project, json)
+}
+
+/// Files eLamX wrote, one for each thing that makes a file version 2 and two that
+/// stay 1: read and written here they are of the same version and hold the same.
+#[test]
+fn elamx_files_keep_their_version() {
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/java/version");
+    let mut versions = [0, 0];
+    for entry in std::fs::read_dir(folder).unwrap() {
+        let path = entry.unwrap().path();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        let xml = std::fs::read_to_string(&path).unwrap();
+        let project = read_elamx(&xml).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let version = if ["ohne.elamx", "coupontests.elamx"].contains(&name.as_str()) { "1" } else { "2" };
+        assert_eq!(project.version, version, "{name}");
+        assert_eq!(project.import_notices, [], "{name}");
+        // Decided by the content: what the file said does not matter.
+        let written = write_elamx(&Project { version: "1".into(), ..project });
+        same_content(&name, &xml, &written);
+        versions[usize::from(version == "2")] += 1;
+    }
+    assert_eq!(versions, [2, 14]);
 }
 
 /// Every analysis of the kind `list`, with the request the interface makes.

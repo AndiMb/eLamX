@@ -54,6 +54,9 @@ pub enum ReadError {
     Unknown { context: String, value: String },
     /// A layer references a material that the file does not define.
     UnknownMaterial { layer: String, material: String },
+    /// The file is of a format after [`super::version::NEWEST`]. Reading what is
+    /// known of it would show wrong results, so nothing is read.
+    NewerVersion { version: String },
     /// Two different materials, fibres or matrices of the same id: whatever
     /// refers to it could mean either.
     DuplicateId { kind: &'static str, id: String },
@@ -86,6 +89,9 @@ impl std::fmt::Display for ReadError {
                 f,
                 "Lage '{layer}' verweist auf das nicht vorhandene Material '{material}'"
             ),
+            ReadError::NewerVersion { version } => {
+                write!(f, "das Dateiformat {version} ist neuer als dieses Programm")
+            }
             ReadError::DuplicateId { kind, id } => {
                 write!(f, "{kind}: die Kennung '{id}' ist zweimal mit verschiedenen Werten vergeben")
             }
@@ -219,7 +225,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         return Err(ReadError::NotAnElamxFile);
     }
 
-    let version = root.attribute("version").unwrap_or("1").to_string();
+    let version = super::version::read(root)?;
 
     let mut import_notices = Vec::new();
 

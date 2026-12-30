@@ -108,12 +108,17 @@ pub struct LayerContext {
 /// [`Criterion::parameters`]; unused places are 0.
 pub type Parameters = [f64; 4];
 
+/// Up to this share of the ply's largest stress, a stress can be a rounding
+/// error.
+const ROUNDING: f64 = 1.0e-9;
+
 /// A ply failure criterion.
 ///
 /// Implementations provide [`evaluate`](Criterion::evaluate), the bare
 /// formula. Callers use [`reserve_factor`](Criterion::reserve_factor), which
 /// looks up the parameters and checks the material first - or, in a loop over
-/// many states of one ply, do both once and then call `evaluate`.
+/// many states of one ply, do both once and then call
+/// [`evaluate_stable`](Criterion::evaluate_stable).
 pub trait Criterion {
     /// Keys of the additional material values the criterion reads.
     fn parameters(&self) -> &[&'static str] {
@@ -147,6 +152,55 @@ pub trait Criterion {
         state: &StressStrainState,
     ) -> Result<Verdict, CriterionError>;
 
+    /// Like [`evaluate`](Criterion::evaluate), but free of rounding noise. Many
+    /// criteria have formulas of their own for tension and compression that do
+    /// not meet at 0: where a normal stress is 0 or only a rounding error, both
+    /// count and the smaller factor governs. Shear of that size is 0. As in
+    /// eLamX's `Criterion.getStableReserveFactor`.
+    fn evaluate_stable(
+        &self,
+        material: &Material,
+        parameters: &Parameters,
+        context: Option<&LayerContext>,
+        state: &StressStrainState,
+    ) -> Result<Verdict, CriterionError> {
+        let at = |stress| self.evaluate(material, parameters, context, &StressStrainState { stress, strain: state.strain });
+        let [parallel, normal, mut shear] = state.stress;
+        let limit = ROUNDING * parallel.abs().max(normal.abs()).max(shear.abs());
+        if shear.abs() <= limit {
+            shear = 0.0;
+        }
+        let mut result = at([parallel, normal, shear])?;
+        let (no_parallel, no_normal) = (parallel.abs() <= limit, normal.abs() <= limit);
+        if !(limit > 0.0) || !(no_parallel || no_normal) {
+            return Ok(result);
+        }
+        let below = |factor: f64, other: f64| factor >= 0.0 && factor < (1.0 - 1.0e-6) * other;
+        for (sign_parallel, sign_normal) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+            if (!no_parallel && sign_parallel < 0.0) || (!no_normal && sign_normal < 0.0) {
+                continue;
+            }
+            let side = |small: f64| {
+                at([
+                    if no_parallel { sign_parallel * small } else { parallel },
+                    if no_normal { sign_normal * small } else { normal },
+                    shear,
+                ])
+            };
+            let first = side(limit)?;
+            if !below(first.factor, result.factor) {
+                continue;
+            }
+            // Only the second value shows that it is the formula, and not the
+            // size of the small stress.
+            let second = side(1.0e-3 * limit)?;
+            if below(second.factor, result.factor) && second.factor < 1.01 * first.factor {
+                result = second;
+            }
+        }
+        Ok(result)
+    }
+
     /// Looks up the parameters in the material.
     fn resolve(&self, material: &Material) -> Result<Parameters, CriterionError> {
         let mut values = [0.0; 4];
@@ -166,7 +220,7 @@ pub trait Criterion {
         state: &StressStrainState,
     ) -> Result<ReserveFactor, CriterionError> {
         checked(self, material, &[state], |parameters| {
-            self.evaluate(material, parameters, context, state)
+            self.evaluate_stable(material, parameters, context, state)
         })
     }
 

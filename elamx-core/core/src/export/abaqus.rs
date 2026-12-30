@@ -54,13 +54,15 @@ fn material_block(material: &Material, number: usize, options: ExportOptions) ->
     ));
 
     if options.strength {
+        // Abaqus wants the compressive strengths negative (Analysis User's
+        // Guide 22.2.3).
         out.push_str("*FAIL STRESS\n");
         out.push_str(&format!(
             "{}, {}, {}, {}, {}\n",
             java_double(material.r_par_ten),
-            java_double(material.r_par_com),
+            java_double(0.0 - material.r_par_com),
             java_double(material.r_nor_ten),
-            java_double(material.r_nor_com),
+            java_double(0.0 - material.r_nor_com),
             java_double(material.r_shear),
         ));
     }
@@ -162,7 +164,7 @@ mod tests {
     #[test]
     fn strength_and_expansion_reach_the_deck() {
         let text = deck(ExportOptions { hygrothermal: true, strength: true });
-        assert!(text.contains("*FAIL STRESS\n2000.0, 1200.0, 60.0, 200.0, 90.0\n"), "{text}");
+        assert!(text.contains("*FAIL STRESS\n2000.0, -1200.0, 60.0, -200.0, 90.0\n"), "{text}");
         assert!(text.contains("*EXPANSION,TYPE=ORTHO\n1.0E-6, 3.5E-5\n"), "{text}");
     }
 

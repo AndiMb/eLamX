@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
-import { exportProject, importProject } from "./projectFile";
+import { translate } from "../i18n";
+import { exportProject, importProject, isNewerFile, needsNewerElamx } from "./projectFile";
 import { projectAnalysesAtom } from "../store/analysisAtoms";
 import { drapingKind, drapingVariant } from "../store/analyses/draping";
 import type { NamedSandwich } from "./generated/NamedSandwich";
@@ -443,5 +444,28 @@ describe("the names of calculations", () => {
     expect(await saved()).toContain("Plattenverformung");
     expect(reopened.laminates[0].carryOver?.deformationName).toBeUndefined();
     expect((await importProject(await saved("Eigene"))).laminates[0].carryOver?.deformationName).toBe("Eigene");
+  });
+});
+
+describe("the version of the file", () => {
+  it("is 2 only while the project holds what older versions of eLamX get wrong", async () => {
+    const snapshot = await importProject(REFERENCE);
+    expect(needsNewerElamx(await exportProject(snapshot))).toBe(false);
+    const [layer] = snapshot.laminates[0].layers;
+    layer.criterionLevel = 0.667;
+    const newer = await exportProject(snapshot);
+    expect(needsNewerElamx(newer)).toBe(true);
+    const back = await importProject(newer);
+    back.laminates[0].layers[0].criterionLevel = 1;
+    expect(needsNewerElamx(await exportProject(back))).toBe(false);
+  });
+
+  it.each([
+    ["de", "Die Datei wurde mit einer neueren Version von eLamX erstellt (Dateiformat 3). Bitte aktualisieren Sie eLamX Web."],
+    ["en", "The file was created with a newer version of eLamX (file format 3). Please update eLamX Web."],
+  ] as const)("says it in words where it is too new (%s)", async (locale, text) => {
+    const message = await importProject(REFERENCE.replace('<elamx version="1"', '<elamx version="3"')).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+    expect(isNewerFile(message)).toBe(true);
+    expect(translate(locale, "coreError.plain", { message: String(message) })).toBe(text);
   });
 });

@@ -31,7 +31,7 @@ pub fn write_elamx(project: &Project) -> String {
     let mut out = String::with_capacity(8 * 1024);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let root = out.len();
-    out.push_str(&format!("<elamx version=\"{}\">\n", escape(&project.version)));
+    out.push_str("<elamx version=\"1\">\n");
     unknown::insert_attributes(&mut out, root, project.unknown.get("elamx"));
 
     // `<fibres>` and what follows only when there is something to write: an
@@ -122,6 +122,7 @@ pub fn write_elamx(project: &Project) -> String {
     }
 
     out.push_str("</elamx>\n");
+    super::version::mark(&mut out, root);
     out
 }
 

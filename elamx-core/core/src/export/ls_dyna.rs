@@ -110,7 +110,7 @@ fn shear_line(material: &Material, units: Units) -> String {
 }
 
 fn mat22(material: &Material, number: i64, units: Units) -> String {
-    let mut out = String::from("*MAT_COMPOSITE DAMAGE\n");
+    let mut out = String::from("*MAT_COMPOSITE_DAMAGE\n");
     out.push_str("$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB\n");
     // The same Poisson's ratio three times: eLamX knows one, and the card wants
     // all three of a transversely isotropic ply.
@@ -373,7 +373,7 @@ $
     #[test]
     fn mat22_writes_the_composite_damage_card() {
         let text = deck(LsDynaCard::Mat22, 1.0, 1.0, 1.0);
-        assert!(text.contains("*MAT_COMPOSITE DAMAGE\n"), "{text}");
+        assert!(text.contains("*MAT_COMPOSITE_DAMAGE\n"), "{text}");
         // Shear strength first on the MAT22 strength line, unlike the others.
         assert!(text.contains("\n9.0000e+012.0000e+036.0000e+012.0000e+02\n"), "{text}");
     }
