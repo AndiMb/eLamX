@@ -143,6 +143,20 @@ describe("Einfügen", () => {
     expect(parsed.symmetric).toBe(true);
   });
 
+  it("liest eine Tabelle mit Semikolons, wie Excel sie als CSV schreibt", () => {
+    const text = '\uFEFFWinkel [°];Dicke [mm];Material;Name\r\n0;0,25;CFK;"a;b ""c"""\r\n-45;0,125;CFK;\r\n';
+    expect(parseClipboard({ text, locale: "de" })!.plies).toEqual([
+      { angle: 0, thickness: 0.25, material: "CFK", name: 'a;b "c"' },
+      { angle: -45, thickness: 0.125, material: "CFK" },
+    ]);
+    expect(parseClipboard({ text: "0;0,25\n90;0,25", locale: "de" })!.plies).toEqual([
+      { angle: 0, thickness: 0.25 },
+      { angle: 90, thickness: 0.25 },
+    ]);
+    // Three angles, not one ply of 45 mm.
+    expect(parseClipboard({ text: "0;45;90", locale: "de" })).toBeNull();
+  });
+
   it("lehnt ab, was kein Aufbau ist", () => {
     expect(parseClipboard({ text: "Hallo Welt", locale: "de" })).toBeNull();
     expect(parseClipboard({ text: "", locale: "de" })).toBeNull();
