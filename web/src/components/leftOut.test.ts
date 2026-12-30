@@ -81,8 +81,8 @@ async function report(sections: string[]): Promise<string> {
   return JSON.stringify(doc.sections.flatMap((s) => s.blocks).filter((b) => b.t === "paragraph" || b.t === "figure"));
 }
 
-/** Compression across the fibre and shear, both changing over the ply. */
-const BENT = { dofValues: [0, -38, 32, 0, 1, -4] };
+/** Shear, and bending across the fibre - see samePlace.test.ts. */
+const BENT = { dofValues: [-10, 0, 32, 0, 0.7, -0.7] };
 const PULLED = { dofValues: [100, 0, 0, 0, 0, 0] };
 const LEVELS = /Lastniveaus .*nicht berücksichtigt/;
 const SHEAR = /Querkräfte des Lastfalls .*nicht berücksichtigt/;

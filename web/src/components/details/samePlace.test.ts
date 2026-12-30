@@ -174,8 +174,10 @@ function same({ verdict, line, cases, reserves, report, rawName, failed }: Answe
   }
 }
 
-/** Compression across the fibre and shear, both changing over the ply: Hashin
- *  sees more shear strength under compression, so the middle is the worst. */
+/** Shear, and bending across the fibre: one side has more shear but also the
+ *  compression under which Hashin sees more shear strength, the other less of
+ *  it, so the middle is the worst. Compression along the fibre, as at 0 the
+ *  formula for tension would count too, and that has the shear in it. */
 function hashinPly(patch: object, factor = 1) {
   store.set(materialsAtom, [{ ...defaultMaterial(), id: "m", name: "CFK", r_nor_com: 300, r_shear: 30, r_nor_ten: 60 }]);
   store.set(laminateIdsAtom, []);
@@ -184,7 +186,7 @@ function hashinPly(patch: object, factor = 1) {
     ...c,
     symmetric: false,
     layers: [{ ...c.layers[0], angle: 0, thickness: 1, criterionId: "hashin", ...patch }],
-    loadCases: [{ ...c.loadCases[0], dofValues: [0, -38, 32, 0, 1, -4].map((n) => n * factor) }],
+    loadCases: [{ ...c.loadCases[0], dofValues: [-10, 0, 32, 0, 0.7, -0.7].map((n) => n * factor) }],
   }));
   return id;
 }
