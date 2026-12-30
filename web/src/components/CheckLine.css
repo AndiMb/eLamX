@@ -5,7 +5,13 @@
   grid-column: 1 / -1;
 }
 
-.check-line > label {
+/* Among fields too, where a label stands above its field and is narrow. */
+.field-grid > .check-line {
+  max-width: none;
+}
+
+.check-line > label,
+.field-grid .check-line > label {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -14,8 +20,10 @@
   color: var(--text);
 }
 
-.check-line input {
+.check-line input,
+.field-grid .check-line input {
   flex: 0 0 auto;
+  width: auto;
 }
 
 @media (max-width: 1023px) {
