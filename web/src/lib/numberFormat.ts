@@ -1,18 +1,50 @@
-// Intl.NumberFormat handles locale-aware, configurable display, but has no
-// matching parser - this hand-writes the inverse for the decimal-input case.
-// Returns null for anything that isn't (yet) a complete number, so callers
-// (Quantity, SafeNumberInput) can tell "invalid" apart from "user is still
-// mid-keystroke" and leave the field alone rather than force-correcting or
-// clearing it - the specific mobile-safety hazard `type="number"` has.
-export function parseLocaleNumber(text: string): number | null {
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
-  const normalized = trimmed.replace(",", ".");
+/** A typed or pasted number, or why it is none. */
+export type NumberReading =
+  | { ok: true; value: number }
+  | { ok: false; reason: "empty" | "notANumber" }
+  /** A separator that may group thousands. `readings` are the ways to write
+   *  what may have been meant so that only one meaning is left. */
+  | { ok: false; reason: "ambiguous"; readings: string[] };
+
+function decimalSeparator(locale: string): string {
+  return numberFormatter(locale, {}).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+}
+
+/**
+ * Intl.NumberFormat handles locale-aware display, but has no matching parser.
+ *
+ * Both decimal separators are accepted in both languages - a ply of "0.125"
+ * is typed that way on a German keyboard all the time - with one exception:
+ * the separator of the OTHER language in front of exactly three digits may
+ * just as well group thousands ("1.000" in German). Taken as a decimal it
+ * would make a load a thousand times smaller, on the unsafe side, so it is
+ * not guessed. After a leading zero there is nothing to group.
+ */
+export function readNumber(text: string, locale: string): NumberReading {
+  // Phones and word processors write a typographic minus.
+  const typed = text.trim().replace(/[\u2212\u2013]/g, "-");
+  if (typed === "") return { ok: false, reason: "empty" };
+  const own = decimalSeparator(locale);
+  const grouped = /^([+-]?)([1-9]\d{0,2}(?:([.,])\d{3})(?:\3\d{3})*)(?:([.,])(\d*))?(e[+-]?\d+)?$/i.exec(typed);
+  if (grouped) {
+    const [, sign, whole, group, decimal, fraction = "", exponent = ""] = grouped;
+    const single = whole.length <= 7 && decimal === undefined;
+    if (decimal !== group && !(single && group === own)) {
+      const plain = sign + whole.replaceAll(group, "") + (fraction ? own + fraction : "") + exponent;
+      return { ok: false, reason: "ambiguous", readings: single ? [plain, typed.replace(group, own)] : [plain] };
+    }
+  }
+  const normalized = typed.replace(",", ".");
   // `e+21` as well as `e21`: String() writes large numbers with the plus.
-  if (!/^-?\d*\.?\d*(e[+-]?\d+)?$/i.test(normalized)) return null;
-  if (!/\d/.test(normalized)) return null; // "-", ".", "-." aren't numbers yet
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(normalized)) return { ok: false, reason: "notANumber" };
   const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
+  return Number.isFinite(value) ? { ok: true, value } : { ok: false, reason: "notANumber" };
+}
+
+/** The number a text stands for, or null where it is not exactly one. */
+export function parseLocaleNumber(text: string, locale: string): number | null {
+  const read = readNumber(text, locale);
+  return read.ok ? read.value : null;
 }
 
 /**
@@ -25,7 +57,7 @@ export function parseLocaleNumber(text: string): number | null {
  */
 export function formatEditable(value: number, locale: string): string {
   const text = String(value);
-  const separator = new Intl.NumberFormat(locale).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+  const separator = decimalSeparator(locale);
   return separator === "." ? text : text.replace(".", separator);
 }
 
@@ -74,9 +106,7 @@ const NOISE_FLOOR = 1e-10;
 // The locale is passed in explicitly (rather than left to Intl's `undefined`
 // = browser default) so the decimal separator follows the language the user
 // picked IN THE APP: someone reading the English UI expects "1234.5" even on
-// a German Windows. Note the asymmetry with parseLocaleNumber above, which
-// stays locale-agnostic on purpose - it accepts both separators, so switching
-// language can never make a half-typed value unparseable.
+// a German Windows.
 //
 // A value the chosen decimals would round to zero is written with a power of
 // ten instead: "0,000" says there is nothing.

@@ -13,7 +13,7 @@
   margin-top: var(--s-4);
 }
 
-.calc-fields > label {
+.calc-fields > :is(label, .field) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: end;
@@ -24,7 +24,7 @@
   color: var(--text-2);
 }
 
-.calc-fields > label.third {
+.calc-fields > .third {
   grid-column: span 2;
 }
 
@@ -244,19 +244,16 @@
   }
 }
 
-.calc .plate-field-controls label {
+.calc .plate-field-controls > :is(label, .field) {
   display: inline-flex;
   align-items: center;
   gap: var(--s-2);
 }
 
-/* Three loads side by side on a phone: the sign takes a third of each. */
+/* Three loads side by side are too narrow on a phone for the sign's key and
+   the number. */
 @media (max-width: 640px) {
-  .calc-fields > .third .sign-button {
-    flex-basis: 28px;
-  }
-
-  .calc-fields > .third .quantity input {
-    padding-inline: 4px;
+  .calc-fields > .third {
+    grid-column: span 3;
   }
 }

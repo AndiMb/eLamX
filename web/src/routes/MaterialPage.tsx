@@ -20,6 +20,7 @@ import {
   LS_DYNA_KEYS,
   type MaterialDto,
 } from "../lib/types";
+import { Field } from "../components/Field";
 import { Quantity } from "../components/Quantity";
 import { SafeNumberInput } from "../components/SafeNumberInput";
 import { BackLink } from "../components/BackLink";
@@ -209,36 +210,27 @@ export function MaterialPage() {
         <details className="criterion-params">
           <summary>{t("criterion.max_strain")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                &epsilon;<sub>x,{t("material.sym.critical")}</sub>
-              </span>
+            <Field label={<>&epsilon;<sub>x,{t("material.sym.critical")}</sub></>}>
               <Quantity
                 category="strain"
                 value={material.additional_values[MAX_STRAIN_KEYS.epsX] ?? 0}
                 onChange={(v) => updateAdditionalValue(MAX_STRAIN_KEYS.epsX, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                &epsilon;<sub>y,{t("material.sym.critical")}</sub>
-              </span>
+            </Field>
+            <Field label={<>&epsilon;<sub>y,{t("material.sym.critical")}</sub></>}>
               <Quantity
                 category="strain"
                 value={material.additional_values[MAX_STRAIN_KEYS.epsY] ?? 0}
                 onChange={(v) => updateAdditionalValue(MAX_STRAIN_KEYS.epsY, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                &gamma;<sub>xy,{t("material.sym.critical")}</sub>
-              </span>
+            </Field>
+            <Field label={<>&gamma;<sub>xy,{t("material.sym.critical")}</sub></>}>
               <Quantity
                 category="strain"
                 value={material.additional_values[MAX_STRAIN_KEYS.gammaXy] ?? 0}
                 onChange={(v) => updateAdditionalValue(MAX_STRAIN_KEYS.gammaXy, v)}
               />
-            </label>
+            </Field>
             <label>
               <input
                 type="checkbox"
@@ -253,268 +245,206 @@ export function MaterialPage() {
         <details className="criterion-params">
           <summary>{t("criterion.tsai_wu")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                F<sub>12</sub>
-                <sup>*</sup>
-              </span>
+            <Field label={<>F<sub>12</sub> <sup>*</sup></>}>
               <SafeNumberInput signed
                 value={material.additional_values[TSAI_WU_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(TSAI_WU_KEYS.f12Star, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.puck")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                p<sub>&perp;&#8741;</sub>
-              </span>
+            <Field label={<>p<sub>&perp;&#8741;</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[PUCK_KEYS.pSpd] ?? 0}
                 onChange={(v) => updateAdditionalValue(PUCK_KEYS.pSpd, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                p<sub>&perp;&perp;</sub>
-              </span>
+            </Field>
+            <Field label={<>p<sub>&perp;&perp;</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[PUCK_KEYS.pSpz] ?? 0}
                 onChange={(v) => updateAdditionalValue(PUCK_KEYS.pSpz, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                a<sub>0</sub>
-              </span>
+            </Field>
+            <Field label={<>a<sub>0</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[PUCK_KEYS.a0] ?? 0}
                 onChange={(v) => updateAdditionalValue(PUCK_KEYS.a0, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                &lambda;<sub>min</sub>
-              </span>
+            </Field>
+            <Field label={<>&lambda;<sub>min</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[PUCK_KEYS.lambdaMin] ?? 0}
                 onChange={(v) => updateAdditionalValue(PUCK_KEYS.lambdaMin, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.rotem")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                E<sub>m</sub>
-              </span>
+            <Field label={<>E<sub>m</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[ROTEM_KEYS.em] ?? DEFAULT_ADDITIONAL_VALUES[ROTEM_KEYS.em]}
                 onChange={(v) => updateAdditionalValue(ROTEM_KEYS.em, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                R<sub>m,t</sub>
-              </span>
+            </Field>
+            <Field label={<>R<sub>m,t</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[ROTEM_KEYS.rmt] ?? DEFAULT_ADDITIONAL_VALUES[ROTEM_KEYS.rmt]}
                 onChange={(v) => updateAdditionalValue(ROTEM_KEYS.rmt, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                R<sub>m,c</sub>
-              </span>
+            </Field>
+            <Field label={<>R<sub>m,c</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[ROTEM_KEYS.rmc] ?? DEFAULT_ADDITIONAL_VALUES[ROTEM_KEYS.rmc]}
                 onChange={(v) => updateAdditionalValue(ROTEM_KEYS.rmc, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.fmc")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                &mu;<sub>&perp;&#8741;</sub>
-              </span>
+            <Field label={<>&mu;<sub>&perp;&#8741;</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[FMC_KEYS.mueSp] ?? 0}
                 onChange={(v) => updateAdditionalValue(FMC_KEYS.mueSp, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">m</span>
+            </Field>
+            <Field label="m">
               <SafeNumberInput
                 value={material.additional_values[FMC_KEYS.m] ?? 0}
                 onChange={(v) => updateAdditionalValue(FMC_KEYS.m, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.ztl")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                F<sub>12</sub>
-                <sup>*</sup>
-              </span>
+            <Field label={<>F<sub>12</sub> <sup>*</sup></>}>
               <SafeNumberInput signed
                 value={material.additional_values[ZTL_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(ZTL_KEYS.f12Star, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.abaqus_tsai_wu")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                F<sub>12</sub>
-                <sup>*</sup>
-              </span>
+            <Field label={<>F<sub>12</sub> <sup>*</sup></>}>
               <SafeNumberInput signed
                 value={material.additional_values[ABAQUS_TSAI_WU_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(ABAQUS_TSAI_WU_KEYS.f12Star, v)}
               />
-            </label>
+            </Field>
             {/* Zero means no equibiaxial strength was measured, and then the
                 F12* above decides the interaction term instead. */}
-            <label>
-              <span className="field-label">
-                &sigma;<sub>biax</sub>
-              </span>
+            <Field label={<>&sigma;<sub>biax</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[ABAQUS_TSAI_WU_KEYS.sigBiax] ?? 0}
                 onChange={(v) => updateAdditionalValue(ABAQUS_TSAI_WU_KEYS.sigBiax, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.autodesk_tsai_wu")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                F<sub>12</sub>
-                <sup>*</sup>
-              </span>
+            <Field label={<>F<sub>12</sub> <sup>*</sup></>}>
               <SafeNumberInput signed
                 value={material.additional_values[AUTODESK_TSAI_WU_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(AUTODESK_TSAI_WU_KEYS.f12Star, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                &sigma;<sub>biax</sub>
-              </span>
+            </Field>
+            <Field label={<>&sigma;<sub>biax</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[AUTODESK_TSAI_WU_KEYS.sigBiax] ?? 0}
                 onChange={(v) => updateAdditionalValue(AUTODESK_TSAI_WU_KEYS.sigBiax, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.autodesk_hashin")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">&alpha;</span>
+            <Field label="α">
               <SafeNumberInput
                 value={material.additional_values[AUTODESK_HASHIN_KEYS.alpha] ?? 0}
                 onChange={(v) => updateAdditionalValue(AUTODESK_HASHIN_KEYS.alpha, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                R<sub>23</sub>
-              </span>
+            </Field>
+            <Field label={<>R<sub>23</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[AUTODESK_HASHIN_KEYS.r23] ?? 0}
                 onChange={(v) => updateAdditionalValue(AUTODESK_HASHIN_KEYS.r23, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.ls_dyna_chang_chang")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">&beta;</span>
+            <Field label="β">
               <SafeNumberInput
                 value={material.additional_values[LS_DYNA_KEYS.changChangBeta] ?? 0}
                 onChange={(v) => updateAdditionalValue(LS_DYNA_KEYS.changChangBeta, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.ls_dyna_tsai_wu")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">&beta;</span>
+            <Field label="β">
               <SafeNumberInput
                 value={material.additional_values[LS_DYNA_KEYS.tsaiWuBeta] ?? 0}
                 onChange={(v) => updateAdditionalValue(LS_DYNA_KEYS.tsaiWuBeta, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.ls_dyna_daimler_camanho")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                G<sub>1c</sub>
-              </span>
+            <Field label={<>G<sub>1c</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[LS_DYNA_KEYS.camanhoG1c] ?? 0}
                 onChange={(v) => updateAdditionalValue(LS_DYNA_KEYS.camanhoG1c, v)}
               />
-            </label>
-            <label>
-              <span className="field-label">
-                G<sub>2c</sub>
-              </span>
+            </Field>
+            <Field label={<>G<sub>2c</sub></>}>
               <SafeNumberInput
                 value={material.additional_values[LS_DYNA_KEYS.camanhoG2c] ?? 0}
                 onChange={(v) => updateAdditionalValue(LS_DYNA_KEYS.camanhoG2c, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
 
         <details className="criterion-params">
           <summary>{t("criterion.ls_dyna_daimler_pinho")}</summary>
           <div className="field-grid">
-            <label>
-              <span className="field-label">
-                &alpha;<sub>0</sub> [&deg;]
-              </span>
+            <Field label={<>&alpha;<sub>0</sub> [&deg;]</>}>
               <SafeNumberInput
                 value={material.additional_values[LS_DYNA_KEYS.pinhoAlpha0] ?? 0}
                 onChange={(v) => updateAdditionalValue(LS_DYNA_KEYS.pinhoAlpha0, v)}
               />
-            </label>
+            </Field>
           </div>
         </details>
         </div>

@@ -16,7 +16,7 @@ import {
   type MICRO_PROPERTIES,
 } from "../lib/types";
 import { Info } from "./Info";
-import { CheckText } from "./PropertyList";
+import { CheckText, PropertyRow } from "./PropertyList";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { useT } from "../i18n";
 
@@ -90,13 +90,9 @@ export function MicroMechanicsFields({ material }: { material: MaterialDto }) {
       {micro && (
         <>
           <div className="property">
-            <label className="property-row">
-              <span className="property-name">{t("micro.phi")}</span>
-              <span className="property-symbol">
-                φ<sub>F</sub>
-              </span>
+            <PropertyRow name={t("micro.phi")} symbol={<>φ<sub>F</sub></>}>
               <SafeNumberInput value={micro.phi} onChange={(v) => update({ phi: v })} />
-            </label>
+            </PropertyRow>
             {!(micro.phi >= 0 && micro.phi <= 1) && (
               <CheckText check={{ field: "phi", level: "wrong", key: "materialPage.check.phi" }} />
             )}

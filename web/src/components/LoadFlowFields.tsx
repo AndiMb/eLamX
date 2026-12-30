@@ -1,4 +1,5 @@
 import { DOF_NAMES, LOAD_FIELDS } from "../lib/constants";
+import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Sym } from "./Sym";
 
@@ -14,12 +15,9 @@ export function LoadFlowFields({
   return (
     <>
       {LOAD_FIELDS.map((field, i) => (
-        <label key={field} className="third">
-          <span>
-            <Sym {...DOF_NAMES[i].load} /> {i < 3 ? "[N/mm]" : "[N]"}
-          </span>
+        <Field key={field} className="third" label={<><Sym {...DOF_NAMES[i].load} /> {i < 3 ? "[N/mm]" : "[N]"}</>}>
           <SafeNumberInput value={values[field]} signed onChange={(v) => onChange(field, v)} />
-        </label>
+        </Field>
       ))}
     </>
   );

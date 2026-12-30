@@ -2,6 +2,7 @@ import { useAtom, useAtomValue } from "jotai";
 import { LAYER_POSITIONS, PLATE_FIELDS, plateFieldDefinition } from "../../lib/plateFields";
 import { plateViewFamily } from "../../store/plateViewAtoms";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
+import { Field } from "../Field";
 import { SafeNumberInput } from "../SafeNumberInput";
 import type { LayerPositionId, PlateFieldId } from "../../lib/types";
 import { formatSignificant } from "../../lib/numberFormat";
@@ -101,24 +102,22 @@ export function PlateFieldControls({ laminateId, currentBounds }: PlateFieldCont
 
       {manual && view.bounds !== "auto" && (
         <>
-          <label>
-            <span className="field-label">{t("plateView.bounds.min")}</span>
+          <Field label={t("plateView.bounds.min")}>
             <SafeNumberInput
               value={view.bounds[0]}
               onChange={(v) =>
                 setView({ ...view, bounds: [v, (view.bounds as [number, number])[1]] })
               }
             />
-          </label>
-          <label>
-            <span className="field-label">{t("plateView.bounds.max")}</span>
+          </Field>
+          <Field label={t("plateView.bounds.max")}>
             <SafeNumberInput
               value={view.bounds[1]}
               onChange={(v) =>
                 setView({ ...view, bounds: [(view.bounds as [number, number])[0], v] })
               }
             />
-          </label>
+          </Field>
         </>
       )}
 

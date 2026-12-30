@@ -72,9 +72,9 @@ function Shell() {
       <div className="app mobile">
         <TopBar />
         <div className="app-body">
-          <div className="content mobile-content">
+          <main className="content mobile-content">
             <Pages />
-          </div>
+          </main>
         </div>
         <BottomTabs />
         <ReportLauncher />
@@ -91,9 +91,9 @@ function Shell() {
         <aside className="sidebar">
           <ProjectTree />
         </aside>
-        <div className="content">
+        <main className="content">
           <Pages />
-        </div>
+        </main>
       </div>
     </div>
   );

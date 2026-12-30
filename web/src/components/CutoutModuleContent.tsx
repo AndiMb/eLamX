@@ -14,6 +14,7 @@ import { cutoutEdgeTable } from "../lib/tables/charts";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
 import { Info } from "./Info";
 import { LoadFlowFields } from "./LoadFlowFields";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Sym } from "./Sym";
@@ -97,24 +98,24 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
               ))}
             </select>
           </label>
-          <label>
-            {t(labels[0])}
+          <Field label={t(labels[0])}>
             <Quantity category="thickness" value={input.geometry.a} onChange={(v) => updateGeometry({ a: v })} />
-          </label>
+          </Field>
           {"b" in input.geometry && (
-            <label>
-              {t(labels[1])}
+            <Field label={t(labels[1])}>
               <Quantity category="thickness" value={input.geometry.b} onChange={(v) => updateGeometry({ b: v })} />
-            </label>
+            </Field>
           )}
           {"terms" in input.geometry && (
-            <label>
-              {t("cutout.terms")}
+            <Field label={t("cutout.terms")}>
               <SafeNumberInput
                 value={input.geometry.terms}
-                onChange={(v) => updateGeometry({ terms: Math.max(2, Math.min(MAX_CUTOUT_TERMS, Math.round(v))) })}
+                min={2}
+                max={MAX_CUTOUT_TERMS}
+                integer
+                onChange={(terms) => updateGeometry({ terms })}
               />
-            </label>
+            </Field>
           )}
           <div className="calc-note">
             {t("strength.cutout.sizeNote")}
@@ -124,13 +125,15 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
             </Info>
           </div>
           <LoadFlowFields values={input} onChange={(field, value) => update(field, value)} />
-          <label className="full">
-            {t("strength.cutout.accuracy")}
+          <Field className="full" label={t("strength.cutout.accuracy")}>
             <SafeNumberInput
               value={input.values}
-              onChange={(v) => update("values", Math.max(5, Math.min(3601, Math.round(v))))}
+              min={5}
+              max={3601}
+              integer
+              onChange={(v) => update("values", v)}
             />
-          </label>
+          </Field>
           <div className="calc-note">
             {t("cutout.loads")}
             <Info about={t("cutout.loads")}>

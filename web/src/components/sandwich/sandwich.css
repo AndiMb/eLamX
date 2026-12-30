@@ -6,7 +6,7 @@
   gap: var(--s-3);
 }
 
-.sandwich-fields label:not(.sandwich-mirrored) {
+.sandwich-field > .field {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
@@ -193,7 +193,7 @@
     min-height: var(--touch-min);
   }
 
-  .sandwich-field > label > .sandwich-field-name {
+  .sandwich-field > .field > label > .sandwich-field-name {
     padding-right: 40px;
   }
 

@@ -37,6 +37,11 @@
   min-width: 0;
 }
 
+.property-row > .input-problem {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
 .property-row > .quantity input {
   min-width: 0;
   flex: 1 1 auto;

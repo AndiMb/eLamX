@@ -14,6 +14,7 @@ import {
   NEGLIGIBLE_FRACTION,
   NO_VALUE,
   parseLocaleNumber,
+  readNumber,
   withoutNoise,
 } from "./numberFormat";
 
@@ -27,22 +28,59 @@ describe("formatEditable", () => {
 
   it("round-trips through parseLocaleNumber, exponent form included", () => {
     for (const value of [0.0003, 1e-7, 2.5e21, -12.75]) {
-      expect(parseLocaleNumber(formatEditable(value, "de"))).toBe(value);
+      expect(parseLocaleNumber(formatEditable(value, "de"), "de")).toBe(value);
     }
   });
 });
 
 describe("parseLocaleNumber", () => {
-  it("accepts both decimal separators regardless of the UI language", () => {
-    expect(parseLocaleNumber("1234.5")).toBe(1234.5);
-    expect(parseLocaleNumber("1234,5")).toBe(1234.5);
-    expect(parseLocaleNumber("-2.5e-3")).toBe(-0.0025);
+  it("accepts both decimal separators where only one reading is possible", () => {
+    expect(parseLocaleNumber("1234.5", "de")).toBe(1234.5);
+    expect(parseLocaleNumber("1234,5", "de")).toBe(1234.5);
+    expect(parseLocaleNumber("1234,5", "en")).toBe(1234.5);
+    expect(parseLocaleNumber("-2.5e-3", "de")).toBe(-0.0025);
+    // A ply thickness, typed with a point in every language.
+    for (const locale of ["de", "en"]) {
+      expect(parseLocaleNumber("0.125", locale)).toBe(0.125);
+      expect(parseLocaleNumber("0,125", locale)).toBe(0.125);
+      expect(parseLocaleNumber(".125", locale)).toBe(0.125);
+      expect(parseLocaleNumber("0.5", locale)).toBe(0.5);
+      expect(parseLocaleNumber("12.5000", locale)).toBe(12.5);
+    }
   });
 
-  it("returns null for a value still being typed, so the field is left alone", () => {
-    for (const text of ["", "-", ".", "-.", "1e", "abc"]) {
-      expect(parseLocaleNumber(text)).toBeNull();
+  it("does not guess whether a separator groups thousands", () => {
+    for (const text of ["1.000", "4.800", "-12.500", "123.456", "1.000,5", "1,000.5", "1.000.000", "1.000e3"]) {
+      expect(readNumber(text, "de"), text).toMatchObject({ ok: false, reason: "ambiguous" });
     }
+    for (const text of ["1,000", "-4,800", "1,000.5", "1.000,5", "1,000,000"]) {
+      expect(readNumber(text, "en"), text).toMatchObject({ ok: false, reason: "ambiguous" });
+    }
+    // The language's own decimal separator is never one.
+    expect(parseLocaleNumber("1,000", "de")).toBe(1);
+    expect(parseLocaleNumber("1.000", "en")).toBe(1);
+  });
+
+  it("offers what may have been meant, in the writing of the language", () => {
+    expect(readNumber("1.000", "de")).toMatchObject({ readings: ["1000", "1,000"] });
+    expect(readNumber("-4,800", "en")).toMatchObject({ readings: ["-4800", "-4.800"] });
+    expect(readNumber("1.000,5", "de")).toMatchObject({ readings: ["1000,5"] });
+    expect(readNumber("1.000.000", "de")).toMatchObject({ readings: ["1000000"] });
+  });
+
+  it("reads a typographic minus and a pasted blank around the number", () => {
+    expect(parseLocaleNumber("\u22125", "de")).toBe(-5);
+    expect(parseLocaleNumber("\u20135,5", "de")).toBe(-5.5);
+    expect(parseLocaleNumber("\u00a01e\u22123 ", "de")).toBe(0.001);
+    expect(parseLocaleNumber("+5", "de")).toBe(5);
+  });
+
+  it("says that a text is no number, and that there is none", () => {
+    for (const text of ["-", ".", "-.", "1e", "abc", "12x", "200 N", "1e999", "1 000"]) {
+      expect(readNumber(text, "de"), text).toEqual({ ok: false, reason: "notANumber" });
+      expect(parseLocaleNumber(text, "de")).toBeNull();
+    }
+    expect(readNumber(" ", "de")).toEqual({ ok: false, reason: "empty" });
   });
 });
 
