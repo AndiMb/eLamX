@@ -72,9 +72,12 @@ export function lastCall(fn: WasmEntryPoint, slot: string): CoreCall | null {
   return lastCalls.get(`${fn}|${slot}`) ?? null;
 }
 
-function remember(fn: WasmEntryPoint, slot: string | null, args: (string | number)[], value: string) {
+/** `value` is null for a call that failed: what an earlier one said is then
+ *  not the answer to what is on screen. */
+export function rememberCall(fn: WasmEntryPoint, slot: string | null, args: (string | number)[], value: string | null) {
   if (slot === null) return;
-  lastCalls.set(`${fn}|${slot}`, { args, value });
+  if (value === null) lastCalls.delete(`${fn}|${slot}`);
+  else lastCalls.set(`${fn}|${slot}`, { args, value });
   for (const listener of callListeners) listener();
 }
 
@@ -147,7 +150,7 @@ function startWorker(): Worker | null {
       if (created !== worker) return;
       const entries = pending.get(event.data.id);
       inFlight = false;
-      if (event.data.ok && current) remember(current.fn, current.slot, current.args, event.data.value);
+      if (current) rememberCall(current.fn, current.slot, current.args, event.data.ok ? event.data.value : null);
       current = null;
       if (entries) {
         pending.delete(event.data.id);
@@ -227,9 +230,13 @@ async function call(
 
   if (worker === null) {
     const mod = await loadInThread();
-    const value = (mod[fn] as (...a: (string | number)[]) => string)(...args);
-    remember(fn, slot, args, value);
-    return value;
+    let value: string | null = null;
+    try {
+      value = (mod[fn] as (...a: (string | number)[]) => string)(...args);
+      return value;
+    } finally {
+      rememberCall(fn, slot, args, value);
+    }
   }
 
   const active = worker;

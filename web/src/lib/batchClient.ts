@@ -21,9 +21,9 @@
 // on the same evaluator, point by point with a yield in between, so a cancel
 // still lands between two points.
 
-import type { BatchJob, BatchRequest, BatchResponse } from "./batchProtocol";
+import { runBatchCall, type BatchJob, type BatchRequest, type BatchResponse } from "./batchProtocol";
 import { evaluatePoint, type PointResult } from "./study/evaluate";
-import { loadCoreInThread } from "./wasm";
+import { loadCoreInThread, rememberCall } from "./wasm";
 
 /** Rejection reason of a cancelled job - to tell a cancel from a failure. */
 export class BatchCancelled extends Error {
@@ -161,6 +161,10 @@ export class BatchClient {
   private settle(entry: Entry, outcome: { value?: string; error?: unknown }) {
     if (this.running !== entry) return;
     this.running = null;
+    // For the raw data of the page: the search has no owner, so no slot.
+    if (entry.job.kind === "call" && entry.job.fn === "optimize" && outcome.value !== undefined) {
+      rememberCall("optimize", "", entry.job.args, outcome.value);
+    }
     if ("error" in outcome) entry.reject(outcome.error);
     else entry.resolve(outcome.value);
     this.pump();
@@ -231,7 +235,7 @@ export class BatchClient {
       const core = await loadCoreInThread();
       const job = entry.job;
       if (job.kind === "call") {
-        const value = core.optimize(job.args[0], entry.callbacks.onState);
+        const value = runBatchCall(core, job, entry.callbacks.onState);
         if (!entry.cancelled) this.settle(entry, { value });
         return;
       }

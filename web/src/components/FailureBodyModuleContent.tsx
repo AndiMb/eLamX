@@ -1,9 +1,8 @@
 import { useRef, useState } from "react";
-import { useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { materialsAtom } from "../store/materialsAtoms";
-import { failureBodiesKey, loadableFailureBodiesFamily } from "../store/failureBodyAtoms";
+import { failureBodiesKey, loadableFailureBodiesFamily, shownCriteriaFamily } from "../store/failureBodyAtoms";
 import { CRITERIA, type CriterionId } from "../lib/types";
-import { DEFAULT_CRITERION_ID } from "../lib/constants";
 import { FailureBody3D, type FailureBodySurface } from "./charts/FailureBody3D";
 import { downloadVtk, gridToQuads, quadsToVtk } from "../lib/vtkExport";
 import { ChartLegend } from "./charts/ChartLegend";
@@ -34,7 +33,7 @@ const MAX_SHOWN = 5;
 export function FailureBodyModuleContent({ materialId }: { materialId: string }) {
   const t = useT();
   const materials = useAtomValue(materialsAtom);
-  const [selected, setSelected] = useState<CriterionId[]>([DEFAULT_CRITERION_ID]);
+  const [selected, setSelected] = useAtom(shownCriteriaFamily(materialId));
   // A surface from somewhere else - an FE study, a test campaign - drawn in
   // the same space as the criteria so the two can be compared. The original
   // offers this too; see lib/vtkSurface on what its file format actually is.

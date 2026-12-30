@@ -8,49 +8,116 @@ import { tableExportSettingsAtom } from "../store/settingsAtoms";
 import { csvOptions, fileNameOf } from "../lib/export/tableExport";
 import type { TableModel } from "../lib/export/table";
 import type { QuantityCategory } from "../lib/units";
-import { createQuantityFormatter } from "../lib/quantityFormat";
 import { formatRaw, NO_VALUE } from "../lib/numberFormat";
 import { MODULE_REGISTRY, type ModuleType } from "../lib/moduleRegistry";
 import { MODULE_VIEWS } from "../modules";
-import { bucklingRawData, cltRawData, combinedCsv, genericRawData, rawJson, type Names, type RawData } from "../lib/rawData";
+import type { RawSource } from "../modules/types";
+import { batchClient, type BatchHandle } from "../lib/batchClient";
+import type { BucklingRequest } from "../lib/generated/BucklingRequest";
+import type { RawData } from "../lib/generated/RawData";
+import type { BucklingResponse, CltRequest, CltResponse } from "../lib/types";
+import { bucklingRawData, cltRawData, type Names } from "../lib/rawData";
+import { jsonTables, quantityTables, rawFile, tablesCsv } from "../lib/rawTables";
 import { saveFile } from "../lib/saveFile";
-import { lastCall, subscribeLastCalls } from "../lib/wasm";
+import { elamx, lastCall, subscribeLastCalls } from "../lib/wasm";
 import { BlockMath } from "./Math";
 import { TableActions } from "./TableActions";
 import { Tabs } from "./Tabs";
 import { useLocale, useT } from "../i18n";
+import "./RawDataPanel.css";
 
 /** More than this in one element makes the page slow; the file has it all. */
 const MAX_JSON_CHARS = 200_000;
 
-type Tab = "input" | "intermediate" | "result" | "formulas" | "json";
+type Tab = "input" | "quantities" | "answer" | "formulas" | "json";
+
+/** What a table shows of itself; a system matrix would stop the browser. */
+const MAX_ROWS = 200;
+const MAX_COLUMNS = 60;
+
+/** The plate solvers have more than anyone wants unasked. */
+const LARGE: readonly string[] = ["compute_buckling", "compute_vibration", "compute_deformation"];
+
+type Loaded = { of: unknown; data: RawData } | { of: unknown; error: string };
+
+/** Asks for the raw data as long as the panel is open, and again when what
+ *  they are about changes. Null while there is none yet. */
+function useRawData(source: RawSource, ownerId: string, large: boolean): { asked: boolean; loaded: Loaded | null } {
+  const entry = "entry" in source ? source.entry : null;
+  const slot = useAtomValue(
+    useMemo(() => atom((get) => ("entry" in source ? (source.slot?.(get, ownerId) ?? ownerId) : ownerId)), [source, ownerId]),
+  );
+  const ask = useAtomValue(
+    useMemo(() => atom((get) => ({ run: "ask" in source ? source.ask(get, ownerId) : null })), [source, ownerId]),
+  ).run;
+  const call = useSyncExternalStore(subscribeLastCalls, () => (entry ? lastCall(entry, slot) : null));
+
+  const question = useMemo(() => {
+    if (ask) return { run: ask, cancel: () => {} };
+    if (!entry || !call) return null;
+    const request = String(call.args[0]);
+    const options = { matrices: large, eigenvectors: large };
+    if (entry !== "optimize") return { run: () => elamx.compute_raw(entry, request, options), cancel: () => {} };
+    // Off the interactive worker, and stopped with the panel: a search can
+    // take minutes.
+    const search: { job?: BatchHandle } = {};
+    return {
+      run: async () => {
+        search.job = batchClient.run({ kind: "call", fn: "compute_raw", args: [entry, request, JSON.stringify(options)] });
+        return (await search.job.promise) ?? "";
+      },
+      cancel: () => search.job?.cancel(),
+    };
+  }, [ask, entry, call, large]);
+
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  useEffect(() => {
+    if (!question) return;
+    let current = true;
+    question.run().then(
+      (json) => current && setLoaded({ of: question, data: JSON.parse(json) as RawData }),
+      (error: unknown) => current && setLoaded({ of: question, error: error instanceof Error ? error.message : String(error) }),
+    );
+    return () => {
+      current = false;
+      question.cancel();
+    };
+  }, [question]);
+  return { asked: question !== null, loaded: loaded?.of === question ? loaded : null };
+}
+
+const CLT: RawSource = { entry: "compute_clt" };
 
 /**
  * Everything behind the numbers of a page - one button, the same on every
  * calculation, the same tabs behind it, and two files that hold all of it.
+ *
+ * All of it is the core's own account of the calculation (`compute_raw`), so
+ * a new calculation needs nothing here.
  */
 export function RawDataPanel({
-  laminateId,
   moduleId,
+  ownerId,
   onClose,
 }: {
-  laminateId: string;
   moduleId: ModuleType;
+  /** The laminate or material; "" for a page about the project. */
+  ownerId: string;
   onClose: () => void;
 }) {
   const t = useT();
   const locale = useLocale();
   const store = useStore();
   const dialog = useRef<HTMLDialogElement>(null);
-  const config = useAtomValue(laminateConfigFamily(laminateId));
   const materials = useAtomValue(materialsAtom);
-  const [chosen, setChosen] = useState<Tab>("result");
+  const [chosen, setChosen] = useState<Tab>("quantities");
+  const [large, setLarge] = useState(false);
 
   const view = MODULE_VIEWS[moduleId];
-  const source = view.scope === "laminate" ? view.raw : undefined;
-  const entry = source?.entry ?? "compute_clt";
-  const slot = useAtomValue(useMemo(() => atom((get) => source?.slot?.(get, laminateId) ?? laminateId), [source, laminateId]));
-  const call = useSyncExternalStore(subscribeLastCalls, () => lastCall(entry, slot));
+  const source = view.raw ?? CLT;
+  const layup = useAtomValue(useMemo(() => atom((get) => (view.scope === "laminate" ? get(laminateConfigFamily(ownerId)) : null)), [view, ownerId]));
+  const { asked, loaded } = useRawData(source, ownerId, large);
+  const data = loaded && "data" in loaded ? loaded.data : null;
 
   useEffect(() => {
     const element = dialog.current;
@@ -58,48 +125,46 @@ export function RawDataPanel({
     return () => element?.close();
   }, []);
 
-  const data = useMemo(() => {
-    if (!call) return null;
-    const args: unknown[] = call.args.map((a) => (typeof a === "string" ? JSON.parse(a) : a));
-    const request = args.length === 1 ? args[0] : args;
-    const response: unknown = JSON.parse(call.value);
-    const names: Names = {
-      materials: Object.fromEntries(materials.map((m) => [m.id, m.name])),
-      layers: Object.fromEntries(config.layers.map((l) => [l.id, l.name])),
-    };
-    const context = { t, locale };
-    const raw: RawData =
-      entry === "compute_clt"
-        ? cltRawData(request as Parameters<typeof cltRawData>[0], response as Parameters<typeof cltRawData>[1], names, context)
-        : entry === "compute_buckling"
-          ? bucklingRawData(
-              request as Parameters<typeof bucklingRawData>[0],
-              response as Parameters<typeof bucklingRawData>[1],
-              names,
-              context,
-            )
-          : genericRawData(request, response, t);
-    return { request, response, raw };
-  }, [call, entry, materials, config.layers, t, locale]);
-
   const title = t(MODULE_REGISTRY[moduleId].labelKey);
-  const fileBase = `${config.name}-${title}`;
-  const formats = (c: QuantityCategory) => store.get(formatConfigFamily(c));
+  const owner = layup?.name ?? materials.find((m) => m.id === ownerId)?.name;
+  const calculation = owner ? `${owner} – ${title}` : title;
+  const fileBase = calculation.replace(" – ", "-");
+
+  const shown = useMemo(() => {
+    if (!data) return null;
+    const context = {
+      t,
+      locale,
+      names: Object.fromEntries([...materials, ...(layup?.layers ?? [])].map((named) => [named.id, named.name || named.id])),
+    };
+    const names: Names = { materials: context.names, layers: context.names };
+    return {
+      quantities: quantityTables(data.quantities, context),
+      input: jsonTables(data.input, t("raw.request"), context),
+      answer: jsonTables(data.result, t("raw.response"), context),
+      formulas:
+        data.method === "compute_clt"
+          ? cltRawData(data.input as CltRequest, data.result as CltResponse, names, context).formulas
+          : data.method === "compute_buckling"
+            ? bucklingRawData(data.input as BucklingRequest, data.result as BucklingResponse, names, context).formulas
+            : [],
+    };
+  }, [data, materials, layup, t, locale]);
 
   const json = () =>
     data
-      ? rawJson({
-          calculation: `${config.name} – ${title}`,
+      ? rawFile(data, {
+          calculation,
           version: import.meta.env.VITE_ELAMX_VERSION,
           build: import.meta.env.VITE_ELAMX_BUILD,
-          request: data.request,
-          response: data.response,
         })
       : "";
 
   const saveCsv = async () => {
-    if (!data) return;
-    const csv = combinedCsv(data.raw, csvOptions(store.get(tableExportSettingsAtom), locale, formats));
+    if (!shown) return;
+    const formats = (c: QuantityCategory) => store.get(formatConfigFamily(c));
+    const options = csvOptions(store.get(tableExportSettingsAtom), locale, formats);
+    const csv = tablesCsv([...shown.input, ...shown.quantities, ...shown.answer], options);
     // The byte-order mark is for Excel, as in saveTableCsv.
     await saveFile(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }), fileNameOf(fileBase, "csv"), ["csv"]);
   };
@@ -108,14 +173,14 @@ export function RawDataPanel({
   };
 
   const tabs: { id: Tab; label: string }[] = [
+    { id: "quantities", label: t("rawData.quantities") },
     { id: "input", label: t("raw.input") },
-    ...(data?.raw.sections.some((s) => s.id === "intermediate") ? [{ id: "intermediate" as const, label: t("raw.intermediate") }] : []),
-    { id: "result", label: t("raw.result") },
-    ...(data && data.raw.formulas.length > 0 ? [{ id: "formulas" as const, label: t("raw.formulas") }] : []),
+    { id: "answer", label: t("rawData.answer") },
+    ...(shown && shown.formulas.length > 0 ? [{ id: "formulas" as const, label: t("raw.formulas") }] : []),
     { id: "json", label: "JSON" },
   ];
-  const tab = tabs.some((entryTab) => entryTab.id === chosen) ? chosen : "result";
-  const section = data?.raw.sections.find((s) => s.id === tab);
+  const tab = tabs.some((entryTab) => entryTab.id === chosen) ? chosen : "quantities";
+  const tables = shown && (tab === "quantities" || tab === "input" || tab === "answer") ? shown[tab] : [];
 
   return (
     <dialog
@@ -134,25 +199,47 @@ export function RawDataPanel({
         <header className="raw-data-head">
           <h2 id="raw-data-title">
             {t("raw.title")}
-            <small>
-              {config.name} · {title}
-            </small>
+            <small>{owner ? `${owner} · ${title}` : title}</small>
           </h2>
           <button type="button" className="icon-button" onClick={onClose} aria-label={t("raw.close")} title={t("raw.close")}>
             <X size={20} />
           </button>
         </header>
-        {!data ? (
-          <p className="hint raw-data-body">{t("raw.none")}</p>
+        {!data || !shown ? (
+          <div className="raw-data-body" role="status">
+            {loaded && "error" in loaded ? (
+              <p className="error">{t("rawData.failed", { message: loaded.error })}</p>
+            ) : (
+              <p className="hint">{t(asked ? "rawData.computing" : "raw.none")}</p>
+            )}
+            {asked && !loaded && "entry" in source && source.entry === "optimize" && <p className="hint">{t("rawData.again")}</p>}
+          </div>
         ) : (
           <>
             <Tabs label={t("raw.title")} tabs={tabs} value={tab} onChange={setChosen} />
             <div className="raw-data-body" key={tab}>
-              {section?.tables.map((table, i) => (
+              {tab === "quantities" && (
+                <div className="raw-data-about">
+                  <p className="hint">{t("rawData.units", { version: data.core.version, java: data.core.java_reference })}</p>
+                  {LARGE.includes(data.method) && (
+                    <label className="checkbox" title={t("rawData.large.hint")}>
+                      <input type="checkbox" checked={large} onChange={(e) => setLarge(e.target.checked)} /> {t("rawData.large")}
+                    </label>
+                  )}
+                  {data.notes.length > 0 && (
+                    <ul className="hint raw-data-notes">
+                      {data.notes.map((note) => (
+                        <li key={note.en}>{note[locale]}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
+              {tables.map((table, i) => (
                 <RawTable key={`${i}-${table.title}`} table={table} />
               ))}
               {tab === "formulas" &&
-                data.raw.formulas.map((formula) => (
+                shown.formulas.map((formula) => (
                   <section className="raw-formula" key={formula.title}>
                     <h3>{formula.title}</h3>
                     <BlockMath math={formula.tex} />
@@ -188,18 +275,11 @@ function JsonText({ text }: { text: string }) {
 }
 
 function RawTable({ table }: { table: TableModel }) {
+  const t = useT();
   const locale = useLocale();
-  const store = useStore();
-  const columns = table.columns.map((column) => {
-    const formatter = column.category
-      ? createQuantityFormatter(column.category, store.get(formatConfigFamily(column.category)), locale)
-      : null;
-    return {
-      header: formatter?.unit ? `${column.label} [${formatter.unit}]` : column.label,
-      text: (v: number) =>
-        column.decimals === 0 ? String(v) : formatRaw(formatter ? formatter.convert(v) : v, locale),
-    };
-  });
+  const columns = table.columns.slice(0, MAX_COLUMNS);
+  const rows = table.rows.slice(0, MAX_ROWS);
+  const numeric = columns.map((_, i) => rows.some((row) => typeof row[i] === "number"));
   return (
     <section className="raw-table">
       <div className="raw-table-head">
@@ -210,26 +290,39 @@ function RawTable({ table }: { table: TableModel }) {
         <table className="data-table">
           <thead>
             <tr>
-              {columns.map((c, i) => (
-                <th key={table.columns[i].key} className={typeof table.rows[0]?.[i] === "number" ? "num" : undefined}>
-                  {c.header}
+              {columns.map((column, i) => (
+                <th key={column.key} className={numeric[i] ? "num" : undefined}>
+                  {column.label}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {table.rows.map((row, r) => (
+            {rows.map((row, r) => (
               <tr key={r}>
-                {row.map((cell, i) => (
-                  <td key={table.columns[i].key} className={typeof cell === "number" ? "num" : undefined}>
-                    {cell === null ? NO_VALUE : typeof cell === "number" ? columns[i].text(cell) : cell}
-                  </td>
-                ))}
+                {columns.map((column, i) => {
+                  const cell = row[i];
+                  return (
+                    <td key={column.key} className={numeric[i] ? "num" : undefined}>
+                      {cell === null ? NO_VALUE : typeof cell === "number" ? formatRaw(cell, locale) : cell}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {(columns.length < table.columns.length || rows.length < table.rows.length) && (
+        <p className="hint">
+          {t("rawData.cut", {
+            rows: rows.length,
+            allRows: table.rows.length,
+            columns: columns.length,
+            allColumns: table.columns.length,
+          })}
+        </p>
+      )}
     </section>
   );
 }

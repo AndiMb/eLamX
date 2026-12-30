@@ -14,7 +14,7 @@
 
 import init, * as core from "../wasm-pkg/elamx_wasm.js";
 import { evaluatePoint } from "../lib/study/evaluate";
-import type { BatchRequest, BatchResponse } from "../lib/batchProtocol";
+import { runBatchCall, type BatchRequest, type BatchResponse } from "../lib/batchProtocol";
 
 const ready = init();
 const scope = self as unknown as DedicatedWorkerGlobalScope;
@@ -32,9 +32,7 @@ scope.onmessage = async (event: MessageEvent<BatchRequest>) => {
   try {
     await ready;
     if (job.kind === "call") {
-      if (job.fn !== "optimize") throw new Error(`unknown batch call '${job.fn}'`);
-      const report = (state: string) => post({ type: "state", jobId, state });
-      post({ type: "done", jobId, value: core.optimize(job.args[0], report) });
+      post({ type: "done", jobId, value: runBatchCall(core, job, (state) => post({ type: "state", jobId, state })) });
       return;
     }
     const total = job.points.length;

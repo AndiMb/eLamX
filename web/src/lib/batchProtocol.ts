@@ -1,6 +1,6 @@
 // The messages between the app and the batch worker (workers/batch.worker.ts).
 //
-// Types only, so that the worker and the client can share them without the
+// Apart from both, so that the worker and the client can share them without the
 // client importing the worker or the worker importing the client.
 
 import type { PointResult, PointTask } from "./study/evaluate";
@@ -9,11 +9,29 @@ import type { PointResult, PointTask } from "./study/evaluate";
  *
  *  `points` is a study: every point evaluated in turn and streamed back as it
  *  is done, so a plot can grow while the rest is still computing. `call` is a
- *  single long core call - the optimisation - which reports how far it is, with
- *  the best stack so far. */
+ *  single long core call: the optimisation, which reports how far it is with the
+ *  best stack so far, or its raw data, for which it runs again in silence. */
 export type BatchJob =
   | { kind: "points"; points: PointTask[] }
-  | { kind: "call"; fn: "optimize"; args: string[] };
+  | { kind: "call"; fn: "optimize" | "compute_raw"; args: string[] };
+
+export type BatchCall = Extract<BatchJob, { kind: "call" }>;
+
+/** Runs a `call` job on a core - the worker's, or this thread's without one. */
+export function runBatchCall(
+  core: Pick<typeof import("../wasm-pkg/elamx_wasm.js"), "optimize" | "compute_raw">,
+  { fn, args }: BatchCall,
+  onState?: (state: string) => void,
+): string {
+  switch (fn) {
+    case "optimize":
+      return core.optimize(args[0], onState);
+    case "compute_raw":
+      return core.compute_raw(args[0], args[1], args[2]);
+    default:
+      throw new Error(`unknown batch call '${String(fn)}'`);
+  }
+}
 
 export type BatchRequest = { type: "run"; jobId: number; job: BatchJob };
 

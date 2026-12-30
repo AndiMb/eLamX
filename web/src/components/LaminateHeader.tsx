@@ -87,7 +87,7 @@ export function LaminateHeader({ laminateId, moduleId }: { laminateId: string; m
       </header>
       {narrow && <CalculationTabs laminateId={laminateId} moduleId={moduleId} />}
       {narrow && <ResultBar laminateId={laminateId} moduleId={moduleId} docked />}
-      {rawData.isOpen && <RawDataPanel laminateId={laminateId} moduleId={moduleId ?? "clt"} onClose={rawData.close} />}
+      {rawData.isOpen && <RawDataPanel moduleId={moduleId ?? "clt"} ownerId={laminateId} onClose={rawData.close} />}
     </>
   );
 }

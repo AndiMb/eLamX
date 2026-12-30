@@ -1,6 +1,7 @@
 import { useAtomValue } from "jotai";
 import { useParams } from "react-router-dom";
 import { LaminateHeader } from "../components/LaminateHeader";
+import { RawDataButton } from "../components/RawDataButton";
 import { StartBanner } from "../components/StartBanner";
 import { openableModule } from "../modules";
 import { laminateExistsFamily } from "../store/laminateAtoms";
@@ -43,6 +44,7 @@ export function MaterialModulePage() {
   return (
     <>
       <h1 className="visually-hidden">{t(mod.definition.labelKey)}</h1>
+      <RawDataButton moduleId={mod.definition.id} ownerId={materialId} />
       <mod.view.Content materialId={materialId} />
     </>
   );
@@ -54,5 +56,10 @@ export function ProjectModulePage() {
   const { moduleId } = useParams<{ moduleId: string }>();
   const mod = openableModule("project", moduleId);
   if (!mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
-  return <mod.view.Content />;
+  return (
+    <>
+      <RawDataButton moduleId={mod.definition.id} ownerId="" />
+      <mod.view.Content />
+    </>
+  );
 }
