@@ -28,6 +28,7 @@ import {
   record,
   redo,
   undo,
+  withdraw,
   type HistoryState,
 } from "./history";
 
@@ -69,6 +70,7 @@ function defaultFieldActive(): boolean {
  *  is no field at all. A file just opened has such fields - names it did not
  *  give - and showing its first laminate re-reads it: that used to be an
  *  "undo" right after opening. */
+function asStored<T>(value: T): T;
 function asStored(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(asStored);
   if (typeof value !== "object" || value === null) return value;
@@ -102,20 +104,24 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
     const previous = state.present.snapshot;
     // Mounting a storage atom re-reads it, which hands out a new object with
     // the same content; that is not an edit.
-    if (next === previous || equal(next, previous) || equal(asStored(next), asStored(previous))) return;
+    if (next === previous || equal(next, previous)) return;
+    const [after, before] = [asStored(next), asStored(previous)];
+    if (equal(after, before)) return;
     // Another file is a step of its own, whatever was being typed.
     const opened = next.document !== previous.document;
-    const change = opened ? { label: t("history.label.opened"), path: `document:${next.document}` } : describeChange(previous, next);
+    const change = opened ? { label: t("history.label.opened"), path: `document:${next.document}` } : describeChange(before, after);
     const labelled = controller.label !== null;
-    store.set(
-      historyAtom,
-      record(state, next, {
-        label: controller.label ?? change.label,
-        path: labelled ? `step:${controller.sequence}` : change.path,
-        now: controller.now(),
-        windowMs: labelled || controller.fieldActive() ? Infinity : COALESCE_MS,
-      }),
-    );
+    const recorded = record(state, next, {
+      label: controller.label ?? change.label,
+      path: labelled ? `step:${controller.sequence}` : change.path,
+      now: controller.now(),
+      windowMs: labelled || controller.fieldActive() ? Infinity : COALESCE_MS,
+    });
+    // Typed and taken back within the step, as a number field does with a text
+    // that turns out to be none.
+    const merged = recorded.past.length === state.past.length;
+    const start = recorded.past.at(-1)?.snapshot;
+    store.set(historyAtom, merged && start && equal(after, asStored(start)) ? withdraw(recorded) : recorded);
     if (opened) checkpointHistory();
   };
 
