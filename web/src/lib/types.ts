@@ -446,6 +446,7 @@ export const CONSTRAINT_KINDS = [
   { id: "buckling", labelKey: "constraint.buckling" },
   { id: "deformation", labelKey: "constraint.deformation" },
   { id: "pressure_vessel", labelKey: "constraint.pressureVessel" },
+  { id: "tube", labelKey: "constraint.tube" },
 ] as const satisfies readonly { id: ConstraintKindId; labelKey: MessageKey }[];
 
 export const CUTOUT_SHAPES = [

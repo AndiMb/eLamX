@@ -286,5 +286,19 @@ export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
         kind,
         input: { pressure: 0.5, radius: 250, radius_type: "Inner" },
       };
+    case "tube":
+      return {
+        kind,
+        input: {
+          pressure: 0,
+          radius: 50,
+          radius_type: "Mean",
+          axial_force: -10000,
+          bending_moment: 0,
+          torque: 0,
+          length: 500,
+          end_caps: true,
+        },
+      };
   }
 }

@@ -517,6 +517,14 @@ function stackingNotation(angles: number[], symmetric: boolean, locale: string):
   return `[${inner}]${symmetric ? "s" : ""}`;
 }
 
+/** What a tube has beyond a pressure vessel. */
+const TUBE_FIELDS = [
+  ["axial_force", "constraint.tube.force"],
+  ["bending_moment", "constraint.tube.moment"],
+  ["torque", "constraint.tube.torque"],
+  ["length", "constraint.tube.length"],
+] as const;
+
 /** The fields of one constraint, by kind. */
 function ConstraintEditor({
   constraint,
@@ -555,7 +563,7 @@ function ConstraintEditor({
     );
   }
 
-  if (constraint.kind === "pressure_vessel") {
+  if (constraint.kind === "pressure_vessel" || constraint.kind === "tube") {
     return (
       <div className="field-grid">
         <label>
@@ -591,6 +599,16 @@ function ConstraintEditor({
             ))}
           </select>
         </label>
+        {constraint.kind === "tube" &&
+          TUBE_FIELDS.map(([key, labelKey]) => (
+            <label key={key}>
+              <span className="field-label">{t(labelKey)}</span>
+              <SafeNumberInput
+                value={constraint.input[key] ?? 0}
+                onChange={(v) => onChange({ ...constraint, input: { ...constraint.input, [key]: v } })}
+              />
+            </label>
+          ))}
       </div>
     );
   }
