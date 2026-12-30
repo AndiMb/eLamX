@@ -2,6 +2,7 @@ import { useAtomValue } from "jotai";
 import { materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
+import { checkName } from "../lib/types";
 import type { StrengthVerdict } from "../lib/strengthVerdict";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ResultLine } from "./ResultLine";
@@ -28,7 +29,7 @@ export function StrengthLine({
   const locale = useLocale();
   const materials = useAtomValue(materialsByIdAtom);
   const metric = useAtomValue(failureMetricAtom);
-  const line = (detail?: string) => [about, detail].filter(Boolean).join(" · ");
+  const line = (...detail: (string | undefined)[]) => [about, ...detail].filter(Boolean).join(" · ");
   switch (result.state) {
     case "noPlies":
       return <ResultLine tone="neutral" verdict={t("results.noPlies")} scope={scope} stale={stale} />;
@@ -64,7 +65,11 @@ export function StrengthLine({
               </strong>
             </span>
           }
-          detail={line(t("verdict.governing", { nr: result.layerNumber, mode: failureModeLabel(locale, result.rf.failure_name) || "–" }))}
+          detail={line(
+            t("verdict.governing", { nr: result.layerNumber, mode: failureModeLabel(locale, result.rf.failure_name) || "–" }),
+            // The reserve factor contains the load level, so it is said here too.
+            result.level === undefined || result.level === 1 ? undefined : checkName(result.criterion, result.level, t, locale),
+          )}
           scope={scope}
           stale={stale}
         />

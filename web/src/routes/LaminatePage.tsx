@@ -43,10 +43,10 @@ import { registerCommand } from "../lib/commands";
 import { t as translate, useLocale } from "../i18n";
 import { DragHandle, SortableLayers, SortableRowShell } from "../components/SortableLayers";
 import { LayerTableContext, type LayerTableState } from "../components/layerTableContext";
-import { CRITERIA, criterionName, type CriterionId, type MaterialDto } from "../lib/types";
+import { checkName, CRITERIA, type CriterionId, type MaterialDto } from "../lib/types";
 import { CriteriaPopover } from "../components/CriteriaPopover";
 import { StackingRuleBadges } from "../components/StackingRuleBadges";
-import { criteriaOf, withCriteria, withPrimary } from "../lib/criteriaList";
+import { checksOf, withChecks, withPrimary, type CriterionCheck } from "../lib/criteriaList";
 import { useT } from "../i18n";
 
 export function LaminatePage() {
@@ -259,12 +259,12 @@ function LaminateEditor({ id }: { id: string }) {
   };
 
   // The whole list, for one ply or for every selected one: one undo step.
-  const applyCriteria = (layerIds: readonly string[], list: CriterionId[]) => {
+  const applyCriteria = (layerIds: readonly string[], list: CriterionCheck[]) => {
     const targets = new Set(layerIds);
     historyStep(t("history.label.criteria"), () =>
       setConfig((c) => ({
         ...c,
-        layers: c.layers.map((l) => (targets.has(l.id) ? withCriteria(l, list) : l)),
+        layers: c.layers.map((l) => (targets.has(l.id) ? withChecks(l, list) : l)),
       })),
     );
     setCriteriaEdit(null);
@@ -487,7 +487,8 @@ function LaminateEditor({ id }: { id: string }) {
   };
 
   const tableState: LayerTableState = { selected: selectedIds, dragging, onRowClick };
-  const withExtraCount = config.layers.filter((l) => (l.extraCriteria ?? []).length > 0).length;
+  // What older versions of eLamX do not evaluate.
+  const beyondFirst = config.layers.some((l) => (l.extraCriteria ?? []).length > 0 || l.criterionLevel !== undefined);
 
   // Editor info line (Java "Informationen" panel): totals across the
   // EXPANDED stack, mirroring the core's symmetric/middle-layer expansion.
@@ -505,6 +506,8 @@ function LaminateEditor({ id }: { id: string }) {
   // fields announced as "edit text".
   const fieldLabel = (field: string, index: number) =>
     `${field}, ${t("layers.aria.ply", { nr: index + 1 })}`;
+
+  const editedChecks = checksOf(config.layers.find((l) => l.id === criteriaEdit?.layerIds[0]) ?? { criterionId: DEFAULT_CRITERION_ID });
 
   const columns: ResponsiveTableColumn<LayerRow & { index: number }>[] = [
     {
@@ -587,7 +590,9 @@ function LaminateEditor({ id }: { id: string }) {
       label: t("layers.column.criterion"),
       render: (l) => {
         const extra = l.extraCriteria ?? [];
-        const names = criteriaOf(l).map((id) => criterionName(id, t)).join(", ");
+        const checks = checksOf(l);
+        const names = checks.map((c) => checkName(c.id, c.level, t, locale)).join(", ");
+        const level = checks.some((c) => c.level !== 1);
         return (
           <span className="criterion-cell">
             <select
@@ -610,12 +615,12 @@ function LaminateEditor({ id }: { id: string }) {
             </select>
             <button
               type="button"
-              className={extra.length > 0 ? "criteria-count has-extra" : "criteria-count"}
+              className={extra.length > 0 || level ? "criteria-count has-extra" : "criteria-count"}
               onClick={() => plyCriteriaEdit(l)}
               aria-label={t("criteria.open", { nr: l.index + 1, list: names })}
-              title={extra.length > 0 ? names : t("criteria.addTitle")}
+              title={extra.length > 0 || level ? names : t("criteria.addTitle")}
             >
-              {extra.length > 0 ? `+${extra.length}` : <ListChecks size={14} aria-hidden="true" />}
+              {extra.length > 0 ? `+${extra.length}` : level ? "j" : <ListChecks size={14} aria-hidden="true" />}
             </button>
           </span>
         );
@@ -806,12 +811,10 @@ function LaminateEditor({ id }: { id: string }) {
                 </LayerTableContext.Provider>
                 <StackingRuleBadges laminateId={id} />
                 {config.symmetric && <p className="hint layer-symmetric-hint">{t("layers.symmetricHint")}</p>}
-                {withExtraCount > 0 && (
+                {beyondFirst && (
                   <p className="hint criteria-java-hint">
                     <ListChecks size={14} aria-hidden="true" />
-                    {t(withExtraCount === 1 ? "criteria.javaHint.one" : "criteria.javaHint.other", {
-                      count: withExtraCount,
-                    })}
+                    {t("strength.criteria.older")}
                   </p>
                 )}
               </>
@@ -917,12 +920,9 @@ function LaminateEditor({ id }: { id: string }) {
       {criteriaEdit && (
         <CriteriaPopover
           title={criteriaEdit.title}
-          initial={criteriaOf(
-            config.layers.find((l) => l.id === criteriaEdit.layerIds[0]) ?? {
-              criterionId: DEFAULT_CRITERION_ID,
-            },
-          )}
-          onApply={(list) => applyCriteria(criteriaEdit.layerIds, list)}
+          initial={editedChecks.map((c) => c.id)}
+          initialLevels={editedChecks.map((c) => c.level)}
+          onApply={(ids, levels) => applyCriteria(criteriaEdit.layerIds, ids.map((id, i) => ({ id, level: levels[i] })))}
           onClose={() => setCriteriaEdit(null)}
         />
       )}

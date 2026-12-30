@@ -16,6 +16,8 @@ import type { ReportTemplate } from "./report/model";
 import { fromFileTemplate, toFileTemplate } from "../store/reportAtoms";
 import { LISTED_KINDS, type AnalysisEntry } from "../store/analyses";
 import { elamx } from "./wasm";
+import { levelsDto, withChecks, type CriterionCheck } from "./criteriaList";
+import type { TransverseForces } from "./generated/TransverseForces";
 import { DEFAULT_CRITERION_ID, LOAD_FIELDS, STRAIN_FIELDS, type LayerRow } from "./constants";
 import {
   CRITERIA,
@@ -114,6 +116,8 @@ interface LayerDto {
   criterion_id: string | null;
   /** Absent in a JSON written before extra criteria existed. */
   extra_criteria?: string[];
+  criterion_level?: number;
+  extra_levels?: number[];
 }
 
 interface CalculationDto {
@@ -122,6 +126,7 @@ interface CalculationDto {
   strains: Record<string, number>;
   use_strain: boolean[];
   keep_hygrothermal_constant?: boolean;
+  transverse?: TransverseForces;
   unknown?: Unknown;
 }
 
@@ -334,12 +339,13 @@ function asCriterionId(value: string | null): CriterionId {
   return value && KNOWN_CRITERIA.has(value) ? (value as CriterionId) : DEFAULT_CRITERION_ID;
 }
 
-/** A layer's extra criteria as the row keeps them: absent when there are
- *  none, so a layer from eLamX 3.x looks exactly as it did before extra
+/** A layer's criteria as the row keeps them: what says nothing is absent, so a layer from eLamX 3.x looks exactly as it did before extra
  *  criteria existed. The core has already dropped ids it does not know. */
-function extraCriteriaOf(ids: string[] | undefined): { extraCriteria?: CriterionId[] } {
-  const known = (ids ?? []).filter((id): id is CriterionId => KNOWN_CRITERIA.has(id));
-  return known.length > 0 ? { extraCriteria: known } : {};
+function criteriaRowOf(l: LayerDto): Pick<LayerRow, "criterionId" | "extraCriteria" | "criterionLevel" | "extraLevels"> {
+  const extra = (l.extra_criteria ?? [])
+    .map((id, i) => ({ id, level: l.extra_levels?.[i] ?? 1 }))
+    .filter((c): c is CriterionCheck => KNOWN_CRITERIA.has(c.id));
+  return withChecks({ criterionId: DEFAULT_CRITERION_ID }, [{ id: asCriterionId(l.criterion_id), level: l.criterion_level ?? 1 }, ...extra]);
 }
 
 /** Which of the two input formats a file is.
@@ -391,6 +397,7 @@ export async function importProject(
       deltaT: calculation.loads.delta_t ?? 0,
       deltaH: calculation.loads.delta_h ?? 0,
       ...(calculation.keep_hygrothermal_constant ? { keepHygrothermalConstant: true } : {}),
+      ...(calculation.transverse ? { transverse: calculation.transverse } : {}),
       ...(calculation.unknown ? { unknown: calculation.unknown } : {}),
     }));
 
@@ -403,8 +410,7 @@ export async function importProject(
           angle: l.angle,
           thickness: l.thickness,
           materialId: l.material_id,
-          criterionId: asCriterionId(l.criterion_id),
-          ...extraCriteriaOf(l.extra_criteria),
+          ...criteriaRowOf(l),
         }),
       ),
       symmetric: dto.symmetric,
@@ -543,6 +549,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
           strains,
           use_strain: [...loadCase.useStrain],
           keep_hygrothermal_constant: loadCase.keepHygrothermalConstant ?? false,
+          ...(loadCase.transverse ? { transverse: loadCase.transverse } : {}),
           unknown: loadCase.unknown,
         };
       });
@@ -568,6 +575,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
             material_id: l.materialId,
             criterion_id: l.criterionId,
             extra_criteria: l.extraCriteria ?? [],
+            ...levelsDto(l),
           })),
           symmetric: config.symmetric,
           with_middle_layer: config.withMiddleLayer,

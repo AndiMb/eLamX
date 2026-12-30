@@ -17,6 +17,7 @@ import type {
 } from "../types";
 import { emptyLoads } from "../types";
 import { LOAD_FIELDS } from "../constants";
+import { withChecks } from "../criteriaList";
 import { expandedStack } from "../angleStack";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
@@ -212,7 +213,7 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
         col.criterion !== undefined
           ? {
               ...config,
-              layers: config.layers.map((l) => ({ ...l, criterionId: col.criterion!, extraCriteria: undefined })),
+              layers: config.layers.map((l) => withChecks(l, [{ id: col.criterion!, level: 1 }])),
             }
           : config;
       const laminate = studyLaminate(laminateConfig);

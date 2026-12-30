@@ -27,6 +27,12 @@ export interface LayerRow {
    *  knows only the one, so every layer that came from it has no extras and
    *  nothing needs migrating. Travels in the file's `<webExtension>`. */
   extraCriteria?: CriterionId[];
+  /** Load level j at which `criterionId` has to hold, 2/3 for one that need
+   *  only hold at limit load: the reserve factor is divided by it. Absent
+   *  means 1, the full load. */
+  criterionLevel?: number;
+  /** The same for `extraCriteria`, in their order; absent when all are 1. */
+  extraLevels?: number[];
 }
 
 // Base/index pairs rather than pre-rendered strings so each call site can pick

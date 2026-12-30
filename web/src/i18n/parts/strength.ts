@@ -1,5 +1,12 @@
 // Texts of one area; every key starts with "strength.".
 export const en = {
+  "strength.atLevel": "{name} (j = {level})",
+  "strength.level.of": "Load level j for {name}",
+  "strength.level.hint": "Load level j: share of the load at which the criterion has to hold; the reserve factor is divided by it. Example: 0.667 for a criterion that need only hold at limit load. At most {max}. Last ply failure uses all criteria, but no load level.",
+  "strength.criteria.older": "The smallest reserve factor governs. eLamX² up to 3.3 knows only the first criterion and no load level, so it shows a reserve factor that is too large. Newer ones also know the second.",
+  "strength.middle": "Ply middle",
+  "strength.middle.side": "middle",
+  "strength.allCases": "All load cases…",
   "strength.undetermined": "not determinable",
   "strength.noNumbers": "Nothing to draw: the calculation gives no numbers here. Please check the material constants.",
   "strength.lpf.expert": "Expert",
@@ -81,6 +88,13 @@ export const en = {
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
+  "strength.atLevel": "{name} (j = {level})",
+  "strength.level.of": "Lastniveau j für {name}",
+  "strength.level.hint": "Lastniveau j: Anteil der Last, bei dem das Kriterium erfüllt sein muss; der Reservefaktor wird dadurch geteilt. Beispiel: 0,667 für ein Kriterium, das nur bei sicherer Last gelten muss. Höchstens {max}. Das Letztlagenversagen nutzt alle Kriterien, aber kein Lastniveau.",
+  "strength.criteria.older": "Der kleinste Reservefaktor gilt. eLamX² bis 3.3 kennt nur das erste Kriterium und kein Lastniveau, zeigt also einen zu großen Reservefaktor. Neuere kennen auch das zweite.",
+  "strength.middle": "Schichtmitte",
+  "strength.middle.side": "Mitte",
+  "strength.allCases": "Alle Lastfälle …",
   "strength.undetermined": "nicht bestimmbar",
   "strength.noNumbers": "Nicht darstellbar: Die Rechnung ergibt hier keine Zahlen. Bitte die Werkstoffkennwerte prüfen.",
   "strength.lpf.expert": "Experte",

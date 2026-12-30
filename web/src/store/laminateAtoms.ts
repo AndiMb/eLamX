@@ -12,6 +12,7 @@
 // Every atom here is persisted. Each laminate gets its own storage key rather
 // than one blob for the whole project, so saving stays proportional to what
 // actually changed - editing one laminate does not rewrite the others.
+import type { TransverseForces } from "../lib/generated/TransverseForces";
 import type { Unknown } from "../lib/generated/Unknown";
 import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
@@ -87,6 +88,9 @@ export interface LoadCase {
   /** Whether the reserve factors apply to the mechanical loads only. Absent
    *  means no, as in a file from before eLamX 3.3. */
   keepHygrothermalConstant?: boolean;
+  /** Transverse forces in N/mm, for the shear between the plies. Absent means
+   *  none; the rest of the calculation does not use them. */
+  transverse?: TransverseForces;
   /** What the file has on this calculation and nobody here knows. */
   unknown?: Unknown;
 }

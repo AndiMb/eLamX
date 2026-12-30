@@ -146,22 +146,16 @@ export const de: Messages = {
   "criteria.explain":
     "Die Lage wird mit jedem Kriterium der Liste geprüft; es gilt der kleinste Reservefaktor. Bei Gleichstand gilt das weiter oben stehende.",
   "criteria.listLabel": "Kriterien in ihrer Reihenfolge",
-  "criteria.primary": "eLamX 3.x",
-  "criteria.primaryTitle": "Das erste Kriterium steht im Feld, das eLamX 3.x liest.",
+  "criteria.primary": "eLamX",
+  "criteria.primaryTitle": "Das erste Kriterium liest jedes eLamX², das zweite erst nach 3.3.",
   "criteria.moveUp": "{name} nach oben",
   "criteria.moveDown": "{name} nach unten",
   "criteria.remove": "{name} entfernen",
   "criteria.add": "Kriterium hinzufügen …",
-  "criteria.javaNote":
-    "eLamX 3.x wertet nur das erste Kriterium aus. Die weiteren bleiben in der Datei erhalten, werden aber verworfen, wenn das Kriterium der Lage dort geändert wird.",
   "criteria.apply": "Übernehmen",
   "criteria.cancel": "Abbrechen",
   "criteria.open": "Kriterien der Lage {nr} bearbeiten: {list}",
   "criteria.addTitle": "Weitere Kriterien …",
-  "criteria.javaHint.one":
-    "1 Lage hat Zusatzkriterien. eLamX 3.x wertet sie nicht aus und verwirft sie, wenn dort das Kriterium der Lage geändert wird.",
-  "criteria.javaHint.other":
-    "{count} Lagen haben Zusatzkriterien. eLamX 3.x wertet sie nicht aus und verwirft sie, wenn dort das Kriterium einer Lage geändert wird.",
   "layers.bulk.criteria": "Kriterienliste für ausgewählte Lagen …",
   "project.readError": "{message}",
   "project.readError.title": "Diese Datei konnte nicht geöffnet werden",

@@ -10,7 +10,8 @@
 // vocabulary: a `Dto` suffix for a payload, an `Id` suffix for a string union.
 // Renaming or removing a Rust type now breaks this file, which is the point.
 
-import type { MessageKey } from "../i18n";
+import type { MessageKey, MessageParams } from "../i18n";
+import { formatSignificant } from "./numberFormat";
 import type { Ansatz } from "./generated/Ansatz";
 import type { AngleSweepResponse as GenAngleSweepResponse } from "./generated/AngleSweepResponse";
 import type { BoundaryCondition as GenBoundaryCondition } from "./generated/BoundaryCondition";
@@ -190,6 +191,13 @@ export const CRITERIA = [
 export function criterionName(id: string, t: (key: MessageKey) => string): string {
   const entry = CRITERIA.find((c) => c.id === id);
   return entry ? t(entry.labelKey) : id;
+}
+
+/** A criterion that has to hold at another load than the full one says so: its
+ *  reserve factor contains the level. */
+export function checkName(id: string, level: number | undefined, t: (key: MessageKey, params?: MessageParams) => string, locale: string): string {
+  const name = criterionName(id, t);
+  return level === undefined || level === 1 ? name : t("strength.atLevel", { name, level: formatSignificant(level, 3, locale) });
 }
 
 /** The criteria that assume an isotropic ply - a metal foil, a doubler. */

@@ -15,7 +15,7 @@ export type StrengthVerdict =
   | { state: "missingStrengths"; materialIds: string[] }
   /** Strengths are there, and a criterion still has no number. */
   | { state: "notANumber"; layerNumbers: number[] }
-  | { state: "holds" | "fails"; layerNumber: number; rf: ReserveFactorDto };
+  | { state: "holds" | "fails"; layerNumber: number; rf: ReserveFactorDto; criterion: string; level?: number };
 
 const ALL = ["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as const;
 
@@ -47,6 +47,8 @@ function hasNoNumber(layer: LayerResultDto): boolean {
   );
 }
 
+const worst = ({ rf, criterion, level }: ReturnType<typeof governingSurface>) => ({ rf, criterion, ...(level !== undefined ? { level } : {}) });
+
 export function strengthVerdict(
   layers: readonly LayerResultDto[],
   plies: readonly Pick<LayerContributionDto, "material_id">[],
@@ -66,11 +68,12 @@ export function strengthVerdict(
   // Judged on the plies with strengths alone: a strength of zero gives a
   // reserve of zero, which is a gap in the data and not a failure.
   const critical = complete[criticalLayerIndex(complete)];
-  const rf = critical && governingSurface(critical).rf;
-  if (rf && rf.minimal_reserve_factor < 1) return { state: "fails", layerNumber: critical.layer_number, rf };
+  const governing = critical && governingSurface(critical);
+  const rf = governing?.rf;
+  if (rf && rf.minimal_reserve_factor < 1) return { state: "fails", layerNumber: critical.layer_number, ...worst(governing) };
   if (incomplete.size > 0) return { state: "missingStrengths", materialIds: [...incomplete] };
   const unknown = layers.filter(hasNoNumber);
   if (unknown.length > 0) return { state: "notANumber", layerNumbers: unknown.map((l) => l.layer_number) };
-  if (rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
-  return { state: "holds", layerNumber: critical.layer_number, rf };
+  if (!rf || rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
+  return { state: "holds", layerNumber: critical.layer_number, ...worst(governing) };
 }

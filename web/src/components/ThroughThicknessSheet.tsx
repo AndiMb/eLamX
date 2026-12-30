@@ -30,7 +30,7 @@ import {
 import { angleColor } from "../lib/stackLayout";
 import { symText, type SymbolSpec } from "../lib/symbols";
 import { formatFixed, formatScientific, formatSignificant } from "../lib/numberFormat";
-import { criterionName, type FailureType } from "../lib/types";
+import { checkName, type FailureType } from "../lib/types";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { failureModeLabel, useLocale, useT } from "../i18n";
@@ -605,7 +605,7 @@ function SheetReadout({
         <span key={side}>
           {metricName} {t(side === "upper" ? "common.top" : "common.bottom")} ={" "}
           <ReserveValue value={toMetric(ply.rf[side].minimal_reserve_factor, metric)} />{" "}
-          ({criterionName(ply.criterion[side], t)}, {failureModeLabel(locale, ply.rf[side].failure_name) || "–"})
+          ({checkName(ply.criterion[side], ply.level?.[side], t, locale)}, {failureModeLabel(locale, ply.rf[side].failure_name) || "–"})
         </span>
       ))}
     </div>

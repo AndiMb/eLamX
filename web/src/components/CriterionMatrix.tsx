@@ -4,12 +4,12 @@ import { useAtomValue } from "jotai";
 import { CircleDot } from "lucide-react";
 import { knownReservesFamily } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
-import { criterionName, type LayerResultDto } from "../lib/types";
+import { checkName } from "../lib/types";
 import { isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { ReserveValue } from "./ReserveValue";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { useLocale, useT } from "../i18n";
-import { criterionMatrixTable } from "../lib/tables";
+import { criterionMatrixTable, governingCheck, matrixChecks, matrixReserve } from "../lib/tables";
 import { TableActions } from "./TableActions";
 
 // Every criterion's own reserve factor per ply (F2.3): the plies as rows, all
@@ -22,21 +22,6 @@ import { TableActions } from "./TableActions";
 // only when some ply has more than one criterion; with one each, the matrix
 // would be the ply table again.
 
-/** A ply's value for one criterion: its smaller surface. */
-function criterionRf(layer: LayerResultDto, id: string): number | null {
-  const entry = layer.by_criterion.find((b) => b.id === id);
-  if (!entry) return null;
-  return Math.min(entry.rr_lower.minimal_reserve_factor, entry.rr_upper.minimal_reserve_factor);
-}
-
-/** The criterion governing the ply as a whole: the one behind its smaller
- *  surface, lower on a tie - as `governingSurface` decides it. */
-function governingOf(layer: LayerResultDto): string {
-  return layer.rr_upper.minimal_reserve_factor < layer.rr_lower.minimal_reserve_factor
-    ? layer.governing_upper
-    : layer.governing_lower;
-}
-
 export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
@@ -44,12 +29,7 @@ export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { l
   const metric = useAtomValue(failureMetricAtom);
   if (!layerResults || !layerResults.some((l) => l.by_criterion.length > 0)) return null;
 
-  // Columns in the order the criteria first appear, primary ones first.
-  const ids: string[] = [];
-  for (const layer of layerResults) {
-    const own = layer.by_criterion.length > 0 ? layer.by_criterion.map((b) => b.id) : [governingOf(layer)];
-    for (const id of own) if (!ids.includes(id)) ids.push(id);
-  }
+  const checks = matrixChecks(layerResults);
 
   // The worked example for "how": the ply with the most criteria.
   const how = criterionMatrixFormula(layerResults, { t, locale })!;
@@ -58,7 +38,7 @@ export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { l
     <details className="criterion-matrix">
       <summary>{t("criterionMatrix.title")}</summary>
       <div className="table-toolbar">
-        <TableActions table={() => criterionMatrixTable(layerResults, { metric, t })} name="kriterienmatrix" />
+        <TableActions table={() => criterionMatrixTable(layerResults, { metric, t, locale })} name="kriterienmatrix" />
       </div>
       <div className="responsive-table-scroll">
         <table className="data-table layer-results-table criterion-matrix-table">
@@ -68,28 +48,21 @@ export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { l
           <thead>
             <tr>
               <th scope="col">{t("layers.column.nr")}</th>
-              {ids.map((id) => (
-                <th key={id} scope="col" className="numeric">
-                  {criterionName(id, t)}
+              {checks.map((check) => (
+                <th key={check.key} scope="col" className="numeric">
+                  {checkName(check.id, check.level, t, locale)}
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
             {layerResults.map((layer) => {
-              const governs = governingOf(layer);
+              const governs = governingCheck(layer).key;
               return (
                 <tr key={layer.layer_number}>
                   <th scope="row">{layer.layer_number}</th>
-                  {ids.map((id) => {
-                    // A ply with one criterion has no by_criterion list; its
-                    // own RF is that criterion's.
-                    const rf =
-                      layer.by_criterion.length > 0
-                        ? criterionRf(layer, id)
-                        : id === governs
-                          ? Math.min(layer.rr_lower.minimal_reserve_factor, layer.rr_upper.minimal_reserve_factor)
-                          : null;
+                  {checks.map(({ key: id }) => {
+                    const rf = matrixReserve(layer, id);
                     if (rf === null) {
                       return (
                         <td key={id} className="numeric muted" aria-label={t("criterionMatrix.notChecked")}>

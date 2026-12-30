@@ -28,6 +28,7 @@ export interface SheetPly {
   stress: { local: { lower: Triple; upper: Triple }; global: { lower: Triple; upper: Triple } };
   rf: { lower: ReserveFactorDto; upper: ReserveFactorDto };
   criterion: { lower: string; upper: string };
+  level?: { lower?: number; upper?: number };
 }
 
 export type SheetSystem = "local" | "global";
@@ -157,6 +158,7 @@ export function sheetPlies(
       },
       rf: { lower: r.rr_lower, upper: r.rr_upper },
       criterion: { lower: r.governing_lower, upper: r.governing_upper },
+      level: { lower: r.level_lower, upper: r.level_upper },
     };
   });
 }

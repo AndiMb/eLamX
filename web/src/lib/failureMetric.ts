@@ -68,10 +68,11 @@ export function governingSurface(layer: LayerResultDto): {
   position: "lower" | "upper";
   rf: ReserveFactorDto;
   criterion: string;
+  level?: number;
 } {
   return governs(layer.rr_upper.minimal_reserve_factor, layer.rr_lower.minimal_reserve_factor)
-    ? { position: "upper", rf: layer.rr_upper, criterion: layer.governing_upper }
-    : { position: "lower", rf: layer.rr_lower, criterion: layer.governing_lower };
+    ? { position: "upper", rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper }
+    : { position: "lower", rf: layer.rr_lower, criterion: layer.governing_lower, level: layer.level_lower };
 }
 
 /** Index of the ply that governs the laminate - the smallest reserve factor

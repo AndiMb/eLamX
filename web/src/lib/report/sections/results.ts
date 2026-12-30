@@ -2,7 +2,7 @@
 
 import { criticalLayerIndex, METRIC_LABEL_KEYS, toMetric, governingSurface } from "../../failureMetric";
 import { sheetPlies } from "../../throughThicknessSheet";
-import { criterionName } from "../../types";
+import { checkName, criterionName } from "../../types";
 import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTable, type LpfPathRow } from "../../tables";
 import { criterionMatrixFormula, lastPlyFailureFormula, sheetFormula } from "../../formulas";
 import { formatSignificant } from "../../numberFormat";
@@ -49,7 +49,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
           t("report.results.criticalPly", {
             nr: layers[critical].layer_number,
             surface: t(governing.position === "lower" ? "common.bottom" : "common.top"),
-            criterion: criterionName(governing.criterion, t),
+            criterion: checkName(governing.criterion, governing.level, t, ctx.locale),
           }),
         ],
         [t("report.results.failedPlies"), `${failed} / ${layers.length}`],
@@ -65,7 +65,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
   }
   blocks.push({ t: "table", table: layerResultsTable(layers, { metric: ctx.metric, minOnly: false, t, locale: ctx.locale }) });
   if (hasCriterionMatrix(layers)) {
-    blocks.push({ t: "table", table: criterionMatrixTable(layers, { metric: ctx.metric, t }) });
+    blocks.push({ t: "table", table: criterionMatrixTable(layers, { metric: ctx.metric, t, locale: ctx.locale }) });
   }
   if (critical >= 0) {
     blocks.push({

@@ -64,8 +64,8 @@ describe("result tables", () => {
       ]),
       layer(2, 5, 6),
     ];
-    const table = criterionMatrixTable(layers, { metric: "rf", t });
-    expect(table.columns.map((c) => c.key)).toEqual(["nr", "puck", "max_stress", "governing"]);
+    const table = criterionMatrixTable(layers, { metric: "rf", t, locale: "en" });
+    expect(table.columns.map((c) => c.key)).toEqual(["nr", "puck|1", "max_stress|1", "governing"]);
     expect(table.rows[0].slice(1, 3)).toEqual([1.2, 2]);
     expect(table.rows[1].slice(1, 3)).toEqual([5, null]);
   });

@@ -124,7 +124,8 @@ describe("the highest reserve with N plies", () => {
       expect((await under(0.9999))!.layer_count, kind).toBeLessThanOrEqual(8);
       expect(await under(1.006), kind).toBeNull();
     }
-  });
+    // The buckling of a tube is a search of its own for each stack.
+  }, 30_000);
 });
 
 describe("the smallest thickness", () => {

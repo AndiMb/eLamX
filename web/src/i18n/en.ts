@@ -152,22 +152,16 @@ export const en = {
   "criteria.explain":
     "The layer is checked with every criterion in the list; the smallest reserve factor governs. On a tie the one listed higher wins.",
   "criteria.listLabel": "Criteria in their order",
-  "criteria.primary": "eLamX 3.x",
-  "criteria.primaryTitle": "The first criterion is stored in the field eLamX 3.x reads.",
+  "criteria.primary": "eLamX",
+  "criteria.primaryTitle": "The first criterion is read by every eLamX², the second only after 3.3.",
   "criteria.moveUp": "Move {name} up",
   "criteria.moveDown": "Move {name} down",
   "criteria.remove": "Remove {name}",
   "criteria.add": "Add criterion …",
-  "criteria.javaNote":
-    "eLamX 3.x evaluates only the first criterion. The others stay in the file but are dropped if the layer's criterion is changed there.",
   "criteria.apply": "Apply",
   "criteria.cancel": "Cancel",
   "criteria.open": "Edit criteria of layer {nr}: {list}",
   "criteria.addTitle": "More criteria …",
-  "criteria.javaHint.one":
-    "1 layer has extra criteria. eLamX 3.x does not evaluate them and drops them if the layer's criterion is changed there.",
-  "criteria.javaHint.other":
-    "{count} layers have extra criteria. eLamX 3.x does not evaluate them and drops them if a layer's criterion is changed there.",
   "layers.bulk.criteria": "Criteria list for selected layers …",
   "project.readError": "{message}",
   "project.readError.title": "This file could not be opened",

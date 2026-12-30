@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, ListChecks, Plus, X } from "lucide-react";
-import { addCriterion, moveCriterion, removeCriterion } from "../lib/criteriaList";
+import { addCriterion, isLevel, MAX_LEVEL, moveCriterion, removeCriterion, type CriterionCheck } from "../lib/criteriaList";
+import { SafeNumberInput } from "./SafeNumberInput";
 import { CRITERIA, criterionName, type CriterionId } from "../lib/types";
 import { useT } from "../i18n";
+import "./CriteriaPopover.css";
 
 // The ply's criteria as an ordered list (F2.1): the first is the one eLamX
 // 3.x stores and reads, the rest are checked here too and the smallest
@@ -17,6 +19,7 @@ import { useT } from "../i18n";
 export function CriteriaPopover({
   title,
   initial,
+  initialLevels,
   onApply,
   onClose,
 }: {
@@ -24,12 +27,14 @@ export function CriteriaPopover({
   title: string;
   /** Primary first. */
   initial: CriterionId[];
-  onApply: (criteria: CriterionId[]) => void;
+  /** Load levels of `initial`. Without them the list has none to offer. */
+  initialLevels?: number[];
+  onApply: (criteria: CriterionId[], levels: number[]) => void;
   onClose: () => void;
 }) {
   const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [list, setList] = useState<CriterionId[]>(initial);
+  const [list, setList] = useState<CriterionCheck[]>(() => initial.map((id, i) => ({ id, level: initialLevels?.[i] ?? 1 })));
   const [adding, setAdding] = useState("");
   // After a move or removal the focus would fall to <body> with the button
   // that had it; it follows the entry instead.
@@ -48,7 +53,7 @@ export function CriteriaPopover({
   });
 
   const move = (index: number, direction: -1 | 1) => {
-    const id = list[index];
+    const { id } = list[index];
     const target = index + direction;
     setList(moveCriterion(list, index, direction));
     // Keep the pressed arrow under the focus while it still can move.
@@ -59,10 +64,10 @@ export function CriteriaPopover({
   const remove = (index: number) => {
     const next = removeCriterion(list, index);
     setList(next);
-    focusAfter.current = next.length > 0 ? `${next[Math.min(index, next.length - 1)]}:remove` : null;
+    focusAfter.current = next.length > 0 ? `${next[Math.min(index, next.length - 1)].id}:remove` : null;
   };
 
-  const available = CRITERIA.filter((c) => !list.includes(c.id));
+  const available = CRITERIA.filter((c) => !list.some((check) => check.id === c.id));
 
   return (
     <dialog
@@ -78,7 +83,10 @@ export function CriteriaPopover({
         method="dialog"
         onSubmit={(e) => {
           e.preventDefault();
-          onApply(list);
+          onApply(
+            list.map((c) => c.id),
+            list.map((c) => c.level),
+          );
         }}
       >
         <h2 id="criteria-dialog-title">
@@ -88,10 +96,10 @@ export function CriteriaPopover({
         <p className="hint">{t("criteria.explain")}</p>
 
         <ol className="criteria-list" aria-label={t("criteria.listLabel")}>
-          {list.map((id, index) => {
+          {list.map(({ id, level }, index) => {
             const name = criterionName(id, t);
             return (
-              <li key={id} className="criteria-item">
+              <li key={`${id}|${index}`} className="criteria-item">
                 <span className="criteria-rank" aria-hidden="true">
                   {index + 1}
                 </span>
@@ -103,6 +111,18 @@ export function CriteriaPopover({
                     </span>
                   )}
                 </span>
+                {initialLevels && (
+                  <label className="criteria-level">
+                    j
+                    <SafeNumberInput
+                      value={level}
+                      aria-label={t("strength.level.of", { name })}
+                      onChange={(value) => {
+                        if (isLevel(value)) setList((l) => l.map((c, i) => (i === index ? { ...c, level: value } : c)));
+                      }}
+                    />
+                  </label>
+                )}
                 <span className="criteria-actions">
                   <button
                     type="button"
@@ -162,7 +182,8 @@ export function CriteriaPopover({
             ))}
           </select>
         </label>
-        {list.length > 1 && <p className="hint">{t("criteria.javaNote")}</p>}
+        {initialLevels && <p className="hint">{t("strength.level.hint", { max: MAX_LEVEL })}</p>}
+        {(list.length > 1 || list.some((c) => c.level !== 1)) && <p className="hint">{t("strength.criteria.older")}</p>}
 
         <div className="dialog-actions">
           <button type="button" onClick={onClose}>
