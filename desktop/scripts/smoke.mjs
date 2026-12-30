@@ -9,9 +9,9 @@
 // then does nothing.
 //
 // So this drives the packaged binary through the DevTools protocol and asks it
-// five questions: is it where it should be, can the page reach Node (it must
+// a few questions: is it where it should be, can the page reach Node (it must
 // not), is the shell there, can it save files, and - the real one - does a
-// calculation come back.
+// calculation come back from each of its cores.
 // That last one is the whole chain: worker started, wasm compiled, results
 // rendered.
 //
@@ -20,7 +20,7 @@
 // more thing between a build and the answer.
 
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -181,7 +181,11 @@ async function main() {
   // A build machine may need to be told to do without a GPU or a sandbox; the
   // application itself has no opinion about either.
   const extra = (process.env.SMOKE_EXTRA_ARGS ?? "").split(/[ 	]+/).filter(Boolean);
-  const child = spawn(executable, [`--remote-debugging-port=${PORT}`, ...extra], {
+  // A profile of its own: the app remembers the last project, and that of
+  // whoever runs this is neither to be tested nor to be written to.
+  const profile = path.join(RELEASE, "smoke-profile");
+  rmSync(profile, { recursive: true, force: true });
+  const child = spawn(executable, [`--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`, ...extra], {
     stdio: ["ignore", "pipe", "pipe"],
   });
   let stderr = "";
@@ -242,35 +246,24 @@ async function main() {
       `note  WebGL2: ${await evaluate(session, "!!document.createElement('canvas').getContext('webgl2')")}`,
     );
 
-    // The real check. Reaching a legend means the worker started, the wasm
-    // module compiled and a plate was solved - the whole chain the packaging
-    // could have broken without saying so.
-    //
-    // Whichever laminate the app has, not a name written down here: the app
-    // remembers the last project it opened, so a fixed id would be testing a
-    // laminate that may no longer exist and reporting it as a broken build.
-    await waitFor(
-      session,
-      "document.querySelector('a[href^=\"#/laminates/\"]') !== null",
-      deadline,
-      "the application to mount",
-    );
-    const route = await evaluate(
-      session,
-      "document.querySelector('a[href^=\"#/laminates/\"]').getAttribute('href') + '/modules/deformation'",
-    );
-    await evaluate(session, `location.hash = ${JSON.stringify(route.slice(1))}`);
-    await waitFor(
-      session,
-      "document.querySelector('.plate3d-legend') !== null",
-      deadline,
-      "a plate calculation to come back",
-    );
-    check(
-      "a calculation came back",
-      true,
-      await evaluate(session, "document.querySelector('.plate3d-legend-title').textContent"),
-    );
+    // The real check. A result means the worker started, the wasm compiled and
+    // something was calculated - the whole chain the packaging could have
+    // broken without saying so. There are three modules, so it asks each: the
+    // small core of the start for a reserve factor, the full one for a deck,
+    // and the third for a draped shape.
+    const page = (route) => evaluate(session, `location.hash = ${JSON.stringify(route)}`);
+    const reserve = `document.querySelector(".result-line:not(.stale)")?.textContent.match(/RF.*?(\\d+[.,]\\d+)/)?.[1]`;
+    await waitFor(session, `!!${reserve}`, deadline, "the first laminate's reserve factor");
+    check("the start core calculates", true, `RF ${await evaluate(session, reserve)}`);
+
+    const laminate = await evaluate(session, `document.querySelector('a[href^="#/laminates/"]').getAttribute("href").match(/laminates\\/[^/]+/)[0]`);
+    await page(`/${laminate}/modules/export`);
+    await waitFor(session, `/PCOMP|MAT8/.test(document.querySelector(".content")?.innerText ?? "")`, deadline, "a deck from the full core");
+    check("the full core calculates", true);
+
+    await page("/modules/draping");
+    await waitFor(session, `!!document.querySelector(".draping-pattern-size")`, deadline, "a draped shape");
+    check("the modules' core calculates", true);
   } finally {
     // Both unconditionally: an open socket keeps Node alive, so a failed check
     // would hang instead of reporting.
