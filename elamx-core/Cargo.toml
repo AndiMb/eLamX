@@ -36,3 +36,9 @@ panic = "abort"
 # instead of seconds without optimisation. Debug assertions stay on.
 [profile.test]
 opt-level = 1
+
+# For the core a start loads first (wasm without `full`): it calculates one
+# laminate until the whole core is there, so only its size counts.
+[profile.start]
+inherits = "release"
+opt-level = "z"

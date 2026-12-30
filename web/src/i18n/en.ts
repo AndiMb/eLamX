@@ -185,6 +185,8 @@ export const en = {
     "This version does not know <{element}> in <{parent}>. It is not taken into account and is lost on saving.",
   "project.notice.unknownMaterialClass":
     "The material “{material}” is of a kind this version does not know ({class}). It is treated as an ordinary material.",
+  "project.notice.missingParameters":
+    "The file lacks criterion parameters for {criteria} (material: {materials}). The defaults of eLamX now apply. They are shown on the material's page and are saved with the project.",
   "project.notice.duplicateLaminateId":
     "The laminate “{laminate}” had the same id as another one and was given a new one.",
   "project.notice.unreadableSandwich":

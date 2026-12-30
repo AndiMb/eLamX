@@ -1896,7 +1896,13 @@ mod tests {
         assert!(xml.contains("<lastplyfailure name=\"LPF\">"));
         // Module data the core cannot calculate survives the browser round trip.
         assert!(xml.contains("<plugindaten name=\"Fremdmodul\">"));
-        assert_eq!(import_elamx_impl(&xml).unwrap(), json);
+        // The first file lacks the parameters of the criteria, which is said
+        // once; the written one has them.
+        let read = |json: &str| serde_json::from_str::<serde_json::Value>(json).unwrap();
+        let mut first = read(&json);
+        assert_eq!(first["import_notices"][0]["kind"], "missing_parameters");
+        first["import_notices"] = serde_json::json!([]);
+        assert_eq!(read(&import_elamx_impl(&xml).unwrap()), first);
     }
 
     /// The way the app takes, with an attribute and an element nobody knows on

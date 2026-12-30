@@ -342,7 +342,9 @@ fn reads_the_reference_file_as_the_generator_wrote_it() {
 /// otherwise a save silently degrades the project.
 #[test]
 fn write_then_read_is_lossless() {
-    let first = read_elamx(&reference_xml()).unwrap();
+    // The parameters the file lacks are in the written one, so only the first
+    // reading has something to say about them.
+    let first = Project { import_notices: Vec::new(), ..read_elamx(&reference_xml()).unwrap() };
     let xml = write_elamx(&first);
     let second = read_elamx(&xml).expect("selbst geschriebenes .elamx muss lesbar sein");
 
@@ -1215,8 +1217,9 @@ fn the_java_checked_fixture_is_the_reference_file_plus_an_extension() {
     // like, so the reader drops it and says so (the fixture predates the
     // fingerprint check and stays as the Java batch saw it).
     assert!(extension.layer_criteria.is_empty());
+    let own: Vec<_> = with.import_notices.iter().filter(|n| !plain.import_notices.contains(n)).cloned().collect();
     assert_eq!(
-        with.import_notices,
+        own,
         [ImportNotice::StaleLayerCriteria {
             laminate: "GM-Kriterien".into(),
             layer: Some("Lage 1".into()),
@@ -1224,7 +1227,7 @@ fn the_java_checked_fixture_is_the_reference_file_plus_an_extension() {
             extra: vec!["tsai_wu".into(), "max_stress".into()],
         }]
     );
-    let with = Project { import_notices: Vec::new(), ..with };
+    let with = Project { import_notices: plain.import_notices.clone(), ..with };
     // The name that would end a CDATA section and looks like eLamX's tags.
     assert_eq!(extension.studies[0].name, "<laminate><layer><material> ]]> & Co");
     assert_eq!(

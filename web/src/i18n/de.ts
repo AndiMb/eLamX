@@ -179,6 +179,8 @@ export const de: Messages = {
     "Die Angabe <{element}> in <{parent}> kennt diese Version nicht. Sie wird nicht berücksichtigt und geht beim Speichern verloren.",
   "project.notice.unknownMaterialClass":
     "Das Material „{material}“ ist von einer Art, die diese Version nicht kennt ({class}). Es wird als gewöhnliches Material behandelt.",
+  "project.notice.missingParameters":
+    "Der Datei fehlen Kriterienwerte für {criteria} (Material: {materials}). Dafür gelten jetzt die Vorgaben von eLamX. Sie stehen auf der Seite des Materials und werden mit dem Projekt gespeichert.",
   "project.notice.duplicateLaminateId":
     "Das Laminat „{laminate}“ hatte dieselbe Kennung wie ein anderes und hat eine neue erhalten.",
   "project.notice.unreadableSandwich":

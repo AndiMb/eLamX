@@ -115,8 +115,19 @@ describe("die Web-Erweiterung der Projektdatei", () => {
   it("schreibt keine Erweiterung, solange nichts drinsteht", async () => {
     const snapshot = await importProject(REFERENCE);
     expect(snapshot.comparison).toEqual([]);
-    expect(snapshot.importNotices).toEqual([]);
-    expect(await exportProject(snapshot)).not.toContain("webExtension");
+    const written = await exportProject(snapshot);
+    expect(written).not.toContain("webExtension");
+  });
+
+  it("ergänzt fehlende Kriterienwerte wie eLamX und sagt es einmal", async () => {
+    const opened = await importProject(REFERENCE);
+    expect(opened.materials[0].additional_values["rotem.em"]).toBe(4500);
+    expect(opened.importNotices![0]).toEqual({
+      kind: "missing_parameters",
+      materials: ["GM-CFK-UD", "GM-GFK-UD", "GM-Alu"],
+      criteria: ["rotem"],
+    });
+    expect((await importProject(await exportProject(opened))).importNotices).toEqual([]);
   });
 
   it("nimmt den Vergleich in die Datei mit und bringt ihn zurück", async () => {
@@ -332,7 +343,7 @@ describe("die Web-Erweiterung der Projektdatei", () => {
       '    <webExtension schema="9"><![CDATA[{"schema":9}]]></webExtension>\n</elamx>',
     );
     const opened = await importProject(newer);
-    expect(opened.importNotices).toEqual([{ kind: "unknown_web_extension_schema", schema: "9" }]);
+    expect(opened.importNotices).toContainEqual({ kind: "unknown_web_extension_schema", schema: "9" });
     // Kept as it came.
     expect(await exportProject(opened)).toContain('<webExtension schema="9">');
   });

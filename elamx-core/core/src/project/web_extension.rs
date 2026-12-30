@@ -501,6 +501,14 @@ pub enum ImportNotice {
     },
     /// A material of a class this build does not know, read as an ordinary one.
     UnknownMaterialClass { material: String, class: String },
+    /// Materials without all the parameters of the criteria, as eLamX wrote them
+    /// before it had these criteria. They got eLamX's defaults, as they do there.
+    MissingParameters {
+        /// The names of the materials that lack the same ones.
+        materials: Vec<String>,
+        /// The criteria the parameters belong to.
+        criteria: Vec<String>,
+    },
     /// A laminate whose id another one has already; it got a new one.
     DuplicateLaminateId { laminate: String },
     /// A sandwich that cannot be read. Kept verbatim and written back.

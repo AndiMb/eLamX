@@ -71,6 +71,11 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
         material: notice.material,
         class: notice.class,
       });
+    case "missing_parameters":
+      return t("project.notice.missingParameters", {
+        materials: notice.materials.join(", "),
+        criteria: notice.criteria.map((id) => criterionName(id, t)).join(", "),
+      });
     case "duplicate_laminate_id":
       return t("project.notice.duplicateLaminateId", { laminate: notice.laminate });
     case "unreadable_sandwich":

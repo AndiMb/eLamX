@@ -16,6 +16,7 @@ use super::{
 use super::web_extension::{
     apply_layer_criteria, ImportNotice, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
+use crate::failure::DEFAULT_ADDITIONAL_VALUES;
 use crate::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
 use crate::micromechanics::{self, Fibre, MatrixMaterial, MicroError, MicroMechanics, Model};
 use crate::model::{Laminate, Layer, Material};
@@ -227,6 +228,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         read_all(root, "materials", "material", read_material)?,
         |m: &mut Material| &mut m.id,
     )?;
+    complete_parameters(&mut materials, &mut import_notices);
     let fibres = distinct(
         "Fasermaterial",
         read_all(root, "fibres", "fibre", read_fibre)?,
@@ -322,6 +324,41 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
     super::unknown::attach(root, &mut project, &mut import_notices);
     project.import_notices = import_notices;
     Ok(project)
+}
+
+/// Gives every material the parameters its file does not have, at eLamX's
+/// defaults: there each new material starts with them. One notice for all
+/// materials that lack the same, naming the criteria rather than up to 29
+/// single values.
+fn complete_parameters(materials: &mut [Material], notices: &mut Vec<ImportNotice>) {
+    for material in materials {
+        let mut lacking: Vec<String> = Vec::new();
+        for (key, value) in DEFAULT_ADDITIONAL_VALUES {
+            if material.additional_values.contains_key(*key) {
+                continue;
+            }
+            material.additional_values.insert(key.to_string(), *value);
+            let criterion = key.split('.').next().unwrap_or_default();
+            // No criterion reads those of Ansys' LaRC03.
+            if naming::criterion_to_java(criterion).is_some() && !lacking.iter().any(|c| c == criterion) {
+                lacking.push(criterion.to_string());
+            }
+        }
+        if lacking.is_empty() {
+            continue;
+        }
+        let same = notices.iter_mut().find_map(|notice| match notice {
+            ImportNotice::MissingParameters { materials, criteria } if *criteria == lacking => Some(materials),
+            _ => None,
+        });
+        match same {
+            Some(names) => names.push(material.name.clone()),
+            None => notices.push(ImportNotice::MissingParameters {
+                materials: vec![material.name.clone()],
+                criteria: lacking,
+            }),
+        }
+    }
 }
 
 /// Every `<item>` of every `<section>`. eLamX collects them from the whole
