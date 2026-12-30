@@ -75,7 +75,7 @@ fn request(case: &Case, input: Value) -> Value {
 
 #[test]
 fn strength_matches_elamx() {
-    run("strength_java.txt", "compute_strength", &[], |case| {
+    run("strength_java.txt", "compute_strength", |case| {
         let words = case.words();
         let number = |i: usize| words[i].parse::<f64>().unwrap();
         let (mut loads, mut strains) = (json!({"delta_t": number(1), "delta_h": number(2)}), json!({}));
@@ -95,7 +95,7 @@ fn strength_matches_elamx() {
 
 #[test]
 fn tubes_match_elamx() {
-    run("tube_java.txt", "compute_tube", &[], |case| {
+    run("tube_java.txt", "compute_tube", |case| {
         let words = case.words();
         let mut input = case.input("");
         input.insert("pressure".into(), json!(words[0].parse::<f64>().unwrap()));
@@ -108,7 +108,7 @@ fn tubes_match_elamx() {
 
 #[test]
 fn interlaminar_shear_matches_elamx() {
-    run("interlaminar_java.txt", "compute_interlaminar_shear", &[], |case| {
+    run("interlaminar_java.txt", "compute_interlaminar_shear", |case| {
         let words = case.words();
         request(case, json!({"q_x": words[0].parse::<f64>().unwrap(), "q_y": words[1].parse::<f64>().unwrap()}))
     });
@@ -116,7 +116,7 @@ fn interlaminar_shear_matches_elamx() {
 
 #[test]
 fn corner_unfolding_matches_elamx() {
-    run("corner_java.txt", "compute_corner_unfolding", &[], |case| {
+    run("corner_java.txt", "compute_corner_unfolding", |case| {
         let words = case.words();
         let mut input = serde_json::to_value(elamx_core::spring_in::SpringInInput::default()).unwrap();
         input["radius"] = json!(words[0].parse::<f64>().unwrap());
@@ -128,14 +128,14 @@ fn corner_unfolding_matches_elamx() {
 
 #[test]
 fn tests_match_elamx() {
-    run("coupon_java.txt", "compute_coupon_test", &[], |case| {
+    run("coupon_java.txt", "compute_coupon_test", |case| {
         json!({"input": {"values": case.one("values"), "unit": "MPa", "modified_cv": case.one("case") == "true"}})
     });
 }
 
 #[test]
 fn ply_thicknesses_match_elamx() {
-    run("ply_java.txt", "compute_ply_thickness", &[], |case| {
+    run("ply_java.txt", "compute_ply_thickness", |case| {
         let words = case.words();
         let number = |i: usize| words[i].parse::<f64>().unwrap();
         json!({"input": {"areal_weight": number(0), "content": {"given": words[1], "value": number(2)},

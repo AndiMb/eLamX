@@ -6,6 +6,8 @@ section NOTCHED STRENGTH | Point stress, tension
   notch.strength0 [MPa]              = 500.0
   notch.stress [MPa]                 = 150.0
   notch.kt                           = 3.000000000010914
+  notch.peak_factor                  = 1.0
+  notch.peak_angle [deg]             = 90.0
   notch.width_factor                 = 1.0355552617037591
   notch.ratio                        = 0.5583910196960911
   notch.sigma_n [MPa]                = 269.60947442698125
@@ -141,6 +143,8 @@ section NOTCHED STRENGTH | Average stress, compression
   notch.strength0 [MPa]              = 450.0
   notch.stress [MPa]                 = -150.0
   notch.kt                           = 3.000000000010914
+  notch.peak_factor                  = 1.0
+  notch.peak_angle [deg]             = 90.0
   notch.width_factor                 = 1.0355552617037591
   notch.ratio                        = 0.6226809888210381
   notch.sigma_n [MPa]                = 270.5856996066576

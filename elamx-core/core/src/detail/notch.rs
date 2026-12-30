@@ -25,6 +25,8 @@ const POINTS: usize = 61;
 /// How much larger the stress may be elsewhere on the edge before it is worth
 /// a note.
 const OFF_AXIS: f64 = 1.05;
+/// Steps of 0.1 degrees on half the edge; the other half is the same.
+const EDGE_POINTS: usize = 1800;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -96,6 +98,10 @@ impl NotchInput {
 pub struct NotchResult {
     /// Stress at the edge of the hole, relative to the one far away.
     pub kt: f64,
+    /// The largest stress along the edge as an amount, relative to `kt`, and
+    /// where it is, in degrees to the load.
+    pub peak_factor: f64,
+    pub peak_angle: f64,
     /// Rise of the stress in a plate of finite width.
     pub width_factor: f64,
     /// Strength of the infinitely wide plate with the hole, relative to the one
@@ -247,7 +253,12 @@ pub fn calculate(laminate: &CltLaminate, input: &CutoutInput) -> Result<NotchRes
         .map(|r| if *r == 0.0 { 1.0 } else { field.strength_ratio(notch.method, *r, distance) })
         .collect();
 
+    let (peak_angle, peak) = edge_peak(laminate)?;
+    let peak_factor = peak / kt;
     let mut notes = Vec::new();
+    if peak_factor > OFF_AXIS {
+        notes.push(DetailNote::OffAxisPeak { factor: peak_factor, angle: peak_angle });
+    }
     if notch.width.is_some_and(|width| width / diameter < MIN_WIDTH_RATIO) {
         notes.push(DetailNote::NarrowPlate);
     }
@@ -257,11 +268,10 @@ pub fn calculate(laminate: &CltLaminate, input: &CutoutInput) -> Result<NotchRes
     if stress == 0.0 {
         notes.push(DetailNote::NoLoad);
     }
-    if let Some(factor) = off_axis_peak(laminate, kt)? {
-        notes.push(DetailNote::OffAxisPeak { factor });
-    }
     Ok(NotchResult {
         kt,
+        peak_factor,
+        peak_angle,
         width_factor,
         ratio,
         distance,
@@ -276,14 +286,26 @@ pub fn calculate(laminate: &CltLaminate, input: &CutoutInput) -> Result<NotchRes
     })
 }
 
-/// How much larger the stress along the edge is somewhere else than across the
-/// load, where the criterion looks. Plies at an angle to the load do that, also
-/// where others balance them, and the peak may be a compressive one. eLamX
-/// (Java) does not say so.
-fn off_axis_peak(laminate: &CltLaminate, kt: f64) -> Result<Option<f64>, DetailError> {
-    let unit = CutoutInput { n_x: 1.0, geometry: CutoutGeometry::Circular { a: 1.0 }, ..Default::default() };
-    let factor = cutout::calculate_symmetric(laminate, &unit)?.peak_n_theta.abs() / kt;
-    Ok((factor > OFF_AXIS).then_some(factor))
+/// Where the stress along the edge of the hole is largest, in degrees to the
+/// load, and that stress as an amount, relative to the one far away. Plies at
+/// an angle to the load move it away from 90 degrees, where the criterion looks,
+/// also where others balance them, and it may be a compressive one.
+fn edge_peak(laminate: &CltLaminate) -> Result<(f64, f64), DetailError> {
+    let unit = CutoutInput {
+        n_x: laminate.tges(),
+        geometry: CutoutGeometry::Circular { a: 1.0 },
+        values: 2 * EDGE_POINTS + 1,
+        ..Default::default()
+    };
+    let edge = cutout::calculate_symmetric(laminate, &unit)?;
+    let mut peak = &edge.points[EDGE_POINTS / 2];
+    for point in &edge.points[..EDGE_POINTS] {
+        // Of two equal peaks rounding must not choose.
+        if point.n_theta.abs() > peak.n_theta.abs() * (1.0 + 1e-9) {
+            peak = point;
+        }
+    }
+    Ok((peak.alpha, peak.n_theta.abs() / laminate.tges()))
 }
 
 /// The distance d0 or a0 that leads to a measured notched strength: the stress

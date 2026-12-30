@@ -58,6 +58,8 @@ pub(super) fn notch(input: &CutoutInput, result: &NotchResult) -> Vec<Quantity> 
     out.one(("strength0", "σ₀", "Festigkeit ohne Loch", "Strength without hole", "MPa"), input.notch.strength0);
     out.one(("stress", "σ", "Spannung fern vom Loch", "Stress far away from the hole", "MPa"), result.stress);
     out.one(("kt", "K_t", "Kerbfaktor am Lochrand", "Stress concentration at the edge of the hole", ""), result.kt);
+    out.one(("peak_factor", "", "Größte Spannung am Lochrand, bezogen auf die bei 90°", "Largest stress at the edge of the hole, relative to the one at 90°", ""), result.peak_factor);
+    out.one(("peak_angle", "α", "Ort der größten Spannung am Lochrand, Winkel zur Last", "Place of the largest stress at the edge of the hole, angle to the load", "°"), result.peak_angle);
     out.one(("width_factor", "K_w", "Beiwert für die Plattenbreite", "Factor for the plate width", ""), result.width_factor);
     out.one(("ratio", "σ_N/σ₀", "Verhältnis der Festigkeiten, unendliche Platte", "Ratio of the strengths, infinite plate", ""), result.ratio);
     out.one(("sigma_n", "σ_N", "Kerbfestigkeit", "Notched strength", "MPa"), result.strength);

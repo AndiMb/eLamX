@@ -118,6 +118,10 @@ const FIELDS: [(&str, &str); 8] = [
     ("allowable peel stress", "allow_peel"),
 ];
 
+fn peak_note(factor: &str, angle: &str) -> Value {
+    json!({"code": "off_axis_peak", "factor": factor, "angle": angle})
+}
+
 pub fn code(text: &str) -> Value {
     if let Some(list) = text.strip_prefix("Value missing: ") {
         let list = list.split('.').next().unwrap();
@@ -136,6 +140,10 @@ pub fn code(text: &str) -> Value {
     }
     if let Some(rest) = text.strip_prefix("The couplings 16 and 26 reduce the axial buckling load by ") {
         return json!({"code": "coupling", "percent": rest.split(' ').next().unwrap().parse::<f64>().unwrap()});
+    }
+    if let Some(rest) = text.strip_prefix("The stress at the edge of the hole is ") {
+        let (factor, rest) = rest.split_once(" times as large at ").unwrap();
+        return peak_note(factor, rest.split('°').next().unwrap());
     }
     let count = |word: usize| text.split(' ').nth(word).unwrap().parse::<usize>().unwrap();
     if text.starts_with("Only ") && text.contains(" values: ") {
@@ -206,9 +214,8 @@ fn compare(quantities: &[Quantity], case: &Case, what: &str) -> f64 {
     worst
 }
 
-/// Runs one case and compares everything. Codes in `ours_only` are notes
-/// eLamX does not have.
-fn check(method: &str, request: Value, case: &Case, ours_only: &[&str]) -> f64 {
+/// Runs one case and compares everything.
+fn check(method: &str, request: Value, case: &Case) -> f64 {
     let what = format!("{method} {:?}", &case.0[..case.0.len().min(4)]);
     match requests::raw(method, &request.to_string()).unwrap() {
         Err(error) => {
@@ -219,21 +226,24 @@ fn check(method: &str, request: Value, case: &Case, ours_only: &[&str]) -> f64 {
         Ok((_, result, quantities)) => {
             assert!(case.all("error").next().is_none(), "{what}: Fehler erwartet");
             let result: Value = serde_json::from_str(&result).unwrap();
-            let notes: Vec<Value> = result["notes"].as_array().unwrap().iter()
-                .filter(|n| !ours_only.contains(&n["code"].as_str().unwrap())).cloned().collect();
+            let mut notes = result["notes"].as_array().unwrap().clone();
+            for note in notes.iter_mut().filter(|n| n["code"] == "off_axis_peak") {
+                // As the text of eLamX rounds them.
+                *note = peak_note(&format!("{:.2}", note["factor"].as_f64().unwrap()), &format!("{:.1}", note["angle"].as_f64().unwrap()));
+            }
             assert_eq!(notes, case.all("note").map(code).collect::<Vec<_>>(), "{what}");
             compare(&quantities, case, &what)
         }
     }
 }
 
-pub fn run(file: &str, method: &str, ours_only: &[&str], request: impl Fn(&Case) -> Value) {
+pub fn run(file: &str, method: &str, request: impl Fn(&Case) -> Value) {
     let text = golden(file);
     let cases = cases(&text);
     assert_eq!(cases.len(), 240);
     let calculated = cases.iter().filter(|c| c.all("error").next().is_none()).count();
     assert!(calculated >= 200, "{calculated}");
-    let worst = cases.iter().map(|case| check(method, request(case), case, ours_only)).fold(0.0, f64::max);
+    let worst = cases.iter().map(|case| check(method, request(case), case)).fold(0.0, f64::max);
     println!("{method}: {calculated} Fälle gerechnet, größte Abweichung {worst:e}");
 }
 

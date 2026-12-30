@@ -7,6 +7,11 @@ export type NotchResult = {
  */
 kt: number, 
 /**
+ * The largest stress along the edge as an amount, relative to `kt`, and
+ * where it is, in degrees to the load.
+ */
+peak_factor: number, peak_angle: number, 
+/**
  * Rise of the stress in a plate of finite width.
  */
 width_factor: number, 

@@ -67,7 +67,7 @@ fn notch_request(case: &Case) -> Value {
 
 #[test]
 fn notched_strength_matches_elamx() {
-    run("notch_java.txt", "compute_notch", &["off_axis_peak"], notch_request);
+    run("notch_java.txt", "compute_notch", notch_request);
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn what_the_notched_strength_starts_from_matches_elamx() {
 
 #[test]
 fn bolted_joints_match_elamx() {
-    run("bolted_joint_java.txt", "compute_bolted_joint", &[], |case| {
+    run("bolted_joint_java.txt", "compute_bolted_joint", |case| {
         let words = case.words();
         let mut input = case.input("");
         let (e, t) = (input.remove("partner_e"), input.remove("partner_t"));
@@ -122,7 +122,7 @@ fn bolted_joints_match_elamx() {
 
 #[test]
 fn bonded_joints_match_elamx() {
-    run("bonded_joint_java.txt", "compute_bonded_joint", &[], |case| {
+    run("bonded_joint_java.txt", "compute_bonded_joint", |case| {
         let words = case.words();
         let mut input = case.input("");
         input.insert("joint_type".into(), json!(words[1]));
@@ -134,7 +134,7 @@ fn bonded_joints_match_elamx() {
 
 #[test]
 fn profiles_match_elamx() {
-    run("profile_java.txt", "compute_profile", &[], |case| {
+    run("profile_java.txt", "compute_profile", |case| {
         let words = case.words();
         let mut input = case.input("");
         input.insert("shape".into(), json!(words[1]));

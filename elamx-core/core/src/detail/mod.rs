@@ -174,8 +174,8 @@ pub enum DetailNote {
     /// No load n_x, therefore no reserve factor.
     NoLoad,
     /// The stress along the edge of the hole is larger, by this factor, at
-    /// another place than the one the criterion looks at.
-    OffAxisPeak { factor: f64 },
+    /// `angle` degrees to the load than at 90, where the criterion looks.
+    OffAxisPeak { factor: f64, angle: f64 },
 
     /// Only this laminate and the bolt are checked, not the second part.
     ScopePlate,

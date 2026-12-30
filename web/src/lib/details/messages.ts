@@ -6,7 +6,7 @@ import type { DetailError } from "../generated/DetailError";
 import type { DetailNote } from "../generated/DetailNote";
 import type { DetailKey, DetailT } from "../../i18n/details";
 import type { MessageKey } from "../../i18n";
-import { formatSignificant } from "../numberFormat";
+import { formatFixed, formatSignificant } from "../numberFormat";
 
 /** The label of an input beside its name in the core. */
 export const FIELD_LABELS: Record<string, DetailKey | MessageKey> = {
@@ -87,9 +87,11 @@ function params(message: DetailError | DetailNote, { t, locale }: Context): Reco
             ? (value as { property: string; material: string }[]).map(property).join(", ")
             : name === "property"
               ? property(value as { property: string; material: string })
-              : typeof value === "number"
-                ? formatSignificant(value, 4, locale)
-                : String(value);
+              : message.code === "off_axis_peak"
+                ? formatFixed(value as number, name === "angle" ? 1 : 2, locale)
+                : typeof value === "number"
+                  ? formatSignificant(value, 4, locale)
+                  : String(value);
   }
   return texts;
 }
