@@ -3,7 +3,11 @@
 
 use super::{Candidate, Constraint, OptimizationError, OptimizationInput};
 use crate::clt::pressure_vessel::PressureVesselError;
-use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal, CltLaminate, Loads, PressureVesselInput};
+use crate::clt::{
+    calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal, get_layer_results_with_middle,
+    CltLaminate, Loads, PressureVesselInput,
+};
+use crate::detail::{interlaminar, strength::smallest_reserve_factor};
 use crate::failure::CriterionRegistry;
 use crate::model::{Laminate, Layer, Material};
 use crate::plate::{
@@ -333,16 +337,9 @@ impl Prepared<'_> {
         criteria: &CriterionRegistry,
         enough: f64,
     ) -> Option<f64> {
-        let worst = |results: &[crate::clt::LayerResult]| {
-            results.iter().fold(f64::INFINITY, |acc, r| {
-                // A NaN must not vanish in `min`.
-                let (lower, upper) = (r.rr_lower.minimal_reserve_factor, r.rr_upper.minimal_reserve_factor);
-                if lower.is_nan() || upper.is_nan() { f64::NAN } else { acc.min(lower).min(upper) }
-            })
-        };
         match self {
             Prepared::Always => Some(f64::INFINITY),
-            Prepared::Clt(Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant }) => {
+            Prepared::Clt(Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant, transverse }) => {
                 let (mut loads, mut strains): (Loads, _) = (*loads, *strains);
                 determine_values(laminate, &mut loads, &mut strains, use_strain);
                 let results = if *keep_hygrothermal_constant {
@@ -350,7 +347,17 @@ impl Prepared<'_> {
                 } else {
                     get_layer_results(laminate, &loads, &strains, materials, criteria)
                 };
-                Some(worst(&results.ok()?))
+                let surfaces = smallest_reserve_factor(&results.ok()?, None);
+                // Most stacks are out already; only the others are worth more.
+                if surfaces.is_nan() || surfaces <= enough {
+                    return Some(surfaces);
+                }
+                let keep = *keep_hygrothermal_constant;
+                let all = get_layer_results_with_middle(laminate, &loads, &strains, use_strain, keep, materials, criteria).ok()?;
+                let shear = (!transverse.is_zero()).then(|| interlaminar::calculate(laminate, materials, transverse)).transpose().ok()?;
+                let plies = smallest_reserve_factor(&all, None);
+                let factor = smallest_reserve_factor(&all, shear.as_ref());
+                Some(if factor < plies { twelve_digits(factor) } else { factor })
             }
             Prepared::Clt(_) => unreachable!("prepared from a strength constraint only"),
             Prepared::Buckling { plate, .. } => {
@@ -370,7 +377,7 @@ impl Prepared<'_> {
                 Some(limit / peak)
             }
             Prepared::PressureVessel(input) => {
-                Some(worst(&calculate_pressure_vessel(laminate, materials, criteria, input).ok()?.layer_results))
+                Some(smallest_reserve_factor(&calculate_pressure_vessel(laminate, materials, criteria, input).ok()?.layer_results, None))
             }
             Prepared::Tube(input) => {
                 Some(crate::detail::tube::calculate(laminate, materials, criteria, input).ok()?.reserve_factor)

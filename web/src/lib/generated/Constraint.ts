@@ -4,6 +4,7 @@ import type { DeformationInput } from "./DeformationInput";
 import type { Loads } from "./Loads";
 import type { PressureVesselInput } from "./PressureVesselInput";
 import type { Strains } from "./Strains";
+import type { TransverseForces } from "./TransverseForces";
 
 /**
  * One requirement the stack has to meet.
@@ -26,4 +27,8 @@ use_strain?: [boolean, boolean, boolean, boolean, boolean, boolean],
 /**
  * Whether the reserve factor applies to the mechanical loads only.
  */
-keep_hygrothermal_constant?: boolean, } | { "kind": "buckling", input: BucklingInput, } | { "kind": "deformation", input: DeformationInput, } | { "kind": "pressure_vessel", input: PressureVesselInput, } | { "kind": "tube", input: PressureVesselInput, };
+keep_hygrothermal_constant?: boolean, 
+/**
+ * With them the shear between the plies counts as well.
+ */
+transverse?: TransverseForces, } | { "kind": "buckling", input: BucklingInput, } | { "kind": "deformation", input: DeformationInput, } | { "kind": "pressure_vessel", input: PressureVesselInput, } | { "kind": "tube", input: PressureVesselInput, };

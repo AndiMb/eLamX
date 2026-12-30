@@ -3793,21 +3793,33 @@ input[aria-invalid="true"],
   opacity: 1;
 }
 
-/* The same box as a read error, in the calmer colour: the file is open, this
-   is only what could not be used from it. */
+/* What there is to say about the open project: a strip above the work, which
+   it pushes down and never covers. */
 .project-notice {
-  border-color: var(--chrome-border);
-  border-left-color: var(--accent);
-}
-
-.project-notice strong {
-  color: inherit;
-}
-
-.project-opened {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--s-3);
+  padding: var(--s-2) var(--s-4);
+  border-bottom: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  background: var(--card);
+  font-size: var(--fs-md);
+}
+
+.project-notice p {
+  margin: 0 0 var(--s-1);
+}
+
+.project-notice ul {
+  margin: var(--s-1) 0;
+  padding-left: var(--s-4);
+  max-height: 30svh;
+  overflow-y: auto;
+}
+
+.project-notice > button {
+  flex: none;
 }
 
 /* --- Dialoge (natives <dialog>, modal) --- */

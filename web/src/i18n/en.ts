@@ -42,6 +42,9 @@ export const en = {
   "palette.group.module": "Module of {name}",
   "palette.group.loadCase": "Load case of {name}",
   "history.label.opened": "Project opened",
+  "project.tooLarge": "“{name}” is too large for the browser's storage. Your project is unchanged.",
+  "project.foreign": "A project was opened in another window. This window now shows “{name}”; undo starts afresh.",
+  "project.encoding": "“{name}” cannot be opened: its characters cannot be read as {encoding}. Your project is unchanged. Save the file as UTF-8.",
   "project.broken": "“{name}” cannot be opened. The file is damaged or not an eLamX file. Your project is unchanged. (Message while reading: {message})",
   "hygrothermal.noExpansion": "ΔT has no effect: all coefficients of thermal expansion of the materials used are 0.",
   "hygrothermal.noSwelling": "Δc has no effect: all swelling coefficients of the materials used are 0.",
@@ -107,6 +110,7 @@ export const en = {
   "sheet.readout.none": "Point at the sheet - or focus it and use the arrow keys - to read the values at one place.",
   "sheet.readout.ply": "Ply {nr} ({angle}°)",
   "lpf.path.column.criterion": "Criterion",
+  "lpf.sequence.none": "No failure sequence: no step has a finite reserve factor.",
   "lpf.sequence.title": "Failure sequence",
   "lpf.sequence.aria": "Failure sequence: load factor per degradation step and ply",
   "lpf.sequence.xAxis": "Load factor (RF of the step)",
@@ -171,7 +175,7 @@ export const en = {
   "project.readError": "{message}",
   "project.readError.title": "This file could not be opened",
   "project.dismiss": "Dismiss",
-  "project.notices.title": "Notes on the opened file",
+  "project.notices.title": "{count} notes on the opened file",
   "project.notice.unknownWebExtensionSchema":
     "The file holds web-version data of a newer format (schema {schema}). It is kept unchanged on saving but not shown here, and what this version would add - such as the comparison - is not saved to this file.",
   "project.notice.invalidWebExtension":
@@ -191,7 +195,7 @@ export const en = {
   "project.notice.unknownMaterialClass":
     "The material “{material}” is of a kind this version does not know ({class}). It is treated as an ordinary material.",
   "project.notice.missingParameters":
-    "The file lacks criterion parameters for {criteria} (material: {materials}). The defaults of eLamX now apply. They are shown on the material's page and are saved with the project.",
+    "{materials}: The file lacks values for {criteria}; the defaults of eLamX apply (see the material's page).",
   "project.notice.duplicateLaminateId":
     "The laminate “{laminate}” had the same id as another one and was given a new one.",
   "project.notice.unreadableSandwich":
@@ -233,6 +237,7 @@ export const en = {
   "material.hygrothermal": "Hygrothermal coefficients",
   "material.hygrothermal.hint": "Thermal (α) and hygral (β) expansion coefficients, parallel and transverse to the fibre. They are what turns a temperature or moisture change into the hygrothermal load vector — leave them at 0 and ΔT/Δc have no effect.",
   "material.criterionParams": "Additional parameters per failure criterion",
+  "material.criterionParams.defaults": "The opened file lacked values for: {criteria}. The defaults of eLamX apply; they are saved with the project.",
   "material.criterionParams.hint":
     "These apply material-wide to every laminate using this material – depending on which criterion each layer selects. Collapsed by default: only needed if a layer actually uses that criterion.",
   "material.maxStrain.useGlobal": "global (instead of local)",
@@ -320,6 +325,7 @@ export const en = {
   "paste.apply": "Insert",
   "paste.error.empty": "Nothing to read.",
   "paste.error.angle": "An angle was expected at character {at}.",
+  "paste.error.turn": "The angle at character {at} is not between −360° and 360°.",
   "paste.error.unclosed": "The bracket at character {at} is not closed.",
   "paste.error.unexpected": "Unexpected text from character {at} on.",
   "paste.error.middle": "The middle-ply bar at character {at} only fits the last angle of a symmetric stack.",
@@ -512,7 +518,7 @@ export const en = {
   "lpf.type.none": "none",
   "layerDetail.title": "Ply {nr} — failure body",
   "layerDetail.close": "Close",
-  "layerDetail.subtitle": "{material} at {angle}°, evaluated with {criterion}. The surface is every stress state the criterion calls exactly failing; the dots are this ply's state at its two surfaces.",
+  "layerDetail.subtitle": "{material} at {angle}°, evaluated with {criterion}. The surface is every stress state the criterion calls exactly failing; the dots are this ply's state at the places in the table.",
   "layerDetail.hint": "Drag to rotate, scroll or pinch to zoom. At true scale the body shows the real proportions: the fibre strength is some thirty times the shear strength. \"Stretched\" scales each axis to the body's extent, spreading out the transverse and shear region where the stress state usually lies.",
   "layerDetail.rf": "Reserve factor",
   "layerDetail.error": "Failure body could not be computed: {message}",
@@ -566,7 +572,7 @@ export const en = {
   "compare.fails": "fails",
 
   "module.pressureVessel.label": "Pressure vessel",
-  "module.pressureVessel.description": "Thin-walled cylinder made of this laminate, under internal pressure",
+  "module.pressureVessel.description": "Thin-walled cylinder under internal pressure; also a tube with axial force, bending and torsion, tube buckling included",
   "vessel.intro": "A thin-walled cylinder wound from this laminate. The load is not given but derived: the boiler formula puts twice as much flow around the circumference as along the axis, and the wall is held straight, so the analysis also reports the moments that takes.",
   "vessel.input.title": "Vessel",
   "vessel.pressure": "Internal pressure",
@@ -712,7 +718,7 @@ export const en = {
   "criterionMatrix.notChecked": "not checked",
   "criterionMatrix.governing": "governing",
   "criterionMatrix.hint":
-    "marks the layer's governing criterion. Each cell is the smaller of the two surfaces; “–”: the layer is not checked with this criterion.",
+    "marks the layer's governing criterion. Each cell is the smaller of the two surfaces, or the ply middle where that governs; “–”: the layer is not checked with this criterion.",
   "criterionMatrix.howTitle": "Reserve of a layer with several criteria",
   "criterionMatrix.word.layer": "layer",
   "criterionMatrix.word.criteria": "criteria",
@@ -1204,6 +1210,10 @@ export const en = {
   "table.copied": "Table copied",
   "table.csv": "Save as CSV",
   "table.csv.hint": "Save the table as a CSV file, in the units shown",
+  "report.overview.title": "Reserve factors at a glance",
+  "report.overview.check": "Check",
+  "report.overview.state": "Result",
+  "report.overview.governing": "Governing",
   "report.section.materials": "Materials",
   "report.material.name": "Material",
   "report.layup.title": "Layup",

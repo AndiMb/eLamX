@@ -2,6 +2,7 @@
 // and what the report can list beside a figure. Canonical units, like every
 // `TableModel`.
 
+import { withoutLengthNoise } from "../numberFormat";
 import type { TableModel } from "../export/table";
 import type { AngleSweepResponse, CarpetPlotDto, CutoutPointDto } from "../types";
 import { reserveCell, type Translate } from ".";
@@ -46,7 +47,7 @@ export function throughThicknessTable(
       (["upper", "lower"] as const).map((side) => [
         p.number,
         t(side === "upper" ? "common.top" : "common.bottom"),
-        side === "upper" ? p.zUpper : p.zLower,
+        withoutLengthNoise(side === "upper" ? p.zUpper : p.zLower),
         ...p.strain[side],
         ...p.stress[side],
         ...(withRf ? [p.rf ? reserveCell(p.rf[side], t) : null] : []),

@@ -1,4 +1,4 @@
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { useSetAtom } from "jotai";
 import { CircleAlert } from "lucide-react";
 import { reportInvalidInputAtom } from "../store/inputAtoms";
@@ -82,6 +82,19 @@ export function NumberInput({
   const report = useSetAtom(reportInvalidInputAtom);
   useEffect(() => (invalid ? report() : undefined), [invalid, report]);
 
+  // Entering the field selects all of it, however it is entered, so that what
+  // is typed replaces the number. The browser's own selection does not last:
+  // the text changes with the focus (all digits instead of the rounded ones),
+  // and a press puts the caret where it was.
+  const element = useRef<HTMLInputElement>(null);
+  const entering = useRef(false);
+  const pressedIn = useRef(false);
+  useLayoutEffect(() => {
+    if (!entering.current) return;
+    entering.current = false;
+    element.current?.select();
+  });
+
   const change = (text: string) => {
     const next = buffer.onText(text);
     if (next !== null) onChange(next);
@@ -94,6 +107,7 @@ export function NumberInput({
 
   const input = (
     <input
+      ref={element}
       type="text"
       inputMode="decimal"
       id={id}
@@ -102,7 +116,23 @@ export function NumberInput({
       aria-invalid={invalid || undefined}
       aria-describedby={buffer.explained ? problemId : undefined}
       value={buffer.text}
-      onFocus={buffer.onFocus}
+      onFocus={() => {
+        entering.current = true;
+        buffer.onFocus();
+      }}
+      onPointerDown={(e) => {
+        pressedIn.current = document.activeElement !== e.currentTarget;
+      }}
+      onMouseUp={(e) => {
+        // Safari puts the caret where a selected text is let go of.
+        if (pressedIn.current) e.preventDefault();
+      }}
+      onClick={(e) => {
+        const { selectionStart, selectionEnd } = e.currentTarget;
+        // Part of the number marked by dragging stays marked.
+        if (pressedIn.current && selectionStart === selectionEnd) e.currentTarget.select();
+        pressedIn.current = false;
+      }}
       onChange={(e) => change(e.target.value)}
       onBlur={buffer.onBlur}
       onKeyDown={(e) => {

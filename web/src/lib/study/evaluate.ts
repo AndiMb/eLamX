@@ -7,7 +7,7 @@
 // is what lets a matrix cell be checked against the CLT page.
 
 import { parseReserves } from "../reserve";
-import { hasStrengthsFor, strengthVerdict } from "../strengthVerdict";
+import { hasStrengthsFor, reserveOf, strengthVerdict } from "../strengthVerdict";
 import type {
   BucklingResponse,
   CltResponse,
@@ -84,15 +84,6 @@ const ENTRY: Record<PointCall, keyof PointCore> = {
   deformation: "compute_deformation",
 };
 
-/** The governing reserve factor over every ply and both ply surfaces. */
-export function minReserveFactorOf(result: CltResponse): number | null {
-  let min = Infinity;
-  for (const layer of result.layer_results) {
-    min = Math.min(min, layer.rr_lower.minimal_reserve_factor, layer.rr_upper.minimal_reserve_factor);
-  }
-  return Number.isFinite(min) ? min : null;
-}
-
 function finite(value: number | null | undefined): number | null {
   return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
 }
@@ -106,17 +97,8 @@ export function lackingStrengths(laminate: LaminateDto, materials: Record<string
   return [...new Set(lacking.map((layer) => layer.material_id))];
 }
 
-/** The smallest reserve factor, where it may be given: judged like the
- *  result line of the calculation, so the two never disagree. */
-function minRf(response: CltResponse, materials: Record<string, MaterialDto>): number | null {
-  const verdict = strengthVerdict(response.layer_results, response.layer_contributions, materials);
-  return verdict.state === "holds" || verdict.state === "fails" ? verdict.rf.minimal_reserve_factor : null;
-}
-
-function read(output: StudyOutput, response: unknown, materials: Record<string, MaterialDto>, missing: string[]): number | null {
+function read(output: Exclude<StudyOutput, "min_rf">, response: unknown, missing: string[]): number | null {
   switch (output) {
-    case "min_rf":
-      return minRf(response as CltResponse, materials);
     case "ex":
       return finite((response as CltResponse).engineering_constants.ex_simple);
     case "ey":
@@ -155,13 +137,19 @@ export function evaluatePoint(core: PointCore, task: PointTask): PointResult {
         answers.set(call, parseReserves(core[ENTRY[call]](request)));
       }
       if (output !== "min_rf" && output !== "lpf") {
-        values[output] = read(output, answers.get(call), {}, []);
+        values[output] = read(output, answers.get(call), []);
         continue;
       }
       const asked = JSON.parse(task.requests[call]!) as { laminate: LaminateDto; materials: Record<string, MaterialDto> };
       const lacking = lackingStrengths(asked.laminate, asked.materials);
       lacking.forEach((id) => missing.add(id));
-      values[output] = read(output, answers.get(call), asked.materials, lacking);
+      if (output === "lpf") {
+        values[output] = read(output, answers.get(call), lacking);
+        continue;
+      }
+      const verdict = strengthVerdict(answers.get(call) as CltResponse, asked.materials);
+      values[output] = reserveOf(verdict);
+      if (verdict.state === "missingStrengths") verdict.materialIds.forEach((id) => missing.add(id));
     }
   } catch (error) {
     // A trap is the module failing, not the point: the instance is not to be

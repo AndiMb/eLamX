@@ -42,8 +42,9 @@ by_criterion: Array<CriterionRf>,
  */
 level_lower?: number, level_upper?: number, 
 /**
- * The middle of the ply, if asked for: for information, as the smallest
- * reserve factor of a ply is at one of its surfaces for criteria with a
- * convex failure surface.
+ * The middle of the ply, if asked for. It can be the worst place of the
+ * ply: a criterion whose failure surface is not convex, LaRC03 or Hashin
+ * for instance, may have a smaller reserve factor there than at both
+ * surfaces.
  */
 middle?: MidPly, };

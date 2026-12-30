@@ -46,6 +46,16 @@ export function ConstraintEditor({
             />
           </Field>
         ))}
+        {(["q_x", "q_y"] as const).map((key) => (
+          <Field key={key} label={<Sym base="Q" sub={key.slice(2)} />}>
+            <SafeNumberInput
+              signed
+              unit="N/mm"
+              value={constraint.transverse?.[key] ?? 0}
+              onChange={(v) => onChange({ ...constraint, transverse: { q_x: 0, q_y: 0, ...constraint.transverse, [key]: v } })}
+            />
+          </Field>
+        ))}
         <CheckLine
           label={t("strength.keep")}
           checked={Boolean(constraint.keep_hygrothermal_constant)}

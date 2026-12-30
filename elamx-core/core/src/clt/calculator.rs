@@ -270,9 +270,10 @@ pub struct LayerResult {
     #[serde(skip_serializing_if = "is_full_load")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
     pub level_upper: f64,
-    /// The middle of the ply, if asked for: for information, as the smallest
-    /// reserve factor of a ply is at one of its surfaces for criteria with a
-    /// convex failure surface.
+    /// The middle of the ply, if asked for. It can be the worst place of the
+    /// ply: a criterion whose failure surface is not convex, LaRC03 or Hashin
+    /// for instance, may have a smaller reserve factor there than at both
+    /// surfaces.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub middle: Option<MidPly>,

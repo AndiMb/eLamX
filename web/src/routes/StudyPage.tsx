@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useNavigate, useParams } from "react-router-dom";
 import { Play, Square, Trash2, TriangleAlert } from "lucide-react";
 import { removeStudyAtom, studiesAtom, studyResultsFamily, updateStudyAtom } from "../store/studyAtoms";
-import { cancelStudyAtom, runStudyAtom, studyPlanFamily, studyStaleFamily } from "../store/studyRunAtoms";
+import { cancelStudyAtom, runStudyAtom, studyPlanFamily, studyShownFamily, studyStaleFamily } from "../store/studyRunAtoms";
 import { laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { historyStep } from "../lib/history";
@@ -12,6 +12,7 @@ import type { MatrixDef, StudyDef } from "../lib/study/model";
 import type { MatrixLayout, PlanProblem, StudyPlan } from "../lib/study/plan";
 import { matrixTable } from "../lib/study/tables";
 import { formatDuration } from "../lib/study/cost";
+import { shearIgnored } from "../lib/strengthText";
 import { MatrixView } from "../components/MatrixView";
 import { SweepEditor } from "../components/SweepEditor";
 import { SweepResult } from "../components/SweepResult";
@@ -24,12 +25,10 @@ import "./StudyPage.css";
 
 // A study: its definition, what running it will cost, and its results.
 //
-// The results are computed when the page is visited and the study has none -
-// unless the estimate says it takes long, in which case the page says so and
-// waits for the button. A study whose inputs changed since its last run shows
-// the old results marked as outdated and is recomputed on request, not by
-// itself: a sweep can take minutes, and nobody should pay for that because
-// they renamed a ply.
+// The results are computed when the page is visited and again after every
+// change of what is asked - unless the estimate says it takes long, in which
+// case the page says so and waits for the button. A result is only shown for
+// the inputs it was computed from; every other point is empty until then.
 
 export function StudyPage() {
   const t = useT();
@@ -52,11 +51,15 @@ function StudyBody({ study }: { study: StudyDef }) {
   const run = useAtomValue(studyResultsFamily(study.id));
   const start = useSetAtom(runStudyAtom);
 
-  // First visit: compute, if it is quick.
+  const shown = useAtomValue(studyShownFamily(study.id));
+
+  // Computed at once, if it is quick. A run of these very inputs stays, also
+  // one that was cancelled.
+  const quick = plan !== null && plan.points.length > 0 && plan.cost.level === "ok";
+  const due = quick && run?.hash !== plan.hash ? plan.hash : null;
   useEffect(() => {
-    if (run === null && plan && plan.points.length > 0 && plan.cost.level === "ok") void start(study.id);
-    // Only on arrival: later plan changes mark the results outdated instead.
-  }, [study.id]); // oxlint-disable-line react-hooks/exhaustive-deps
+    if (due !== null) void start(study.id);
+  }, [due, start, study.id]);
 
   const title = study.name || t(study.kind === "matrix" ? "study.newMatrix" : "study.newSweep");
   return (
@@ -95,12 +98,12 @@ function StudyBody({ study }: { study: StudyDef }) {
 
       {plan && study.kind !== "unknown" && <RunPanel studyId={study.id} plan={plan} run={run} />}
 
-      {run && <MissingStrengths run={run} />}
-      {study.kind === "matrix" && plan?.layout?.kind === "matrix" && run && (
-        <MatrixResult study={study} layout={plan.layout} run={run} />
+      {shown && <MissingStrengths run={shown} />}
+      {study.kind === "matrix" && plan?.layout?.kind === "matrix" && shown && (
+        <MatrixResult study={study} layout={plan.layout} run={shown} />
       )}
-      {study.kind === "sweep" && plan?.layout?.kind === "sweep" && run && (
-        <SweepResult study={study} layout={plan.layout} run={run} />
+      {study.kind === "sweep" && plan?.layout?.kind === "sweep" && shown && (
+        <SweepResult study={study} layout={plan.layout} run={shown} />
       )}
     </>
   );
@@ -131,12 +134,13 @@ function MissingStrengths({ run }: { run: StudyRun }) {
 // Running
 // ---------------------------------------------------------------------------
 
-const PROBLEM_KEYS: Record<PlanProblem["kind"], MessageKey> = {
+const PROBLEM_KEYS: Record<Exclude<PlanProblem["kind"], "shearIgnored">, MessageKey> = {
   laminateMissing: "study.problem.laminateMissing",
   empty: "study.problem.empty",
   unknownKind: "study.problem.unknownKind",
   termsCapped: "study.problem.termsCapped",
   noLayers: "study.problem.noLayers",
+  levelsIgnored: "strength.levels.ignored",
 };
 
 function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; run: StudyRun | null }) {
@@ -168,7 +172,11 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
           </span>
         )}
       </p>
-      {plan.problems.map((problem, i) => (
+      {plan.problems.map((problem, i) => problem.kind === "shearIgnored" ? (
+        <p key={i} className="warning">
+          <TriangleAlert size={14} aria-hidden="true" /> {shearIgnored(problem.loadCase, t, locale)}
+        </p>
+      ) : (
         <p key={i} className="hint">
           {t(PROBLEM_KEYS[problem.kind], problem.kind === "termsCapped" ? { max: problem.max } : problem.kind === "laminateMissing" ? { id: problem.id } : undefined)}
         </p>

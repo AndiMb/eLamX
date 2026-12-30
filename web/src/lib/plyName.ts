@@ -6,7 +6,7 @@ import type { LaminateConfig } from "../store/laminateAtoms";
  *  of a symmetric laminate lists only the half that is entered. */
 export function plyName(
   nr: number,
-  config: Pick<LaminateConfig, "layers" | "symmetric" | "withMiddleLayer"> | undefined,
+  config: (Pick<LaminateConfig, "symmetric" | "withMiddleLayer"> & { layers: readonly { thickness: number }[] }) | undefined,
   t: ReturnType<typeof useT>,
 ): string {
   const entered = config?.layers.length ?? 0;

@@ -5,6 +5,7 @@ import type { StudyRun } from "../store/studyAtoms";
 import type { useT } from "../i18n";
 import type { PointTask, StudyOutput } from "./study/evaluate";
 import { OUTPUT_INFO } from "./study/outputs";
+import { withSmallestReserve } from "./rawReserve";
 import { elamx } from "./wasm";
 
 type Translate = ReturnType<typeof useT>;
@@ -16,7 +17,9 @@ type Translate = ReturnType<typeof useT>;
 /** Every column's own raw data, under the column's name. */
 export async function rawComparison(columns: readonly { name: string; request: CltRequest }[]): Promise<RawData> {
   const each = await Promise.all(
-    columns.map(async ({ request }) => JSON.parse(await elamx.compute_raw("compute_clt", JSON.stringify(request), {})) as RawData),
+    columns.map(async ({ request }) =>
+      withSmallestReserve(JSON.parse(await elamx.compute_raw("compute_clt", JSON.stringify(request), {})) as RawData),
+    ),
   );
   const names = columns.map(({ name }, i) => `${i + 1} ${name}`);
   const byName = (part: (raw: RawData) => unknown) => Object.fromEntries(each.map((raw, i) => [names[i], part(raw)]));

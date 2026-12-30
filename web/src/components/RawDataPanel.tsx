@@ -19,6 +19,8 @@ import type { BucklingRequest } from "../lib/generated/BucklingRequest";
 import type { RawData } from "../lib/generated/RawData";
 import type { BucklingResponse, CltRequest, CltResponse } from "../lib/types";
 import { bucklingFormulas, cltFormulas } from "../lib/rawData";
+import { rawChoice } from "../lib/rawChoice";
+import { withSmallestReserve } from "../lib/rawReserve";
 import { jsonTables, quantityTables, rawFile, tablesCsv } from "../lib/rawTables";
 import { saveFile } from "../lib/saveFile";
 import { elamx, lastCall, subscribeLastCalls } from "../lib/wasm";
@@ -77,7 +79,7 @@ function useRawData(source: RawSource, ownerId: string, large: boolean): { asked
     if (!question) return;
     let current = true;
     question.run().then(
-      (json) => current && setLoaded({ of: question, data: JSON.parse(json) as RawData }),
+      (json) => current && setLoaded({ of: question, data: withSmallestReserve(JSON.parse(json) as RawData) }),
       (error: unknown) => current && setLoaded({ of: question, error: error instanceof Error ? error.message : String(error) }),
     );
     return () => {
@@ -117,11 +119,13 @@ export function RawDataPanel({
     useMemo(() => selectAtom(atom((get) => ("also" in page ? page.also?.filter((a) => a.active(get, ownerId)) : []) ?? []), (a) => a, equal), [page, ownerId]),
   );
   const [chosen, setChosen] = useState<string | null>(null);
-  const source = useMemo<RawSource>(() => {
-    const wanted = chosen ?? also.find((a) => a.first)?.entry;
-    const other = also.find((a) => a.instead || a.entry === wanted);
-    return other ? { entry: other.entry } : page;
-  }, [also, chosen, page]);
+  const slot = useAtomValue(
+    useMemo(() => atom((get) => ("entry" in page ? page.slot?.(get, ownerId) : undefined) ?? ownerId), [page, ownerId]),
+  );
+  const entry = useSyncExternalStore(subscribeLastCalls, () =>
+    "entry" in page ? rawChoice(page.entry, also, chosen, (e) => lastCall(e, e === page.entry ? slot : ownerId) !== null) : null,
+  );
+  const source = useMemo<RawSource>(() => ("entry" in page && entry !== null && entry !== page.entry ? { entry } : page), [entry, page]);
   const layup = useAtomValue(useMemo(() => atom((get) => (view.scope === "laminate" ? get(laminateConfigFamily(ownerId)) : null)), [view, ownerId]));
   const { asked, loaded } = useRawData(source, ownerId, large);
   const data = loaded && "data" in loaded ? loaded.data : null;
@@ -282,8 +286,9 @@ export function RawDataSheet({
           </button>
         </header>
         {!data || !shown ? (
-          <div className="raw-data-body" role="status">
-            {empty}
+          <div className="raw-data-body">
+            <div className="raw-data-about">{children}</div>
+            <div role="status">{empty}</div>
           </div>
         ) : (
           <>

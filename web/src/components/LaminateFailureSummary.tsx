@@ -12,9 +12,12 @@ import { failureMetricAtom } from "../store/settingsAtoms";
 import { METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { staleOf } from "../lib/loadable";
 import { rayVerdict } from "../lib/rayVerdict";
+import { shearIgnored } from "../lib/strengthText";
+import { hasLoadLevel } from "../lib/criteriaList";
+import { activeLoadCaseFamily, laminateConfigFamily } from "../store/laminateAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ResultLine, type ResultTone } from "./ResultLine";
-import { useT } from "../i18n";
+import { useLocale, useT } from "../i18n";
 
 /** Where the open load case lies in the failure body that is shown. */
 export function LaminateFailureSummary({ laminateId }: { laminateId: string }) {
@@ -28,7 +31,11 @@ export function LaminateFailureSummary({ laminateId }: { laminateId: string }) {
   const materials = useAtomValue(materialsByIdAtom);
   const metric = useAtomValue(failureMetricAtom);
 
-  const scope = t("strength.body.scope");
+  const loadCase = useAtomValue(activeLoadCaseFamily(laminateId));
+  const locale = useLocale();
+
+  const { layers } = useAtomValue(laminateConfigFamily(laminateId));
+  const scope = [t("strength.body.scope"), loadCase.transverse ? shearIgnored(loadCase, t, locale) : null, hasLoadLevel(layers) ? t("strength.levels.ignored") : null].filter(Boolean).join(" ");
   if (state.state === "hasError" || cltError) {
     const detail = t("coreError.plain", { message: state.state === "hasError" ? String(state.error) : cltError! });
     return <ResultLine tone="fails" verdict={t("results.none")} detail={detail} scope={scope} />;

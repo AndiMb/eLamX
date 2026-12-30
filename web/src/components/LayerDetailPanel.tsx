@@ -113,6 +113,15 @@ export function LayerDetailPanel({
           </p>
         )}
 
+      {/* The body is one criterion's at the full load; the reserve factors beside
+          it have everything the ply is checked with. */}
+      {(result.by_criterion.length > 1 ||
+        [result.level_upper, result.level_lower].some((level) => level !== undefined && level !== 1)) && (
+        <p className="hint">
+          <TriangleAlert size={12} aria-hidden="true" /> {t("strength.firstCriterionOnly")}
+        </p>
+      )}
+
       {/* The body on the left, the numbers it is drawn from on the right -
           the stresses, and under them the ply's own stiffness, which used to
           sit folded away below while the right column stood empty. */}
@@ -147,6 +156,7 @@ export function LayerDetailPanel({
               {(
                 [
                   ["common.top", result.sss_upper, result.rr_upper],
+                  ...(result.middle ? [["strength.middle.side", result.middle.sss, result.middle.rr] as const] : []),
                   ["common.bottom", result.sss_lower, result.rr_lower],
                 ] as const
               ).map(([labelKey, state, rf]) => (

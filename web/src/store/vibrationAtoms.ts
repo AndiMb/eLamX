@@ -6,10 +6,11 @@
 // differs is only what stands beside the stiffness matrix - a geometric
 // stiffness there, a mass matrix here - and that difference lives entirely in
 // the core.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withPlateDefaults } from "../lib/stiffeners";
@@ -42,7 +43,7 @@ export function defaultVibrationInput(): VibrationInputDto {
   };
 }
 
-const json = createJSONStorage<VibrationInputDto>(() => localStorage);
+const json = projectStorage<VibrationInputDto>();
 const storage = {
   ...json,
   getItem: (key: string, initial: VibrationInputDto) => withPlateDefaults(json.getItem(key, initial)),

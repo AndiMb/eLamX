@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { defaultMaterial } from "../constants";
 import type { Candidate } from "../generated/Candidate";
-import { emptyLoads, type ConstraintDto, type MaterialDto, type OptimizationResponse, type OptimizerKindId } from "../types";
+import { emptyLoads, type CltResponse, type ConstraintDto, type MaterialDto, type OptimizationResponse, type OptimizerKindId } from "../types";
+import { parseReserves } from "../reserve";
+import { reserveOf as smallest, strengthVerdict } from "../strengthVerdict";
 import { loadCoreInThread } from "../wasm";
 import { defaultConstraint, defaultGeneticParameters, defaultOptimizationInput } from "../../store/optimizationAtoms";
 import { proofOf, search, type Ask } from "./search";
@@ -65,8 +67,8 @@ async function bruteForce(s: OptimizationSetup, plies: number): Promise<number> 
 }
 async function reserveOf(s: OptimizationSetup, angles: number[]): Promise<number> {
   const core = await loadCoreInThread();
-  const loads = (s.constraints[0] as Extract<ConstraintDto, { kind: "clt" }>).loads;
-  const { layer_results } = JSON.parse(
+  const { loads, transverse } = s.constraints[0] as Extract<ConstraintDto, { kind: "clt" }>;
+  const clt = parseReserves<CltResponse>(
     core.compute_clt(
       JSON.stringify({
         laminate: {
@@ -89,10 +91,11 @@ async function reserveOf(s: OptimizationSetup, angles: number[]): Promise<number
         loads,
         strains: { epsilon_x: 0, epsilon_y: 0, gamma_xy: 0, kappa_x: 0, kappa_y: 0, kappa_xy: 0 },
         use_strain: [false, false, false, false, false, false],
+        transverse,
       }),
     ),
-  ) as { layer_results: { rr_lower: { minimal_reserve_factor: number }; rr_upper: { minimal_reserve_factor: number } }[] };
-  return Math.min(...layer_results.flatMap((l) => [l.rr_lower.minimal_reserve_factor, l.rr_upper.minimal_reserve_factor]));
+  );
+  return smallest(strengthVerdict(clt, { m: material })) ?? Infinity;
 }
 
 describe("the highest reserve with N plies", () => {
@@ -120,6 +123,22 @@ describe("the highest reserve with N plies", () => {
       expect(bound).toBeNull();
       expect(proofOf({ result, bound, setup: s })).toEqual({ state: "none" });
     }
+  });
+
+  it("counts the shear from transverse forces as the strength page does", async () => {
+    Object.assign(material.additional_values, { "interlaminar.r13": 80, "interlaminar.r23": 50 });
+    const constraint = { ...load(10), transverse: { q_x: 60, q_y: 20 } } as ConstraintDto;
+    const s = setup({ question: "reserve", plies: 8, symmetric: true, constraints: [constraint] });
+    const { result } = await run(s, "sequential");
+    const truth = await reserveOf(s, result!.angles);
+    expect(result!.min_reserve_factor / truth).toBeCloseTo(1, 6);
+    // It is the shear that decides: without it there is far more.
+    expect(await reserveOf({ ...s, constraints: [load(10)] }, result!.angles)).toBeGreaterThan(2 * truth);
+    expect(setupProblem(s, "sequential", [material])).toBeNull();
+    const bare = { ...material, additional_values: {} };
+    expect(setupProblem(s, "sequential", [bare])?.key).toBe("strength.shear.missing");
+    // Transverse forces alone are a load too.
+    expect(setupProblem({ ...s, constraints: [{ ...load(0), transverse: { q_x: 60, q_y: 0 } } as ConstraintDto] }, "sequential", [material])).toBeNull();
   });
 
   it("answers for loads no such stack carries: the reserve is then below 1", async () => {

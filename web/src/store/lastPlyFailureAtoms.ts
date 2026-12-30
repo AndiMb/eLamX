@@ -3,10 +3,11 @@
 // Same shape as bucklingAtoms: module-specific input in its own persisted
 // family, the laminate itself read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { parseLastPlyFailure } from "../lib/lpfVerdict";
@@ -27,7 +28,7 @@ export function defaultLastPlyFailureInput(): LastPlyFailureInputDto {
   };
 }
 
-const storage = createJSONStorage<LastPlyFailureInputDto>(() => localStorage);
+const storage = projectStorage<LastPlyFailureInputDto>();
 
 export const lastPlyFailureStorageKey = (laminateId: string) => `elamx.lpf.${laminateId}`;
 

@@ -288,7 +288,7 @@ pub(super) fn strength(laminate: &CltLaminate, result: &StrengthResult) -> Vec<Q
     out.quantities
 }
 
-pub(super) fn interlaminar(forces: &TransverseForces, result: &InterlaminarResult) -> Vec<Quantity> {
+pub(crate) fn interlaminar(forces: &TransverseForces, result: &InterlaminarResult) -> Vec<Quantity> {
     let mut out = Out::new("ilss");
     let rows = || plies(result.plies.iter().map(|p| p.layer_number));
     let direction = || Axis::new("Richtung", "Direction", ["x", "y"]);

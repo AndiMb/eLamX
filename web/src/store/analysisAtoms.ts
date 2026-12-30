@@ -10,8 +10,9 @@
 // laminate's `carryOver`, where opening a file always put them; so nothing
 // stored changes shape, and saving, undo and duplicating see them already.
 // Newer kinds are plain lists (see ./analyses).
+import { isStored, projectStorage } from "../lib/projectStorage";
 import { atom, type Getter, type Setter, type WritableAtom } from "jotai";
-import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
+import { atomWithStorage, RESET } from "jotai/utils";
 import { atomFamily } from "jotai-family";
 import type { ModuleType } from "../lib/moduleRegistry";
 import { laminateConfigFamily, type CarryOver, type LaminateConfig } from "./laminateAtoms";
@@ -52,21 +53,11 @@ function baseOf(kind: CarriedKind): Base {
   return base;
 }
 
-export function isStored(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    // Blocked site data: nothing is stored, so nothing was configured.
-    return false;
-  }
-}
-
 /** Analyses of the project as a whole, by kind. */
-const projectStorage = createJSONStorage<Record<string, AnalysisEntry[]>>(() => localStorage);
 export const projectAnalysesAtom = atomWithStorage<Record<string, AnalysisEntry[]>>(
   "elamx.projectAnalyses",
   {},
-  projectStorage,
+  projectStorage<Record<string, AnalysisEntry[]>>(),
   { getOnInit: true },
 );
 

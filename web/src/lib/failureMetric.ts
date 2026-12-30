@@ -64,26 +64,23 @@ export const PLACE_KEYS = { upper: "common.top", middle: "strength.middle.side",
  *  where there is nothing else to say. */
 const governs = (a: number, b: number) => a < b || (Number.isNaN(b) && !Number.isNaN(a));
 
-/** Where a ply is governed: the smaller reserve factor of its surfaces, the
- *  lower one on a tie (the order the core scans them in). With its middle
- *  calculated that counts too; the core then goes from the top to the bottom. */
+/** Where a ply is governed: the smallest reserve factor of its surfaces and,
+ *  where it was calculated, its middle. On a tie the upper place, which is the
+ *  order of the core. */
 export function governingSurface(layer: LayerResultDto): {
   position: "lower" | "middle" | "upper";
   rf: ReserveFactorDto;
   criterion: string;
   level?: number;
 } {
-  const { middle } = layer;
-  if (middle) {
-    return [
-      { position: "upper" as const, rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper },
-      { position: "middle" as const, rf: middle.rr, criterion: middle.governing, level: middle.level },
-      { position: "lower" as const, rf: layer.rr_lower, criterion: layer.governing_lower, level: layer.level_lower },
-    ].reduce((worst, place) => (governs(place.rf.minimal_reserve_factor, worst.rf.minimal_reserve_factor) ? place : worst));
-  }
-  return governs(layer.rr_upper.minimal_reserve_factor, layer.rr_lower.minimal_reserve_factor)
-    ? { position: "upper", rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper }
-    : { position: "lower", rf: layer.rr_lower, criterion: layer.governing_lower, level: layer.level_lower };
+  const surfaces = Math.min(layer.rr_upper.minimal_reserve_factor, layer.rr_lower.minimal_reserve_factor);
+  // Under the same stress over the whole ply the middle differs by rounding.
+  const middle = layer.middle && layer.middle.rr.minimal_reserve_factor >= surfaces * (1 - 1e-9) ? undefined : layer.middle;
+  return [
+    { position: "upper" as const, rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper },
+    ...(middle ? [{ position: "middle" as const, rf: middle.rr, criterion: middle.governing, level: middle.level }] : []),
+    { position: "lower" as const, rf: layer.rr_lower, criterion: layer.governing_lower, level: layer.level_lower },
+  ].reduce((worst, place) => (governs(place.rf.minimal_reserve_factor, worst.rf.minimal_reserve_factor) ? place : worst));
 }
 
 /** Index of the ply that governs the laminate - the smallest reserve factor

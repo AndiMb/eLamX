@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useAtom, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Link, useParams } from "react-router-dom";
 import { modulePath } from "../lib/moduleRegistry";
 import { availableModules } from "../modules";
 import { Calculator, Diamond } from "lucide-react";
 import { lastMaterialAtom, materialsAtom } from "../store/materialsAtoms";
+import { filledCriteriaAtom } from "../store/projectAtoms";
 import {
+  criterionName,
   MAX_STRAIN_KEYS,
   MICRO_PROPERTIES,
   TSAI_WU_KEYS,
@@ -100,6 +102,7 @@ export function MaterialPage() {
   const { materialId } = useParams<{ materialId: string }>();
   const [materials, setMaterials] = useAtom(materialsAtom);
   const material = materials.find((m) => m.id === materialId);
+  const filled = useAtomValue(filledCriteriaAtom)[material?.name ?? ""];
   const [thickness, setThickness] = useState(false);
   const setLast = useSetAtom(lastMaterialAtom);
   useEffect(() => setLast(materialId ?? null), [materialId, setLast]);
@@ -237,6 +240,7 @@ export function MaterialPage() {
       <section className="panel">
         <h2>{t("materialPage.additional")}</h2>
         <p className="hint">{t("material.criterionParams.hint")}</p>
+        {filled && <p className="hint">{t("material.criterionParams.defaults", { criteria: filled.map((id) => criterionName(id, t)).join(", ") })}</p>}
         <div className="criterion-params-list">
 
         <details className="criterion-params">

@@ -77,18 +77,17 @@ function Mark({ type, x, y }: { type: FailureType; x: number; y: number }) {
 
 /** Pure: everything through its props, so the report can draw it too. */
 export function FailureSequenceChartView({ plies, events: all, fpf: first, lpf: last, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
-  // An event whose factor is not a number has no place on the axis.
-  const events = all.filter((e) => !Number.isNaN(e.rf));
-  const fpf = first === null || Number.isNaN(first) ? null : first;
-  const lpf = last === null || Number.isNaN(last) ? null : last;
+  // A factor that is no number, or infinite, has no place on the axis.
+  const events = all.filter((e) => Number.isFinite(e.rf));
+  const fpf = Number.isFinite(first) ? first : null;
+  const lpf = Number.isFinite(last) ? last : null;
   const [hover, setHover] = useState<{ event: SequenceEvent; x: number; y: number } | null>(null);
   const { ref: boxRef, width: WIDTH } = useChartWidth(DEFAULT_WIDTH, width);
   if (plies.length === 0 || events.length === 0) return null;
   const plotH = plies.length * ROW;
   const height = MARGIN.top + plotH + MARGIN.bottom;
   const plotW = WIDTH - MARGIN.left - MARGIN.right;
-  const finite = events.map((e) => e.rf).filter(Number.isFinite);
-  const xMax = Math.max(...finite, lpf ?? 0, fpf ?? 0, 1) * 1.08;
+  const xMax = Math.max(...events.map((e) => e.rf), lpf ?? 0, fpf ?? 0, 1) * 1.08;
   const x = (v: number) => MARGIN.left + (Math.min(Math.max(v, 0), xMax) / xMax) * plotW;
   const rowOf = new Map(plies.map((p, i) => [p.number, i]));
   const y = (layerNumber: number) => MARGIN.top + ((rowOf.get(layerNumber) ?? 0) + 0.5) * ROW;
@@ -204,6 +203,7 @@ export const FailureSequenceChart = memo(function FailureSequenceChart({ laminat
   const summary = useAtomValue(lastPlyFailureSummaryFamily(laminateId));
   const contributions = useAtomValue(layerContributionsFamily(laminateId));
   if (!path || path.length === 0 || !summary) return null;
+  if (!path.some((r) => Number.isFinite(r.reserveFactor))) return <p className="hint">{t("lpf.sequence.none")}</p>;
 
   // The stack's angles come from the CLT response of the same laminate: the
   // last-ply analysis numbers the same expanded stack.

@@ -111,3 +111,8 @@ describe("the core's messages", () => {
     expect(await say(elamx.compute_cutout("{}"), "cutout.error")).toMatch(/kann die Eingabe nicht lesen: missing field/);
   });
 });
+
+it("writes the core's numbers with six digits", () => {
+  const poisson = "the material 'm' is not admissible: |nue12| = 0.3 must be smaller than sqrt(E1/E2) = 0.11832159566199232. Are E1 and E2 swapped?";
+  expect(coreMessage(poisson, ",")?.params).toMatchObject({ value: "0,3", max: "0,118322" });
+});

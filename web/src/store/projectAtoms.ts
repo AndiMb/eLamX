@@ -5,7 +5,7 @@
 // half: moving a project in and out as an `.elamx` file, so work can leave the
 // browser and be opened in eLamX on the desktop.
 import { atom, type Getter, type Setter, type WritableAtom } from "jotai";
-import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
+import { atomWithStorage, RESET } from "jotai/utils";
 import equal from "fast-deep-equal";
 import type {
   BucklingInputDto,
@@ -29,7 +29,8 @@ import type { StudyDef } from "../lib/study/model";
 import type { ReportTemplate } from "../lib/report/model";
 import type { RuleSettings } from "../lib/generated/RuleSettings";
 import type { Unknown } from "../lib/generated/Unknown";
-import { isStored, projectAnalysesAtom, type AnalysisEntry } from "./analysisAtoms";
+import { isStored, projectStorage, replaceProject, shownProject } from "../lib/projectStorage";
+import { projectAnalysesAtom, type AnalysisEntry } from "./analysisAtoms";
 import { bucklingBaseFamily, bucklingStorageKey } from "./bucklingAtoms";
 import { fibresAtom, matricesAtom } from "./micromechanicsAtoms";
 import { cutoutBaseFamily, cutoutStorageKey } from "./cutoutAtoms";
@@ -61,7 +62,7 @@ import { t } from "../i18n";
 /** Stored like the laminates are. A reload keeps those, so what belongs to the
  *  same file has to stay with them - saving afterwards would drop it. */
 function storedWithProject<T>(name: string, initial: T) {
-  return atomWithStorage<T>(`elamx.project.${name}`, initial, createJSONStorage<T>(() => localStorage), { getOnInit: true });
+  return atomWithStorage<T>(`elamx.project.${name}`, initial, projectStorage<T>(), { getOnInit: true });
 }
 
 /** Format generation of the file the session was loaded from, written back
@@ -102,6 +103,28 @@ export const extraOptimizationsAtom = storedWithProject<unknown[]>("extraOptimiz
  *  told about. Replaced by every open; dismissing empties it. */
 export const importNoticesAtom = atom<ImportNotice[]>([]);
 
+/** The criteria whose values the open file lacked, by the material's name: for
+ *  its page. The notice names only those that a ply is checked with. */
+export const filledCriteriaAtom = atom<Record<string, string[]>>({});
+
+function usedNotices(notices: ImportNotice[], { laminates, materials }: ProjectSnapshot): ImportNotice[] {
+  const used = new Set(
+    laminates.flatMap(({ layers }) =>
+      layers.flatMap(({ materialId, criterionId, extraCriteria = [] }) => {
+        const name = materials.find((m) => m.id === materialId)?.name;
+        return [criterionId, ...extraCriteria].map((criterion) => `${criterion} ${name}`);
+      }),
+    ),
+  );
+  return notices.flatMap((notice): ImportNotice[] => {
+    if (notice.kind !== "missing_parameters") return [notice];
+    const uses = (material: string, criterion: string) => used.has(`${criterion} ${material}`);
+    const materials = notice.materials.filter((m) => notice.criteria.some((c) => uses(m, c)));
+    const criteria = notice.criteria.filter((c) => notice.materials.some((m) => uses(m, c)));
+    return materials.length > 0 ? [{ ...notice, materials, criteria }] : [];
+  });
+}
+
 /** Whether a laminate has a stored input for a module.
  *
  *  A module's input atom answers with its default whether or not the laminate
@@ -123,30 +146,23 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
   const vibrations: Record<string, VibrationInputDto> = {};
   const springIns: Record<string, SpringInInputDto> = {};
   const cutouts: Record<string, CutoutInputDto> = {};
+  // Each input is read even when nothing is stored: an atom depends on what it
+  // read last time, and one not read would be missing from the file when the
+  // first edit stores it.
+  const collect = <T,>(into: Record<string, T>, id: string, key: string, input: T) => {
+    if (hasStoredInput(key)) into[id] = input;
+  };
   for (const id of ids) {
-    if (hasStoredInput(bucklingStorageKey(id))) {
-      bucklings[id] = get(bucklingBaseFamily(id));
-    }
-    if (hasStoredInput(lastPlyFailureStorageKey(id))) {
-      lastPlyFailures[id] = get(lastPlyFailureBaseFamily(id));
-    }
-    if (hasStoredInput(pressureVesselStorageKey(id))) {
-      pressureVessels[id] = get(pressureVesselBaseFamily(id));
-    }
-    if (hasStoredInput(deformationStorageKey(id))) {
-      deformations[id] = get(deformationBaseFamily(id));
-    }
-    if (hasStoredInput(vibrationStorageKey(id))) {
-      vibrations[id] = get(vibrationBaseFamily(id));
-    }
-    if (hasStoredInput(springInStorageKey(id))) {
-      springIns[id] = get(springInBaseFamily(id));
-    }
-    if (hasStoredInput(cutoutStorageKey(id))) {
-      cutouts[id] = get(cutoutBaseFamily(id));
-    }
+    collect(bucklings, id, bucklingStorageKey(id), get(bucklingBaseFamily(id)));
+    collect(lastPlyFailures, id, lastPlyFailureStorageKey(id), get(lastPlyFailureBaseFamily(id)));
+    collect(pressureVessels, id, pressureVesselStorageKey(id), get(pressureVesselBaseFamily(id)));
+    collect(deformations, id, deformationStorageKey(id), get(deformationBaseFamily(id)));
+    collect(vibrations, id, vibrationStorageKey(id), get(vibrationBaseFamily(id)));
+    collect(springIns, id, springInStorageKey(id), get(springInBaseFamily(id)));
+    collect(cutouts, id, cutoutStorageKey(id), get(cutoutBaseFamily(id)));
   }
   const meta = get(optimizationMetaAtom);
+  const search = get(resolvedOptimizationInputAtom);
   return {
     materials: get(materialsAtom),
     fibres: get(fibresAtom),
@@ -167,7 +183,7 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
           // The resolved input and not the stored one: the material a saved
           // search names can have been deleted since, and what belongs in the
           // file is what the module would search with now.
-          input: get(resolvedOptimizationInputAtom),
+          input: search,
           unknown: meta.unknown,
         }
       : undefined,
@@ -185,17 +201,29 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
   };
 });
 
-/** Which of the projects opened in this session - files, or new ones - is
- *  the current one. */
-const documentAtom = atom(0);
+/** Which project is open, by the id it got when it was opened here. */
+const documentAtom = atom(shownProject());
 
-/** Where the projects opened before came from, by their number. Opening is a
+/** Where the projects opened before came from, by their id. Opening is a
  *  step like any other and can be undone; saving must then write to the file
  *  the work came back from, not to the one that was opened over it. */
-const leftDocumentsAtom = atom<Record<number, { name: string; filePath: string | null }>>({});
+const leftDocumentsAtom = atom<Record<string, { name: string; filePath: string | null }>>({});
+
+/** Whether the project shown came from another window, for the user to be told. */
+export const foreignProjectAtom = atom(false);
+
+/** After another window has replaced the project: this one shows it too, and
+ *  nothing of what was open here before belongs to it. */
+export const takenOverAtom = atom(null, (_get, set) => {
+  set(documentAtom, shownProject());
+  set(leftDocumentsAtom, {});
+  set(projectFilePathAtom, null);
+  set(importNoticesAtom, []);
+  set(foreignProjectAtom, true);
+});
 
 /** Moves to another document, remembering where the current one belongs. */
-const switchDocumentAtom = atom(null, (get, set, to: number) => {
+const switchDocumentAtom = atom(null, (get, set, to: string) => {
   const from = get(documentAtom);
   if (from === to) return;
   const left = { ...get(leftDocumentsAtom), [from]: { name: get(projectNameAtom), filePath: get(projectFilePathAtom) } };
@@ -203,6 +231,7 @@ const switchDocumentAtom = atom(null, (get, set, to: number) => {
   set(documentAtom, to);
   // What an import could not use is about the file it read.
   set(importNoticesAtom, []);
+  set(foreignProjectAtom, false);
   if (left[to]) {
     set(projectNameAtom, left[to].name);
     set(projectFilePathAtom, left[to].filePath);
@@ -213,9 +242,26 @@ const switchDocumentAtom = atom(null, (get, set, to: number) => {
  *
  *  Replaces rather than merges: two projects can name different materials the
  *  same way and reuse ids, so merging would produce a laminate silently
- *  pointing at the wrong material. Opening a file is opening a document. */
+ *  pointing at the wrong material. Opening a file is opening a document.
+ *
+ *  All of it or nothing: a project the browser has no room for throws, and
+ *  leaves the open one as it was. */
 export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) => {
-  set(switchDocumentAtom, Math.max(get(documentAtom), ...Object.keys(get(leftDocumentsAtom)).map(Number)) + 1);
+  const before = get(projectSnapshotV2Atom);
+  const notices = get(importNoticesAtom);
+  const id = crypto.randomUUID();
+  replaceProject(
+    id,
+    () => putProject(get, set, id, project),
+    () => {
+      putSnapshot(get, set, before);
+      set(importNoticesAtom, notices);
+    },
+  );
+});
+
+function putProject(get: Getter, set: Setter, id: string, project: ProjectSnapshot) {
+  set(switchDocumentAtom, id);
   const opened = new Set(project.laminates.map((l) => l.id));
   for (const id of get(laminateIdsAtom)) {
     if (opened.has(id)) forgetModules(set, id);
@@ -242,7 +288,12 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
   set(studiesAtom, project.studies ?? []);
   set(unsupportedSandwichesAtom, project.unsupportedSandwiches ?? []);
   set(projectAnalysesAtom, project.analyses ?? {});
-  set(importNoticesAtom, project.importNotices ?? []);
+  const notices = project.importNotices ?? [];
+  set(importNoticesAtom, usedNotices(notices, project));
+  set(
+    filledCriteriaAtom,
+    Object.fromEntries(notices.flatMap((n) => (n.kind === "missing_parameters" ? n.materials.map((m) => [m, n.criteria] as const) : []))),
+  );
   if (project.optimization) {
     set(optimizationInputAtom, project.optimization.input);
     set(optimizerAtom, project.optimization.optimizer);
@@ -251,6 +302,12 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
       angleType: project.optimization.angle_type,
       ...(project.optimization.unknown ? { unknown: project.optimization.unknown } : {}),
     });
+  } else {
+    // The file's search, or none: this one is the other project's, and would
+    // be saved with the file.
+    set(optimizationInputAtom, RESET);
+    set(optimizerAtom, RESET);
+    set(optimizationMetaAtom, RESET);
   }
 
   for (const config of project.laminates) {
@@ -274,7 +331,7 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
     laminateIdsAtom,
     project.laminates.map((l) => l.id),
   );
-});
+}
 
 /** A project as a first start has it: one material, one laminate, nothing
  *  else. */
@@ -309,11 +366,6 @@ export function emptyProject(): ProjectSnapshot {
  *  in it yet, with everything that opening means for the session. */
 export const newProjectAtom = atom(null, (_get, set) => {
   set(loadProjectAtom, emptyProject());
-  // Opening a file keeps a search when the file has none; a new project has
-  // none, full stop.
-  set(optimizationInputAtom, RESET);
-  set(optimizerAtom, RESET);
-  set(optimizationMetaAtom, RESET);
   set(projectNameAtom, "eLamX");
   set(projectFilePathAtom, null);
 });
@@ -406,7 +458,7 @@ const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
  * well; only which opened project it is belongs to it (`document`).
  */
 export interface ProjectSnapshotV2 {
-  document: number;
+  document: string;
   materials: ProjectSnapshot["materials"];
   fibres: ProjectSnapshot["fibres"];
   matrices: ProjectSnapshot["matrices"];
@@ -516,6 +568,15 @@ function restoreInput(get: Getter, set: Setter, module: ModuleKey, id: string, v
  * unless it goes back over the opening of a file.
  */
 export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapshotV2) => {
+  const before = get(projectSnapshotV2Atom);
+  replaceProject(
+    snapshot.document,
+    () => putSnapshot(get, set, snapshot),
+    () => putSnapshot(get, set, before),
+  );
+});
+
+function putSnapshot(get: Getter, set: Setter, snapshot: ProjectSnapshotV2) {
   set(switchDocumentAtom, snapshot.document);
   setIfChanged(get, set, materialsAtom, snapshot.materials);
   setIfChanged(get, set, fibresAtom, snapshot.fibres);
@@ -544,7 +605,8 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
 
   // Laminates the snapshot does not have go the way a deleted one goes.
   const keep = new Set(snapshot.laminates.map((l) => l.id));
-  for (const id of get(laminateIdsAtom)) {
+  const listed = new Set(get(laminateIdsAtom));
+  for (const id of listed) {
     if (keep.has(id)) continue;
     forgetLaminate(set, id);
   }
@@ -552,7 +614,10 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
   // Before the id list, so a laminate brought back has its data by the time
   // anything lists it.
   for (const config of snapshot.laminates) {
-    setIfChanged(get, set, laminateConfigFamily(config.id), config);
+    // One that is not listed is not listened to either: its atom may still
+    // hold what the storage has lost to another window.
+    if (listed.has(config.id)) setIfChanged(get, set, laminateConfigFamily(config.id), config);
+    else set(laminateConfigFamily(config.id), config);
     const modules = snapshot.modules[config.id];
     for (const module of MODULE_KEYS) {
       restoreInput(get, set, module, config.id, modules?.[module] ?? null);
@@ -564,4 +629,4 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
     laminateIdsAtom,
     snapshot.laminates.map((l) => l.id),
   );
-});
+}

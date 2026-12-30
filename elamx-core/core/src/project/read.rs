@@ -770,6 +770,13 @@ fn read_use_strain(node: Node) -> [bool; 6] {
     std::array::from_fn(|i| boolean(node, &format!("useStrain{i}")))
 }
 
+fn read_transverse(node: Node, ctx: &str) -> Result<TransverseForces> {
+    Ok(TransverseForces {
+        q_x: optional_number(node, "q_x", ctx)?.unwrap_or(0.0),
+        q_y: optional_number(node, "q_y", ctx)?.unwrap_or(0.0),
+    })
+}
+
 fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Berechnung '{name}'");
@@ -786,10 +793,7 @@ fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
         },
         use_strain: read_use_strain(node),
         keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
-        transverse: TransverseForces {
-            q_x: optional_number(node, "q_x", &ctx)?.unwrap_or(0.0),
-            q_y: optional_number(node, "q_y", &ctx)?.unwrap_or(0.0),
-        },
+        transverse: read_transverse(node, &ctx)?,
         name,
         unknown: Default::default(),
     })
@@ -1181,6 +1185,7 @@ fn read_constraint(node: Node, parent: &str) -> Result<Constraint> {
                 },
                 use_strain: read_use_strain(node),
                 keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
+                transverse: read_transverse(node, &ctx)?,
             }
         }
         "buckling" => Constraint::Buckling { input: read_buckling_input(node, &ctx)? },

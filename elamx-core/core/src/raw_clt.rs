@@ -10,9 +10,10 @@
 use crate::carpet::{carpet_plot, CarpetValue};
 use crate::clt::{
     alpha_global, beta_global, calculate_last_ply_failure_observed, calculate_pressure_vessel,
-    determine_values, get_layer_results, get_layer_results_keeping_hygrothermal, CltLaminate,
+    determine_values, get_layer_results_with_middle, CltLaminate,
     LastPlyFailureInput, LayerResult, Loads, PressureVesselInput, StrainParts, Strains,
 };
+use crate::detail::interlaminar::{self, TransverseForces};
 use crate::failure::{
     failure_envelope, laminate_envelope, Criterion, CriterionRegistry, FailureType, LaminateEnvelopeInput,
     ReserveFactor, Strength,
@@ -223,6 +224,16 @@ impl Raw {
         self.add("reserve_factor", "RF", "Reservefaktor", "Reserve factor", "", vec![plies(n), side()], surfaces(&|rf| rf.minimal_reserve_factor));
         self.add("failure_type", "", FAILURE_KINDS.0, FAILURE_KINDS.1, "", vec![plies(n), side()], surfaces(&|rf| type_code(rf.failure_type)));
     }
+
+    /// The same in the middle of the plies, where that was calculated.
+    fn middles(&mut self, results: &[LayerResult]) {
+        let middles: Vec<_> = results.iter().filter_map(|r| r.middle.as_ref()).collect();
+        let axes = |labels: &[&str]| vec![plies(middles.len()), component(labels)];
+        self.add("strain_local_middle", "ε", "Verzerrungen in der Schichtmitte, lokal", "Strains in the middle of the ply, local", "", axes(&LOCAL_STRAIN), middles.iter().flat_map(|m| m.sss.strain).collect());
+        self.add("stress_local_middle", "σ", "Spannungen in der Schichtmitte, lokal", "Stresses in the middle of the ply, local", "MPa", axes(&LOCAL_STRESS), middles.iter().flat_map(|m| m.sss.stress).collect());
+        self.add("reserve_factor_middle", "RF", "Reservefaktor in der Schichtmitte", "Reserve factor in the middle of the ply", "", vec![plies(middles.len())], middles.iter().map(|m| m.rr.minimal_reserve_factor).collect());
+        self.add("failure_type_middle", "", FAILURE_KINDS.0, FAILURE_KINDS.1, "", vec![plies(middles.len())], middles.iter().map(|m| type_code(m.rr.failure_type)).collect());
+    }
 }
 
 fn text(error: impl std::fmt::Display) -> String {
@@ -239,6 +250,7 @@ pub fn clt(
     strains: &Strains,
     use_strain: &[bool; 6],
     keep_hygrothermal_constant: bool,
+    transverse: &TransverseForces,
 ) -> Result<Vec<Quantity>, String> {
     let clt = CltLaminate::new(laminate, materials).map_err(text)?;
     let mut raw = Raw::new("clt");
@@ -254,7 +266,7 @@ pub fn clt(
     determine_values(&clt, &mut loads, &mut strains, use_strain);
     raw.state(&loads, &strains);
 
-    let results = if keep_hygrothermal_constant {
+    if keep_hygrothermal_constant {
         if let Some(parts) = StrainParts::of(&clt, &loads, &strains, use_strain) {
             let (constant, variable) = parts.mid_plane();
             raw.add(
@@ -263,13 +275,19 @@ pub fn clt(
                 vec![Axis::new("Anteil", "Part", ["ΔT, Δc", "n, ε"]), component(&DEFORMATIONS)], [constant, variable].concat(),
             );
         }
-        get_layer_results_keeping_hygrothermal(&clt, &loads, &strains, use_strain, materials, criteria)
-    } else {
-        get_layer_results(&clt, &loads, &strains, materials, criteria)
     }
-    .map_err(text)?;
+    let results = get_layer_results_with_middle(&clt, &loads, &strains, use_strain, keep_hygrothermal_constant, materials, criteria)
+        .map_err(text)?;
     raw.plies(&results);
-    Ok(raw.quantities)
+    raw.middles(&results);
+    let mut quantities = raw.quantities;
+    if !transverse.is_zero() {
+        // Without a result the answer says why.
+        if let Ok(shear) = interlaminar::calculate(&clt, materials, transverse) {
+            quantities.extend(crate::detail::raw::interlaminar(transverse, &shear));
+        }
+    }
+    Ok(quantities)
 }
 
 /// Last ply failure, step by step: which ply failed how, the stiffness it left
@@ -536,7 +554,7 @@ mod tests {
         let loads = Loads { n_x: 300.0, delta_t: -80.0, ..Default::default() };
         let body = LaminateEnvelopeInput { kind: LaminateFailureKind::Final, alpha_steps: 4, beta_steps: 4 };
         let all = [
-            clt(&laminate, &materials, &registry, &loads, &Strains::default(), &[false; 6], true).unwrap(),
+            clt(&laminate, &materials, &registry, &loads, &Strains::default(), &[false; 6], true, &TransverseForces { q_x: 10.0, q_y: 0.0 }).unwrap(),
             last_ply_failure(&laminate, &materials, &registry, &LastPlyFailureInput { loads, ..Default::default() }).unwrap(),
             pressure_vessel(&laminate, &materials, &registry, &PressureVesselInput { pressure: 1.0, radius: 100.0, radius_type: crate::clt::RadiusType::Mean, ..Default::default() }).unwrap(),
             angle_sweep(&laminate, &materials, 15.0).unwrap(),
@@ -560,7 +578,7 @@ mod tests {
     fn stresses_follow_from_the_raw_matrices() {
         let (laminate, materials) = example();
         let loads = Loads { n_x: 300.0, m_y: 4.0, ..Default::default() };
-        let raw = clt(&laminate, &materials, &default_criterion_registry(), &loads, &Strains::default(), &[false; 6], false).unwrap();
+        let raw = clt(&laminate, &materials, &default_criterion_registry(), &loads, &Strains::default(), &[false; 6], false, &TransverseForces::default()).unwrap();
         let get = |id: &str, i: usize| values(&raw, id)[i].0;
         for ply in 0..6 {
             for i in 0..3 {

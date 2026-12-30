@@ -12,10 +12,11 @@
 // Every atom here is persisted. Each laminate gets its own storage key rather
 // than one blob for the whole project, so saving stays proportional to what
 // actually changed - editing one laminate does not rewrite the others.
+import { isStored, LAMINATE_IDS_KEY, LAMINATE_PREFIX, projectStorage } from "../lib/projectStorage";
 import type { TransverseForces } from "../lib/generated/TransverseForces";
 import type { Unknown } from "../lib/generated/Unknown";
 import { atom } from "jotai";
-import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
+import { atomWithStorage, RESET } from "jotai/utils";
 import { atomFamily } from "jotai-family";
 import {
   DEFAULT_CRITERION_ID,
@@ -237,7 +238,7 @@ function migrate(value: LaminateConfig): LaminateConfig {
   return { ...value, loadCases: [first, ...recovered], carryOver: keptCarry };
 }
 
-const jsonStorage = createJSONStorage<LaminateConfig>(() => localStorage);
+const jsonStorage = projectStorage<LaminateConfig>();
 
 // Migration on read rather than a one-off upgrade pass: a stored laminate is
 // only ever loaded through here, and a value written back is already in the
@@ -247,14 +248,29 @@ const storage = {
   getItem: (key: string, initial: LaminateConfig) => migrate(jsonStorage.getItem(key, initial)),
 };
 
-export const laminateStorageKey = (id: string) => `elamx.laminate.${id}`;
+export const laminateStorageKey = (id: string) => `${LAMINATE_PREFIX}${id}`;
+
+/** Without the ones that are listed and gone: two windows that change the list
+ *  at the same moment can leave one, which would show as a laminate without a
+ *  name or a ply. */
+const existing = (ids: string[]) => {
+  const kept = ids.filter((id) => id === DEFAULT_LAMINATE_ID || isStored(laminateStorageKey(id)));
+  return kept.length < ids.length ? kept : ids;
+};
+const jsonIds = projectStorage<string[]>();
+const idsStorage = {
+  ...jsonIds,
+  getItem: (key: string, initial: string[]) => existing(jsonIds.getItem(key, initial)),
+  subscribe: (key: string, callback: (ids: string[]) => void, initial: string[]) =>
+    jsonIds.subscribe!(key, (ids) => callback(existing(ids)), initial),
+};
 
 // Read at once: on a reload the page of a laminate must not take it for one
 // that is gone.
 export const laminateIdsAtom = atomWithStorage<string[]>(
-  "elamx.laminateIds",
+  LAMINATE_IDS_KEY,
   [DEFAULT_LAMINATE_ID],
-  createJSONStorage<string[]>(() => localStorage),
+  idsStorage,
   { getOnInit: true },
 );
 

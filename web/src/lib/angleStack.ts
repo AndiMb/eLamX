@@ -27,6 +27,8 @@ export type LayupError =
   | "empty"
   /** Something where an angle belongs that is not one. */
   | "angle"
+  /** An angle beyond a full turn: a typing error, not a direction. */
+  | "turn"
   /** A bracket or parenthesis opened and not closed. */
   | "unclosed"
   /** Text left over after a complete stack. */
@@ -152,7 +154,9 @@ export function parseLayup(text: string): LayupParse {
       pair = -1;
       pos += text[pos] === "∓" ? 1 : 2;
     }
+    const at = pos;
     const angle = readNumber();
+    if (Math.abs(angle) > 360) fail("turn", at);
     const count = readCount() ?? 1;
     const plies = pair === 0 ? [angle] : [pair * angle, -pair * angle];
     if (text[pos] === MACRON) {

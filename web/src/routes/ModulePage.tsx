@@ -5,6 +5,7 @@ import { RawDataButton } from "../components/RawDataButton";
 import { StartBanner } from "../components/StartBanner";
 import { useOpenEntry } from "../components/useOpenEntry";
 import { openableModule } from "../modules";
+import { analysesOf, isAnalysisKind } from "../store/analysisAtoms";
 import { laminateExistsFamily } from "../store/laminateAtoms";
 import { useT } from "../i18n";
 
@@ -17,9 +18,14 @@ export function ModulePage() {
   const laminateExists = useAtomValue(laminateExistsFamily(laminateId ?? ""));
 
   const mod = openableModule("laminate", moduleId);
-  useOpenEntry(mod?.definition.id ?? "clt", laminateId ?? "");
+  const kind = mod?.definition.id ?? "clt";
+  const calculations = useAtomValue(analysesOf(kind, laminateId ?? "")).length;
+  useOpenEntry(kind, laminateId ?? "");
   if (!laminateId || !mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
   if (!laminateExists) return <Navigate to="/" replace />;
+  // A bookmark, or the way back to a calculation that was deleted: it is added
+  // on purpose, not by looking at its page.
+  if (isAnalysisKind(kind) && calculations === 0) return <Navigate to={`/laminates/${laminateId}`} replace />;
 
   return (
     <>

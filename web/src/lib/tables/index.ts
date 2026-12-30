@@ -198,7 +198,7 @@ export interface MatrixCheck {
   level: number;
 }
 
-const matrixCheck = (id: string, level = 1): MatrixCheck => ({ key: `${id}|${level}`, id, level });
+export const matrixCheck = (id: string, level = 1): MatrixCheck => ({ key: `${id}|${level}`, id, level });
 
 /** What governs a ply as a whole. */
 export function governingCheck(layer: LayerResultDto): MatrixCheck {

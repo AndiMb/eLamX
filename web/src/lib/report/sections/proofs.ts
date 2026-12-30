@@ -235,10 +235,13 @@ function wallAnswer({ verdict, missing }: Wall, config: LaminateConfig, t: Detai
       return { reserve: null, complete: true, unloaded: true, detail: "" };
     case "missingStrengths":
       return { reserve: null, complete: false, detail: t("verdict.missingStrengths", { names: missing.join(", ") }) };
+    // A vessel's wall has no transverse forces.
+    case "noShear":
+      return { reserve: null, complete: false, detail: t("strength.shear.none") };
     case "notANumber":
       return { reserve: null, complete: false, detail: verdict.layerNumbers.map((nr) => plyName(nr, config, t)).join(", ") };
     default:
-      return { reserve: verdict.rf.minimal_reserve_factor, complete: true, detail: governingText(verdict, config, t, locale) };
+      return { reserve: verdict.reserve, complete: true, detail: governingText(verdict, config, t, locale) };
   }
 }
 
@@ -373,6 +376,16 @@ function proofBlocks(proof: Proof, config: LaminateConfig, ctx: ReportContext): 
     ...notesOf(notes, ctx),
     ...(scope ? [{ t: "paragraph" as const, text: scope, muted: true }] : []),
   ];
+}
+
+/** What each of the checks comes to, for the overview; those without one, a
+ *  spring-in angle for instance, are not in it. */
+export function proofAnswers({ proofs, config }: LaminateResults, ctx: ReportContext): { name: string; answer: ProofAnswer }[] {
+  const t = translator(ctx);
+  return proofs.flatMap((proof) => {
+    const answer = say(proof, config, ctx)?.answer;
+    return answer ? [{ name: calculationTitle(t(NAMES[proof.proof]), proof.name), answer }] : [];
+  });
 }
 
 export function proofsSection(results: LaminateResults, ctx: ReportContext): Block[] {

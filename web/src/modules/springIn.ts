@@ -9,6 +9,6 @@ export const springIn: LaminateModule = {
   Summary: SpringInSummary,
   raw: {
     entry: "compute_spring_in",
-    also: [{ entry: "compute_corner_unfolding", label: "rawData.corner", active: (get, id) => Boolean(get(springInInputFamily(id)).opening_moment) }],
+    also: [{ entry: "compute_corner_unfolding", label: "rawData.corner", active: (get, id) => Boolean(get(springInInputFamily(id)).opening_moment), first: true }],
   },
 };

@@ -1013,6 +1013,7 @@ fn full_extension() -> WebExtension {
                 delta_t: -80.0,
                 delta_h: 0.0,
                 keep_hygrothermal_constant: true,
+                transverse: elamx_core::detail::interlaminar::TransverseForces { q_x: 12.5, q_y: 0.0 },
             },
             key_figures: [("min_rf".to_string(), 1.25), ("ex".to_string(), 51234.5)].into_iter().collect(),
         }],

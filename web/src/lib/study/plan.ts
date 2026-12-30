@@ -17,7 +17,7 @@ import type {
 } from "../types";
 import { emptyLoads } from "../types";
 import { LOAD_FIELDS } from "../constants";
-import { withChecks } from "../criteriaList";
+import { hasLoadLevel, withChecks } from "../criteriaList";
 import { expandedStack } from "../angleStack";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
@@ -44,7 +44,11 @@ export type PlanProblem =
   | { kind: "empty" }
   | { kind: "unknownKind" }
   | { kind: "termsCapped"; max: number }
-  | { kind: "noLayers" };
+  | { kind: "noLayers" }
+  /** Last ply failure of a load case with transverse forces. */
+  | { kind: "shearIgnored"; loadCase: LoadCase }
+  /** Last ply failure of a laminate whose criteria have load levels. */
+  | { kind: "levelsIgnored" };
 
 export interface MatrixAxis {
   id: string;
@@ -73,6 +77,9 @@ export interface StudyPlan {
    *  results. The study is outdated exactly when this changes. */
   hash: string;
   points: PointTask[];
+  /** One fingerprint per point: a result belongs to the point with the same
+   *  one, wherever that stands now. */
+  keys: string[];
   layout: StudyLayout | null;
   cost: CostEstimate;
   problems: PlanProblem[];
@@ -124,15 +131,17 @@ export function lpfLoadsOf(loadCase: LoadCase): Pick<LastPlyFailureInputDto, "lo
 /** Content of a load case, without its id and name - two cases with equal
  *  content are one column. */
 function loadKey(c: LoadCase): string {
-  return JSON.stringify([c.dofValues, c.useStrain, c.deltaT, c.deltaH, Boolean(c.keepHygrothermalConstant)]);
+  return JSON.stringify([c.dofValues, c.useStrain, c.deltaT, c.deltaH, Boolean(c.keepHygrothermalConstant), c.transverse?.q_x ?? 0, c.transverse?.q_y ?? 0]);
 }
 
 const DEFAULT_MATRIX_CRITERIA: CriterionId[] = ["puck", "tsai_wu", "max_stress", "max_strain", "hashin"];
 
 function finish(points: PointTask[], layout: StudyLayout | null, costMs: number, problems: PlanProblem[]): StudyPlan {
+  const keys = points.map((point) => fingerprint(JSON.stringify(point)));
   return {
-    hash: fingerprint(JSON.stringify(points)),
+    hash: fingerprint(keys.join()),
     points,
+    keys,
     layout,
     cost: estimate(points.length, costMs),
     problems,
@@ -242,6 +251,12 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
   });
 
   if (points.length === 0) problems.push({ kind: "empty" });
+  if (def.output === "lpf") {
+    const used = new Set(def.columns === "load_case" ? colCases : rowCases);
+    for (const loadCase of used) if (loadCase.transverse) problems.push({ kind: "shearIgnored", loadCase });
+    // A column for a criterion checks it at the full load.
+    if (def.columns === "load_case" && rowsCfg.some((l) => hasLoadLevel(l.layers))) problems.push({ kind: "levelsIgnored" });
+  }
   return finish(points, { kind: "matrix", rows, cols, output: def.output, rowLoadCase }, costMs, problems);
 }
 

@@ -136,7 +136,7 @@ const nameOf = (own: readonly { name: string }[], i: number) => (own.length > 1 
 function wallOf(layers: LayerResultDto[], pressure: number, plies: readonly LayerContributionDto[], materials: Record<string, MaterialDto>): Wall {
   const known = knownReserves(layers, plies, materials);
   return {
-    verdict: pressure === 0 ? { state: "unloaded" } : strengthVerdict(layers, plies, materials),
+    verdict: pressure === 0 ? { state: "unloaded" } : strengthVerdict({ layer_results: layers, layer_contributions: plies }, materials),
     layers: known.layers,
     missing: known.missing.map((id) => materials[id]?.name ?? "?"),
   };

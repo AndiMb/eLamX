@@ -1,8 +1,9 @@
 // The report dialog's state: the templates saved in the project, and the
 // settings the dialog opens with.
 
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
-import { atomWithStorage, createJSONStorage } from "jotai/utils";
+import { atomWithStorage } from "jotai/utils";
 import { defaultReportTemplate, leftOutOf, storedSections, type ReportTemplate } from "../lib/report/model";
 import type { ReportTemplate as FileReportTemplate } from "../lib/generated/ReportTemplate";
 
@@ -13,7 +14,7 @@ const fromStored = ({ leftOut, ...template }: Stored): ReportTemplate => ({ ...t
 
 /** The browser's storage, for one template or several. */
 function storageOf<T, S>(write: (value: T) => S, read: (stored: S) => T) {
-  const json = createJSONStorage<S | null>(() => localStorage);
+  const json = projectStorage<S | null>();
   // The same object for the same text, as jotai's own storage gives it.
   let last: { stored: S; value: T } | undefined;
   return {

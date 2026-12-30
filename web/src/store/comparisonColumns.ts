@@ -28,6 +28,7 @@ export interface CompareColumn {
   deltaT: number;
   deltaH: number;
   keepHygrothermalConstant?: boolean;
+  transverse?: LoadCase["transverse"];
   result: CltResponse | null;
   /** What that is the answer to. */
   request: CltRequest;
@@ -36,6 +37,8 @@ export interface CompareColumn {
   verdict: StrengthVerdict | null;
   /** Names of the materials that lack a strength their criteria need. */
   missing: string[];
+  /** The same of those the verdict lacks: the shear needs more. */
+  unjudged: string[];
   /** Null while there is no result, and where a ply has no density: a sum
    *  that leaves plies out would pass for a lighter laminate. */
   areaWeight: number | null;
@@ -76,7 +79,7 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
     const snapshot = variant.snapshotId ? snapshots.find((s) => s.id === variant.snapshotId) : undefined;
     let laminate: LaminateDto;
     let used: MaterialDto[];
-    let load: Pick<CompareColumn, "laminateName" | "loadCaseName" | "dofValues" | "useStrain" | "deltaT" | "deltaH" | "keepHygrothermalConstant">;
+    let load: Pick<CompareColumn, "laminateName" | "loadCaseName" | "dofValues" | "useStrain" | "deltaT" | "deltaH" | "keepHygrothermalConstant" | "transverse">;
     if (snapshot) {
       const c = snapshot.load_case;
       laminate = snapshot.laminate;
@@ -89,6 +92,7 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
         deltaT: c.delta_t,
         deltaH: c.delta_h,
         keepHygrothermalConstant: c.keep_hygrothermal_constant,
+        transverse: c.transverse,
       };
     } else {
       const config = get(laminateConfigFamily(variant.laminateId));
@@ -104,17 +108,20 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
         deltaT: c.deltaT,
         deltaH: c.deltaH,
         keepHygrothermalConstant: c.keepHygrothermalConstant,
+        transverse: c.transverse,
       };
     }
     if (common) {
-      const { name, dofValues, useStrain, deltaT, deltaH, keepHygrothermalConstant } = common;
-      load = { laminateName: load.laminateName, loadCaseName: name, dofValues, useStrain, deltaT, deltaH, keepHygrothermalConstant };
+      const { name, dofValues, useStrain, deltaT, deltaH, keepHygrothermalConstant, transverse } = common;
+      load = { laminateName: load.laminateName, loadCaseName: name, dofValues, useStrain, deltaT, deltaH, keepHygrothermalConstant, transverse };
     }
 
     const byId = Object.fromEntries(used.map((m) => [m.id, m]));
     const state = get(loadableVariantFamily(key));
     const result = state.state === "hasData" ? state.data : null;
     const missing = lackingStrengths(laminate, byId);
+    const verdict = result && strengthVerdict(result, byId);
+    const nameOf = (id: string) => byId[id]?.name ?? id;
     const figures: CompareColumn["figures"] = {};
     for (const id of shown) {
       const value = variant.snapshotId
@@ -144,8 +151,9 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
         dofValues: [...load.dofValues],
         useStrain: [...load.useStrain],
       }),
-      verdict: result && strengthVerdict(result.layer_results, result.layer_contributions, byId),
-      missing: missing.map((id) => byId[id]?.name ?? id),
+      verdict,
+      missing: missing.map(nameOf),
+      unjudged: verdict?.state === "missingStrengths" ? verdict.materialIds.map(nameOf) : [],
       areaWeight: result && laminate.layers.every((l) => (byId[l.material_id]?.rho ?? 0) > 0) ? result.area_weight : null,
       figures,
     };

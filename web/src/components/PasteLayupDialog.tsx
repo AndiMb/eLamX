@@ -26,6 +26,7 @@ export interface PasteResult {
 const ERROR_KEYS: Record<LayupError, MessageKey> = {
   empty: "paste.error.empty",
   angle: "paste.error.angle",
+  turn: "paste.error.turn",
   unclosed: "paste.error.unclosed",
   unexpected: "paste.error.unexpected",
   middle: "paste.error.middle",

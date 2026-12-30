@@ -42,9 +42,11 @@ export function StrengthLine({
     case "missingStrengths": {
       const names = result.materialIds.map((id) => materials[id]?.name ?? "?").join(", ");
       return (
-        <ResultLine tone="unknown" verdict={t("verdict.unknown")} detail={line(t("verdict.missingStrengths", { names }))} scope={scope} stale={stale} />
+        <ResultLine tone="unknown" verdict={t("verdict.unknown")} detail={line(t(result.shear ? "strength.shear.missing" : "verdict.missingStrengths", { names }))} scope={scope} stale={stale} />
       );
     }
+    case "noShear":
+      return <ResultLine tone="unknown" verdict={t("verdict.unknown")} detail={line(t("strength.shear.none"))} scope={scope} stale={stale} />;
     case "notANumber":
       return (
         <ResultLine
@@ -65,7 +67,7 @@ export function StrengthLine({
               {t(METRIC_LABEL_KEYS[metric])}
               <sub>{metric === "irf" ? "max" : "min"}</sub>{" "}
               <strong>
-                <QuantityDisplay category="reserveFactor" value={toMetric(result.rf.minimal_reserve_factor, metric)} />
+                <QuantityDisplay category="reserveFactor" value={toMetric(result.reserve, metric)} />
               </strong>
             </span>
           }

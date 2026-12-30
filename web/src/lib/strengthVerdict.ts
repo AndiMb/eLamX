@@ -1,21 +1,42 @@
-// What may be said about the strength of a laminate, from one result.
+// What may be said about the strength of a laminate, from one result: the
+// smallest reserve factor of a load case, and where it is.
+//
+// This is the only place where that is decided, and every display goes by it -
+// the result line, the report, the comparison, the studies, the list of all
+// load cases, the raw data. It takes everything a load case is checked with:
+// both surfaces and the middle of every ply, all its criteria at their load
+// levels, and with transverse forces the shear between the plies.
 //
 // "Holds" is the one word here somebody might build on, so it is said last:
 // only when every ply has strengths for every criterion it is checked with,
 // and every criterion came to a number. A single certain failure is enough
 // for the opposite.
 import { criticalLayerIndex, governingSurface } from "./failureMetric";
-import type { LayerContributionDto, LayerResultDto, MaterialDto, ReserveFactorDto } from "./types";
+import type { InterlaminarPly } from "./generated/InterlaminarPly";
+import type { CltResponse, LayerContributionDto, LayerResultDto, MaterialDto } from "./types";
+
+export type StrengthPlace = "upper" | "middle" | "lower" | "shear";
+
+/** What a verdict is made from: the answer of `compute_clt`, or of another
+ *  calculation as far as it has the plies. */
+export interface StrengthResult extends Partial<Pick<CltResponse, "interlaminar" | "interlaminar_error">> {
+  layer_results: readonly LayerResultDto[];
+  layer_contributions: readonly Pick<LayerContributionDto, "material_id">[];
+}
 
 export type StrengthVerdict =
   | { state: "noPlies" }
   /** No criterion sees any stress: every reserve is infinite. */
   | { state: "unloaded" }
-  /** Strengths that are zero, not a number or not there. */
-  | { state: "missingStrengths"; materialIds: string[] }
+  /** Strengths that are zero, not a number or not there; `shear` if only those
+   *  between the plies are. */
+  | { state: "missingStrengths"; materialIds: string[]; shear?: true }
   /** Strengths are there, and a criterion still has no number. */
   | { state: "notANumber"; layerNumbers: number[] }
-  | { state: "holds" | "fails"; layerNumber: number; rf: ReserveFactorDto; criterion: string; level?: number; middle?: true };
+  /** There are transverse forces, and the shear could not be calculated. */
+  | { state: "noShear" }
+  /** `criterion`, `level` and `mode` are empty for the shear between the plies. */
+  | { state: "holds" | "fails"; reserve: number; layerNumber: number; place: StrengthPlace; mode: string; criterion: string; level?: number };
 
 const ALL = ["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as const;
 
@@ -47,18 +68,17 @@ function hasNoNumber(layer: LayerResultDto): boolean {
   ) || Number.isNaN(layer.middle?.rr.minimal_reserve_factor ?? 0);
 }
 
-const worst = ({ position, rf, criterion, level }: ReturnType<typeof governingSurface>) => ({
-  rf,
-  criterion,
-  ...(level !== undefined ? { level } : {}),
-  ...(position === "middle" ? { middle: true as const } : {}),
-});
+/** The ply with the worst shear between the plies, as far as it is known. Of
+ *  two that share the worst interface, the first. */
+function worstShear(plies: readonly InterlaminarPly[]): InterlaminarPly | null {
+  return plies.reduce<InterlaminarPly | null>(
+    (least, ply) => (ply.reserve_factor !== null && ply.reserve_factor < (least?.reserve_factor ?? Infinity) * (1 - 1e-9) ? ply : least),
+    null,
+  );
+}
 
-export function strengthVerdict(
-  layers: readonly LayerResultDto[],
-  plies: readonly Pick<LayerContributionDto, "material_id">[],
-  materials: Record<string, MaterialDto>,
-): StrengthVerdict {
+export function strengthVerdict(result: StrengthResult, materials: Record<string, MaterialDto>): StrengthVerdict {
+  const { layer_results: layers, layer_contributions: plies, interlaminar, interlaminar_error: noShear } = result;
   if (layers.length === 0) return { state: "noPlies" };
 
   const incomplete = new Set<string>();
@@ -74,11 +94,37 @@ export function strengthVerdict(
   // reserve of zero, which is a gap in the data and not a failure.
   const critical = complete[criticalLayerIndex(complete)];
   const governing = critical && governingSurface(critical);
-  const rf = governing?.rf;
-  if (rf && rf.minimal_reserve_factor < 1) return { state: "fails", layerNumber: critical.layer_number, ...worst(governing) };
+  const inPlies = governing?.rf.minimal_reserve_factor ?? Infinity;
+  const between = worstShear(interlaminar?.plies ?? []);
+  const smallest =
+    between && between.reserve_factor! < inPlies
+      ? { reserve: between.reserve_factor!, layerNumber: between.layer_number, place: "shear" as const, mode: "", criterion: "" }
+      : governing && {
+          reserve: inPlies,
+          layerNumber: critical.layer_number,
+          place: governing.position,
+          mode: governing.rf.failure_name,
+          criterion: governing.criterion,
+          ...(governing.level !== undefined ? { level: governing.level } : {}),
+        };
+
+  if (smallest && smallest.reserve < 1) return { state: "fails", ...smallest };
   if (incomplete.size > 0) return { state: "missingStrengths", materialIds: [...incomplete] };
   const unknown = layers.filter(hasNoNumber);
   if (unknown.length > 0) return { state: "notANumber", layerNumbers: unknown.map((l) => l.layer_number) };
-  if (!rf || rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
-  return { state: "holds", layerNumber: critical.layer_number, ...worst(governing) };
+  if (noShear) return { state: "noShear" };
+  const lacking = (interlaminar?.plies ?? []).flatMap((ply, i) => (ply.strength_missing ? [plies[i]?.material_id ?? ""] : []));
+  if (lacking.length > 0) return { state: "missingStrengths", materialIds: [...new Set(lacking)], shear: true };
+  if (!smallest || smallest.reserve === Infinity) return { state: "unloaded" };
+  return { state: "holds", ...smallest };
+}
+
+/** The smallest reserve factor where one may be given, or null. */
+export function reserveOf(verdict: StrengthVerdict | null | undefined): number | null {
+  return verdict?.state === "holds" || verdict?.state === "fails" ? verdict.reserve : null;
+}
+
+/** How many plies fail, in themselves or by the shear beside them. */
+export function failedPlies({ layer_results: layers, interlaminar }: Pick<StrengthResult, "layer_results" | "interlaminar">): number {
+  return layers.filter((layer, i) => layer.failed || (interlaminar?.plies[i]?.reserve_factor ?? Infinity) < 1).length;
 }

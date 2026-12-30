@@ -2,13 +2,14 @@ import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { Crosshair, TriangleAlert } from "lucide-react";
 import { layerContributionsFamily } from "../store/derivedAtoms";
-import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
+import { knownReservesFamily, materialsByIdAtom, plyMiddleFamily } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { checkName } from "../lib/types";
 import { markedLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
-import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
+import { formatSignificant, matrixScale, withoutLengthNoise, withoutNoise } from "../lib/numberFormat";
+import { worstMiddleNote } from "../lib/plyMiddles";
+import { useQuantityFormat } from "../lib/quantityFormat";
 import { plyPlaces, plyStateTable } from "../lib/rawData";
-import { plyMiddleFamily } from "../store/detailAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
@@ -46,9 +47,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
   }, [selected]);
 
   const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
+  const format = useQuantityFormat("reserveFactor");
   const results = known?.layers;
   if (!known || !results || !contributions || results.length === 0) return null;
   const critical = markedLayerIndex(results);
+  const middleNote = middle ? null : worstMiddleNote(results, { t, metric, format: format.compact });
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
   return (
@@ -139,7 +142,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                         </>
                       )}
                       <td className="num wide-only">
-                        {formatSignificant(ply.zm + (offset * ply.thickness) / 2, 4, locale)}
+                        {formatSignificant(withoutLengthNoise(ply.zm + (offset * ply.thickness) / 2), 4, locale)}
                       </td>
                       {state[quantity].map((value, i) => (
                         <td className="num" key={i}>
@@ -162,6 +165,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
           })}
         </tbody>
       </table>
+      {middleNote && (
+        <p className="warning">
+          <TriangleAlert size={14} aria-hidden="true" /> {middleNote} {t("strength.middle.shown")}
+        </p>
+      )}
       {known.missing.length > 0 && (
         <p className="hint">{t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}</p>
       )}

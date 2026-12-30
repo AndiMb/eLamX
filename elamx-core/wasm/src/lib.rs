@@ -8,10 +8,12 @@
 
 use elamx_core::stacking_rules::RuleSettings;
 use elamx_core::clt::{
-    calculate_last_ply_failure, calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal,
+    calculate_last_ply_failure, calculate_pressure_vessel, determine_values, get_layer_results_with_middle,
     CltLaminate, CltLayer, LastPlyFailureInput, LastPlyFailureResult, LayerContribution, LayerResult, Loads,
     MassMoments, PressureVesselInput, PressureVesselResult, Strains,
 };
+use elamx_core::detail::interlaminar::{self, InterlaminarResult, TransverseForces};
+use elamx_core::detail::DetailError;
 use elamx_core::failure::{
     default_criterion_registry, failure_envelope, laminate_envelope, FailureEnvelope,
     laminate_rf_along, LaminateEnvelope, LaminateEnvelopeInput, LaminateFailureKind, DEFAULT_QUALITY,
@@ -67,11 +69,16 @@ struct CltRequest {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     keep_hygrothermal_constant: bool,
+    /// With them the answer has the shear between the plies as well.
+    #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+    transverse: TransverseForces,
 }
 
 /// All of `CltLaminate`'s engineering-constant getters, bundled for the JSON
 /// boundary. "Simple"/"fixed" = without/with Poisson restraint; "bend" =
-/// derived from bending rather than extensional stiffness.
+/// derived from bending rather than extensional stiffness. With the restraint
+/// there is no Poisson's ratio, so none is given.
 #[derive(Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct EngineeringConstantsDto {
@@ -83,8 +90,6 @@ struct EngineeringConstantsDto {
     ex_fixed: f64,
     ey_fixed: f64,
     g_fixed: f64,
-    nuxy_fixed: f64,
-    nuyx_fixed: f64,
     ex_bend_simple: f64,
     ey_bend_simple: f64,
     g_bend_simple: f64,
@@ -93,8 +98,6 @@ struct EngineeringConstantsDto {
     ex_bend_fixed: f64,
     ey_bend_fixed: f64,
     g_bend_fixed: f64,
-    nuxy_bend_fixed: f64,
-    nuyx_bend_fixed: f64,
     /// Seydel's orthotropy parameter.
     beta_d: f64,
     /// Transverse contraction parameter.
@@ -115,8 +118,6 @@ impl From<&CltLaminate> for EngineeringConstantsDto {
             ex_fixed: clt.ex_fixed(),
             ey_fixed: clt.ey_fixed(),
             g_fixed: clt.g_fixed(),
-            nuxy_fixed: clt.nuxy_fixed(),
-            nuyx_fixed: clt.nuyx_fixed(),
             ex_bend_simple: clt.ex_bend_simple(),
             ey_bend_simple: clt.ey_bend_simple(),
             g_bend_simple: clt.g_bend_simple(),
@@ -125,8 +126,6 @@ impl From<&CltLaminate> for EngineeringConstantsDto {
             ex_bend_fixed: clt.ex_bend_fixed(),
             ey_bend_fixed: clt.ey_bend_fixed(),
             g_bend_fixed: clt.g_bend_fixed(),
-            nuxy_bend_fixed: clt.nuxy_bend_fixed(),
-            nuyx_bend_fixed: clt.nuyx_bend_fixed(),
             beta_d: clt.beta_d(),
             nu_d: clt.nu_d(),
             gamma_d: clt.gamma_d(),
@@ -216,8 +215,12 @@ struct CltResponse {
     layer_contributions: Vec<LayerContributionDto>,
     /// Per-layer stresses/strains and reserve factors, evaluated with each
     /// layer's `criterion_id` (falling back to Puck if unset - see
-    /// `elamx_core::clt::get_layer_results`).
+    /// `elamx_core::clt::get_layer_results_with_middle`).
     layer_results: Vec<LayerResult>,
+    /// Shear between the plies; `null` without transverse forces and where it
+    /// could not be calculated, for which `interlaminar_error` has the reason.
+    interlaminar: Option<InterlaminarResult>,
+    interlaminar_error: Option<DetailError>,
 }
 
 /// Assembles the ABD matrix for a laminate and solves for whichever loads or
@@ -249,14 +252,16 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
     determine_values(&clt, &mut loads, &mut strains, &request.use_strain);
 
     let criteria = default_criterion_registry();
-    let layer_results = if request.keep_hygrothermal_constant {
-        get_layer_results_keeping_hygrothermal(
-            &clt, &loads, &strains, &request.use_strain, &request.materials, &criteria,
-        )
-    } else {
-        get_layer_results(&clt, &loads, &strains, &request.materials, &criteria)
-    }
-    .map_err(|e| e.to_string())?;
+    let keep = request.keep_hygrothermal_constant;
+    let layer_results =
+        get_layer_results_with_middle(&clt, &loads, &strains, &request.use_strain, keep, &request.materials, &criteria)
+            .map_err(|e| e.to_string())?;
+    let shear = (!request.transverse.is_zero()).then(|| interlaminar::calculate(&clt, &request.materials, &request.transverse));
+    let (interlaminar, interlaminar_error) = match shear {
+        Some(Ok(result)) => (Some(result), None),
+        Some(Err(error)) => (None, Some(error)),
+        None => (None, None),
+    };
 
     let response = CltResponse {
         abd: clt.abd_matrix().clone(),
@@ -276,6 +281,8 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
             .map(LayerContributionDto::from)
             .collect(),
         layer_results,
+        interlaminar,
+        interlaminar_error,
     };
 
     serde_json::to_string(&response).map_err(|e| e.to_string())
@@ -1263,6 +1270,29 @@ mod tests {
         assert_eq!(parsed["abd"][0][0], parsed["abd"][1][1]);
         assert_eq!(parsed["tges"].as_f64().unwrap(), 0.4);
         assert!(!parsed["is_symmetric"].as_bool().unwrap());
+    }
+
+    /// One request has all that decides whether a load case holds.
+    #[test]
+    fn compute_clt_has_the_middles_and_the_shear() {
+        let answer = |change: &dyn Fn(&mut serde_json::Value)| -> serde_json::Value {
+            let mut request: serde_json::Value = serde_json::from_str(&sample_request(100.0, "\"max_stress\"")).unwrap();
+            change(&mut request);
+            serde_json::from_str(&compute_clt_impl(&request.to_string()).unwrap()).unwrap()
+        };
+        let plain = answer(&|_| ());
+        assert!(plain["layer_results"].as_array().unwrap().iter().all(|r| r["middle"]["rr"]["minimal_reserve_factor"].is_number()));
+        assert!(plain["interlaminar"].is_null() && plain["interlaminar_error"].is_null());
+        let sheared = answer(&|r| {
+            r["transverse"] = serde_json::json!({"q_x": 10.0, "q_y": 0.0});
+            r["materials"]["mat"]["additional_values"] = serde_json::json!({"interlaminar.r13": 80.0, "interlaminar.r23": 50.0});
+        });
+        assert!(sheared["interlaminar"]["plies"][0]["reserve_factor"].as_f64().unwrap() > 0.0);
+        assert_eq!(sheared["layer_results"], plain["layer_results"]);
+        let without = answer(&|r| r["transverse"] = serde_json::json!({"q_x": 10.0}));
+        assert_eq!(without["interlaminar"]["plies"][0]["strength_missing"], true);
+        let huge = answer(&|r| r["transverse"] = serde_json::json!({"q_x": 1.0e308, "q_y": 1.0e308}));
+        assert!(huge["interlaminar"].is_null() && huge["interlaminar_error"]["code"].is_string(), "{huge}");
     }
 
     #[test]

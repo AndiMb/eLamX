@@ -120,6 +120,25 @@ fn critical(layers: &[LayerResult]) -> Option<CriticalPly> {
     critical
 }
 
+/// The smallest reserve factor of a load case: at every calculated place of
+/// every ply, with all criteria and load levels, and with `shear` between the
+/// plies. NaN if one of them is not known.
+pub fn smallest_reserve_factor(layers: &[LayerResult], shear: Option<&InterlaminarResult>) -> f64 {
+    let places = layers.iter().flat_map(|layer| PlyPosition::ALL.into_iter().filter_map(move |position| position.of(layer)));
+    let between = shear.into_iter().flat_map(|result| &result.plies).map(|ply| match ply.reserve_factor {
+        Some(factor) => factor,
+        None if ply.strength_missing => f64::NAN,
+        None => f64::INFINITY,
+    });
+    let mut smallest = f64::INFINITY;
+    for factor in places.map(|(factor, _, _)| factor.minimal_reserve_factor).chain(between) {
+        if is_more_critical(factor, smallest) {
+            smallest = factor;
+        }
+    }
+    smallest
+}
+
 /// The governing ply for interlaminar shear.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
@@ -206,14 +225,8 @@ fn summary(
             if let Some(ply) = shear.as_ref().and_then(|s| s.critical.map(|i| &s.plies[i])) {
                 summary.shear = ply.reserve_factor.map(|reserve_factor| CriticalShear { layer_number: ply.layer_number, reserve_factor });
             }
-            let factor = strength.critical.reserve_factor.minimal_reserve_factor;
-            if !factor.is_nan() {
-                summary.reserve_factor = match (&summary.shear, has_shear) {
-                    (Some(shear), _) => Some(factor.min(shear.reserve_factor)),
-                    (None, true) => None,
-                    (None, false) => Some(factor),
-                };
-            }
+            let factor = smallest_reserve_factor(&strength.layers, shear.as_ref());
+            summary.reserve_factor = (!factor.is_nan()).then_some(factor);
             summary.unloaded = summary.reserve_factor == Some(f64::INFINITY);
             summary.critical = Some(strength.critical);
         }

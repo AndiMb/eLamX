@@ -1351,4 +1351,9 @@
   .app.mobile .laminate-header {
     padding-block: 0;
   }
+
+  /* What names the page goes with it; the result and the way on stay. */
+  .app.mobile :is(.topbar, .calculation-tabs) {
+    position: static;
+  }
 }
