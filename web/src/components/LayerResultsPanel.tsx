@@ -82,9 +82,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
               </button>
             ))}
           </div>
-          <button type="button" aria-pressed={middle} className={middle ? "toggle active" : "toggle"} onClick={() => setMiddle(!middle)}>
-            {t("strength.middle")}
-          </button>
+          <div className="segmented">
+            <button type="button" aria-pressed={middle} className={middle ? "active" : undefined} onClick={() => setMiddle(!middle)}>
+              {t("strength.middle")}
+            </button>
+          </div>
           <MetricToggle />
           <TableActions
             table={() => plyStateTable(results, contributions, { t, locale, quantity, system: "local" })}

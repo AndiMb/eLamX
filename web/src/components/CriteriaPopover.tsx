@@ -95,7 +95,7 @@ export function CriteriaPopover({
         </h2>
         <p className="hint">{t("criteria.explain")}</p>
 
-        <ol className="criteria-list" aria-label={t("criteria.listLabel")}>
+        <ol className="criteria-order" aria-label={t("criteria.listLabel")}>
           {list.map(({ id, level }, index) => {
             const name = criterionName(id, t);
             return (

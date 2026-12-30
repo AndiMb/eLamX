@@ -146,6 +146,7 @@ export function TestEvaluationContent() {
                         <th className="num">k</th>
                         <th className="num">
                           {t("tests.out.strength")}
+                          <br />
                           <small>{unit}</small>
                         </th>
                       </tr>

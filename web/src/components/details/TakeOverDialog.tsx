@@ -5,7 +5,7 @@ import type { CouponInput } from "../../lib/generated/CouponInput";
 import type { StrengthBasis } from "../../lib/generated/StrengthBasis";
 import { historyStep } from "../../lib/history";
 import { formatEditable } from "../../lib/numberFormat";
-import { TEST_STRENGTHS, strengthOf, type TestStrength } from "../../lib/details/strengths";
+import { strengthSymbol, TEST_STRENGTHS, strengthOf, type TestStrength } from "../../lib/details/strengths";
 import type { MaterialDto } from "../../lib/types";
 import { elamx } from "../../lib/wasm";
 import { materialsAtom } from "../../store/materialsAtoms";
@@ -34,7 +34,7 @@ export function TakeOverDialog({ input, testName, onClose }: { input: CouponInpu
 
   // What was done to which strength belongs in the name: the copy is all that
   // is seen of it in a layup.
-  const symbol = TEST_STRENGTHS.find((s) => s.id === strength)!.symbol;
+  const symbol = strengthSymbol(strength, locale);
   const name = typedName ?? `${material?.name ?? ""} [${symbol}: ${t(`tests.takeOver.basis.${basis}`)}${factor === 1 ? "" : ` × ${formatEditable(factor, locale)}`}]`;
   const request = material ? JSON.stringify({ input, material, take_over: { strength, basis, factor, test_name: testName, id, name } }) : null;
   const { key, value: copy, error } = useFollowing(request, async () => JSON.parse(await elamx.take_over_strength(request!)) as MaterialDto);
@@ -77,7 +77,7 @@ export function TakeOverDialog({ input, testName, onClose }: { input: CouponInpu
           <select value={strength} onChange={(e) => setStrength(e.target.value as TestStrength)}>
             {TEST_STRENGTHS.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.symbol}
+                {strengthSymbol(s.id, locale)}
               </option>
             ))}
           </select>

@@ -4020,7 +4020,7 @@ table.matrix td.block-d {
   width: min(460px, calc(100vw - 24px));
 }
 
-.criteria-list {
+.criteria-order {
   list-style: none;
   margin: 0;
   padding: 0;

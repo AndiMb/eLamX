@@ -21,7 +21,7 @@ export const en = {
   "field.matrix_density": "Matrix density",
   "field.extent": "size of the plate",
 
-  "line.holds": "{what}: all checks fulfilled",
+  "line.holds": "{what}: fulfilled",
   "line.fails": "{what}: fails",
   "line.unknown": "{what}: not completely checked",
   "line.incomplete": "{what}: input incomplete",
@@ -83,10 +83,11 @@ export const en = {
   "shear.forces.tip": "Transverse forces per width of the open load case",
   "shear.strengths": "The strengths R13 and R23 and the moduli G13 and G23 belong to the material.",
   "shear.chart": "Shear over the thickness",
-  "shear.strength": "Strength with interlaminar shear",
+  "shear.strength": "Strength incl. shear",
   "shear.governing": "interlaminar shear in ply {nr}",
 
   "cases.title": "All load cases",
+  "cases.ply": "Ply",
   "cases.place": "Position",
   "cases.shear": "RF interlaminar",
   "cases.worst": "Smallest reserve factor of all load cases: {value} ({name})",
@@ -133,7 +134,7 @@ export const de: Record<keyof typeof en, string> = {
   "field.matrix_density": "Dichte der Matrix",
   "field.extent": "Größe der Platte",
 
-  "line.holds": "{what}: alle Nachweise erfüllt",
+  "line.holds": "{what}: erfüllt",
   "line.fails": "{what}: versagt",
   "line.unknown": "{what}: nicht vollständig nachgewiesen",
   "line.incomplete": "{what}: Eingaben unvollständig",
@@ -195,10 +196,11 @@ export const de: Record<keyof typeof en, string> = {
   "shear.forces.tip": "Querkräfte je Breite im geöffneten Lastfall",
   "shear.strengths": "Die Festigkeiten R13 und R23 und die Moduln G13 und G23 stehen beim Material.",
   "shear.chart": "Schub über der Dicke",
-  "shear.strength": "Festigkeit mit interlaminarem Schub",
+  "shear.strength": "Festigkeit und Schub",
   "shear.governing": "interlaminarer Schub in Lage {nr}",
 
   "cases.title": "Alle Lastfälle",
+  "cases.ply": "Lage",
   "cases.place": "Stelle",
   "cases.shear": "RF interlaminar",
   "cases.worst": "Kleinster Reservefaktor aller Lastfälle: {value} ({name})",

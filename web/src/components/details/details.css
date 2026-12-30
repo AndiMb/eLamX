@@ -115,6 +115,11 @@
   min-height: 150px;
   box-sizing: border-box;
   resize: vertical;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--text);
   font: inherit;
   font-variant-numeric: tabular-nums;
 }
@@ -130,7 +135,9 @@
   padding: 0;
 }
 
-.details-fold > h2 {
+.panel.details-fold > h2 {
+  padding: 0;
+  border-bottom: 0;
   margin: 0;
 }
 
@@ -145,6 +152,7 @@
   background: none;
   color: inherit;
   font: inherit;
+  justify-content: flex-start;
   text-align: left;
 }
 
@@ -162,13 +170,39 @@
 }
 
 .details-fold-body {
+  border-top: 1px solid var(--border);
   display: grid;
   gap: var(--s-4);
-  padding: 0 var(--s-4) var(--s-4);
+  padding: var(--s-4);
 }
 
 .details-fold-body > * {
   min-width: 0;
+}
+
+/* A box to tick stands before its text. */
+.calc-fields > label.checkbox {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+}
+
+.data-table .link-button {
+  min-width: 44px;
+  padding: 0 var(--s-1);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  justify-content: flex-start;
+  text-align: left;
+}
+
+@media (max-width: 1023px) {
+  .calc-fields > label.checkbox {
+    min-height: 44px;
+  }
 }
 
 .details-dialog .calc-fields {

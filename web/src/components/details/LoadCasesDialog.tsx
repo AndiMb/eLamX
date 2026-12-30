@@ -24,7 +24,7 @@ function casesTable(result: LoadCasesResult, t: DetailT, locale: "en" | "de") {
     columns: [
       { key: "case", label: t("loadCase.label") },
       { key: "rf", label: "RF", category: "reserveFactor" as const },
-      { key: "ply", label: t("layers.column.nr"), decimals: 0 },
+      { key: "ply", label: t("cases.ply"), decimals: 0 },
       { key: "place", label: t("cases.place") },
       { key: "criterion", label: t("layerResults.criterion") },
       { key: "mode", label: t("layerResults.mode") },
@@ -77,7 +77,7 @@ export function LoadCasesDialog({ laminateId, onClose }: { laminateId: string; o
                 <tr>
                   <th>{t("loadCase.label")}</th>
                   <th className="num">RF</th>
-                  <th className="num">{t("layers.column.nr")}</th>
+                  <th className="num">{t("cases.ply")}</th>
                   <th>{t("cases.place")}</th>
                   <th>{t("layerResults.criterion")}</th>
                   <th>{t("layerResults.mode")}</th>

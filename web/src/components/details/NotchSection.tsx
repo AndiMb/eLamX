@@ -82,7 +82,7 @@ export function NotchSection({ laminateId }: { laminateId: string }) {
             [t("notch.calibrate"), t("notch.calibrate.tip")],
           ]}
         >
-          {t("notch.empty")}
+          <Label text={t("notch.empty")} />
         </Explained>
       </div>
       <div className="details-actions">
@@ -106,7 +106,7 @@ export function NotchSection({ laminateId }: { laminateId: string }) {
         <>
           <ResultValues>
             {result.reserve_factor !== null && (
-              <ResultValue label={t("notch.reserve")} note={t("notch.reserve.tip")}>
+              <ResultValue label={t("notch.reserve")} note={<Label text={t("notch.reserve.tip")} />}>
                 <ReserveValue value={result.reserve_factor} />
               </ResultValue>
             )}

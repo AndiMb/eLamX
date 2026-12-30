@@ -20,7 +20,7 @@ import "./details.css";
 export function Label({ text }: { text: string }) {
   return (
     <span>
-      {text.split(/(\S+_\S+)/).map((part, i) => {
+      {text.split(/([^\s/]+_[^\s/.]+)/).map((part, i) => {
         const at = part.indexOf("_");
         if (i % 2 === 0) return part;
         return (
