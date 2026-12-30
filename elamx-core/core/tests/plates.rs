@@ -426,3 +426,137 @@ fn a_plate_under_tension_does_not_buckle_through_rounding_errors() {
         assert_eq!(BucklingProblem::new(&input).unwrap().critical_factor(&laminate).unwrap(), None);
     }
 }
+
+/// What holds for every plate, whatever its layup: exchanging the axes and
+/// reflecting the plate change nothing, more beam modes never raise a load,
+/// deflections add up, and two forces may change places (Maxwell and Betti).
+#[test]
+fn symmetries_and_bounds_hold_for_random_plates() {
+    let mut state = 77u64;
+    let mut random = |n: usize| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (state >> 33) as usize % n
+    };
+    let conditions = [SimplySimply, ClampedClamped, FreeFree, SimplyClamped, ClampedFree, SimplyFree];
+    // Beside a stiffener, deflections are small against those of the plate.
+    let near = |expected: f64, got: f64, size: f64, what: &str| {
+        assert!((expected - got).abs() <= 1e-7 * size, "{what}: {expected} {got}");
+    };
+    let (mut loads_compared, mut deflections_compared) = (0, 0);
+    for run in 0..150 {
+        let ansatz = if run % 2 == 0 { Ansatz::Beam } else { Ansatz::Legendre };
+        let angles: Vec<f64> = (0..1 + random(5)).map(|_| random(180) as f64 - 90.0).collect();
+        let (a, b) = (50.0 + random(1000) as f64, 50.0 + random(1000) as f64);
+        // The second pair is symmetric, so that the reflection leaves it alone.
+        let bc = [conditions[random(6)], conditions[random(3)]];
+        let load = [-1.0, random(3) as f64 - 1.0, random(5) as f64 / 2.0 - 1.0];
+        let thickness = 0.05 + random(20) as f64 / 10.0;
+        let position = (random(17) as f64 - 8.0) / 20.0;
+        let made = |change: &dyn Fn(f64) -> f64| {
+            carbon(true, thickness, &angles.iter().map(|angle| change(*angle)).collect::<Vec<_>>())
+        };
+        let (original, exchanged, reflected) = (made(&|x| x), made(&|x| 90.0 - x), made(&|x| -x));
+        let ei = d_iso() * thickness.powi(3) * 300.0;
+        let beam = |direction, position| vec![stiffener(direction, position, ei, ei / 5.0, 20.0)];
+        let stiffened = random(2) == 0;
+
+        let mut input = buckling(a, b, load, bc, ansatz, 5);
+        input.n = 6;
+        let mut swapped = buckling(b, a, [load[1], load[0], load[2]], [bc[1], bc[0]], ansatz, 6);
+        swapped.n = 5;
+        let mut mirrored = BucklingInput { n_xy: -load[2], ..input.clone() };
+        if stiffened {
+            input.stiffeners = beam(StiffenerDirection::X, position * b);
+            swapped.stiffeners = beam(StiffenerDirection::Y, position * b);
+            mirrored.stiffeners = beam(StiffenerDirection::X, -position * b);
+            for plate in [&mut input, &mut swapped, &mut mirrored] {
+                plate.stiffeners_carry_load = run % 3 == 0;
+            }
+        }
+        let factor = |laminate: &CltLaminate, input: &BucklingInput| {
+            BucklingProblem::new(input).and_then(|p| p.critical_factor(laminate)).ok().flatten()
+        };
+        if let Some(expected) = factor(&original, &input) {
+            loads_compared += 1;
+            close(expected, factor(&exchanged, &swapped).unwrap(), 1e-7);
+            // Not for two spaces that are not symmetric themselves: one beam
+            // mode of a free plate is neither even nor odd, and a stiffener
+            // can leave an odd term to one of its sides. Below 1 % here.
+            let symmetric = if ansatz == Ansatz::Beam { bc[1] != FreeFree } else { !stiffened };
+            let tolerance = if symmetric { 1e-7 } else { 1e-2 };
+            close(expected, factor(&reflected, &mirrored).unwrap(), tolerance);
+            if ansatz == Ansatz::Beam {
+                let finer = factor(&original, &BucklingInput { m: 7, n: 8, ..input.clone() }).unwrap();
+                assert!(finer <= expected * (1.0 + 1e-9), "{run}: {finer} above {expected}");
+            }
+        }
+
+        // Two of the 41 x 41 points of the sampled surface, off the edges.
+        let (p, q) = ([5 + random(30), 5 + random(30)], [5 + random(30), 5 + random(30)]);
+        let force = |at: [usize; 2], f: f64| {
+            NamedLoad::point("F", (at[0] as f64 / 40.0 - 0.5) * a, (at[1] as f64 / 40.0 - 0.5) * b, f)
+        };
+        let bending = |loads: Vec<NamedLoad>| {
+            let input = DeformationInput {
+                length: a,
+                width: b,
+                bc_x: bc[0],
+                bc_y: bc[1],
+                m: 5,
+                n: 6,
+                // A force of its own gets its own division of the plate, so
+                // the two calculations only share a space with beam modes.
+                ansatz: Ansatz::Beam,
+                loads,
+                stiffeners: input.stiffeners.clone(),
+                ..Default::default()
+            };
+            calculate_deformation(&original, &input).ok().map(|r| r.surface)
+        };
+        let (Some(first), Some(second)) = (bending(vec![force(p, 1.0)]), bending(vec![force(q, 1.0)])) else { continue };
+        deflections_compared += 1;
+        let size = first.iter().chain(&second).flatten().fold(0.0f64, |m, w| m.max(w.abs()));
+        near(first[q[1]][q[0]], second[p[1]][p[0]], size, "Betti");
+        let both = bending(vec![force(p, 2.0), force(q, -3.0)]).unwrap();
+        for (y, x) in [(20, 20), (7, 31), (p[1], p[0])] {
+            near(2.0 * first[y][x] - 3.0 * second[y][x], both[y][x], 5.0 * size, "sum");
+        }
+    }
+    assert!(loads_compared > 60 && deflections_compared > 60, "{loads_compared} {deflections_compared}");
+}
+
+/// Every number may come from a file.
+#[test]
+fn inadmissible_plates_are_reported() {
+    let plate = isotropic();
+    let good = buckling(500.0, 300.0, [-1.0, 0.0, 0.0], [SimplySimply; 2], Ansatz::Legendre, 4);
+    for bad in [
+        BucklingInput { length: 0.0, ..good.clone() },
+        BucklingInput { width: -500.0, ..good.clone() },
+        BucklingInput { length: f64::NAN, ..good.clone() },
+        BucklingInput { width: f64::INFINITY, ..good.clone() },
+        BucklingInput { m: 0, ..good.clone() },
+        BucklingInput { n: 0, ..good.clone() },
+        BucklingInput { n_x: f64::NAN, ..good.clone() },
+        BucklingInput { n_xy: f64::INFINITY, ..good.clone() },
+    ] {
+        assert!(calculate_buckling(&plate, &bad).is_err(), "{bad:?}");
+    }
+    let bent = |length: f64, force: f64| {
+        let input = DeformationInput {
+            length,
+            width: 300.0,
+            m: 4,
+            n: 4,
+            loads: vec![NamedLoad::point("F", 0.0, 0.0, force)],
+            ..Default::default()
+        };
+        calculate_deformation(&plate, &input)
+    };
+    assert!(bent(500.0, 1.0).is_ok());
+    for (length, force) in [(0.0, 1.0), (f64::NAN, 1.0), (500.0, f64::NAN), (500.0, f64::INFINITY), (500.0, 1e308)] {
+        assert!(bent(length, force).is_err(), "{length} {force}");
+    }
+    let vibration = VibrationInput { length: 0.0, width: 300.0, m: 4, n: 4, ..Default::default() };
+    assert!(calculate_vibration(&plate, &vibration).is_err());
+}
