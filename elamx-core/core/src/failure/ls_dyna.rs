@@ -7,8 +7,8 @@
 //! degree.
 
 use super::{
-    quadratic,
-    fibre_or_matrix, solver_hashin, Criterion, CriterionError, LayerContext, Parameters, Verdict,
+    fibre_or_matrix, invalid_parameter, missing_strengths, quadratic, solver_hashin, Criterion, CriterionError,
+    LayerContext, Parameters, ReserveFactorNote, Verdict,
 };
 use crate::model::{Material, StressStrainState};
 use std::sync::LazyLock;
@@ -47,6 +47,11 @@ impl Criterion for LsDynaChangChang {
         &[CHANG_CHANG_BETA]
     }
 
+    fn input_error(&self, material: &Material, &[beta, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(CHANG_CHANG_BETA, beta, true))
+    }
+
     fn evaluate(
         &self,
         material: &Material,
@@ -74,6 +79,11 @@ pub struct LsDynaTsaiWu;
 impl Criterion for LsDynaTsaiWu {
     fn parameters(&self) -> &'static [&'static str] {
         &[TSAI_WU_BETA]
+    }
+
+    fn input_error(&self, material: &Material, &[beta, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(TSAI_WU_BETA, beta, true))
     }
 
     fn evaluate(
@@ -104,6 +114,13 @@ impl Criterion for LsDynaDaimlerCamanho {
         &[CAMANHO_G1C, CAMANHO_G2C]
     }
 
+    fn input_error(&self, material: &Material, &[g1c, g2c, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| no_kink_angle(material, camanho_eta_l(material)))
+            .or_else(|| invalid_parameter(CAMANHO_G1C, g1c, true))
+            .or_else(|| invalid_parameter(CAMANHO_G2C, g2c, false))
+    }
+
     fn evaluate(
         &self,
         material: &Material,
@@ -121,7 +138,7 @@ impl Criterion for LsDynaDaimlerCamanho {
         let r_l = material.r_shear;
         let r_t = material.r_nor_com * cos0 * (sin0 + cos0 / (2.0 * alpha0).tan());
         let eta_t = -1.0 / (2.0 * alpha0).tan();
-        let eta_l = -(r_l * (2.0 * alpha0).cos()) / (material.r_nor_com * cos0 * cos0);
+        let eta_l = camanho_eta_l(material);
 
         let fibre = if s[0] > 0.0 {
             // The one registered criterion that reads the STRAIN beside
@@ -148,7 +165,8 @@ impl Criterion for LsDynaDaimlerCamanho {
             let g = g1c / g2c;
             let q = g * (s[1] / material.r_nor_ten) * (s[1] / material.r_nor_ten) + (s[2] / r_l) * (s[2] / r_l);
             let l = (1.0 - g) * s[1] / material.r_nor_ten;
-            Verdict::matrix(quadratic::smaller_root(q, l), "MatrixFailureTension")
+            // The other form of the root, because g1c = 0 can make q zero.
+            Verdict::matrix(2.0 / (l + (l * l + 4.0 * q).sqrt()), "MatrixFailureTension")
         } else {
             // Two planes are tried - the ply's own and the 53 degree one - and
             // the weaker wins.
@@ -163,6 +181,23 @@ impl Criterion for LsDynaDaimlerCamanho {
         };
         Ok(fibre.or_smaller(matrix))
     }
+}
+
+/// The friction along the fibre in Camanho's criterion.
+fn camanho_eta_l(material: &Material) -> f64 {
+    let alpha0 = 53.0_f64.to_radians();
+    let cos0 = alpha0.cos();
+    -(material.r_shear * (2.0 * alpha0).cos()) / (material.r_nor_com * cos0 * cos0)
+}
+
+/// The kink angle follows from the ply failing at exactly its compressive
+/// strength under pure fibre compression. That equation has no real solution
+/// if the shear strength is too large in comparison, and the ply then seemed
+/// to bear any compression.
+fn no_kink_angle(material: &Material, eta_l: f64) -> Option<ReserveFactorNote> {
+    let ratio = material.r_shear / material.r_par_com;
+    let exists = 4.0 * (ratio + eta_l) * ratio <= 1.0;
+    (!exists).then_some(ReserveFactorNote::NoKinkAngle)
 }
 
 /// Strength over effective shear, infinite where friction holds the plane shut.
@@ -191,6 +226,19 @@ pub struct LsDynaDaimlerPinho;
 impl Criterion for LsDynaDaimlerPinho {
     fn parameters(&self) -> &'static [&'static str] {
         &[PINHO_ALPHA_0]
+    }
+
+    fn input_error(&self, material: &Material, &[alpha_0, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material).or_else(|| {
+            let whole = alpha_0.ceil();
+            if !(whole > 0.0 && whole < 90.0) {
+                return Some(ReserveFactorNote::InvalidFractureAngle { value: alpha_0 });
+            }
+            // r_t and eta_t as in `evaluate`, simplified.
+            let alpha0 = whole.to_radians();
+            let r_t = material.r_nor_com / (2.0 * alpha0.tan());
+            no_kink_angle(material, -material.r_shear / (2.0 * alpha0).tan() / r_t)
+        })
     }
 
     fn evaluate(
@@ -294,7 +342,10 @@ impl FracturePlane<'_> {
             f_high = excess(high);
         }
         if !(f_high >= 0.0) {
-            return f64::INFINITY;
+            // Where the shear modulus sets the limit (after matrix failure,
+            // say), the fibres buckle there without any more resistance.
+            // Otherwise the matrix fails first.
+            return if limit < matrix_factor { limit } else { f64::INFINITY };
         }
 
         // Illinois method.

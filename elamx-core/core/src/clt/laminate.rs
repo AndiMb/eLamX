@@ -77,37 +77,124 @@ fn layer_abd_contribution(q_global: &Matrix, thickness: f64, zm: f64) -> (Matrix
     (a, b, d)
 }
 
-/// A layer referenced a material id that isn't present in the material
-/// catalog passed to [`CltLaminate::new`]. Reported as an error rather than a
-/// panic since the laminate and material catalog can both come from untrusted
-/// external input (e.g. the WASM/JSON boundary), not just from code that
-/// already guarantees consistency between the two.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MissingMaterialError(pub String);
+/// Why there is no stiffness matrix to calculate with. Inadmissible material
+/// data, swapped moduli for instance, would otherwise give a matrix that is not
+/// positive definite, and from it finite but meaningless results.
+///
+/// Plies are counted from 1, in stacking order.
+#[derive(Debug, Clone, PartialEq)]
+pub enum LaminateError {
+    /// A layer referenced a material id that isn't present in the material
+    /// catalog passed to [`CltLaminate::new`]. Reported as an error rather than
+    /// a panic, since the id and the catalog may come from outside this crate
+    /// (e.g. a JSON request at the WASM boundary) where nothing already
+    /// guarantees consistency between the two.
+    MissingMaterial(String),
+    /// Negative or not finite.
+    Thickness { ply: usize },
+    /// E1 not positive, or E2 or G12 negative.
+    Moduli { material: String },
+    /// |nue12| not smaller than sqrt(E1 / E2).
+    Poisson { material: String, nue12: f64, limit: f64 },
+    /// The angle, the offset or an expansion coefficient is not finite.
+    NotFinite { ply: usize },
+    /// At least one load meets no stiffness.
+    Singular,
+}
 
-impl std::fmt::Display for MissingMaterialError {
+impl std::fmt::Display for LaminateError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "material '{}' not found", self.0)
+        match self {
+            LaminateError::MissingMaterial(id) => write!(f, "material '{id}' not found"),
+            LaminateError::Thickness { ply } => write!(f, "the thickness of ply {ply} must not be negative"),
+            LaminateError::Moduli { material } => write!(
+                f,
+                "the stiffnesses of the material '{material}' are not admissible: E1 must be greater than 0, E2 and G12 must not be negative"
+            ),
+            LaminateError::Poisson { material, nue12, limit } => write!(
+                f,
+                "the material '{material}' is not admissible: |nue12| = {nue12} must be smaller than sqrt(E1/E2) = {limit}. Are E1 and E2 swapped?"
+            ),
+            LaminateError::NotFinite { ply } => write!(
+                f,
+                "the angle, the offset or an expansion coefficient of ply {ply} is not a finite number"
+            ),
+            LaminateError::Singular => write!(
+                f,
+                "the laminate has no stiffness against at least one load; check thicknesses, stiffnesses and offset"
+            ),
+        }
     }
 }
 
-impl std::error::Error for MissingMaterialError {}
+impl std::error::Error for LaminateError {}
+
+/// Smallest pivot of the scaled ABD matrix up to which the solution is still
+/// accurate.
+const SINGULAR: f64 = 1.0e-13;
+
+/// Whether the ply can be calculated with. Zero across the fibres and in shear
+/// is allowed (netting analysis), as long as the laminate stays stiff.
+fn check_ply(ply: usize, layer: &CltLayer, material: &Material, offset: f64) -> Result<(), LaminateError> {
+    if !(layer.thickness >= 0.0 && layer.thickness.is_finite()) {
+        return Err(LaminateError::Thickness { ply });
+    }
+    let (e1, e2, g) = (material.e_par, material.e_nor, material.g);
+    if !(e1 > 0.0 && e2 >= 0.0 && g >= 0.0 && e1.is_finite() && e2.is_finite() && g.is_finite()) {
+        return Err(LaminateError::Moduli { material: material.name.clone() });
+    }
+    let nue12 = material.nue12.abs();
+    if !(nue12 * nue12 * e2 < e1) {
+        return Err(LaminateError::Poisson { material: material.name.clone(), nue12, limit: (e1 / e2).sqrt() });
+    }
+    let others = [
+        layer.angle_deg, offset, material.alpha_t_par, material.alpha_t_nor, material.beta_par, material.beta_nor,
+    ];
+    if !others.iter().all(|v| v.is_finite()) {
+        return Err(LaminateError::NotFinite { ply });
+    }
+    Ok(())
+}
+
+/// Cholesky factorisation of the matrix scaled to a unit diagonal, which makes
+/// the answer independent of units and thickness.
+fn is_positive_definite(matrix: &Matrix) -> bool {
+    let mut l = [[0.0; 6]; 6];
+    for i in 0..6 {
+        for j in 0..=i {
+            let mut sum = matrix[i][j] / matrix[i][i].sqrt() / matrix[j][j].sqrt();
+            for k in 0..j {
+                sum -= l[i][k] * l[j][k];
+            }
+            if i != j {
+                l[i][j] = sum / l[j][j];
+            } else if sum > SINGULAR {
+                l[i][i] = sum.sqrt();
+            } else {
+                return false; // NaN as well
+            }
+        }
+    }
+    true
+}
 
 impl CltLaminate {
     /// Builds the ABD matrix from the laminate's fully expanded stacking
     /// sequence ([`Laminate::all_layers`]). `materials` must contain every
     /// material referenced by the laminate's layers, keyed by material id.
+    /// Refuses everything that has no positive definite stiffness, except a
+    /// laminate without layers.
     pub fn new(
         laminate: &Laminate,
         materials: &HashMap<String, Material>,
-    ) -> Result<Self, MissingMaterialError> {
+    ) -> Result<Self, LaminateError> {
         let resolved = laminate.all_layers();
         let mut layers: Vec<CltLayer> = resolved
             .iter()
             .map(|r| {
                 let material = materials
                     .get(r.material_id)
-                    .ok_or_else(|| MissingMaterialError(r.material_id.to_string()))?;
+                    .ok_or_else(|| LaminateError::MissingMaterial(r.material_id.to_string()))?;
                 let mut layer = CltLayer::new(
                     r.angle,
                     r.thickness,
@@ -117,9 +204,10 @@ impl CltLaminate {
                 if !r.extra_criteria.is_empty() {
                     layer.set_extra_criteria(r.extra_criteria.to_vec());
                 }
+                check_ply(r.number, &layer, material, laminate.offset)?;
                 Ok(layer)
             })
-            .collect::<Result<Vec<_>, MissingMaterialError>>()?;
+            .collect::<Result<Vec<_>, LaminateError>>()?;
 
         // Layer 0 sits at +tges/2 (plus any reference-plane offset); each
         // subsequent layer's mid-plane is stacked downward from there.
@@ -160,7 +248,8 @@ impl CltLaminate {
                 b_max = b_max.max(b[m][n].abs());
             }
         }
-        let is_symmetric = b_max < EPS * a_max;
+        // With the thickness, so that neither it nor the unit decides.
+        let is_symmetric = b_max < EPS * a_max * tges;
 
         let mut abd = vec![vec![0.0; 6]; 6];
         for ii in 0..3 {
@@ -182,9 +271,12 @@ impl CltLaminate {
             }
         }
 
+        if !layers.is_empty() && !is_positive_definite(&abd) {
+            return Err(LaminateError::Singular);
+        }
+
         let mut abd_inv = mathtools::get_inverse(&abd);
-        // An empty laminate, or a material without stiffness: the compliance is
-        // undefined as a whole, not just where the elimination noticed.
+        // An empty laminate: the compliance is undefined as a whole.
         if !abd_inv.iter().flatten().all(|v| v.is_finite()) {
             abd_inv = vec![vec![f64::NAN; 6]; 6];
         }
@@ -540,7 +632,7 @@ mod tests {
         let result = CltLaminate::new(&lam, &materials_map());
         assert_eq!(
             result.unwrap_err(),
-            MissingMaterialError("unknown-material".to_string())
+            LaminateError::MissingMaterial("unknown-material".to_string())
         );
     }
 }

@@ -201,12 +201,14 @@ fn checked<C: Criterion + ?Sized>(
     if !states.iter().all(|state| is_finite(state)) {
         return Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined));
     }
-    let verdict = evaluate(&parameters)?;
-    // Negative as well: no load factor is, whatever the formula says.
-    if !(verdict.factor >= 0.0) {
-        return Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined));
+    match evaluate(&parameters) {
+        Ok(verdict) if verdict.factor >= 0.0 => {
+            Ok(ReserveFactor { note: criterion.remark(material), ..verdict.into() })
+        }
+        // NaN, a root of a negative number, or a negative factor: no load
+        // factor is negative, whatever the formula says.
+        _ => Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined)),
     }
-    Ok(ReserveFactor { note: criterion.remark(material), ..verdict.into() })
 }
 
 /// Whether a state is one at all. The laminate analysis has no stresses to
@@ -222,6 +224,13 @@ fn missing_strengths(required: &[Strength], material: &Material) -> Option<Reser
     required.iter().any(is_missing).then(|| ReserveFactorNote::MissingStrengths {
         strengths: required.iter().copied().filter(is_missing).collect(),
     })
+}
+
+/// Whether the parameter a criterion calculates with is positive, or at least
+/// not negative. NaN is neither.
+fn invalid_parameter(key: &str, value: f64, zero_allowed: bool) -> Option<ReserveFactorNote> {
+    let valid = value > 0.0 || (zero_allowed && value == 0.0);
+    (!valid).then(|| ReserveFactorNote::InvalidParameter { key: key.to_string(), value, zero_allowed })
 }
 
 /// Decides between fibre and matrix failure where the shear stress enters both

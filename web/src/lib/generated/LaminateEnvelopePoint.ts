@@ -7,7 +7,7 @@ export type LaminateEnvelopePoint = {
 /**
  * The load flows the laminate fails at: [n_x, n_y, n_xy] in N/mm. `None`
  * where the surface has no point: no load in this direction leads to
- * failure, or a criterion has no answer there.
+ * failure.
  */
 load: [number, number, number] | null, 
 /**

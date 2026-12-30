@@ -1,7 +1,7 @@
 //! FMC (Cuntze) failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/FMC.java
 
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 /// Shear-friction parameter (Cuntze's "mue_sp").
@@ -14,6 +14,11 @@ pub struct Fmc;
 impl Criterion for Fmc {
     fn parameters(&self) -> &'static [&'static str] {
         &[MUE_SP, M]
+    }
+
+    fn input_error(&self, material: &Material, &[_, m, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(M, m, false))
     }
 
     fn evaluate(

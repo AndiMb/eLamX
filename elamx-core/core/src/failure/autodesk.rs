@@ -9,7 +9,7 @@
 
 use super::solver_hashin::{self, Weighting};
 use super::solver_tsai_wu::SolverTsaiWu;
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "autodesk_tsai_wu.f12_star";
@@ -31,6 +31,12 @@ pub struct AutodeskHashin;
 impl Criterion for AutodeskHashin {
     fn parameters(&self) -> &'static [&'static str] {
         &[ALPHA, R23]
+    }
+
+    fn input_error(&self, material: &Material, &[alpha, r23, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(R23, r23, false))
+            .or_else(|| invalid_parameter(ALPHA, alpha, true))
     }
 
     fn evaluate(

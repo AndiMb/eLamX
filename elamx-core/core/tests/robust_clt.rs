@@ -260,6 +260,7 @@ fn last_ply_failure_starts_with_the_analysis_and_ends() {
 fn extreme_input_gives_a_factor_or_a_reason() {
     let start = Instant::now();
     let registry = default_criterion_registry();
+    let mut refused = 0;
     for seed in 0..4000 {
         let mut random = Random::new(seed);
         let mut case = case(&mut random);
@@ -293,6 +294,11 @@ fn extreme_input_gives_a_factor_or_a_reason() {
                 break;
             }
         }
+        if let Err(error) = CltLaminate::new(&case.laminate, &case.materials) {
+            assert!(!error.to_string().is_empty());
+            refused += 1;
+            continue;
+        }
         let (clt, loads, strains, results) = solve(&case);
         let kept = get_layer_results_keeping_hygrothermal(&clt, &loads, &strains, &LOADED, &case.materials, &registry).unwrap();
         for ply in results.iter().chain(&kept) {
@@ -316,6 +322,7 @@ fn extreme_input_gives_a_factor_or_a_reason() {
             assert!(body.points.iter().flatten().filter_map(|p| p.load).flatten().all(f64::is_finite), "seed {seed}");
         }
     }
+    assert!((500..3000).contains(&refused), "{refused} of 4000 refused");
     assert!(start.elapsed().as_secs() < 60, "took {:?}", start.elapsed());
 }
 

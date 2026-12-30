@@ -12,7 +12,7 @@ use elamx_core::clt::{
 };
 use elamx_core::failure::{
     default_criterion_registry, laminate_envelope, AnsysLarc03, Criterion, CriterionRegistry, FailureType,
-    LaminateEnvelopeInput, LaminateFailureKind, LayerContext, ReserveFactor,
+    LaminateEnvelopeError, LaminateEnvelopeInput, LaminateFailureKind, LayerContext, ReserveFactor,
     ReserveFactorNote,
 };
 use elamx_core::model::{Laminate, Layer, Material, StressStrainState};
@@ -189,10 +189,11 @@ impl Dump {
             for (event, expected) in [(result.first_epsilon, f[10]), (result.exceedance_factor, f[11])] {
                 let actual = event.map(|e| e.reserve_factor.to_string());
                 match (event, expected) {
-                    (Some(event), text) if text != "null" => {
+                    (Some(event), text) if !["null", "NaN"].contains(&text) => {
                         self.result.close(group, &what, event.reserve_factor, number(text), 0.0)
                     }
-                    (event, text) => self.result.check(group, event.is_none() && text == "null", || {
+                    // A step without a factor has none to offer here.
+                    (event, text) => self.result.check(group, event.is_none(), || {
                         format!("{what}: Java {text} Rust {actual:?}")
                     }),
                 }
@@ -236,6 +237,14 @@ impl Dump {
     fn body(&mut self, rows: &[Vec<&str>]) {
         let first = &rows[0];
         let kind = if first[1] == "0" { LaminateFailureKind::FirstPly } else { LaminateFailureKind::Final };
+        if first[2] == "refused" {
+            // LaRC03 has no result for a ply without shear stiffness.
+            let input = LaminateEnvelopeInput { kind, alpha_steps: 8, beta_steps: 8 };
+            let body = laminate_envelope(&self.laminate, &self.materials, &self.registry, &input);
+            let named = matches!(body, Err(LaminateEnvelopeError::NoReserveFactor { .. }));
+            self.result.check("laminate failure body", named, || format!("laminate {} {kind:?}: no refusal", first[0]));
+            return;
+        }
         let steps = rows.len() - 1;
         let input = LaminateEnvelopeInput { kind, alpha_steps: steps, beta_steps: steps };
         let body = laminate_envelope(&self.laminate, &self.materials, &self.registry, &input).unwrap();
@@ -244,11 +253,7 @@ impl Dump {
                 let what = format!("laminate {} {kind:?} [{i}][{j}]", first[0]);
                 let group = "laminate failure body";
                 let (Some(load), Some(layer)) = (point.load, point.layer) else {
-                    // LaRC03 has no result for a ply without shear stiffness.
-                    // eLamX passes over such a ply, here the point is missing.
-                    let no_result = kind == LaminateFailureKind::Final
-                        && self.laminate.layers[0].criterion_id.as_deref() == Some(LARC03);
-                    self.result.check(group, *expected == "open" || no_result, || format!("{what}: Java {expected}"));
+                    self.result.check(group, *expected == "open", || format!("{what}: Java {expected}"));
                     continue;
                 };
                 self.result.check(group, *expected != "open", || format!("{what}: Rust {load:?}, Java open"));

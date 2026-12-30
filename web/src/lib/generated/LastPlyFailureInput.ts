@@ -11,9 +11,8 @@ export type LastPlyFailureInput = {
  */
 loads: Loads, 
 /**
- * Factor a degraded ply's stiffness is multiplied by (`degFac`). Small
- * but non-zero: a ply that carried nothing at all would make the ABD
- * matrix singular.
+ * Factor a degraded ply's stiffness is multiplied by (`degFac`). Within
+ * 0..=1; 0 counts as 1e-9.
  */
 degradation_factor: number, 
 /**

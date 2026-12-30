@@ -665,34 +665,34 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 0 28 0.43546445759816
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 0 29 0.7801104114973707 2 MatrixFailure 0.8254039096382227 2 MatrixFailure
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 0 3.4027489120475543 2 MatrixFailureCompression 3.4807220071296534 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 1 18.962412574083462 2 MatrixFailureCompression 18.808005971883777 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 2 1.9394412097792832 2 MatrixFailureTension 1.787908732249086 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 2 1.9394412097792828 2 MatrixFailureTension 1.7879087322490863 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 3 1.3631808531096916 1 FiberFailureTension 1.3409669699011129 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 4 31.840732686391494 2 MatrixFailureTension 15.284999537843467 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 4 31.840732686391497 2 MatrixFailureTension 15.284999537843472 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 5 1.2322619360802003 2 MatrixFailureTension 1.1773490719997988 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 6 8.915728265577147 2 MatrixFailureCompression 9.277994357941454 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 7 13.693258749628884 1 FiberFailureTension 14.31109552046747 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 8 0.8930019610792265 1 FiberFailureCompression 0.9534057682025565 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 9 1.717272905376866 2 MatrixFailureTension 1.7182119948121775 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 9 1.7172729053768656 2 MatrixFailureTension 1.7182119948121775 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 10 7.067151568811401 2 MatrixFailureCompression 5.830446646205599 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 11 3.2158567032052527 2 MatrixFailureTension 3.213138897643069 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 12 0.9843732633770734 2 MatrixFailureTension 1.0836000004311765 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 12 0.9843732633770732 2 MatrixFailureTension 1.0836000004311768 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 13 14.3238172660858 1 FiberFailureTension 14.3238172660858 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 14 3.107740875177301 1 FiberFailureCompression 3.0364350460669414 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 15 1.2539393882679852 1 FiberFailureTension 1.0957291108023923 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 16 1.559312434491649 1 FiberFailureTension 1.5395967110276672 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 17 28.699901740041202 2 MatrixFailureCompression 28.73510344719666 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 18 29.571039498879713 2 MatrixFailureTension 6.992543384364198 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 19 0.8406719342565115 2 MatrixFailureTension 0.9183341397546794 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 18 29.571039498879713 2 MatrixFailureTension 6.992543384364195 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 19 0.8406719342565114 2 MatrixFailureTension 0.9183341397546795 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 20 1.7663431538198318 2 MatrixFailureTension 1.2426259041641272 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 21 2.4838523086359365 1 FiberFailureTension 2.0775406666250134 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 22 0.4396931480066434 2 MatrixFailureTension 0.43970312382647453 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 22 0.4396931480066434 2 MatrixFailureTension 0.4397031238264746 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 23 5.502102340280122 2 MatrixFailureTension 5.470710187811649 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 24 0.43490514842979316 2 MatrixFailureTension 0.4336440845167496 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 24 0.43490514842979316 2 MatrixFailureTension 0.43364408451674963 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 25 2.28825805110631 2 MatrixFailureTension 2.312786997467126 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 26 0.9865761026016953 1 FiberFailureTension 0.9490124227994884 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 27 1.1978259115718142 2 MatrixFailureTension 1.2042835111852093 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 28 0.43546971295973863 2 MatrixFailureTension 0.41685029735296103 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 29 0.7856521228098663 2 MatrixFailureTension 0.8316625006549533 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 27 1.1978259115718137 2 MatrixFailureTension 1.2042835111852093 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 28 0.4354697129597386 2 MatrixFailureTension 0.416850297352961 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 0 29 0.7856521228098662 2 MatrixFailureTension 0.8316625006549533 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 0 0 3.4027489120475543 2 MatrixFailureCompression 3.475356895178735 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 0 1 18.96241257408346 2 MatrixFailureCompression 18.809564000341453 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 0 2 2.1083201466649837 2 MatrixFailureTension 1.9438795813381762 2 MatrixFailureTension
@@ -1504,7 +1504,7 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 1 27 0.71068016680012
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 1 28 0.6528522630783047 2 MatrixFailure 0.6665641577339305 2 MatrixFailure
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 1 29 0.7025355146380783 1 FiberFailureTension 0.7025355146380783 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 0 0.35765683969337053 1 FiberFailureCompression 0.2882711896453316 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 1 2.4069640491825055 2 MatrixFailureTension 2.0898647243311452 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 1 2.406964049182505 2 MatrixFailureTension 2.0898647243311452 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 2 4.552010634126913 1 FiberFailureTension 4.455089528870014 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 3 573.8504087523539 2 MatrixFailureCompression 572.0809986276787 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 4 0.3913119532620076 1 FiberFailureCompression 0.3250057015267954 1 FiberFailureCompression
@@ -1513,25 +1513,25 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 6 3.6302888
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 7 3.263475108853777 1 FiberFailureTension 3.2634751088537772 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 8 1.1613496712749811 2 MatrixFailureTension 0.8230305029062369 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 9 2.4612985598571266 2 MatrixFailureTension 0.7497915325605967 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 10 4.403786132638309 2 MatrixFailureTension 5.971713490086114 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 10 4.40378613263831 2 MatrixFailureTension 5.971713490086114 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 11 0.7906238572727518 1 FiberFailureCompression 0.7090539566400713 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 12 2.0832292535373496 2 MatrixFailureTension 2.2522990117426733 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 13 2.7247919485461787 2 MatrixFailureTension 3.6264282382769624 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 12 2.08322925353735 2 MatrixFailureTension 2.2522990117426738 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 13 2.724791948546179 2 MatrixFailureTension 3.6264282382769615 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 14 1.8362850930733368 1 FiberFailureCompression 2.2752745027887338 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 15 0.3007823701719264 2 MatrixFailureTension 0.30116104117025977 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 16 4.485511389469958 2 MatrixFailureCompression 3.827948686756759 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 17 1.8987722044106161 1 FiberFailureCompression 2.4246155419180897 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 18 2.302154931809572 1 FiberFailureCompression 2.5277739728622888 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 19 1.2917113503592381 2 MatrixFailureTension 1.4105197013636093 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 19 1.291711350359238 2 MatrixFailureTension 1.4105197013636093 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 20 17.168542105153424 2 MatrixFailureCompression 18.49754450607126 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 21 3.1053454922329937 2 MatrixFailureTension 3.256135271740642 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 21 3.1053454922329937 2 MatrixFailureTension 3.256135271740641 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 22 7.966873492679629 2 MatrixFailureCompression 7.966873492679628 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 23 1.9832488872358025 2 MatrixFailureCompression 1.9245779847963034 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 23 1.9832488872358025 2 MatrixFailureCompression 1.9245779847963038 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 24 1.3861032984555648 2 MatrixFailureCompression 0.9801674196926227 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 25 1.5816441124806064 2 MatrixFailureTension 0.8537293537279338 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 26 8.580929716857671 2 MatrixFailureTension 8.580929716857673 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 25 1.5816441124806062 2 MatrixFailureTension 0.853729353727934 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 26 8.580929716857673 2 MatrixFailureTension 8.580929716857675 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 27 0.7106801668001284 1 FiberFailureCompression 0.9014558229279753 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 28 0.652792333278139 2 MatrixFailureTension 0.6665152613694784 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 28 0.652792333278139 2 MatrixFailureTension 0.6665152613694786 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 1 29 0.6998046104960984 1 FiberFailureTension 0.699820853661119 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 0 0.35690205475997966 1 FiberFailureCompression 0.2910990642457082 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 1 1 2.406964049182505 2 MatrixFailureTension 2.0898647243311452 2 MatrixFailureTension
@@ -2343,35 +2343,35 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 2 26 17.7405548037892
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 2 27 8.266911777948375 2 MatrixFailure 6.450944301595278 2 MatrixFailure
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 2 28 0.9329941706898411 2 MatrixFailure 0.8877918456826465 2 MatrixFailure
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 2 29 1.2201106940982764 2 MatrixFailure 1.2907814497839962 2 MatrixFailure
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 0 1.3864286019759091 2 MatrixFailureTension 1.3864286019759096 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 1 2.6459168673050484 2 MatrixFailureCompression 2.645916867305048 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 2 0.5193043350208315 2 MatrixFailureTension 0.5193043350208314 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 0 1.3864286019759091 2 MatrixFailureTension 1.3864286019759093 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 1 2.6459168673050484 2 MatrixFailureCompression 2.6459168673050484 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 2 0.5193043350208314 2 MatrixFailureTension 0.5193043350208314 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 3 3.8397876599838265 1 FiberFailureTension 3.708202555519306 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 4 1.6549659407444663 2 MatrixFailureCompression 1.679889118177583 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 5 1.155098048870061 1 FiberFailureCompression 1.0861790670698586 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 6 15.105745156713485 2 MatrixFailureTension 9.859544831260544 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 6 15.105745156713487 2 MatrixFailureTension 9.859544831260544 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 7 11.891854443460948 1 FiberFailureTension 11.891854443460947 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 8 0.8246064179305597 2 MatrixFailureTension 0.8246064179305597 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 8 0.8246064179305596 2 MatrixFailureTension 0.8246064179305597 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 9 13.915642200478784 2 MatrixFailureTension 13.915642200478784 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 10 1.8585592715802468 2 MatrixFailureTension 1.8483332873060598 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 10 1.858559271580247 2 MatrixFailureTension 1.848333287306061 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 11 4.359619137639127 1 FiberFailureTension 4.9487969023936795 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 12 1.1312050119062145 2 MatrixFailureTension 0.653529569735464 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 12 1.131205011906214 2 MatrixFailureTension 0.6535295697354639 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 13 2.2785974254338903 1 FiberFailureCompression 2.2510188526837656 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 14 16.88044520598837 2 MatrixFailureTension 11.427790205716208 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 14 16.88044520598837 2 MatrixFailureTension 11.427790205716205 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 15 2.0855339934053974 2 MatrixFailureCompression 2.1028244964408644 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 16 1.4326207899468328 1 FiberFailureTension 1.4309676808998026 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 17 1.5047191349847886 2 MatrixFailureTension 1.1377248698564828 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 17 1.5047191349847888 2 MatrixFailureTension 1.1377248698564828 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 18 14.385706012589734 2 MatrixFailureCompression 12.293510485843383 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 19 1.5884599393377574 1 FiberFailureTension 1.5871040832613188 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 20 3.7929679063888297 2 MatrixFailureTension 3.79296790638883 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 20 3.7929679063888293 2 MatrixFailureTension 3.79296790638883 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 21 2.2760937950918474 1 FiberFailureTension 2.3696945961097398 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 22 0.8991006192064307 2 MatrixFailureTension 0.8980235452589461 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 23 1.0974214051592444 2 MatrixFailureTension 0.685249792503734 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 24 6.496675407930056 2 MatrixFailureTension 6.4861718408074545 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 22 0.8991006192064306 2 MatrixFailureTension 0.8980235452589465 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 23 1.097421405159244 2 MatrixFailureTension 0.6852497925037334 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 24 6.496675407930055 2 MatrixFailureTension 6.4861718408074545 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 25 2.8510637449986316 2 MatrixFailureCompression 4.2587792192646905 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 26 17.740554803789298 2 MatrixFailureTension 11.024514414493282 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 26 17.740554803789298 2 MatrixFailureTension 11.02451441449328 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 27 8.303224320258725 2 MatrixFailureCompression 6.486560165445786 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 28 0.9329941706898411 2 MatrixFailureTension 0.8857825980415087 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 28 0.932994170689841 2 MatrixFailureTension 0.8857825980415089 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 2 29 1.2201106940982764 2 MatrixFailureTension 1.2907814017005939 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 0 1.3864286019759091 2 MatrixFailureTension 1.3864286019759093 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 2 1 2.5927742404832386 1 FiberFailureCompression 2.4942175429530615 1 FiberFailureCompression
@@ -3187,30 +3187,30 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 0 4.0260087
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 1 0.7014268177567253 1 FiberFailureCompression 0.6080503498893525 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 2 5.819949051836374 1 FiberFailureCompression 0.0 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 3 2.318754157016417 2 MatrixFailureCompression 2.168522664394072 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 4 21.26077795312669 2 MatrixFailureTension 22.77082419375825 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 5 0.5306287540796977 2 MatrixFailureTension 0.6498742542278637 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 6 29.336333513056616 2 MatrixFailureTension 29.336333513056612 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 4 21.260777953126688 2 MatrixFailureTension 22.77082419375825 2 MatrixFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 5 0.5306287540796978 2 MatrixFailureTension 0.6498742542278636 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 6 29.336333513056612 2 MatrixFailureTension 29.336333513056612 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 7 1.4456190024559687 2 MatrixFailureTension 1.4456190024559685 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 8 0.29888167048998876 2 MatrixFailureTension 0.25470578372832064 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 8 0.2988816704899887 2 MatrixFailureTension 0.25470578372832064 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 9 1.7628433076889216 2 MatrixFailureTension 1.7899085424292154 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 10 0.3770534806847686 2 MatrixFailureTension 1.0486007907820014 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 10 0.3770534806847686 2 MatrixFailureTension 1.0486007907820012 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 11 1.7811949740588857 2 MatrixFailureCompression 1.7912568959324535 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 12 0.8366893711168462 2 MatrixFailureTension 0.7781262764362729 1 FiberFailureCompression
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 12 0.8366893711168464 2 MatrixFailureTension 0.7781262764362727 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 13 3.430621415000436 2 MatrixFailureCompression 3.4306214150004357 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 14 0.6638765813770433 1 FiberFailureTension 0.6487538260075948 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 15 1.0049340324795317 1 FiberFailureCompression 0.0 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 16 2.657551111128516 2 MatrixFailureTension 2.9828470185497564 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 16 2.6575511111285155 2 MatrixFailureTension 2.982847018549757 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 17 5.339341712572578 2 MatrixFailureCompression 5.334877446175155 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 18 32.99136951256893 2 MatrixFailureCompression 32.98288218454398 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 19 25.252205434304244 1 FiberFailureCompression 15.562121988902868 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 20 0.8878667129677161 2 MatrixFailureTension 0.7897869227432303 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 20 0.8878667129677162 2 MatrixFailureTension 0.7897869227432304 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 21 2.2846533957924984 1 FiberFailureCompression 2.066449852685152 1 FiberFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 22 0.5443684363175001 2 MatrixFailureTension 0.5898295743318827 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 22 0.5443684363175001 2 MatrixFailureTension 0.5898295743318829 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 23 8.168730426465059 1 FiberFailureCompression 9.285049582587737 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 24 2.564740736425887 1 FiberFailureCompression 2.7564405293368823 1 FiberFailureCompression
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 25 32.665049803499976 1 FiberFailureTension 33.598914518935025 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 26 0.7810109695151506 2 MatrixFailureTension 0.9165118039710749 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 27 10.816872832098719 2 MatrixFailureTension 10.088987570650847 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 27 10.816872832098719 2 MatrixFailureTension 10.088987570650849 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 28 0.18138659994200335 2 MatrixFailureTension 0.6179405492669704 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 3 29 0.2345922880201102 2 MatrixFailureTension 0.30095973486444616 2 MatrixFailureTension
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 3 0 4.026008710832753 2 MatrixFailureCompression 3.7471054895215596 1 FiberFailureCompression
@@ -4023,66 +4023,66 @@ rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 4 26 10.8062149809940
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 4 27 3.7471931730152717 2 MatrixFailure 3.25831855002155 2 MatrixFailure
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 4 28 1.9013313651175656 2 MatrixFailure 1.90056343145313 2 MatrixFailure
 rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu 4 29 2.711230953533021 2 MatrixFailure 3.043632063433351 2 MatrixFailure
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 0 2.2804848242039055 2 MatrixFailureCompression 2.056272339685014 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 1 1.1394206585946152 1 FiberFailureTension 1.117465078633813 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 2 1.2094653384523355 1 FiberFailureTension 1.2394693727454484 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 3 1.8221868127089973 2 MatrixFailureTension 1.896158792038571 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 4 2.073261583105552 2 MatrixFailureCompression 2.366617510541759 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 5 2.178634427368976 2 MatrixFailureCompression 1.466742950758761 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 6 2.1631252284729148 2 MatrixFailureCompression 2.1025948791515385 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 7 5.008335258225503 2 MatrixFailureCompression 5.641925836655575 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 8 2.860620737056793 1 FiberFailureTension 2.09499391856505 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 9 1.493966832300158 2 MatrixFailureCompression 1.5215743410542137 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 10 16.926675084548734 2 MatrixFailureTension 14.899407271573333 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 11 2.288798736266187 1 FiberFailureTension 2.931712831870419 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 12 14.972424102220325 2 MatrixFailureTension 14.97242410222033 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 13 1.3495845550679701 2 MatrixFailureCompression 1.3459986358299838 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 14 0.8020035545085396 2 MatrixFailureTension 0.7700186519073967 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 15 Infinity 1 FiberFailureCompression Infinity 0 -
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 16 81.75210459167826 2 MatrixFailureTension 77.82074055780289 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 17 2.321946959995193 2 MatrixFailureCompression 2.308685072543847 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 18 10.868764927987629 2 MatrixFailureTension 6.699380489296921 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 19 0.7629215826154614 2 MatrixFailureTension 0.5331198842532847 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 20 2.11166561207179 2 MatrixFailureTension 2.0815842731193883 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 21 1.0233898057243982 2 MatrixFailureTension 1.215625531861489 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 22 3.196303210430761 2 MatrixFailureCompression 3.3174980330096226 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 23 0.8983173035300167 2 MatrixFailureTension 0.8983173035300168 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 24 9.98102891748744 1 FiberFailureTension 10.275858106787563 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 25 10.388195649378982 2 MatrixFailureTension 9.763717732650665 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 26 12.58040289775733 2 MatrixFailureTension 12.977628273550971 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 27 3.747193173015271 2 MatrixFailureCompression 3.314680851600878 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 28 1.9015610702129782 2 MatrixFailureCompression 1.901326250901022 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 29 2.4092559486812584 2 MatrixFailureTension 2.7434213174028415 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 0 2.280484824203905 2 MatrixFailureCompression 2.0561765545896824 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 1 1.1262263809673452 1 FiberFailureTension 1.0598775969698453 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 2 1.2094653384523355 1 FiberFailureTension 1.25428914381994 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 3 1.9683607882020393 2 MatrixFailureTension 1.999172494456196 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 4 2.071841823073588 2 MatrixFailureCompression 2.3614054510649116 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 5 2.1786344273689764 2 MatrixFailureCompression 1.466579861261893 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 6 2.1615474972007616 2 MatrixFailureCompression 2.101061297253532 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 7 4.8351175076807085 2 MatrixFailureCompression 5.454049073997737 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 8 2.860620737056793 1 FiberFailureTension 2.245039534279001 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 9 1.4939443033908324 2 MatrixFailureCompression 1.5213612642959478 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 10 16.92667508454873 2 MatrixFailureTension 12.907402034450126 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 11 2.394769922106146 1 FiberFailureTension 2.896428392723503 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 12 11.404290144354464 2 MatrixFailureTension 11.404290144354464 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 13 1.2437878513346023 2 MatrixFailureCompression 1.2404830396669484 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 14 0.6138570584166566 2 MatrixFailureTension 0.5812687157137572 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 15 Infinity 1 FiberFailureCompression Infinity 0 -
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 16 81.75210459167826 2 MatrixFailureTension 80.10508900614094 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 17 2.3219469599951936 2 MatrixFailureCompression 2.3066632524585793 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 18 10.868764927987629 2 MatrixFailureTension 7.652489126976434 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 19 0.7908557441943258 2 MatrixFailureTension 0.5621846522336762 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 20 2.1326949486441147 2 MatrixFailureTension 2.099934891254453 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 21 0.9663248003949426 2 MatrixFailureTension 1.2441174932251577 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 22 3.11203542086146 2 MatrixFailureCompression 3.2232779275754644 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 23 0.686311184090729 2 MatrixFailureTension 0.686311184090729 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 24 9.98102891748744 1 FiberFailureTension 10.275858106787563 1 FiberFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 25 8.581426036186489 2 MatrixFailureTension 8.153385089555497 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 26 10.999252502976935 2 MatrixFailureTension 10.823989840367663 2 MatrixFailureTension
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 27 3.747193173015271 2 MatrixFailureCompression 3.310929905326525 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 28 1.901545856829519 2 MatrixFailureCompression 1.9012757563005207 2 MatrixFailureCompression
-rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 29 2.5738042994239017 2 MatrixFailureTension 2.8941412804823874 2 MatrixFailureTension
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 0 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 1 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 2 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 3 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 4 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 5 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 6 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 7 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 8 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 9 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 10 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 11 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 12 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 13 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 14 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 15 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 16 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 17 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 18 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 19 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 20 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 21 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 22 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 23 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 24 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 25 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 26 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 27 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 28 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho 4 29 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 0 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 1 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 2 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 3 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 4 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 5 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 6 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 7 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 8 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 9 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 10 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 11 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 12 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 13 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 14 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 15 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 16 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 17 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 18 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 19 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 20 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 21 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 22 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 23 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 24 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 25 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 26 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 27 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 28 NaN 0 - NaN 0 -
+rf de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho 4 29 NaN 0 - NaN 0 -
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysHashin 4 0 2.2804848242039064 2 MatrixFailureCompression 2.054528351096107 2 MatrixFailureCompression
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysHashin 4 1 1.116115646097758 1 FiberFailureTension 0.9943406582502609 1 FiberFailureTension
 rf de.elamx.laminate.addFailureCriteriaAnsys.AnsysHashin 4 2 1.1268765483418708 1 FiberFailureTension 1.1628525037135473 1 FiberFailureTension
@@ -4292,7 +4292,7 @@ body 3 1 6 150.3179814360233,0.0,150.31798143602333,3 183.58090597017093,129.811
 body 3 1 7 361.6447253837584,0.0,149.79815001464627,3 435.38674277902265,127.52182452125264,127.52182452125267,3 654.595011429967,271.14213159606356,1.6602667178655484E-14,4 414.1724100557662,121.30829032495852,-121.30829032495849,7 287.50029956673455,1.458389295403581E-14,-119.08652326686915,7 235.29038207474372,-68.91495736171876,-68.91495736171879,8 718.4645549330279,-297.5977627376098,-5.4667822135504086E-14,0 502.66017540464816,-147.2257567436021,147.225756743602,3 361.6447253837584,-3.6689964986726317E-14,149.79815001464627,3
 body 3 1 8 859.830861205706,0.0,5.2649455599184E-14,0 859.8308612057058,3.722878707996303E-14,3.7228787079963044E-14,0 859.8308612057053,5.2649455599183957E-14,3.223849363819566E-30,0 859.830861205705,3.722878707996301E-14,-3.7228787079963E-14,0 859.8308612057052,6.447698727639132E-30,-5.264945559918395E-14,0 859.8308612057058,-3.722878707996303E-14,-3.722878707996305E-14,0 859.8308612057061,-5.264945559918401E-14,-9.671548091458707E-30,0 859.8308612057062,-3.722878707996307E-14,3.722878707996305E-14,0 859.830861205706,-1.2895397455278275E-29,5.2649455599184E-14,0
 laminate 4 true true false 0.0 20.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 -35.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 60.0,0.25,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 80.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03 0.0,0.125,0,de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03
-constant 4 -153.98390069315667 33.47104374219839 -26.293083570653465 0.0 3.030723595957369 0.0 false 0.0 lpf 1.5963644026512236 2.571806189724388 1,2.571806189724388,1 5,2.0824971878591754,1 plies 2.5718061897243882,1,2.571806189724388,1 28.433506283537508,1,28.433506283537508,1 11.327659808348999,2,11.327659808348999,2 11.800592969531595,1,11.800592969531595,1 3.414893782443352,1,3.414893782443352,1 11.800592969531595,1,11.800592969531595,1 11.327659808348999,2,11.327659808348999,2 28.433506283537508,1,28.433506283537508,1 2.5718061897243882,1,2.5718061897243882,1
+constant 4 -153.98390069315667 33.47104374219839 -26.293083570653465 0.0 3.030723595957369 0.0 false 0.0 lpf 1.5963644026512236 2.5718061897243882 1,2.5718061897243882,1 5,2.0824971878591754,1 plies 2.5718061897243882,1,2.571806189724388,1 28.433506283537508,1,28.433506283537508,1 11.327659808348999,2,11.327659808348999,2 11.800592969531595,1,11.800592969531595,1 3.414893782443352,1,3.414893782443352,1 11.800592969531595,1,11.800592969531595,1 11.327659808348999,2,11.327659808348999,2 28.433506283537508,1,28.433506283537508,1 2.5718061897243882,1,2.5718061897243882,1
 constant 4 137.47620429271194 -39.43098735999817 40.469788798112006 7.098397383258668 -3.4402209929923657 0.0 false 0.0 lpf 1.43268702534723 5.073760151722069 1,5.073760151722069,1 3,2.954187701738166,2 5,3.112075462567967,1 4,2.204073995852197,1 plies 5.167978005362845,1,5.073760151722069,1 10.414857887259492,2,10.239438651945024,2 7.938472473659798,2,7.518669065569791,2 6.36206275848984,1,6.1528373367976075,1 6.35114415928025,1,6.165590264068365,1 6.825429116888562,1,6.585751557109011,1 9.188962543367689,2,8.650589171289017,2 11.013024614427223,1,11.414136882093626,1 6.346499551501955,1,6.204998855534829,1
 constant 4 22.58437261496948 30.725221467153517 -7.428744558599433 0.0 41.402693972092635 0.05169777670790987 true 0.001041565049746155 plies 8.39116826568777,2,8.39116826568777,2 13.224915131255479,1,13.224915131255479,1 11.307572517215439,2,11.307572517215439,2 15.6067586751479,2,15.6067586751479,2 13.618349777171879,1,13.618349777171879,1 15.606758675147898,2,15.6067586751479,2 11.307572517215439,2,11.307572517215439,2 13.224915131255479,1,13.224915131255479,1 8.391168265687762,2,8.391168265687762,2
 body 4 0 0 -610.8045636941602,0.0,3.7400992691632443E-14,0 -610.8045636941602,2.64464955553618E-14,2.6446495555361807E-14,0 -610.8045636941599,3.740099269163243E-14,2.29015029923706E-30,0 -610.8045636941599,2.6446495555361798E-14,-2.644649555536179E-14,0 -610.8045636941599,4.58030059847412E-30,-3.740099269163243E-14,0 -610.8045636941599,-2.644649555536179E-14,-2.64464955553618E-14,0 -610.8045636941602,-3.7400992691632443E-14,-6.870450897711182E-30,0 -610.8045636941602,-2.6446495555361814E-14,2.6446495555361798E-14,0 -610.8045636941602,-9.160601196948244E-30,3.7400992691632443E-14,0
@@ -4304,15 +4304,7 @@ body 4 0 5 173.88292659812907,0.0,419.79051965832855,7 398.25126380829937,679.85
 body 4 0 6 468.1457095262612,0.0,468.14570952626127,1 809.4788963846013,572.3880168609543,572.3880168609544,0 370.05515683691857,370.0551568369186,2.265934316641521E-14,0 227.655775045828,160.97694231118422,-160.9769423111842,8 253.65182404342096,3.106338944126632E-14,-253.65182404342102,0 512.4664992546692,-362.3685367539074,-362.36853675390745,0 674.1820428131581,-674.1820428131582,-1.238452321160637E-13,3 496.8465466985465,-351.323562379661,351.32356237966087,1 468.14570952626116,-1.1466262894118047E-13,468.1457095262612,7
 body 4 0 7 784.1313590684932,0.0,324.79784360821714,0 961.8111355274957,281.70795937527004,281.7079593752701,0 713.7114007242027,295.62894180026365,1.8102051865550602E-14,8 467.0448244133821,136.79426195259924,-136.79426195259921,0 498.9184561590684,2.5308402698647336E-14,-206.65879105933263,8 811.1520434808713,-237.58093296222196,-237.58093296222208,0 833.9362132100593,-345.4276896656677,-6.345403717288877E-14,4 774.0910609723828,-226.7260225029218,226.72602250292167,0 784.1313590684932,-7.955252790895316E-14,324.79784360821714,0
 body 4 0 8 946.6171350173199,0.0,5.796358222084994E-14,4 946.6171350173199,4.098644205022698E-14,4.0986442050226995E-14,4 946.6171350173199,5.796358222084994E-14,3.549245771693915E-30,4 946.6171350173199,4.0986442050226995E-14,-4.098644205022698E-14,4 946.6171350173199,7.09849154338783E-30,-5.796358222084994E-14,4 946.6171350173199,-4.098644205022698E-14,-4.0986442050227E-14,4 946.6171350173199,-5.796358222084994E-14,-1.0647737315081746E-29,4 946.6171350173199,-4.0986442050227E-14,4.098644205022698E-14,4 946.6171350173199,-1.419698308677566E-29,5.796358222084994E-14,4
-body 4 1 0 -610.8045636941602,0.0,3.7400992691632443E-14,0 -610.8045636941602,2.64464955553618E-14,2.6446495555361807E-14,0 -610.8045636941599,3.740099269163243E-14,2.29015029923706E-30,0 -610.8045636941599,2.6446495555361798E-14,-2.644649555536179E-14,0 -610.8045636941599,4.58030059847412E-30,-3.740099269163243E-14,0 -610.8045636941599,-2.644649555536179E-14,-2.64464955553618E-14,0 -610.8045636941602,-3.7400992691632443E-14,-6.870450897711182E-30,0 -610.8045636941602,-2.6446495555361814E-14,2.6446495555361798E-14,0 -610.8045636941602,-9.160601196948244E-30,3.7400992691632443E-14,0
-body 4 1 1 -669.57579858651,0.0,277.34737681132833,4 -544.0451388112426,159.3471318862364,159.34713188623644,0 -447.89269421839026,185.5232284330828,1.1360021393402905E-14,0 -414.3761293133587,121.36795831404909,-121.36795831404906,0 -492.3804987511198,2.497675479734337E-14,-203.95068043074264,0 -696.3033913077982,-203.94254155086398,-203.94254155086406,0 -885.5248518518212,-366.79640345545016,-6.737940621457172E-14,4 -700.8456560012829,-205.2729400776415,205.27294007764135,7 -669.5757985865101,-6.793051545278163E-14,277.3473768113284,4
-body 4 1 2 -336.07976496768276,0.0,336.0797649676828,7 -471.2305725292862,333.2103333378775,333.21033333787756,0 -298.1315466271874,298.13154662718745,1.825529221509175E-14,0 -235.48035728423207,166.50975747191157,-166.50975747191154,8 -304.59104366994995,3.7301644667935594E-14,-304.59104366995,0 -690.9739635743965,-488.59237526680226,-488.5923752668024,2 -767.3011659808141,-767.3011659808142,-1.4095093753506542E-13,1 -350.62677612812394,-247.930571065774,247.93057106577388,1 -336.0797649676827,-8.23158016851735E-14,336.07976496768276,1
-body 4 1 3 -151.7269031142276,0.0,366.3011472752369,1 -305.5600144738758,521.6235727678129,521.623572767813,1 -151.93497427802188,366.80347550080774,2.246023510940944E-14,0 -105.39245350479592,179.91617206392505,-179.91617206392502,8 -192.11885789680844,5.6801072140474637E-14,-463.8159523221043,2 -308.54444037744037,-526.7183064657368,-526.718306465737,6 -391.63086379062247,-945.480542807211,-1.7368195806074296E-13,1 -158.9146238340467,-271.2842319768105,271.28423197681036,1 -151.72690311422758,-8.971790550692438E-14,366.30114727523676,1
-body 4 1 4 0.0,0.0,391.21027715814967,7 0.0,594.3386321682575,594.3386321682576,1 0.0,402.8166068468182,2.4665403410917688E-14,8 0.0,381.23190643331816,-381.2319064333181,1 0.0,3.645081480154986E-14,-297.6434905715537,0 0.0,-534.6858280659178,-534.685828065918,2 0.0,-1059.246961667143,-1.9458051016683387E-13,3 0.0,-290.66837605115484,290.6683760511547,7 0.0,-9.581888274305536E-14,391.2102771581496,7
-body 4 1 5 173.88292659812907,0.0,419.79051965832855,7 398.25126380829937,679.8574330632604,679.8574330632605,1 409.1543566552511,987.7859969411455,6.048444796982755E-14,4 196.58606652020654,335.59340724343434,-335.5934072434343,2 177.01816203856825,5.233646244934282E-14,-427.3596475798696,2 287.56476468901803,-490.9037598309364,-490.90375983093656,2 361.12849871443444,-871.8413193558224,-1.6015465216702697E-13,3 183.3864189736525,-313.0601994074396,313.0601994074394,7 173.88292659812907,-1.0281902324239521E-13,419.79051965832855,1
-body 4 1 6 468.1457095262612,0.0,468.14570952626127,1 809.4788963846013,572.3880168609543,572.3880168609544,0 769.5400997407585,769.5400997407586,4.712074099815275E-14,1 406.13145251904854,287.17830412936166,-287.1783041293616,2 385.0813994210479,4.7158870321216985E-14,-385.08139942104793,2 592.4417824581767,-418.91960183442217,-418.9196018344223,2 674.1820428131581,-674.1820428131582,-1.238452321160637E-13,3 496.8465466985465,-351.323562379661,351.32356237966087,1 468.14570952626116,-1.1466262894118047E-13,468.1457095262612,7
-body 4 1 7 784.1313590684932,0.0,324.79784360821714,0 961.8111355274957,281.70795937527004,281.7079593752701,0 1002.8638424705691,415.3998047649049,2.5435902063588815E-14,4 712.0421426369873,208.5523150877747,-208.55231508777467,1 675.989165769902,3.42905855977651E-14,-280.00388047916783,2 850.6042564394356,-249.13621860496966,-249.13621860496977,2 833.9362132100593,-345.4276896656677,-6.345403717288877E-14,4 774.0910609723828,-226.7260225029218,226.72602250292167,0 784.1313590684932,-7.955252790895316E-14,324.79784360821714,0
-body 4 1 8 946.6171350173199,0.0,5.796358222084994E-14,4 946.6171350173199,4.098644205022698E-14,4.0986442050226995E-14,4 946.6171350173199,5.796358222084994E-14,3.549245771693915E-30,4 946.6171350173199,4.0986442050226995E-14,-4.098644205022698E-14,4 946.6171350173199,7.09849154338783E-30,-5.796358222084994E-14,4 946.6171350173199,-4.098644205022698E-14,-4.0986442050227E-14,4 946.6171350173199,-5.796358222084994E-14,-1.0647737315081746E-29,4 946.6171350173199,-4.0986442050227E-14,4.098644205022698E-14,4 946.6171350173199,-1.419698308677566E-29,5.796358222084994E-14,4
+body 4 1 refused
 laminate 5 false false false 0.0 0.0,0.125,1,de.elamx.laminate.addFailureCriteria.Sun 15.0,0.125,1,de.elamx.laminate.addFailureCriteria.Sun
 constant 5 107.06423498464852 34.66379140637329 -22.670593422084284 0.0 -43.49734174557979 0.0 false 0.0 lpf null 0.1690550184889853 2,0.15214951664008677,2 1,0.055798374348922083,2 plies 0.2507401185398999,2,0.263641754977358,2 0.1690550184889853,2,0.1767052970190305,2
 constant 5 129.27952677701035 71.35415530315035 16.04360047873216 -2.061049641106319 -0.6051198520601702 0.0 false 0.0 lpf null 0.13739911196446206 1,0.12365920076801586,2 2,0.037035646819305275,2 plies 0.14462545823307932,2,0.13739911196446206,2 0.14197424810087672,2,0.15204617771364054,2
@@ -4415,14 +4407,14 @@ body 9 0 6 79.16594192871645,0.0,79.16594192871646,2 101.81015595347176,71.99065
 body 9 0 7 146.5320009577666,0.0,60.69554211837429,2 155.8501731298401,45.64745886063271,45.64745886063272,2 103.54682072265368,42.89049748393861,2.626285522877151E-15,7 72.42932018759556,21.214056726215045,-21.214056726215038,7 78.92728034665905,4.003707159483026E-15,-32.69274996080962,7 141.20349372205678,-41.357545783958344,-41.357545783958365,6 208.04990034453016,-86.17709037307527,-1.583047468278282E-14,2 175.60293672169988,-51.432909369513716,51.43290936951369,2 146.53200095776666,-1.4866120275556093E-14,60.69554211837431,2
 body 9 0 8 179.62208229911772,0.0,1.0998680407189848E-14,2 179.62208229911772,7.777241500027559E-15,7.77724150002756E-15,2 179.62208229911772,1.0998680407189848E-14,6.734749377754877E-31,2 179.62208229911772,7.77724150002756E-15,-7.777241500027559E-15,2 179.62208229911772,1.3469498755509754E-30,-1.0998680407189848E-14,2 179.62208229911772,-7.777241500027559E-15,-7.777241500027562E-15,2 179.62208229911772,-1.0998680407189848E-14,-2.0204248133264633E-30,2 179.62208229911772,-7.777241500027562E-15,7.777241500027557E-15,2 179.62208229911772,-2.693899751101951E-30,1.0998680407189848E-14,2
 body 9 1 0 -572.8936903591042,0.0,3.507962120749959E-14,8 -572.8936903591039,2.4805038037278368E-14,2.4805038037278374E-14,8 -572.8936903591039,3.5079621207499574E-14,2.148007291353298E-30,8 -572.893690359104,2.480503803727838E-14,-2.480503803727837E-14,8 -572.8936903591039,4.296014582706596E-30,-3.5079621207499574E-14,8 -572.8936903591039,-2.4805038037278368E-14,-2.4805038037278377E-14,8 -572.8936903591042,-3.507962120749959E-14,-6.444021874059897E-30,8 -572.8936903591042,-2.4805038037278393E-14,2.4805038037278377E-14,8 -572.8936903591042,-8.592029165413196E-30,3.507962120749959E-14,8
-body 9 1 1 -206.30226980019614,0.0,85.45319809959464,2 -306.45765490256196,89.75936897443358,89.75936897443361,2 -430.75442971803454,178.42432684149813,1.0925339037823093E-14,7 -216.03445764264825,63.27502767357372,-63.2750276735737,8 -237.00609825601668,1.2022497269145017E-14,-98.17114026277248,2 -399.3402422327099,-116.96404894928223,-116.96404894928227,2 -513.4703859979229,-212.68639775728784,-3.90698574353465E-14,4 -281.419198344651,-82.42577483906629,82.42577483906624,4 -206.30226980019614,-2.0929997105914654E-14,85.45319809959464,2
-body 9 1 2 -91.10084798875084,0.0,91.10084798875086,4 -124.36896833620277,87.942140879704,87.94214087970401,0 -146.1938873562892,146.19388735628922,8.951793810289415E-15,8 -95.81526884089436,67.75162633860853,-67.75162633860852,4 -98.63501546505478,1.2079305597312904E-14,-98.63501546505479,8 -134.85869490526403,-95.35949766947992,-95.35949766947994,2 -215.95881708735905,-215.95881708735908,-3.967099111405246E-14,4 -115.31679331637798,-81.54128653869843,81.5412865386984,2 -91.10084798875081,-2.231327237780666E-14,91.10084798875083,4
-body 9 1 3 -38.44296496849043,0.0,92.80952740476337,4 -58.46429046320203,99.80478670699218,99.80478670699219,0 -63.77117659760174,153.95723943041983,9.427162023701317E-15,4 -39.49010419704945,67.41382466454645,-67.41382466454644,4 -35.060117198696,1.0365730194618806E-14,-84.64261043948208,2 -51.18374943593047,-87.37612574863002,-87.37612574863005,2 -90.05592700807807,-217.41424035498358,-3.993834803096759E-14,4 -47.1109395185734,-80.42340432022597,80.42340432022594,2 -38.44296496849042,-2.2731778133324397E-14,92.80952740476336,4
-body 9 1 4 0.0,0.0,94.05841810345885,4 0.0,111.20569012547499,111.205690125475,0 0.0,151.72517728699555,9.29048763572919E-15,4 0.0,67.17698872467838,-67.17698872467837,4 0.0,9.964688276889661E-15,-81.3678546649325,2 0.0,-82.49937585815144,-82.49937585815145,2 0.0,-218.48112460881765,-4.0134331488945384E-14,4 0.0,-79.65126412036179,79.65126412036176,2 0.0,-2.303766813265287E-14,94.05841810345886,4
-body 9 1 5 39.4922332661044,0.0,95.34268515943114,4 68.36604256863093,116.70813487179802,116.70813487179804,0 62.81121877378981,151.63969623286692,9.285253430762871E-15,4 39.2136050214483,66.94181104688525,-66.94181104688523,4 51.749464164790695,1.5300033944788583E-14,-124.93425823217815,4 46.029427067455536,-78.57714708098496,-78.57714708098497,2 90.95325024958922,-219.58057029447238,-4.0336296384911394E-14,4 45.97979613910798,-78.49242178664629,78.49242178664625,2 39.4922332661044,-2.3352222840522242E-14,95.34268515943114,4
-body 9 1 6 79.16594192871645,0.0,79.16594192871646,2 163.71090842716,115.76109350305477,115.7610935030548,0 150.4513655448968,150.4513655448968,9.212489162095313E-15,4 94.20361749982135,66.61201674642741,-66.6120167464274,4 124.12327314187203,1.5200716915288624E-14,-124.12327314187205,4 134.27066333709166,-94.94369656007346,-94.94369656007348,4 221.1933821816853,-221.19338218168534,-4.063256512220672E-14,4 107.46109742768604,-75.98647070486508,75.98647070486506,2 79.16594192871645,-1.9390063476897572E-14,79.16594192871646,2
-body 9 1 7 246.4795366562278,0.0,102.095166930446,4 370.9790243086071,108.65724054202198,108.657240542022,0 338.39277545176645,140.16687700119502,8.582745863299713E-15,4 224.75446180625096,65.82905776111802,-65.82905776111801,4 295.0364633313342,1.4966176401366596E-14,-122.208104506431,4 269.612216731836,-78.96758999001761,-78.96758999001764,4 416.8055940822094,-172.6465299418262,-3.1714653041573266E-14,7 245.02519432351826,-71.76621785580699,71.76621785580694,4 246.47953665622768,-2.500610387795707E-14,102.09516693044596,4
-body 9 1 8 1018.176402049132,0.0,6.23453235868419E-14,0 1018.176402049132,4.4084801083525514E-14,4.408480108352553E-14,0 1018.176402049132,6.23453235868419E-14,3.817550048621596E-30,0 1018.176402049132,4.408480108352553E-14,-4.4084801083525514E-14,0 1018.176402049132,7.635100097243192E-30,-6.23453235868419E-14,0 1018.176402049132,-4.4084801083525514E-14,-4.4084801083525533E-14,0 1018.176402049132,-6.23453235868419E-14,-1.1452650145864787E-29,0 1018.176402049132,-4.4084801083525533E-14,4.408480108352551E-14,0 1018.176402049132,-1.5270200194486384E-29,6.23453235868419E-14,0
+body 9 1 1 -206.30226980019614,0.0,85.45319809959464,2 -306.45765490256196,89.75936897443358,89.75936897443361,2 -430.75442971803454,178.42432684149813,1.0925339037823093E-14,7 -199.86505297971712,58.53911869555057,-58.53911869555056,7 -237.00609825601668,1.2022497269145017E-14,-98.17114026277248,2 -399.3402422327099,-116.96404894928223,-116.96404894928227,2 -513.4703859979229,-212.68639775728784,-3.90698574353465E-14,4 -281.419198344651,-82.42577483906629,82.42577483906624,4 -206.30226980019614,-2.0929997105914654E-14,85.45319809959464,2
+body 9 1 2 -83.37978510599025,0.0,83.37978510599027,2 -124.36896833620277,87.942140879704,87.94214087970401,0 -146.1938873562892,146.19388735628922,8.951793810289415E-15,8 -56.695950808735894,40.090091282676084,-40.09009128267608,7 -68.17009241610589,8.348428547496335E-15,-68.1700924161059,7 -134.85869490526403,-95.35949766947992,-95.35949766947994,2 -215.95881708735905,-215.95881708735908,-3.967099111405246E-14,4 -115.31679331637798,-81.54128653869843,81.5412865386984,2 -83.37978510599025,-2.0422157388729026E-14,83.37978510599027,2
+body 9 1 3 -34.19338186987238,0.0,82.5501262536482,2 -58.46429046320203,99.80478670699218,99.80478670699219,0 -59.266625957325296,143.08229218226805,8.761263556784044E-15,8 -20.505931773097533,35.00581518440349,-35.00581518440348,7 -23.975584940395244,7.0885229316788014E-15,-57.88218232893033,7 -51.18374943593047,-87.37612574863002,-87.37612574863005,2 -90.05592700807807,-217.41424035498358,-3.993834803096759E-14,4 -47.1109395185734,-80.42340432022597,80.42340432022594,2 -34.19338186987238,-2.0218949577148032E-14,82.5501262536482,2
+body 9 1 4 0.0,0.0,81.9733643826151,2 0.0,111.20569012547499,111.205690125475,0 0.0,138.8240281340677,8.500520084956406E-15,8 0.0,32.0536975153041,-32.0536975153041,7 0.0,6.388678541042988E-15,-52.167519202198015,7 0.0,-82.49937585815144,-82.49937585815145,2 0.0,-218.48112460881765,-4.0134331488945384E-14,4 0.0,-79.65126412036179,79.65126412036176,2 0.0,-2.007768366130185E-14,81.97336438261512,2
+body 9 1 5 33.87394820889294,0.0,81.77894517703315,2 68.36604256863093,116.70813487179802,116.70813487179804,0 55.79148961681399,134.69257089791003,8.247541290952673E-15,8 17.294739742709027,29.523967493635066,-29.523967493635062,7 19.640566350881134,5.806849147392891E-15,-47.416521656985886,7 46.029427067455536,-78.57714708098496,-78.57714708098497,2 90.95325024958922,-219.58057029447238,-4.0336296384911394E-14,4 45.97979613910798,-78.49242178664629,78.49242178664625,2 33.87394820889294,-2.0030064689740102E-14,81.77894517703315,2
+body 9 1 6 79.16594192871645,0.0,79.16594192871646,2 163.71090842716,115.76109350305477,115.7610935030548,0 130.6249198146349,130.6249198146349,7.998469496993616E-15,8 37.50661060647627,26.52117869916267,-26.521178699162665,7 41.94498587842793,5.13677926962977E-15,-41.944985878427936,7 95.64534314382911,-67.63147072591583,-67.63147072591585,6 221.1933821816853,-221.19338218168534,-4.063256512220672E-14,4 107.46109742768604,-75.98647070486508,75.98647070486506,2 79.16594192871645,-1.9390063476897572E-14,79.16594192871646,2
+body 9 1 7 146.5320009577666,0.0,60.69554211837429,2 327.03838195077697,95.78732436510637,95.78732436510639,7 290.84912723639803,120.47365310569404,7.376883682873841E-15,8 72.42932018759556,21.214056726215045,-21.214056726215038,7 78.92728034665905,4.003707159483026E-15,-32.69274996080962,7 141.20349372205678,-41.357545783958344,-41.357545783958365,6 208.04990034453016,-86.17709037307527,-1.583047468278282E-14,2 175.60293672169988,-51.432909369513716,51.43290936951369,2 146.53200095776666,-1.4866120275556093E-14,60.69554211837431,2
+body 9 1 8 179.62208229911772,0.0,1.0998680407189848E-14,2 179.62208229911772,7.777241500027559E-15,7.77724150002756E-15,2 179.62208229911772,1.0998680407189848E-14,6.734749377754877E-31,2 179.62208229911772,7.77724150002756E-15,-7.777241500027559E-15,2 179.62208229911772,1.3469498755509754E-30,-1.0998680407189848E-14,2 179.62208229911772,-7.777241500027559E-15,-7.777241500027562E-15,2 179.62208229911772,-1.0998680407189848E-14,-2.0204248133264633E-30,2 179.62208229911772,-7.777241500027562E-15,7.777241500027557E-15,2 179.62208229911772,-2.693899751101951E-30,1.0998680407189848E-14,2
 laminate 10 true true false 0.0 20.0,0.125,0,de.elamx.laminate.failure.Puck -35.0,0.125,0,de.elamx.laminate.failure.Puck 60.0,0.25,1,de.elamx.laminate.failure.Puck 80.0,0.125,1,de.elamx.laminate.failure.Puck 0.0,0.125,2,de.elamx.laminate.failure.Puck
 constant 10 -199.02442522064575 -19.51655177547329 48.14766561056561 0.0 -111.35269379682967 0.0 false 0.0 lpf 1.1861808347602205 2.559855448692228 3,0.0,2 4,0.0,2 6,0.0,2 7,0.0,2 5,1.959234915538337,1 2,1.9624678739359436,2 8,2.1850836092450185,1 9,0.9322988826642923,2 1,1.4589570023731124,2 2,1.7216047384431592,1 9,2.559855448692228,1 plies 4.783246739036206,2,4.783246739036206,2 3.1158934262878155,1,3.115893426287816,1 0.0,2,0.0,2 0.0,2,0.0,2 2.141818333746563,1,2.141818333746563,1 0.0,2,0.0,2 0.0,2,0.0,2 3.115893426287815,1,3.115893426287815,1 4.783246739036207,2,4.783246739036207,2
 constant 10 -52.744860598681015 -13.485379056277864 1.405395571607734 2.4315500048715712 -106.11270329291273 0.0 false 0.0 lpf 5.269216188531293 9.477261537662798 3,0.0,2 4,0.0,2 6,0.0,2 7,0.0,2 5,7.923065333608558,1 9,8.464946347667237,1 9,3.26773680764518,2 8,3.4060200465391026,2 5,3.0232484663723715,2 8,9.202669103839028,1 2,8.58402690762212,1 1,6.414729192032463,2 1,9.477261537662798,1 2,7.704813825967633,2 plies 18.59624931551882,1,19.285058089619028,1 19.19582744567457,1,19.82524795774872,1 0.0,2,0.0,2 0.0,2,0.0,2 8.815361037943202,1,9.194134033875315,1 0.0,2,0.0,2 0.0,2,0.0,2 15.30783063718626,1,15.705461211051977,1 13.70220265533541,1,14.072555527084106,1

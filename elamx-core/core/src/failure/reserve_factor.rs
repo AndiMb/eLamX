@@ -62,6 +62,19 @@ pub enum ReserveFactorNote {
     /// No closed failure surface passes through this equibiaxial strength:
     /// |F12| would reach sqrt(F11 F22).
     InvalidBiaxialStrength { value: f64 },
+    /// This parameter has to be greater than zero, or, with `zero_allowed`, at
+    /// least zero.
+    InvalidParameter { key: String, value: f64, zero_allowed: bool },
+    /// With these strengths (and this F12) the failure surface is open: there
+    /// are stresses without a reserve factor, or with a negative one.
+    OpenSurface,
+    /// The shear strength is too large for the compressive one: no kink angle
+    /// of the fibres makes the ply fail at its compressive strength.
+    NoKinkAngle,
+    /// This angle of the fracture plane is not between 0 and 90 degrees.
+    InvalidFractureAngle { value: f64 },
+    /// Puck's p_spz R_nor_ten / R_shear, which has to be less than 1.
+    InvalidSlope { value: f64 },
     /// The criterion's equations have no result for this state, for instance
     /// because the state itself is undefined (singular laminate).
     Undefined,
@@ -89,6 +102,23 @@ impl std::fmt::Display for ReserveFactorNote {
             }
             ReserveFactorNote::InvalidBiaxialStrength { value } => {
                 write!(f, "no closed failure surface passes through the biaxial strength {value}")
+            }
+            ReserveFactorNote::InvalidParameter { key, value, zero_allowed } => {
+                let bound = if *zero_allowed { "must not be negative" } else { "must be greater than 0" };
+                write!(f, "{key} = {value} is not admissible, the value {bound}")
+            }
+            ReserveFactorNote::OpenSurface => {
+                write!(f, "the criterion is not applicable for these strengths: the failure body is open")
+            }
+            ReserveFactorNote::NoKinkAngle => write!(
+                f,
+                "the criterion is not applicable for these strengths: there is no kink angle of the fibres"
+            ),
+            ReserveFactorNote::InvalidFractureAngle { value } => {
+                write!(f, "alpha_0 = {value} is not admissible, the angle must be between 0 and 90 degrees")
+            }
+            ReserveFactorNote::InvalidSlope { value } => {
+                write!(f, "p_spz R_nor_ten / R_shear = {value} is not possible, the value must be less than 1")
             }
             ReserveFactorNote::Undefined => write!(f, "the criterion is undefined for this state"),
             ReserveFactorNote::NotIsotropic => write!(f, "the material is not isotropic"),

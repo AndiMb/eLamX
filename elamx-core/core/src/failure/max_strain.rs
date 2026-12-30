@@ -1,7 +1,7 @@
 //! Maximum strain criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/MaxStrain.java
 
-use super::{Criterion, CriterionError, LayerContext, Parameters, Strength, Verdict};
+use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, Strength, ReserveFactorNote, Verdict};
 use crate::mathtools;
 use crate::model::{Material, StressStrainState};
 
@@ -23,6 +23,13 @@ impl Criterion for MaxStrain {
     /// The criterion has strain limits of its own.
     fn required_strengths(&self) -> &'static [Strength] {
         &[]
+    }
+
+    fn input_error(&self, material: &Material, &[eps_x, eps_y, gamma_xy, _]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(EPS_X, eps_x, false))
+            .or_else(|| invalid_parameter(EPS_Y, eps_y, false))
+            .or_else(|| invalid_parameter(GAMMA_XY, gamma_xy, false))
     }
 
     fn evaluate(
