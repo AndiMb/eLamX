@@ -31,6 +31,7 @@
 //
 // Calls with no slot (import, export, an optimisation run) are never
 // superseded: they are one-shot user actions, not live recomputation.
+import type { RawOptions } from "./generated/RawOptions";
 import type { WasmEntryPoint, WasmRequest, WasmResponse } from "./wasm.worker";
 
 type Pending = { resolve: (value: string) => void; reject: (error: unknown) => void };
@@ -231,6 +232,8 @@ export const elamx = {
     call("compute_angle_sweep", [request, deltaAngleDeg], slot ?? null),
   compute_buckling: (request: string, slot?: string) =>
     call("compute_buckling", [request], slot ?? null),
+  compute_buckling_accuracy: (request: string, slot?: string) =>
+    call("compute_buckling_accuracy", [request], slot ?? null),
   compute_buckling_surface: (request: string, slot?: string) =>
     call("compute_buckling_surface", [request], slot ?? null),
   compute_deformation: (request: string, slot?: string) =>
@@ -266,6 +269,11 @@ export const elamx = {
 
   // One-shot user actions, never superseded: each is asked for once, by a
   // click, and its answer is the only one that was ever wanted.
+  /** The numbers behind a calculation: `method` is the name of its entry point,
+   *  `request` the same request; answers with `RawData`. */
+  compute_raw: (method: WasmEntryPoint, request: string, options: Partial<RawOptions> = {}) =>
+    call("compute_raw", [method, request, JSON.stringify(options)]),
+  core_version: () => call("core_version", []),
   optimize: (request: string) => call("optimize", [request]),
   import_elamx: (xml: string) => call("import_elamx", [xml]),
   import_elamxb: (xml: string) => call("import_elamxb", [xml]),

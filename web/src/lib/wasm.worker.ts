@@ -14,6 +14,7 @@ const ENTRY_POINTS = [
   "compute_angle_sweep",
   "compute_buckling",
   "compute_buckling_surface",
+  "compute_buckling_accuracy",
   "compute_deformation",
   "compute_deformation_field",
   "compute_vibration",
@@ -34,6 +35,8 @@ const ENTRY_POINTS = [
   "compute_layer_stiffness",
   "check_stacking_rules",
   "compute_laminate_envelope_ray",
+  "compute_raw",
+  "core_version",
 ] as const;
 
 export type WasmEntryPoint = (typeof ENTRY_POINTS)[number];
@@ -41,7 +44,7 @@ export type WasmEntryPoint = (typeof ENTRY_POINTS)[number];
 export interface WasmRequest {
   id: number;
   fn: WasmEntryPoint;
-  /** Arguments in order; every entry point takes a JSON string first, and
+  /** Arguments in order; nearly every entry point takes a JSON string first, and
    *  `compute_angle_sweep` a number second. */
   args: (string | number)[];
 }
