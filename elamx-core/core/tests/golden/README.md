@@ -419,3 +419,20 @@ GUI by hand, but not by this suite. Their INPUTS still belong in the reference
 file even so: a `<deformation>` or `<vibration>` element that this crate writes
 wrongly would stop the Java program from opening the file at all, and the
 rewrite check above catches that.
+
+## Draping and sandwich
+
+`modules/ModulesGolden.java` calls eLamX's own calculators for 221 drapings and
+60 sandwiches with random input and writes `draping.json` and `sandwich.json`;
+`tests/modules_golden.rs` compares. The input stands in the files in this
+crate's own shape. To write them anew, compile and run it with the modules of a
+built eLamX (`build/cluster/modules`), View3DSuite and the NetBeans platform on
+the class path and the sandwich kernel in `elamx.sandwich.kernel`:
+
+    java --enable-native-access=ALL-UNNAMED \
+         -Delamx.sandwich.kernel=<eLamX>/build/cluster/modules/lib \
+         -cp <classes and jars> ModulesGolden <this directory>/modules
+
+One sandwich is calculated differently on purpose: under loads that only pull
+eLamX finds no buckling factor and gives up altogether, here only that check is
+missing.

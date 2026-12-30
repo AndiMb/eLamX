@@ -9,5 +9,9 @@ members = ["core", "wasm", "sandwich-kernel"]
 # came from a JSON payload, so NaN is a value it can actually have.
 neg_cmp_op_on_partial_ord = "allow"
 
+# The finite elements would take minutes in the tests otherwise.
+[profile.dev.package.elamx-sandwich-kernel]
+opt-level = 3
+
 # Future workspace members (added in later migration phases):
 #   mobile  - uniffi-rs FFI bindings for Android/iOS (Phase 2)
