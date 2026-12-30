@@ -2,8 +2,7 @@
 //! reading and writing - in every element, also by way of the JSON the
 //! interface holds - and what eLamX 3.3.0 writes is known in full.
 
-#[allow(dead_code)]
-#[path = "common/random.rs"]
+#[path = "common/random_project.rs"]
 mod random;
 
 use elamx_core::project::{read_elamx, write_elamx, ImportNotice, Project, Unknown};

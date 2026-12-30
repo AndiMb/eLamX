@@ -2,7 +2,7 @@
 //! and asked thousands of times.
 
 use super::{Candidate, Constraint, OptimizationError, OptimizationInput};
-use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results, CltLaminate, Loads, PressureVesselInput};
+use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal, CltLaminate, Loads, PressureVesselInput};
 use crate::failure::CriterionRegistry;
 use crate::model::{Laminate, Layer, Material};
 use crate::plate::{
@@ -123,7 +123,7 @@ impl<'a, 'm> Evaluator<'a, 'm> {
         let mut worst = f64::INFINITY;
         for constraint in &self.constraints {
             self.evaluations += 1;
-            match constraint.reserve_factor(&clt, &self.catalogue, self.criteria) {
+            match constraint.reserve_factor(&clt, &self.catalogue, self.criteria, enough) {
                 Some(value) if !value.is_nan() => worst = worst.min(value),
                 _ => return Ok(0.0),
             }
@@ -154,11 +154,9 @@ impl<'a, 'm> Evaluator<'a, 'm> {
         };
         for constraint in self.constraints.iter().filter(|c| bounded(c)) {
             let Prepared::Buckling { problem, .. } = constraint else { continue };
-            if let Ok(Some(bound)) = problem.critical_factor(&clt) {
-                // Room for rounding: equally good laminates are never left out.
-                if bound > 0.0 && bound * (1.0 + 1.0e-6) < required {
-                    return Ok(false);
-                }
+            // Room for rounding: equally good laminates are never left out.
+            if let Ok(false) = problem.withstands(&clt, required / (1.0 + 1.0e-6)) {
+                return Ok(false);
             }
         }
         Ok(true)
@@ -275,11 +273,13 @@ fn prepare(constraint: &Constraint) -> Result<Prepared<'_>, OptimizationError> {
 }
 
 impl Prepared<'_> {
+    /// A reserve factor below `enough` need not be exact.
     fn reserve_factor(
         &self,
         laminate: &CltLaminate,
         materials: &HashMap<String, Material>,
         criteria: &CriterionRegistry,
+        enough: f64,
     ) -> Option<f64> {
         let worst = |results: &[crate::clt::LayerResult]| {
             results.iter().fold(f64::INFINITY, |acc, r| {
@@ -293,13 +293,20 @@ impl Prepared<'_> {
             Prepared::Clt(Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant }) => {
                 let (mut loads, mut strains): (Loads, _) = (*loads, *strains);
                 determine_values(laminate, &mut loads, &mut strains, use_strain);
-                let _ = keep_hygrothermal_constant;
-                Some(worst(&get_layer_results(laminate, &loads, &strains, materials, criteria).ok()?))
+                let results = if *keep_hygrothermal_constant {
+                    get_layer_results_keeping_hygrothermal(laminate, &loads, &strains, use_strain, materials, criteria)
+                } else {
+                    get_layer_results(laminate, &loads, &strains, materials, criteria)
+                };
+                Some(worst(&results.ok()?))
             }
             Prepared::Clt(_) => unreachable!("prepared from a strength constraint only"),
             Prepared::Buckling { problem, .. } => {
                 // A plate with no positive eigenvalue cannot buckle under this
                 // load at all.
+                if let Ok(false) = problem.withstands(laminate, enough * (1.0 - 1.0e-9)) {
+                    return Some(enough);
+                }
                 let factor = problem.critical_factor(laminate).ok()?;
                 Some(factor.map_or(f64::INFINITY, twelve_digits))
             }
@@ -330,6 +337,6 @@ impl Constraint {
         materials: &HashMap<String, Material>,
         criteria: &CriterionRegistry,
     ) -> Option<f64> {
-        prepare(self).ok()?.reserve_factor(laminate, materials, criteria).filter(|v| !v.is_nan())
+        prepare(self).ok()?.reserve_factor(laminate, materials, criteria, f64::NEG_INFINITY).filter(|v| !v.is_nan())
     }
 }

@@ -10,13 +10,14 @@ export type LaminateEnvelopeRay = {
 /**
  * The load factor: `failure_load = rf * load`. For `FirstPly` it is the
  * laminate's smallest ply reserve factor under that load; for `Final`
- * the largest load factor reached along the degradation path.
+ * the largest load factor reached along the degradation path. Infinite
+ * (`null` in JSON) where the ray never meets the surface.
  */
 rf: number, 
 /**
- * The point on the surface, [n_x, n_y, n_xy] in N/mm.
+ * The point on the surface, [n_x, n_y, n_xy] in N/mm, if there is one.
  */
-failure_load: [number, number, number], 
+failure_load: [number, number, number] | null, 
 /**
  * Stacking-order index of the ply that governed, as in
  * [`LaminateEnvelopePoint::layer`].

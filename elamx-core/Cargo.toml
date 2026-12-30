@@ -11,3 +11,12 @@ neg_cmp_op_on_partial_ord = "allow"
 
 # Future workspace members (added in later migration phases):
 #   mobile  - uniffi-rs FFI bindings for Android/iOS (Phase 2)
+
+# The core goes over the network to every browser: 7 % smaller than without, and
+# no slower. `opt-level = "s"` would save another 16 % compressed (84 of 523 kB)
+# but costs up to a third of the speed; SIMD gained too little and too unevenly
+# to ship a second build for browsers without it.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

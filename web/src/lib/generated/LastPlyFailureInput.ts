@@ -6,8 +6,8 @@ import type { Loads } from "./Loads";
  */
 export type LastPlyFailureInput = { 
 /**
- * The applied load, held constant over the whole analysis. Hygrothermal
- * fields are not part of it - see the module documentation.
+ * The applied load including `delta_t` and `delta_h`, held constant over
+ * the whole analysis.
  */
 loads: Loads, 
 /**

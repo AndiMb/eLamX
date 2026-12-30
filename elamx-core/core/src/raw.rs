@@ -45,7 +45,7 @@ impl CoreVersion {
 
 /// A number that survives JSON: finite ones as numbers, the rest by name.
 #[derive(Debug, Clone, Copy, PartialEq)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/", type = "number | \"Infinity\" | \"-Infinity\" | \"NaN\""))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "RawNumber", export_to = "../../../web/src/lib/generated/", type = "number | \"Infinity\" | \"-Infinity\" | \"NaN\""))]
 pub struct Number(pub f64);
 
 impl Serialize for Number {
@@ -64,7 +64,7 @@ impl Serialize for Number {
 
 /// A text in the two languages of the interface.
 #[derive(Debug, Clone, PartialEq, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, rename = "RawText", export_to = "../../../web/src/lib/generated/"))]
 pub struct Text {
     pub de: String,
     pub en: String,

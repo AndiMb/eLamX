@@ -1,7 +1,7 @@
 //! Holes, spring-in and decks over random and hostile inputs: an answer that
 //! satisfies the equations it stands for, or an error that says why not.
 
-#[path = "common/random.rs"]
+#[path = "common/random_project.rs"]
 mod random;
 
 use elamx_core::clt::CltLaminate;

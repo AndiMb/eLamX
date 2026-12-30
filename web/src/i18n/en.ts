@@ -1304,6 +1304,8 @@ export const en = {
   "report.figure.missing": "Figure not available, the browser offers no canvas to draw it on: {caption}",
   "batch.cancel": "Cancel",
   "optimization.cancelled": "Search cancelled. An earlier result stays in place.",
+  "optimization.progress.title": "Best stack so far",
+  "optimization.progress.checked": "{checked} stacks calculated, currently with {layers} plies.",
   "project.notice.studyLoadCaseDropped": "The study “{study}” names the load case “{loadCase}”, which the file no longer has; it goes on without it.",
   "study.defaultName.matrix": "Matrix {nr}",
   "study.defaultName.sweep": "Sweep {nr}",

@@ -105,6 +105,9 @@ const ADDITIONAL_VALUES: &[(&str, &str)] = &[
     (failure::EPS_Y, "de.elamx.laminate.addFailureCriteria.MaxStrain.eps_y"),
     (failure::GAMMA_XY, "de.elamx.laminate.addFailureCriteria.MaxStrain.gamma_xy"),
     (failure::GLOBAL_LOCAL, "de.elamx.laminate.addFailureCriteria.MaxStrain.global_lokal"),
+    (failure::ROTEM_EM, "de.elamx.laminate.addFailureCriteria.Rotem.em"),
+    (failure::ROTEM_RMC, "de.elamx.laminate.addFailureCriteria.Rotem.rmc"),
+    (failure::ROTEM_RMT, "de.elamx.laminate.addFailureCriteria.Rotem.rmt"),
     (failure::FMC_M, "de.elamx.laminate.addFailureCriteria.FMC.m"),
     (failure::FMC_MUE_SP, "de.elamx.laminate.addFailureCriteria.FMC.muesp"),
     (

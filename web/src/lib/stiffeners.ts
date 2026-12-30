@@ -13,6 +13,7 @@
 // 30 x 3 blade of aluminium across the middle of the plate, which is the same
 // call the deformation module already makes by opening with a surface load.
 
+import type { Ansatz } from "./generated/Ansatz";
 import type { StiffenerDto, StiffenerProfileId } from "./types";
 
 /** Aluminium, to go with the blade: E, G in MPa and rho in t/mm^3. */
@@ -61,13 +62,14 @@ export function withProfile(
 }
 
 /**
- * A plate input with its stiffener list guaranteed to exist.
+ * A stored plate input with the fields that came later filled in.
  *
- * Both plate inputs are persisted in localStorage, and everything stored
- * before stiffeners existed has no `stiffeners` key. Rust fills it in on the
- * way into the core (`#[serde(default)]`), but the editor reads it first, and
- * `undefined.map` is a blank module rather than a missing feature.
+ * The plate inputs are persisted in localStorage. What was stored before
+ * stiffeners existed has no `stiffeners`, and the editor maps over the list
+ * before the core ever sees it. What was stored before there were polynomials
+ * has no `ansatz` and was calculated with beam functions: it keeps them, as an
+ * old project file does, while a new analysis starts with polynomials.
  */
-export function withStiffeners<T extends { stiffeners: StiffenerDto[] }>(input: T): T {
-  return input.stiffeners ? input : { ...input, stiffeners: [] };
+export function withPlateDefaults<T extends { stiffeners: StiffenerDto[]; ansatz: Ansatz }>(input: T): T {
+  return input.stiffeners && input.ansatz ? input : { ...input, stiffeners: input.stiffeners ?? [], ansatz: input.ansatz ?? "beam" };
 }

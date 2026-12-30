@@ -138,6 +138,8 @@ pub enum BucklingError {
     NoLoad,
     /// A load flow that is infinite or not a number.
     LoadNotFinite,
+    /// Stiffeners that carry load need the laminate, not only its D matrix.
+    NeedsLaminate,
     /// The stiffness matrix was not positive definite.
     Eigen(EigenError),
 }
@@ -150,6 +152,9 @@ impl std::fmt::Display for BucklingError {
                 write!(f, "all in-plane load flows are zero - nothing to scale")
             }
             BucklingError::LoadNotFinite => write!(f, "a load flow is not a finite number"),
+            BucklingError::NeedsLaminate => {
+                write!(f, "stiffeners that carry load need the laminate, not only its D matrix")
+            }
             BucklingError::Eigen(e) => write!(f, "{e}"),
         }
     }
@@ -204,6 +209,14 @@ pub struct BucklingMatrices {
     pub geometric_stiffness: SquareMatrix,
 }
 
+/// The first way a plate buckles.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CriticalMode {
+    pub factor: f64,
+    /// Amplitudes a_ij, m rows of n, as in [`BucklingMode::shape`].
+    pub shape: Vec<Vec<f64>>,
+}
+
 impl<'a> BucklingProblem<'a> {
     pub fn new(input: &'a BucklingInput) -> Result<Self, BucklingError> {
         BucklingProblem::with_terms(input, input.m, input.n)
@@ -228,10 +241,14 @@ impl<'a> BucklingProblem<'a> {
         Ok(BucklingProblem { input, m, n, bx, by, blocks, plate_load })
     }
 
-    pub fn matrices(&self, laminate: &CltLaminate) -> BucklingMatrices {
-        let mut terms = plate_stiffness(&self.input.d_matrix.matrix(laminate), &self.bx, &self.by);
+    fn stiffness(&self, d: &[[f64; 3]; 3]) -> SquareMatrix {
+        let mut terms = plate_stiffness(d, &self.bx, &self.by);
         terms.extend(stiffness_terms(&self.input.stiffeners, &self.bx, &self.by));
-        let stiffness = assemble(&terms, self.m, self.n);
+        assemble(&terms, self.m, self.n)
+    }
+
+    pub fn matrices(&self, laminate: &CltLaminate) -> BucklingMatrices {
+        let stiffness = self.stiffness(&self.input.d_matrix.matrix(laminate));
         let mut geometric_stiffness = self.plate_load.clone();
         if self.input.stiffeners_carry_load && !self.input.stiffeners.is_empty() {
             let i = self.input;
@@ -247,8 +264,44 @@ impl<'a> BucklingProblem<'a> {
 
     /// Only the critical load factor. Much faster than [`calculate`].
     pub fn critical_factor(&self, laminate: &CltLaminate) -> Result<Option<f64>, BucklingError> {
+        Ok(self.critical_mode(laminate)?.map(|mode| mode.factor))
+    }
+
+    /// Only the smallest positive load factor with its mode shape, `None` when
+    /// the plate cannot buckle under this load. Much faster than [`calculate`].
+    pub fn critical_mode(&self, laminate: &CltLaminate) -> Result<Option<CriticalMode>, BucklingError> {
+        self.lowest_mode(&self.matrices(laminate))
+    }
+
+    /// [`Self::critical_mode`] for a D matrix that need not belong to a
+    /// laminate. Not with stiffeners that carry load: their share depends on
+    /// the A matrix.
+    pub fn critical_mode_for(&self, d: &[[f64; 3]; 3]) -> Result<Option<CriticalMode>, BucklingError> {
+        if self.input.stiffeners_carry_load && !self.input.stiffeners.is_empty() {
+            return Err(BucklingError::NeedsLaminate);
+        }
+        self.lowest_mode(&BucklingMatrices {
+            stiffness: self.stiffness(d),
+            geometric_stiffness: self.plate_load.clone(),
+        })
+    }
+
+    fn lowest_mode(&self, matrices: &BucklingMatrices) -> Result<Option<CriticalMode>, BucklingError> {
+        let mode = self.blocks.smallest_positive_mode(&matrices.geometric_stiffness, &matrices.stiffness)?;
+        Ok(mode.map(|(factor, vector)| CriticalMode {
+            factor,
+            shape: vector.chunks(self.n).map(<[f64]>::to_vec).collect(),
+        }))
+    }
+
+    /// Whether the plate does not buckle up to `factor` times the load. Several
+    /// times faster than [`Self::critical_factor`].
+    pub fn withstands(&self, laminate: &CltLaminate, factor: f64) -> Result<bool, BucklingError> {
+        if !(factor > 0.0) {
+            return Ok(true);
+        }
         let matrices = self.matrices(laminate);
-        Ok(self.blocks.smallest_positive_eigenvalue(&matrices.geometric_stiffness, &matrices.stiffness)?)
+        Ok(self.blocks.no_eigenvalue_up_to(factor, &matrices.geometric_stiffness, &matrices.stiffness)?)
     }
 }
 

@@ -507,11 +507,9 @@ fn check_last_ply_failure(
         result.fibre_before_matrix_failure,
         expected.ff_before_iff,
     );
-    // The writer stops one short of the last recorded iteration, so the
-    // printed count pins down the recorded one exactly.
     report.eq(
         format!("{label}/Iterationen"),
-        result.iterations.len().saturating_sub(1),
+        result.iterations.len(),
         expected.iterations.len(),
     );
 

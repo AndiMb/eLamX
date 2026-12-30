@@ -33,7 +33,8 @@ scope.onmessage = async (event: MessageEvent<BatchRequest>) => {
     await ready;
     if (job.kind === "call") {
       if (job.fn !== "optimize") throw new Error(`unknown batch call '${job.fn}'`);
-      post({ type: "done", jobId, value: core.optimize(job.args[0]) });
+      const report = (state: string) => post({ type: "state", jobId, state });
+      post({ type: "done", jobId, value: core.optimize(job.args[0], report) });
       return;
     }
     const total = job.points.length;

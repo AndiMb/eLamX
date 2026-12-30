@@ -19,7 +19,9 @@ layer_number: number, sss_lower: StressStrainState, sss_upper: StressStrainState
  */
 rr_lower: ReserveFactor, rr_upper: ReserveFactor, 
 /**
- * `true` if either surface's reserve factor is below 1.0.
+ * `true` if either surface's reserve factor is below 1.0. A surface whose
+ * factor could not be determined (see `ReserveFactor::note`) does not count
+ * as failed - nor as safe.
  */
 failed: boolean, 
 /**

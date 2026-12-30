@@ -2,7 +2,7 @@
 //! no or give a project that can be used - never panic, never hang, never hand
 //! out a number that is none.
 
-#[path = "common/random.rs"]
+#[path = "common/random_project.rs"]
 mod random;
 
 use elamx_core::project::{

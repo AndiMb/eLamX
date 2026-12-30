@@ -92,6 +92,7 @@ export function OptimizationModuleContent() {
     }));
 
   const result = state.result;
+  const best = state.progress?.best;
 
   /**
    * Turns the answer into a laminate of the project.
@@ -390,15 +391,45 @@ export function OptimizationModuleContent() {
             <p className="error">{t("optimization.error", { message: state.error ?? "" })}</p>
           )}
           {state.status === "running" && (
-            // The search reports no progress of its own, so the bar says only
-            // that it is working; it runs in its own worker and every other
-            // view keeps computing meanwhile.
+            // How far the end is no search can tell - except the genetic one,
+            // which knows its generations.
             <div className="report-progress" role="status">
               <span>{t("optimization.running")}</span>
-              <progress aria-label={t("optimization.running")} />
+              <progress
+                aria-label={t("optimization.running")}
+                value={state.progress?.generation?.[0]}
+                max={state.progress?.generation?.[1]}
+              />
             </div>
           )}
           {state.status === "cancelled" && <p className="hint">{t("optimization.cancelled")}</p>}
+          {state.progress && (
+            <section className="panel">
+              <h2>{t("optimization.progress.title")}</h2>
+              <p className="hint">
+                {t("optimization.progress.checked", {
+                  checked: state.progress.checked_laminates.toLocaleString(locale),
+                  layers: state.progress.layer_count,
+                })}
+              </p>
+              {best && (
+                <>
+                  <p className="stacking">{stackingNotation(best.angles, best.symmetric, locale)}</p>
+                  <p>
+                    {t("optimization.layers")}: {best.layer_count} · {t("optimization.reserve")}:{" "}
+                    {formatSignificant(best.min_reserve_factor, 4, locale)}
+                  </p>
+                  {best.min_reserve_factor >= 1 && (
+                    <div className="button-row">
+                      <button type="button" onClick={() => adopt(best)}>
+                        <Wand2 size={16} /> {t("optimization.adopt")}
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+          )}
 
           {/* Until the first search the results column was simply empty - a
               white half of the page beside a long form. It says what will

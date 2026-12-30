@@ -1,41 +1,41 @@
 //! Fibre-failure-only criterion (ignores transverse/shear stress entirely).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/FibreFailure.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{Criterion, CriterionError, LayerContext, Parameters, Strength, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct FibreFailure;
 
 impl Criterion for FibreFailure {
-    fn reserve_factor(
+    fn required_strengths(&self) -> &'static [Strength] {
+        &[Strength::ParTen, Strength::ParCom]
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s0 = state.stress[0];
-
-        if s0 > 0.0 {
-            Ok(ReserveFactor {
-                failure_name: "FiberFailureTension".to_string(),
-                minimal_reserve_factor: material.r_par_ten / s0,
-                failure_type: FailureType::FiberFailure,
-            })
+        Ok(if s0 > 0.0 {
+            Verdict::fibre(material.r_par_ten / s0, "FiberFailureTension")
         } else if s0 < 0.0 {
-            Ok(ReserveFactor {
-                failure_name: "FiberFailureCompression".to_string(),
-                minimal_reserve_factor: -material.r_par_com / s0,
-                failure_type: FailureType::FiberFailure,
-            })
+            Verdict::fibre(-material.r_par_com / s0, "FiberFailureCompression")
+        } else if s0.is_nan() {
+            // Not the same as "no fibre stress".
+            Verdict::fibre(f64::NAN, "")
         } else {
-            Ok(ReserveFactor::undamaged())
-        }
+            Verdict::UNDAMAGED
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

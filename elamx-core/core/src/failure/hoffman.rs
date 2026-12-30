@@ -1,49 +1,30 @@
 //! Hoffman failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Hoffman.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{quadratic, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Hoffman;
 
 impl Criterion for Hoffman {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        let s = state.stress;
-
-        let f1 = 1.0 / material.r_par_ten - 1.0 / material.r_par_com;
-        let f2 = 1.0 / material.r_nor_ten - 1.0 / material.r_nor_com;
-        let f11 = 1.0 / (material.r_par_ten * material.r_par_com);
-        let f22 = 1.0 / (material.r_nor_ten * material.r_nor_com);
+    ) -> Result<Verdict, CriterionError> {
         // Unlike Tsai-Wu/ZTL, Hoffman fixes F12 from the strengths directly
         // rather than taking an interaction-strength additional value.
         let f12 = -1.0 / (2.0 * material.r_par_ten * material.r_par_com);
-        let f66 = 1.0 / (material.r_shear * material.r_shear);
-
-        let q = f11 * s[0] * s[0] + 2.0 * f12 * s[0] * s[1] + f22 * s[1] * s[1] + f66 * s[2] * s[2];
-        let l = f1 * s[0] + f2 * s[1];
-
-        if q == 0.0 && l == 0.0 {
-            return Ok(ReserveFactor::undamaged());
-        }
-
-        let minimal_reserve_factor = ((l * l + 4.0 * q).sqrt() - l) / (2.0 * q);
-
-        Ok(ReserveFactor {
-            failure_name: "Failure".to_string(),
-            minimal_reserve_factor,
-            failure_type: FailureType::FiberFailure,
-        })
+        Ok(quadratic::evaluate(material, state.stress, f12))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

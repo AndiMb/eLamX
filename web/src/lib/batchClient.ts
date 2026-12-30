@@ -35,6 +35,8 @@ export class BatchCancelled extends Error {
 
 export interface BatchCallbacks {
   onProgress?: (done: number, total: number) => void;
+  /** How far a `call` job is, as the core reports it (JSON). */
+  onState?: (state: string) => void;
   onPoint?: (index: number, value: PointResult) => void;
 }
 
@@ -198,6 +200,9 @@ export class BatchClient {
         case "progress":
           entry.callbacks.onProgress?.(message.done, message.total);
           break;
+        case "state":
+          entry.callbacks.onState?.(message.state);
+          break;
         case "point":
           entry.callbacks.onPoint?.(message.index, message.value);
           break;
@@ -226,7 +231,7 @@ export class BatchClient {
       const core = await loadCoreInThread();
       const job = entry.job;
       if (job.kind === "call") {
-        const value = core.optimize(job.args[0]);
+        const value = core.optimize(job.args[0], entry.callbacks.onState);
         if (!entry.cancelled) this.settle(entry, { value });
         return;
       }

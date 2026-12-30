@@ -1,6 +1,6 @@
 //! The micromechanics models over the whole range of their inputs.
 
-#[path = "common/random.rs"]
+#[path = "common/random_project.rs"]
 mod random;
 
 use elamx_core::micromechanics::{resolve, Fibre, MatrixMaterial, MicroMechanics, Model};
@@ -76,7 +76,7 @@ fn the_models_stay_between_matrix_and_fibre() {
 /// none.
 #[test]
 fn hostile_inputs_are_refused_or_finite() {
-    let odd = [0.0, -1.0, 1.0, 1.5, f64::NAN, f64::INFINITY, 1e300, 1e-300, 5e-324, -0.5, 0.785398];
+    let odd = [0.0, -1.0, 1.0, 1.5, f64::NAN, f64::INFINITY, 1e300, 1e-300, 5e-324, -0.5, 0.79];
     let mut refused = 0;
     for seed in 0..5000 {
         let r = &mut Random::new(seed);
