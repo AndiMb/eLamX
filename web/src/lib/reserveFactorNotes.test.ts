@@ -19,7 +19,7 @@ it("names the plies without a reserve factor once per reason", () => {
     }) as unknown as LayerResultDto;
   const several = {
     ...layer(6),
-    by_criterion: [{ criterion: "puck", rr_lower: { note: { kind: "invalid_slope", value: 1.23456 } }, rr_upper: {} }],
+    by_criterion: [{ id: "puck", rr_lower: { note: { kind: "invalid_slope", value: 1.23456 } }, rr_upper: {} }],
   } as unknown as LayerResultDto;
   const missing = { kind: "missing_strengths", strengths: ["par_ten", "shear"] };
   expect(reserveFactorNotes([layer(1), layer(2, missing), layer(4, missing), layer(5, { kind: "open_surface" }), several], t)).toEqual([

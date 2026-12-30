@@ -33,7 +33,7 @@ export function reserveFactorNotes(layers: LayerResultDto[], t: Translate): stri
   const plies = new Map<string, Set<number>>();
   for (const layer of layers) {
     const surfaces = layer.by_criterion.length
-      ? layer.by_criterion.flatMap((c) => [c.rr_lower, c.rr_upper].map((rf) => ({ criterion: c.criterion, rf })))
+      ? layer.by_criterion.flatMap((c) => [c.rr_lower, c.rr_upper].map((rf) => ({ criterion: c.id, rf })))
       : [
           { criterion: layer.governing_lower, rf: layer.rr_lower },
           { criterion: layer.governing_upper, rf: layer.rr_upper },
