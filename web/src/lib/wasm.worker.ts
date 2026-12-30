@@ -7,7 +7,7 @@
 // complete request as JSON and returns a complete response as JSON.
 import initStart, * as startCore from "../wasm-pkg/start/elamx_wasm.js";
 import init, * as fullCore from "../wasm-pkg/elamx_wasm.js";
-import { coreModule, START_CALLS, type CorePart } from "./core/coreBinary";
+import { coreModule, START_CALLS, type MainPart } from "./core/coreBinary";
 
 /** The entry points the app calls. Anything else is rejected by name rather
  *  than indexed blindly into the module. */
@@ -56,7 +56,7 @@ export interface WasmRequest {
  *  for the start comes first, the whole one before the first call for it. */
 export interface WasmCore {
   core: ArrayBuffer;
-  part: CorePart;
+  part: MainPart;
 }
 
 export type WasmResponse =
@@ -71,16 +71,16 @@ const load = {
   start: (module_or_path: BufferSource) => initStart({ module_or_path }).then(() => startCore),
   full: (module_or_path: BufferSource) => init({ module_or_path }).then(() => fullCore),
 };
-const arrived = {} as Record<CorePart, (core: ArrayBuffer) => void>;
+const arrived = {} as Record<MainPart, (core: ArrayBuffer) => void>;
 /** Settled once the part has arrived, which may be after a call for it. */
-function loadedPart(part: CorePart): Promise<object> {
+function loadedPart(part: MainPart): Promise<object> {
   const loaded = new Promise<ArrayBuffer>((resolve) => (arrived[part] = resolve)).then(coreModule).then(load[part]);
   // Every call that waits for it reports the failure; this only keeps one
   // nobody waited for from being called unhandled.
   loaded.catch(() => {});
   return loaded;
 }
-const loaded: Record<CorePart, Promise<object>> = { start: loadedPart("start"), full: loadedPart("full") };
+const loaded: Record<MainPart, Promise<object>> = { start: loadedPart("start"), full: loadedPart("full") };
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 

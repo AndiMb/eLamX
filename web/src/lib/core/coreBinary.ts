@@ -1,8 +1,13 @@
-import { coreUrl, startCoreUrl } from "./coreUrl";
+import { coreUrl, modulesUrl, startCoreUrl } from "./coreUrl";
 import { unpackCore } from "./unpack";
 
-/** `start` can do no more than START_CALLS, and is a quarter of the size. */
-export type CorePart = "start" | "full";
+/** `start` can do no more than START_CALLS, and is a quarter of the size;
+ *  `modules` is draping and sandwich panels. */
+/** What the workers of the core itself load, as opposed to the modules'. */
+export type MainPart = "start" | "full";
+export type CorePart = MainPart | "modules";
+
+const URLS: Record<CorePart, string> = { start: startCoreUrl, full: coreUrl, modules: modulesUrl };
 
 /** What the core has that a start loads: the calculation the first page
  *  shows. Built without the feature `full`, see elamx-core/wasm/src/lib.rs. */
@@ -10,7 +15,7 @@ export const START_CALLS: readonly string[] = ["compute_clt"];
 
 /** The file with the calculation core, as it comes from the server. */
 export async function fetchCore(part: CorePart = "full"): Promise<ArrayBuffer> {
-  const response = await fetch(part === "full" ? coreUrl : startCoreUrl);
+  const response = await fetch(URLS[part]);
   if (!response.ok) throw new Error(`the calculation core could not be loaded (${response.status} ${response.statusText})`);
   return response.arrayBuffer();
 }

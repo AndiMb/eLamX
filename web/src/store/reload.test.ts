@@ -21,6 +21,7 @@ it("keeps what the file held and this version only passes through", async () => 
     version: "3",
     unsupportedSections: ["<doe name='from the desktop'/>"],
     extraOptimizations: [{ name: "second search" }],
+    unsupportedSandwiches: ["<sandwich name='of a later version'/>"],
     unknown: { materials: { attributes: [{ name: "colour", value: "red" }] } },
   } as ReturnType<typeof before.atoms.emptyProject>;
   before.store.set(before.atoms.loadProjectAtom, project);
@@ -30,6 +31,7 @@ it("keeps what the file held and this version only passes through", async () => 
   const snapshot = after.store.get(after.atoms.projectSnapshotAtom);
   expect(snapshot.unsupportedSections).toEqual(project.unsupportedSections);
   expect(snapshot.extraOptimizations).toEqual(project.extraOptimizations);
+  expect(snapshot.unsupportedSandwiches).toEqual(project.unsupportedSandwiches);
   expect(snapshot.unknown).toEqual(project.unknown);
   expect(snapshot.version).toBe("3");
   expect(after.store.get(after.atoms.projectNameAtom)).toBe("wing");

@@ -73,6 +73,8 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
       });
     case "duplicate_laminate_id":
       return t("project.notice.duplicateLaminateId", { laminate: notice.laminate });
+    case "unreadable_sandwich":
+      return t("project.notice.unreadableSandwich", { name: notice.name, field: notice.field });
   }
 }
 //

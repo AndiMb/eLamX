@@ -13,7 +13,7 @@ const t = (key: MessageKey, params?: MessageParams) => translate("de", key, para
 const context = { t, locale: "de" as const };
 const material = defaultMaterial();
 const config = exampleLaminateConfig("lam", material.id);
-const names = { materials: { [material.id]: "CFK" }, layers: {} };
+const names = { [material.id]: "CFK" };
 
 async function solve(patch = {}) {
   const request = buildCltRequest(laminateDtoOf(config), { [material.id]: { ...material, ...patch } }, config.loadCases[0]);

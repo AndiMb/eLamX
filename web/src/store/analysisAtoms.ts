@@ -199,16 +199,16 @@ export function activeInputFamily<T>(
 export function listedInputFamily<T>(kind: ListedKind<T>): InputFamily<T> {
   return atomFamily((ownerId: string): InputAtom<T> => {
     let fallback: T | null = null;
-    const initial = () => {
+    const initial = (get: Getter) => {
       if (!kind.defaultInput) throw new Error(`${kind.id} has no default input`);
-      return (fallback ??= kind.defaultInput());
+      return (fallback ??= kind.defaultInput(get));
     };
     return atom(
-      (get) => (get(analysesOf(kind.id, ownerId))[get(activeAnalysisIndex(kind.id, ownerId))]?.input as T) ?? initial(),
+      (get) => (get(analysesOf(kind.id, ownerId))[get(activeAnalysisIndex(kind.id, ownerId))]?.input as T) ?? initial(get),
       (get, set, update) => {
         if (get(analysesOf(kind.id, ownerId)).length === 0) {
           if (update === RESET) return;
-          writeEntries(get, set, kind.id, ownerId, [{ name: "", input: initial() }]);
+          writeEntries(get, set, kind.id, ownerId, [{ name: "", input: initial(get) }]);
         }
         replaceInput(get, set, kind.id, ownerId, get(activeAnalysisIndex(kind.id, ownerId)), update);
       },
@@ -252,7 +252,7 @@ export const addAnalysisAtom = atom(
   (get, set, { kind, ownerId = "", label, from }: { kind: ModuleType; ownerId?: string; label: string; from?: number }) => {
     const entries = readEntries(get, kind, ownerId);
     const source = from === undefined ? undefined : entries[from];
-    const input = source ? structuredClone(source.input) : defaultInputOf(kind);
+    const input = source ? structuredClone(source.input) : defaultInputOf(get, kind);
     const base = source?.name || label;
     // The only one needs no name: the module's stands in, in any language.
     const name = entries.length === 0 ? "" : freeName(base, entries.map((e) => e.name || label));
@@ -278,8 +278,8 @@ export function setDefaultInput(kind: CarriedKind, defaultInput: () => unknown) 
   carriedDefaults.set(kind, defaultInput);
 }
 
-function defaultInputOf(kind: string): unknown {
+function defaultInputOf(get: Getter, kind: string): unknown {
   const make = isCarried(kind) ? carriedDefaults.get(kind) : listedKind(kind)?.defaultInput;
   if (!make) throw new Error(`${kind} has no default input`);
-  return make();
+  return make(get);
 }

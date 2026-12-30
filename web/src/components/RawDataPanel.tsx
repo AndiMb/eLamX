@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { atom, useAtomValue, useStore } from "jotai";
 import { Braces, FileSpreadsheet, X } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
@@ -16,7 +16,7 @@ import { batchClient, type BatchHandle } from "../lib/batchClient";
 import type { BucklingRequest } from "../lib/generated/BucklingRequest";
 import type { RawData } from "../lib/generated/RawData";
 import type { BucklingResponse, CltRequest, CltResponse } from "../lib/types";
-import { bucklingFormulas, cltFormulas, type Names } from "../lib/rawData";
+import { bucklingFormulas, cltFormulas } from "../lib/rawData";
 import { jsonTables, quantityTables, rawFile, tablesCsv } from "../lib/rawTables";
 import { saveFile } from "../lib/saveFile";
 import { elamx, lastCall, subscribeLastCalls } from "../lib/wasm";
@@ -106,11 +106,7 @@ export function RawDataPanel({
   onClose: () => void;
 }) {
   const t = useT();
-  const locale = useLocale();
-  const store = useStore();
-  const dialog = useRef<HTMLDialogElement>(null);
   const materials = useAtomValue(materialsAtom);
-  const [chosen, setChosen] = useState<Tab>("quantities");
   const [large, setLarge] = useState(false);
 
   const view = MODULE_VIEWS[moduleId];
@@ -119,25 +115,81 @@ export function RawDataPanel({
   const { asked, loaded } = useRawData(source, ownerId, large);
   const data = loaded && "data" in loaded ? loaded.data : null;
 
+  const names = useMemo(
+    () => Object.fromEntries([...materials, ...(layup?.layers ?? [])].map((named) => [named.id, named.name || named.id])),
+    [materials, layup],
+  );
+  const again = asked && !loaded && "entry" in source && source.entry === "optimize";
+  return (
+    <RawDataSheet
+      subject={layup?.name ?? materials.find((m) => m.id === ownerId)?.name}
+      title={t(MODULE_REGISTRY[moduleId].labelKey)}
+      data={data}
+      names={names}
+      empty={
+        loaded && "error" in loaded ? (
+          <p className="error">{t("rawData.failed", { message: loaded.error })}</p>
+        ) : (
+          <>
+            <p className="hint">{t(asked ? "rawData.computing" : "raw.none")}</p>
+            {again && <p className="hint">{t("rawData.again")}</p>}
+          </>
+        )
+      }
+      onClose={onClose}
+    >
+      {data && LARGE.includes(data.method) && (
+        <label className="checkbox" title={t("rawData.large.hint")}>
+          <input type="checkbox" checked={large} onChange={(e) => setLarge(e.target.checked)} /> {t("rawData.large")}
+        </label>
+      )}
+    </RawDataSheet>
+  );
+}
+
+const NO_NAMES: Record<string, string> = {};
+
+/** The view itself, for whatever hands out a core's `RawData`. */
+export function RawDataSheet({
+  subject,
+  title,
+  data,
+  names = NO_NAMES,
+  empty,
+  children,
+  onClose,
+}: {
+  /** Which laminate or material, or which analysis of the project. */
+  subject?: string;
+  title: string;
+  data: RawData | null;
+  /** What the ids in it are called. */
+  names?: Record<string, string>;
+  /** Said while there is no data. */
+  empty: ReactNode;
+  /** Options, above the tables. */
+  children?: ReactNode;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const locale = useLocale();
+  const store = useStore();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [chosen, setChosen] = useState<Tab>("quantities");
+
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
     return () => element?.close();
   }, []);
 
-  const title = t(MODULE_REGISTRY[moduleId].labelKey);
-  const owner = layup?.name ?? materials.find((m) => m.id === ownerId)?.name;
+  const owner = subject && subject !== title ? subject : null;
   const calculation = owner ? `${owner} – ${title}` : title;
   const fileBase = calculation.replace(" – ", "-");
 
   const shown = useMemo(() => {
     if (!data) return null;
-    const context = {
-      t,
-      locale,
-      names: Object.fromEntries([...materials, ...(layup?.layers ?? [])].map((named) => [named.id, named.name || named.id])),
-    };
-    const names: Names = { materials: context.names, layers: context.names };
+    const context = { t, locale, names };
     return {
       quantities: quantityTables(data.quantities, context),
       input: jsonTables(data.input, t("raw.request"), context),
@@ -149,7 +201,7 @@ export function RawDataPanel({
             ? bucklingFormulas(data.input as BucklingRequest, data.result as BucklingResponse, context)
             : [],
     };
-  }, [data, materials, layup, t, locale]);
+  }, [data, names, t, locale]);
 
   const json = () =>
     data
@@ -207,12 +259,7 @@ export function RawDataPanel({
         </header>
         {!data || !shown ? (
           <div className="raw-data-body" role="status">
-            {loaded && "error" in loaded ? (
-              <p className="error">{t("rawData.failed", { message: loaded.error })}</p>
-            ) : (
-              <p className="hint">{t(asked ? "rawData.computing" : "raw.none")}</p>
-            )}
-            {asked && !loaded && "entry" in source && source.entry === "optimize" && <p className="hint">{t("rawData.again")}</p>}
+            {empty}
           </div>
         ) : (
           <>
@@ -221,11 +268,7 @@ export function RawDataPanel({
               {tab === "quantities" && (
                 <div className="raw-data-about">
                   <p className="hint">{t("rawData.units", { version: data.core.version, java: data.core.java_reference })}</p>
-                  {LARGE.includes(data.method) && (
-                    <label className="checkbox" title={t("rawData.large.hint")}>
-                      <input type="checkbox" checked={large} onChange={(e) => setLarge(e.target.checked)} /> {t("rawData.large")}
-                    </label>
-                  )}
+                  {children}
                   {data.notes.length > 0 && (
                     <ul className="hint raw-data-notes">
                       {data.notes.map((note) => (

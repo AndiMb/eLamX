@@ -2,7 +2,14 @@ import { defaultSweep, defaultVariation, type StudyDef } from "./study/model";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { createStore } from "jotai";
 import { exportProject, importProject } from "./projectFile";
+import { projectAnalysesAtom } from "../store/analysisAtoms";
+import { drapingKind, drapingVariant } from "../store/analyses/draping";
+import type { NamedSandwich } from "./generated/NamedSandwich";
+import {
+  loadProjectAtom, newProjectAtom, projectSnapshotAtom, projectSnapshotV2Atom, restoreProjectAtom,
+} from "../store/projectAtoms";
 
 // The golden reference file, read through this app and written back out.
 //
@@ -228,6 +235,40 @@ describe("die Web-Erweiterung der Projektdatei", () => {
     expect(reopened.importNotices).toEqual([]);
     // And stable: saving what was read writes the same file.
     expect(await exportProject(reopened)).toBe(xml);
+  });
+
+  /// eLamX's own file: what it wrote has to come through the app's state, also
+  /// the item nobody here can read.
+  it("trägt Sandwiches und Drapierungen durch die App und zurück", async () => {
+    const java = readFileSync(
+      fileURLToPath(new URL("../../../elamx-core/core/tests/golden/modules/sandwich.elamx", import.meta.url)),
+      "utf8",
+    );
+    const later = '<sandwich name="später"><structure>SHELL</structure></sandwich>';
+    const opened = await importProject(java.replace("</sandwich>", "<glue>0.2</glue></sandwich>").replace("</sandwiches>", `${later}</sandwiches>`));
+    const read = opened.analyses!.sandwich as NamedSandwich[];
+    expect(read.map((s) => s.name)).toEqual(['Prüfkörper <1> & "2"', "leer"]);
+    expect(read[0].input.values.structure).toBe("bending");
+    expect(read[0].unknown?.elements).toHaveLength(1);
+    expect(opened.importNotices).toContainEqual({ kind: "unreadable_sandwich", name: "später", field: "structure" });
+
+    const store = createStore();
+    store.set(loadProjectAtom, opened);
+    const before = store.get(projectSnapshotV2Atom);
+    store.set(projectAnalysesAtom, {});
+    const input = { ...drapingKind.defaultInput!(), compare: true, kept: [drapingVariant("dome", [100, 25, 70, 40])], locking_angle: 35 };
+    const draping = [{ name: "Kuppel", input }];
+    store.set(restoreProjectAtom, { ...before, analyses: { ...before.analyses, draping } });
+
+    const xml = await exportProject(store.get(projectSnapshotAtom));
+    expect(xml).toContain(later);
+    expect(xml).toMatch(/<glue>0\.2<\/glue>/);
+    const again = await importProject(xml);
+    expect(again.analyses).toEqual({ sandwich: read, draping });
+    // The next project starts without them
+    store.set(newProjectAtom);
+    const empty = store.get(projectSnapshotAtom);
+    expect([empty.analyses, empty.unsupportedSandwiches]).toEqual([{}, []]);
   });
 
   /// A study of a later version - a kind this build does not know - is kept

@@ -5,9 +5,10 @@ import type { Plugin } from "vite";
 import { packCore } from "./packCore.ts";
 
 const CORES = [
-  { name: "coreUrl", file: "core-full", wasm: "elamx_wasm_bg.wasm" },
-  { name: "startCoreUrl", file: "core-start", wasm: "start/elamx_wasm_bg.wasm" },
-].map((core) => ({ ...core, wasm: fileURLToPath(new URL(`../src/wasm-pkg/${core.wasm}`, import.meta.url)) }));
+  { name: "coreUrl", file: "core-full", wasm: "wasm-pkg/elamx_wasm_bg.wasm" },
+  { name: "startCoreUrl", file: "core-start", wasm: "wasm-pkg/start/elamx_wasm_bg.wasm" },
+  { name: "modulesUrl", file: "core-modules", wasm: "modules-pkg/elamx_modules_wasm_bg.wasm" },
+].map((core) => ({ ...core, wasm: fileURLToPath(new URL(`../src/${core.wasm}`, import.meta.url)) }));
 const CACHE = fileURLToPath(new URL("../node_modules/.cache/elamx/", import.meta.url));
 
 /**
@@ -34,10 +35,10 @@ export function packedCore(): Plugin {
       }).join("\n");
     },
     transform(code, id) {
-      if (!/[\\/]elamx_wasm\.js$/.test(id)) return null;
+      if (!/[\\/]elamx_(modules_)?wasm\.js$/.test(id)) return null;
       // What wasm-bindgen would fetch when it is not handed the module. It
       // always is, and the reference alone would ship the core a second time.
-      const beside = /new URL\('elamx_wasm_bg\.wasm', import\.meta\.url\)/;
+      const beside = /new URL\('elamx_(modules_)?wasm_bg\.wasm', import\.meta\.url\)/;
       if (!beside.test(code)) this.error("wasm-bindgen's glue no longer names the core as expected");
       return { code: code.replace(beside, "undefined"), map: null };
     },

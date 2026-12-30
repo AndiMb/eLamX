@@ -494,3 +494,19 @@ like `DumpExtras.java`; on the class path it also needs the platform's
 `ResaveProject$Layers`. Loading loses what eLamX itself does not read: the
 stiffeners inside the constraints of an optimisation, and source, basis and
 condition of a material.
+## Draping and sandwich
+
+`modules/ModulesGolden.java` calls eLamX's own calculators for 221 drapings and
+60 sandwiches with random input and writes `draping.json` and `sandwich.json`;
+`tests/modules_golden.rs` compares. The input stands in the files in this
+crate's own shape. To write them anew, compile and run it with the modules of a
+built eLamX (`build/cluster/modules`), View3DSuite and the NetBeans platform on
+the class path and the sandwich kernel in `elamx.sandwich.kernel`:
+
+    java --enable-native-access=ALL-UNNAMED \
+         -Delamx.sandwich.kernel=<eLamX>/build/cluster/modules/lib \
+         -cp <classes and jars> ModulesGolden <this directory>/modules
+
+Under loads that only pull neither program finds an exact buckling factor in
+reasonable time; both then report one on the safe side. Here it takes fewer
+steps, so that factor is smaller than eLamX's.

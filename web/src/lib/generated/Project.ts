@@ -4,6 +4,7 @@ import type { ImportNotice } from "./ImportNotice";
 import type { Material } from "./Material";
 import type { MatrixMaterial } from "./MatrixMaterial";
 import type { NamedOptimization } from "./NamedOptimization";
+import type { NamedSandwich } from "./NamedSandwich";
 import type { ProjectLaminate } from "./ProjectLaminate";
 import type { RawElement } from "./RawElement";
 import type { Unknown } from "./Unknown";
@@ -36,6 +37,15 @@ unsupported_sections: Array<RawElement>,
  * laminate module: a search is not about a stack, it is looking for one.
  */
 optimizations: Array<NamedOptimization>, 
+/**
+ * `<sandwiches>`: sandwich plates and bending specimens.
+ */
+sandwiches: Array<NamedSandwich>, 
+/**
+ * What stood in `<sandwiches>` and could not be read, as raw XML; each has a
+ * notice.
+ */
+unsupported_sandwiches: Array<RawElement>, 
 /**
  * `<webExtension>`: what only the web version uses. `None` when the file
  * had none it could read - one of an unknown schema stays in

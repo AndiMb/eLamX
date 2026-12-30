@@ -74,6 +74,11 @@ pub fn write_elamx(project: &Project) -> String {
         }
     });
 
+    let sandwiches = !project.sandwiches.is_empty() || !project.unsupported_sandwiches.is_empty();
+    section(project, super::sandwich::LIST, sandwiches, &mut out, |out| {
+        super::sandwich::write(&project.sandwiches, &project.unsupported_sandwiches, out);
+    });
+
     // Only when there is something in it, so a project that uses no web-only
     // feature is written exactly as eLamX 3.x would write it. And not at all
     // when the file already carried one this build could not read: that is a
@@ -819,7 +824,7 @@ pub(super) fn is_tag_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c))
 }
 
-fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
+pub(super) fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
     const SPACES: &str = "                    ";
     out.push_str(&SPACES[..indent]);
     out.push('<');
@@ -833,7 +838,7 @@ fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
 
 /// Java's `Double.toString`, except that -0.0 is written as 0.0: the sign is
 /// noise in a diff.
-fn num(value: f64) -> String {
+pub(super) fn num(value: f64) -> String {
     if value == 0.0 {
         return "0.0".to_string();
     }

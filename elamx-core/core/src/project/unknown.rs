@@ -16,16 +16,15 @@
 use super::naming;
 use super::web_extension::{ImportNotice, WEB_EXTENSION_TAG};
 use super::write::{escape, is_tag_name, write_elamx};
-use super::{read, Project, RawElement};
+use super::{read, sandwich, Project, RawElement};
 use roxmltree::Node;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The sections under `<elamx>` this crate reads. Every other one is kept as
-/// a [`RawElement`] in `Project::unsupported_sections`; a module that learns to
-/// read one takes it from there with `Project::take_sections`.
-pub const SECTIONS: [&str; 6] =
-    ["materials", "laminates", "fibres", "matrices", "optimizations", WEB_EXTENSION_TAG];
+/// a [`RawElement`] in `Project::unsupported_sections`.
+pub const SECTIONS: [&str; 7] =
+    ["materials", "laminates", "fibres", "matrices", "optimizations", sandwich::LIST, WEB_EXTENSION_TAG];
 
 /// Fields that are read, and written only where they say something. Absent
 /// from the rendering they are at their default and not lost. `wholed` is what
@@ -196,6 +195,20 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
                 index += 1;
             }
             keep(section_tag.to_string(), own);
+        }
+    }
+
+    // What cannot be read in this section is kept by its own reader.
+    let target = section_of(sandwich::LIST);
+    let mut items = target.into_iter().flat_map(|s| elements(s)).filter(|n| sandwich::is_readable(*n)).enumerate();
+    for section in root.children().filter(|n| n.has_tag_name(sandwich::LIST)) {
+        keep(
+            sandwich::LIST.to_string(),
+            Unknown { attributes: finder.attributes(section, target), ..Default::default() },
+        );
+        for item in elements(section).filter(|n| sandwich::is_readable(*n)) {
+            let Some((index, written)) = items.next() else { continue };
+            project.sandwiches[index].unknown = finder.compare(item, written);
         }
     }
 

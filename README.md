@@ -57,8 +57,10 @@ bar, tables become cards and the heavier panels fold away.
 ## Structure
 
 - **`elamx-core/`** — Rust workspace.
-  - `core/` — the CLT calculation engine itself (materials, layers, laminates, ABD-matrix assembly, failure criteria (twenty-four for composites plus Tresca and von Mises for a metal ply) and their 3D failure envelopes, reserve factors, last-ply-failure, pressure vessels, `micromechanics/` for predicting a ply's stiffness from its fibre and matrix, `spring_in/` for the residual angle a cured corner keeps, `cutout/` for the closed-form stress field around a hole, and `optimization/` for searching out a stacking sequence with the other modules as constraints), plus `plate/` for rectangular-plate analyses on top of a laminate (buckling, deformation and free vibration, sharing the Ritz machinery in `plate/ritz.rs` and the beam stiffeners in `plate/stiffener.rs`).
+  - `core/` — the CLT calculation engine itself (materials, layers, laminates, ABD-matrix assembly, failure criteria (twenty-four for composites plus Tresca and von Mises for a metal ply) and their 3D failure envelopes, reserve factors, last-ply-failure, pressure vessels, `micromechanics/` for predicting a ply's stiffness from its fibre and matrix, `spring_in/` for the residual angle a cured corner keeps, `cutout/` for the closed-form stress field around a hole, and `optimization/` for searching out a stacking sequence with the other modules as constraints), plus `plate/` for rectangular-plate analyses on top of a laminate (buckling, deformation and free vibration, sharing the Ritz machinery in `plate/ritz.rs` and the beam stiffeners in `plate/stiffener.rs`), `draping/` for how a ply lies on a curved body, and `sandwich/` for the checks of a sandwich panel.
+  - `sandwich-kernel/` — the finite elements behind `sandwich/`, with a solver of its own that needs one thread and little memory.
   - `wasm/` — thin `wasm-bindgen` bindings exposing `core` to the browser (JSON in, JSON out).
+  - `wasm-modules/` — the same for draping and sandwich panels, as a second module that is loaded when one of them is first used. `node bench/node.mjs` times it.
 - **`web/`** — React + TypeScript + Vite frontend. State is managed with Jotai (one reactive atom family per laminate/material), all calculations run client-side via the WASM module. `scripts/generate-material-catalog.mjs` extracts eLamX's bundled material database from the Java source into `src/lib/materialCatalog.ts`; both are committed.
 - **`desktop/`** — an Electron shell that packages the built frontend as a desktop program for Windows, Linux and macOS. It adds nothing to the app: the same bundle runs in a browser tab, and the shell only supplies what a page cannot have — a real Open dialog, a Save that writes back to the file it opened, and a file association for `.elamx`.
 
@@ -75,11 +77,13 @@ bar, tables become cards and the heavier panels fold away.
 cd elamx-core/wasm
 wasm-pack build --target web --out-dir ../../web/src/wasm-pkg
 wasm-pack build --target web --out-dir ../../web/src/wasm-pkg/start -- --no-default-features
+cd ../wasm-modules
+wasm-pack build --target web --profile modules --out-dir ../../web/src/modules-pkg
 ```
 
-The second is the same core with the strength calculation only. The browser starts with it, a quarter of the size, and loads the whole core after the first result.
+The second is the same core with the strength calculation only. The browser starts with it, a quarter of the size, and loads the whole core after the first result. The third holds the sandwich and draping calculations, fetched when one of them is opened.
 
-This regenerates `web/src/wasm-pkg/`, which is gitignored and must be rebuilt after any change under `elamx-core/`.
+This regenerates `web/src/wasm-pkg/` and `web/src/modules-pkg/`, which are gitignored and must be rebuilt after any change under `elamx-core/`.
 
 ### Run the frontend
 

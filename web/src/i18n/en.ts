@@ -193,6 +193,8 @@ export const en = {
     "The material “{material}” is of a kind this version does not know ({class}). It is treated as an ordinary material.",
   "project.notice.duplicateLaminateId":
     "The laminate “{laminate}” had the same id as another one and was given a new one.",
+  "project.notice.unreadableSandwich":
+    "The sandwich “{name}” could not be read (<{field}>). It is kept unchanged on saving but not shown here.",
 
   "nav.laminates": "Laminates",
   "nav.laminate": "Laminate",

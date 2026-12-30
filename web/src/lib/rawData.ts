@@ -25,15 +25,12 @@ interface Context {
   locale: Locale;
 }
 
-/** The names a request leaves out - results do not depend on them, readers
- *  do. */
-export interface Names {
-  materials: Record<string, string>;
-  layers: Record<string, string>;
-}
+/** The names a request leaves out, by id - results do not depend on them,
+ *  readers do. */
+type Names = Record<string, string>;
 
 function namedMaterials(materials: CltRequest["materials"], names: Names): MaterialDto[] {
-  return Object.values(materials).flatMap((m) => (m ? [{ ...m, name: names.materials[m.id] ?? m.id }] : []));
+  return Object.values(materials).flatMap((m) => (m ? [{ ...m, name: names[m.id] ?? m.id }] : []));
 }
 
 // --- per ply ----------------------------------------------------------------

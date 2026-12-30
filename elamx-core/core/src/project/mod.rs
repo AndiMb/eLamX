@@ -24,6 +24,7 @@
 pub mod naming;
 mod read;
 mod reduced;
+mod sandwich;
 mod unknown;
 mod web_extension;
 mod write;
@@ -32,7 +33,7 @@ pub use read::{read_elamx, ReadError};
 pub use reduced::read_elamxb;
 pub use web_extension::{
     ComparisonState, ComparisonVariant, ReportTemplate, ImportNotice, LayerCriteriaEntry,
-    LoadCaseRef, MatrixSpec, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
+    LoadCaseRef, MatrixSpec, SavedDraping, SavedDrapingInput, SavedDrapingVariant, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
     Variation, WebExtension,
     WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
@@ -45,6 +46,7 @@ use crate::model::{Laminate, Material};
 use crate::plate::{BucklingInput, DeformationInput, VibrationInput};
 use crate::cutout::CutoutInput;
 use crate::optimization::OptimizationInput;
+use crate::sandwich::SandwichInput;
 use crate::spring_in::SpringInInput;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -72,6 +74,13 @@ pub struct Project {
     /// laminate module: a search is not about a stack, it is looking for one.
     #[serde(default)]
     pub optimizations: Vec<NamedOptimization>,
+    /// `<sandwiches>`: sandwich plates and bending specimens.
+    #[serde(default)]
+    pub sandwiches: Vec<NamedSandwich>,
+    /// What stood in `<sandwiches>` and could not be read, as raw XML; each has a
+    /// notice.
+    #[serde(default)]
+    pub unsupported_sandwiches: Vec<RawElement>,
     /// `<webExtension>`: what only the web version uses. `None` when the file
     /// had none it could read - one of an unknown schema stays in
     /// `unsupported_sections` instead, see `project::web_extension`.
@@ -109,6 +118,32 @@ pub struct NamedOptimization {
     #[serde(default, skip_serializing_if = "Unknown::is_empty")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
     pub unknown: Unknown,
+}
+
+/// One sandwich analysis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedSandwich {
+    pub name: String,
+    pub input: SandwichPanel,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
+}
+
+/// What a sandwich is made of: its faces are laminates of the project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct SandwichPanel {
+    /// The laminate of the upper face, by its uuid; the file may name one that is
+    /// gone.
+    pub upper_laminate: Option<String>,
+    /// The laminate of the lower face when it is not `mirrored`.
+    pub lower_laminate: Option<String>,
+    /// The lower face is the upper one in reverse order.
+    pub mirrored: bool,
+    pub values: SandwichInput,
 }
 
 /// A laminate together with the module data attached to it. The original
@@ -253,30 +288,4 @@ pub struct RawElement {
     pub tag: String,
     /// The element as it stood in the file, including its own tag.
     pub xml: String,
-}
-
-impl RawElement {
-    /// Hands the element to a reader. `None` when the text is not XML, which
-    /// it always is when it comes from a file.
-    ///
-    /// This is how a module of its own reads its section without this one
-    /// knowing about it: `project.take_sections("sandwiches")`, then `read` on
-    /// each.
-    pub fn read<T>(&self, reader: impl FnOnce(roxmltree::Node) -> T) -> Option<T> {
-        let document = read::parse_document(&self.xml).ok()?;
-        Some(reader(document.root_element()))
-    }
-}
-
-impl Project {
-    /// Takes the uninterpreted sections of one name out of the project, for
-    /// the module that does interpret them. What it writes again goes back
-    /// into `unsupported_sections`.
-    pub fn take_sections(&mut self, tag: &str) -> Vec<RawElement> {
-        let (taken, rest) = std::mem::take(&mut self.unsupported_sections)
-            .into_iter()
-            .partition(|section| section.tag == tag);
-        self.unsupported_sections = rest;
-        taken
-    }
 }

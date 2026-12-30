@@ -43,6 +43,8 @@ import type { Variant } from "../store/comparisonAtoms";
 import { fromFileStudy, toFileStudy, type DroppedStudyRef, type StudyDef } from "./study/model";
 import type { ImportNotice } from "./webExtension";
 import type { Snapshot } from "./generated/Snapshot";
+import type { NamedSandwich } from "./generated/NamedSandwich";
+import type { SavedDraping } from "./generated/SavedDraping";
 import {
   defaultLaminateConfig,
   defaultLoadCase,
@@ -68,6 +70,9 @@ interface ProjectDto {
    *  and everything with an id, by a key of its own. Carried like the
    *  sections; `unknown` on an analysis is the same for that analysis. */
   unknown?: Record<string, Unknown>;
+  sandwiches?: NamedSandwich[];
+  /** Sandwiches the core could not read, as raw XML. */
+  unsupported_sandwiches?: unknown[];
   /** `<webExtension>`: what only this app uses, read by the core. */
   web_extension?: WebExtension | null;
   /** What the core could not use - filled on read, ignored on write. */
@@ -236,6 +241,8 @@ export interface ProjectSnapshot {
   /** Parameter studies (F4.1, F4.2): their definitions. Optional so that a
    *  snapshot written before they existed still reads. */
   studies?: StudyDef[];
+  /** Sandwiches that could not be read, carried through untouched. */
+  unsupportedSandwiches?: unknown[];
   /** Analyses of the project as a whole, by kind (see store/analyses). */
   analyses?: Record<string, AnalysisEntry[]>;
   /** What could not be used when the file was read. Empty on the way out. */
@@ -304,6 +311,7 @@ function toWebExtension(snapshot: ProjectSnapshot): WebExtension | null {
     report_templates: (snapshot.reportTemplates ?? []).map(toFileTemplate),
     comparison: variants.length > 0 ? { variants } : null,
     stacking_rule_settings: snapshot.stackingRuleSettings ?? null,
+    drapings: (writeListed("project", snapshot.analyses).drapings ?? []) as SavedDraping[],
   };
   const empty =
     extension.layer_criteria.length === 0 &&
@@ -311,7 +319,8 @@ function toWebExtension(snapshot: ProjectSnapshot): WebExtension | null {
     extension.snapshots.length === 0 &&
     extension.report_templates.length === 0 &&
     extension.comparison === null &&
-    extension.stacking_rule_settings === null;
+    extension.stacking_rule_settings === null &&
+    extension.drapings.length === 0;
   return empty ? null : extension;
 }
 
@@ -489,8 +498,9 @@ export async function importProject(
     studies,
     reportTemplates: (extension?.report_templates ?? []).map(fromFileTemplate),
     stackingRuleSettings: extension?.stacking_rule_settings ?? null,
+    unsupportedSandwiches: project.unsupported_sandwiches ?? [],
     importNotices,
-    analyses: readListed("project", project),
+    analyses: readListed("project", { ...project, drapings: extension?.drapings }),
   };
 }
 
@@ -502,6 +512,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
     version: snapshot.version || "1",
     unsupported_sections: snapshot.unsupportedSections,
     unknown: snapshot.unknown ?? {},
+    unsupported_sandwiches: snapshot.unsupportedSandwiches ?? [],
     web_extension: toWebExtension(snapshot),
     materials: snapshot.materials,
     fibres: snapshot.fibres,

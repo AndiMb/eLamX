@@ -90,6 +90,10 @@ export const projectSectionsAtom = storedWithProject<unknown[]>("sections", []);
  *  core does not know, carried like the sections above. */
 export const projectUnknownAtom = storedWithProject<Record<string, Unknown>>("unknown", {});
 
+/** Sandwiches of the opened file that could not be read, as raw XML. Carried for
+ *  the same reason. */
+export const unsupportedSandwichesAtom = storedWithProject<unknown[]>("unsupportedSandwiches", []);
+
 /** Optimisations past the first, which the module does not show. Carried for
  *  the same reason. */
 export const extraOptimizationsAtom = storedWithProject<unknown[]>("extraOptimizations", []);
@@ -176,6 +180,7 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
     stackingRuleSettings: get(stackingRuleSettingsAtom),
     reportTemplates: get(reportTemplatesAtom),
     studies: get(studiesAtom),
+    unsupportedSandwiches: get(unsupportedSandwichesAtom),
     analyses: get(projectAnalysesAtom),
   };
 });
@@ -215,6 +220,7 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
   set(reportTemplatesAtom, project.reportTemplates ?? []);
   // The file's studies, or none: they name laminates of that project.
   set(studiesAtom, project.studies ?? []);
+  set(unsupportedSandwichesAtom, project.unsupportedSandwiches ?? []);
   set(projectAnalysesAtom, project.analyses ?? {});
   set(importNoticesAtom, project.importNotices ?? []);
   if (project.optimization) {
@@ -410,6 +416,7 @@ export interface ProjectSnapshotV2 {
   /** The study definitions. Optional so that a snapshot from before they
    *  existed restores none. */
   studies?: StudyDef[];
+  unsupportedSandwiches?: unknown[];
   /** Analyses of the project as a whole, by kind (see ./analyses). */
   analyses?: Record<string, AnalysisEntry[]>;
 }
@@ -455,6 +462,7 @@ export const projectSnapshotV2Atom = atom<ProjectSnapshotV2>((get) => {
     // Read unconditionally, like everything else here.
     reportTemplates: get(reportTemplatesAtom),
     studies: get(studiesAtom),
+    unsupportedSandwiches: get(unsupportedSandwichesAtom),
     analyses: get(projectAnalysesAtom),
   };
 });
@@ -499,6 +507,7 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
   setIfChanged(get, set, stackingRuleSettingsAtom, snapshot.stackingRuleSettings ?? null);
   setIfChanged(get, set, reportTemplatesAtom, snapshot.reportTemplates ?? []);
   setIfChanged(get, set, studiesAtom, snapshot.studies ?? []);
+  setIfChanged(get, set, unsupportedSandwichesAtom, snapshot.unsupportedSandwiches ?? []);
   setIfChanged(get, set, projectAnalysesAtom, snapshot.analyses ?? {});
 
   const optimization = snapshot.optimization;

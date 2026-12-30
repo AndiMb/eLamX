@@ -1,7 +1,7 @@
+import { lazyPage } from "../lib/lazyPage";
 import type { ProjectModule } from "./types";
 
-// Nothing to show yet: set `Content` once there is.
 export const draping: ProjectModule = {
   scope: "project",
-  Content: null,
+  Content: lazyPage(() => import("../components/draping/DrapingContent").then((m) => m.DrapingContent)),
 };

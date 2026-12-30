@@ -133,6 +133,14 @@ async function main() {
     }
     check(`all ${routes.length} pages open offline`, broken.length === 0, broken.join("; "));
 
+    // Both calculate with the modules' own core, which no page before needed.
+    await page.evaluate(`location.hash = "/modules/draping"`);
+    await page.until(`document.querySelector(".draping-pattern-size")`, "a draped shape");
+    await page.evaluate(`location.hash = "/modules/sandwich"`);
+    await page.until(`(() => { const b = document.querySelector(".sandwich-run > .btn-primary:not(:disabled)"); b?.click(); return !!b; })()`, "the sandwich's button");
+    await page.until(`/\\d[.,]\\d/.test(document.querySelector(".sandwich-numbers")?.innerText ?? "")`, "a calculated sandwich", 60_000);
+    check("draping and sandwich calculate offline", true);
+
     // A direct address: the page is in the part a server never sees.
     await page.goto(`${server.url}#/laminates/${laminate}/modules/buckling`);
     await page.until(`location.hash.endsWith("buckling")`);

@@ -44,6 +44,9 @@ const CORE_WORDS: Record<CoreErrorKey, readonly string[]> = {
   "coreError.noReserve": [
     "the criterion produced no finite reserve factor anywhere",
   ],
+  "coreError.criterionResult": [
+    "the criterion '{id}' has no result for this material",
+  ],
   "coreError.vesselRadius": [
     "mean radius must be positive, got {value}",
   ],

@@ -187,6 +187,8 @@ export const de: Messages = {
     "Das Material „{material}“ ist von einer Art, die diese Version nicht kennt ({class}). Es wird als gewöhnliches Material behandelt.",
   "project.notice.duplicateLaminateId":
     "Das Laminat „{laminate}“ hatte dieselbe Kennung wie ein anderes und hat eine neue erhalten.",
+  "project.notice.unreadableSandwich":
+    "Das Sandwich „{name}“ ließ sich nicht lesen (<{field}>). Es bleibt beim Speichern unverändert erhalten, wird hier aber nicht angezeigt.",
 
   "nav.laminates": "Laminate",
   "nav.laminate": "Laminat",

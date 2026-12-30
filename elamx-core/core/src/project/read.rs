@@ -276,6 +276,8 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         .map(raw)
         .collect();
 
+    let mut unsupported_sandwiches = Vec::new();
+    let sandwiches = super::sandwich::read(root, &mut unsupported_sandwiches, &mut import_notices);
     let mut web_extension = None;
     if let Some(node) = child(root, WEB_EXTENSION_TAG) {
         match read_web_extension(node) {
@@ -305,6 +307,8 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         laminates,
         unsupported_sections,
         optimizations: read_optimizations(root)?,
+        sandwiches,
+        unsupported_sandwiches,
         web_extension,
         ..Default::default()
     };
@@ -1236,7 +1240,7 @@ fn child<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Node<'a, 'a>> {
     node.children().find(|n| n.has_tag_name(tag))
 }
 
-fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
+pub(super) fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
     node.attribute(name)
 }
 
@@ -1251,7 +1255,7 @@ fn boolean(node: Node, tag: &str) -> bool {
 }
 
 /// The text of the first such child, `None` when it is missing or empty.
-fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Cow<'a, str>> {
+pub(super) fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Cow<'a, str>> {
     child(node, tag).and_then(own_text)
 }
 

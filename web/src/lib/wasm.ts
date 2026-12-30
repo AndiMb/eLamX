@@ -31,7 +31,7 @@
 //
 // Calls with no slot (import, export, an optimisation run) are never
 // superseded: they are one-shot user actions, not live recomputation.
-import { coreModule, fetchCore, START_CALLS, type CorePart } from "./core/coreBinary";
+import { coreModule, fetchCore, START_CALLS, type MainPart } from "./core/coreBinary";
 import type { RawOptions } from "./generated/RawOptions";
 import type { WasmCore, WasmEntryPoint, WasmRequest, WasmResponse } from "./wasm.worker";
 
@@ -141,9 +141,9 @@ async function readWasm(): Promise<Uint8Array> {
 /** The core's files, fetched once and kept: a worker that replaces one that
  *  trapped then starts from the same bytes, whatever the server or the
  *  network has come to meanwhile. */
-const files: Partial<Record<CorePart, Promise<ArrayBuffer>>> = {};
+const files: Partial<Record<MainPart, Promise<ArrayBuffer>>> = {};
 
-function coreFile(part: CorePart): Promise<ArrayBuffer> {
+function coreFile(part: MainPart): Promise<ArrayBuffer> {
   const file = (files[part] ??= fetchCore(part));
   // Not kept when it failed: the next calculation tries again.
   file.catch(() => delete files[part]);

@@ -155,6 +155,7 @@ fn an_invented_field_survives_in_every_element() {
         "matrices", "matrix", "calculation", "buckling", "deformation", "vibration",
         "lastplyfailure", "pressurevessel", "springIn", "cutout", "optimizations", "optimization",
         "Stiffener", "minimalReserverFactorCalculator", "CutoutGeometry", "pointload", "thickness",
+        "sandwiches", "sandwich",
     ] {
         assert!(tags.contains(tag), "{tag} kommt in keiner Datei vor");
     }
