@@ -54,10 +54,10 @@
 /* The input card scrolls on a desktop; the button stays in sight there. */
 .search-action {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--s-4));
   z-index: 1;
   padding: var(--s-2) 0;
-  background: var(--surface);
+  background: var(--card);
 }
 
 .search-action .search-line {
