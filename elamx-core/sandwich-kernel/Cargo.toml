@@ -1,6 +1,6 @@
 [package]
 name = "elamx-sandwich-kernel"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "Finite element kernel for sandwich panels: layered 20-node solids, sparse Cholesky, linear buckling"
 license = "GPL-3.0-only"

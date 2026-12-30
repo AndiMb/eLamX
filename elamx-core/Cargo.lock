@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "elamx-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "approx",
  "elamx-sandwich-kernel",
@@ -54,7 +54,7 @@ dependencies = [
 
 [[package]]
 name = "elamx-modules-wasm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "console_error_panic_hook",
  "elamx-core",
@@ -66,11 +66,11 @@ dependencies = [
 
 [[package]]
 name = "elamx-sandwich-kernel"
-version = "0.4.0"
+version = "0.5.0"
 
 [[package]]
 name = "elamx-wasm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "console_error_panic_hook",
  "elamx-core",
