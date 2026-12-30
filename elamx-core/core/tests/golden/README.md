@@ -510,6 +510,9 @@ the class path and the sandwich kernel in `elamx.sandwich.kernel`:
          -Delamx.sandwich.kernel=<eLamX>/build/cluster/modules/lib \
          -cp <classes and jars> ModulesGolden <this directory>/modules
 
+The sandwiches need an eLamX that counts the displacements of a bending specimen
+from its supports (7347021, after 3.3.0); before, they counted from its corners.
+
 Under loads that only pull neither program finds an exact buckling factor in
 reasonable time; both then report one on the safe side. Here it takes fewer
 steps, so that factor is smaller than eLamX's.
