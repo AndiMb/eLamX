@@ -15,6 +15,7 @@
 // guarantees editing laminate A never recomputes laminate B - each family
 // member is an independent atom graph that merely happens to also read the
 // shared materialsAtom.
+import { parseCoreResult } from "../lib/coreResults";
 import { atom, type Getter } from "jotai";
 import { atomFamily } from "jotai-family";
 import { selectAtom } from "jotai/utils";
@@ -188,7 +189,7 @@ export const variantResponseFamily = atomFamily((key: string) =>
       const snapshot = get(snapshotsAtom).find((s) => s.id === loadCaseId);
       if (!snapshot) return null;
       const json = await elamx.compute_clt(JSON.stringify(snapshotCltRequest(snapshot)), key);
-      return JSON.parse(json) as CltResponse;
+      return parseCoreResult<CltResponse>(json);
     }
     const config = get(laminateConfigFamily(laminateId));
     const loadCase = loadCasesOf(config).find((c) => c.id === loadCaseId);
@@ -201,7 +202,7 @@ export const variantResponseFamily = atomFamily((key: string) =>
       JSON.stringify(buildCltRequest(laminate, materials, loadCase)),
       key,
     );
-    return JSON.parse(json) as CltResponse;
+    return parseCoreResult<CltResponse>(json);
   }),
 );
 
@@ -217,7 +218,7 @@ export const cltResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<CltResponse>>(async (get) => {
     const request = get(cltRequestFamily(laminateId));
     const json = await elamx.compute_clt(JSON.stringify(request), laminateId);
-    return JSON.parse(json) as CltResponse;
+    return parseCoreResult<CltResponse>(json);
   }),
 );
 

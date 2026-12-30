@@ -6,6 +6,7 @@
 // read off a core response, the same response the module pages show - which
 // is what lets a matrix cell be checked against the CLT page.
 
+import { parseCoreResult } from "../coreResults";
 import type {
   BucklingResponse,
   CltResponse,
@@ -127,7 +128,7 @@ export function evaluatePoint(core: PointCore, task: PointTask): PointResult {
       if (!answers.has(call)) {
         const request = task.requests[call];
         if (request === undefined) throw new Error(`no ${call} request for ${output}`);
-        answers.set(call, JSON.parse(core[ENTRY[call]](request)));
+        answers.set(call, parseCoreResult(core[ENTRY[call]](request)));
       }
       values[output] = read(output, answers.get(call));
     }

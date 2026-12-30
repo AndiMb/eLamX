@@ -9,6 +9,7 @@
 // criterion parameters, their expansion coefficients, and the laminate's
 // reference-plane offset. The module page says so - a user who changes p_spd
 // and sees nothing move deserves an explanation rather than a puzzle.
+import { parseCoreResult } from "../lib/coreResults";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -58,7 +59,7 @@ export const lastPlyFailureResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return JSON.parse(json) as LastPlyFailureResponse;
+    return parseCoreResult<LastPlyFailureResponse>(json);
   }),
 );
 
