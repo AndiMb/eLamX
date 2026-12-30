@@ -2,6 +2,7 @@ import { atom, useAtomValue } from "jotai";
 import { laminateConfigFamily, laminateIdsAtom } from "../../store/laminateAtoms";
 import { useDetailT } from "../../i18n/details";
 import { Field } from "./common";
+import { FieldSelect } from "../Field";
 
 const laminatesAtom = atom((get) => get(laminateIdsAtom).map((id) => ({ id, name: get(laminateConfigFamily(id)).name })));
 
@@ -25,7 +26,7 @@ export function LaminateSelect({
   const gone = value !== null && value !== own && !others.some((l) => l.id === value);
   return (
     <Field label={label} className={className}>
-      <select value={value === own ? "" : (value ?? "")} onChange={(e) => onChange(e.target.value || null)}>
+      <FieldSelect value={value === own ? "" : (value ?? "")} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">{t("page.sameLaminate", { name: laminates.find((l) => l.id === own)?.name ?? "" })}</option>
         {others.map((l) => (
           <option key={l.id} value={l.id}>
@@ -33,7 +34,7 @@ export function LaminateSelect({
           </option>
         ))}
         {gone && <option value={value}>{t("page.missingLaminate")}</option>}
-      </select>
+      </FieldSelect>
     </Field>
   );
 }

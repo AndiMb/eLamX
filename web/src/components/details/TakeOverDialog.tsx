@@ -15,8 +15,9 @@ import { ResultValue, ResultValues } from "../CalculationPage";
 import { QuantityDisplay } from "../QuantityDisplay";
 import { SafeNumberInput } from "../SafeNumberInput";
 import { useFollowing } from "../useFollowing";
-import { Explained, Failure, Field } from "./common";
+import { Explained, Failure, Field, FieldText } from "./common";
 import { DetailDialog } from "./DetailDialog";
+import { FieldSelect } from "../Field";
 
 /** A strength from tests into a copy of a material: the calculation that used
  *  the old one stays what it was. */
@@ -65,37 +66,37 @@ export function TakeOverDialog({ input, testName, onClose }: { input: CouponInpu
     >
       <div className="calc-fields">
         <Field label={t("tests.take.material")} className="full">
-          <select value={materialId} onChange={(e) => setMaterialId(e.target.value)}>
+          <FieldSelect value={materialId} onChange={(e) => setMaterialId(e.target.value)}>
             {materials.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.name}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t("tests.take.target")}>
-          <select value={strength} onChange={(e) => setStrength(e.target.value as TestStrength)}>
+          <FieldSelect value={strength} onChange={(e) => setStrength(e.target.value as TestStrength)}>
             {TEST_STRENGTHS.map((s) => (
               <option key={s.id} value={s.id}>
                 {strengthSymbol(s.id, locale)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t("tests.take.basis")}>
-          <select value={basis} onChange={(e) => setBasis(e.target.value as StrengthBasis)}>
+          <FieldSelect value={basis} onChange={(e) => setBasis(e.target.value as StrengthBasis)}>
             {(["mean", "b", "a"] as const).map((b) => (
               <option key={b} value={b}>
                 {t(`tests.takeOver.basis.${b}`)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t("tests.take.factor")}>
           <SafeNumberInput value={factor} onChange={setFactor} />
         </Field>
         <Field label={t("tests.take.name")} className="full">
-          <input type="text" value={name} onChange={(e) => setTypedName(e.target.value)} />
+          <FieldText value={name} onChange={(e) => setTypedName(e.target.value)} />
         </Field>
         <Explained
           about={t("page.inputs")}

@@ -11,6 +11,7 @@ import {
 } from "../store/exportAtoms";
 import { laminateConfigFamily } from "../store/laminateAtoms";
 import type { ExportOptionsDto, SolverId } from "../lib/types";
+import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { CalculationPage } from "./CalculationPage";
 import { Info } from "./Info";
@@ -170,18 +171,15 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
                     <p>{t("export.lsDyna.units.hint")}</p>
                   </Info>
                 </h3>
-                <label>
-                  {t("parts.export.mass")}
+                <Field label={t("parts.export.mass")}>
                   <SafeNumberInput value={settings.mass} onChange={(v) => update("mass", v)} />
-                </label>
-                <label>
-                  {t("parts.export.length")}
+                </Field>
+                <Field label={t("parts.export.length")}>
                   <SafeNumberInput value={settings.length} onChange={(v) => update("length", v)} />
-                </label>
-                <label>
-                  {t("parts.export.time")}
+                </Field>
+                <Field label={t("parts.export.time")}>
                   <SafeNumberInput value={settings.time} onChange={(v) => update("time", v)} />
-                </label>
+                </Field>
               </div>
           )}
           <p className="hint">{t("parts.export.note")}</p>

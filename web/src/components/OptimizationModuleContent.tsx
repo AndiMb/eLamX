@@ -54,6 +54,7 @@ import { Info } from "./Info";
 import { Menu, type MenuItem } from "./Menu";
 import { OptimizationResult } from "./OptimizationResult";
 import { Panel } from "./Panel";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { SafeNumberInput } from "./SafeNumberInput";
@@ -344,13 +345,15 @@ function SearchForm() {
       </div>
       {question === "reserve" && (
         <div className="field-grid">
-          <label>
-            <span className="field-label">{t("comparison.opt.plies")}</span>
+          <Field label={t("comparison.opt.plies")}>
             <SafeNumberInput
               value={input.plies ?? DEFAULT_PLIES}
-              onChange={(v) => patch({ plies: Math.min(400, Math.max(1, Math.round(v))) })}
+              min={1}
+              max={400}
+              integer
+              onChange={(plies) => patch({ plies })}
             />
-          </label>
+          </Field>
         </div>
       )}
 
@@ -366,10 +369,9 @@ function SearchForm() {
             ))}
           </select>
         </label>
-        <label>
-          <span className="field-label">{t("comparison.opt.plyThickness")}</span>
+        <Field label={t("comparison.opt.plyThickness")}>
           <Quantity category="thickness" value={input.thickness} onChange={(thickness) => patch({ thickness })} />
-        </label>
+        </Field>
         <div className="wide">
           <label htmlFor="optimization-criterion" className="field-label">
             {t("layers.column.criterion")}
@@ -519,38 +521,43 @@ function SearchForm() {
           </p>
           {optimizer === "genetic" && (
             <>
-              <label>
-                <span className="field-label">{t("optimization.generations")}</span>
+              <Field label={t("optimization.generations")}>
                 <SafeNumberInput
                   value={genetic.max_generations}
-                  onChange={(v) => setGenetic({ ...genetic, max_generations: Math.max(1, Math.round(v)) })}
+                  min={1}
+                  integer
+                  onChange={(max_generations) => setGenetic({ ...genetic, max_generations })}
                 />
-              </label>
-              <label>
-                <span className="field-label">{t("optimization.seed")}</span>
+              </Field>
+              <Field label={t("optimization.seed")}>
                 <SafeNumberInput
                   value={genetic.seed}
-                  onChange={(v) => setGenetic({ ...genetic, seed: Math.max(0, Math.round(v)) })}
+                  min={0}
+                  integer
+                  onChange={(seed) => setGenetic({ ...genetic, seed })}
                 />
-              </label>
+              </Field>
             </>
           )}
-          <label>
-            <span className="field-label">{t("optimization.candidates.count")}</span>
+          <Field label={t("optimization.candidates.count")}>
             <SafeNumberInput
               value={candidateCount}
-              onChange={(v) => setCandidateCount(Math.min(MAX_CANDIDATES, Math.max(1, Math.round(v))))}
+              min={1}
+              max={MAX_CANDIDATES}
+              integer
+              onChange={setCandidateCount}
             />
-          </label>
+          </Field>
           {question === "thickness" && (
-            <label>
-              <span className="field-label">{t("comparison.opt.maxPlies")}</span>
+            <Field label={t("comparison.opt.maxPlies")}>
               {/* The core counts the plies that are written down. */}
               <SafeNumberInput
                 value={input.max_layers * (symmetric ? 2 : 1)}
-                onChange={(v) => patch({ max_layers: Math.max(1, Math.round(symmetric ? v / 2 : v)) })}
+                min={symmetric ? 2 : 1}
+                integer
+                onChange={(v) => patch({ max_layers: Math.round(symmetric ? v / 2 : v) })}
               />
-            </label>
+            </Field>
           )}
         </div>
         <label className="search-check">

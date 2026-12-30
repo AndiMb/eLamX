@@ -1,6 +1,7 @@
 import { Plus, X } from "lucide-react";
 import { Info } from "./Info";
 import { CheckLine } from "./CheckLine";
+import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { defaultStiffener, withProfile } from "../lib/stiffeners";
 import {
@@ -135,25 +136,23 @@ export function StiffenerPanel({
                   ))}
                 </select>
               </label>
-              <label>
-                <span className="field-label">{t("stiffener.position")}</span>
+              <Field label={t("stiffener.position")}>
                 <SafeNumberInput
                   value={stiffener.position}
                   signed
                   unit="mm"
                   onChange={(v) => update(index, { position: v })}
                 />
-              </label>
+              </Field>
 
               {profile?.fields.map((field) => (
-                <label key={field}>
-                  <span className="field-label">{t(`stiffener.field.${field}`)}</span>
+                <Field key={field} label={t(`stiffener.field.${field}`)}>
                   <SafeNumberInput
                     value={(stiffener as unknown as Record<string, number>)[field] ?? 0}
                     unit={FIELD_UNITS[field]}
                     onChange={(v) => update(index, { [field]: v } as Partial<StiffenerDto>)}
                   />
-                </label>
+                </Field>
               ))}
               <p className="hint field-grid-note">
                 {t(`stiffener.profile.hint.${stiffener.profile}`)}

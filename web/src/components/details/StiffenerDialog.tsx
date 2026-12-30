@@ -19,6 +19,7 @@ import { useLocale } from "../../i18n";
 import { SafeNumberInput } from "../SafeNumberInput";
 import { Explained, Failure, Field } from "./common";
 import { DetailDialog } from "./DetailDialog";
+import { FieldSelect } from "../Field";
 
 const PLATES = ["buckling", "deformation", "vibration"] as const;
 interface Plate {
@@ -93,28 +94,28 @@ export function StiffenerDialog({ result, name, onClose }: { result: ProfileResu
     >
       <div className="calc-fields">
         <Field label={t("profile.stiffener.target")} className="full">
-          <select value={chosen} onChange={(e) => setChosen(Number(e.target.value))}>
+          <FieldSelect value={chosen} onChange={(e) => setChosen(Number(e.target.value))}>
             {plates.map((plate, i) => (
               <option key={i} value={i}>
                 {plate.laminate} – {plate.name || t(MODULE_REGISTRY[plate.kind].labelKey)}
               </option>
             ))}
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t("profile.stiffener.direction")}>
-          <select value={direction} onChange={(e) => setDirection(e.target.value as StiffenerDirection)}>
+          <FieldSelect value={direction} onChange={(e) => setDirection(e.target.value as StiffenerDirection)}>
             <option value="x">x</option>
             <option value="y">y</option>
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t("profile.stiffener.position")}>
           <SafeNumberInput value={position} unit="mm" signed onChange={setPosition} />
         </Field>
         <Field label={t("profile.stiffener.side")} className="full">
-          <select value={side} onChange={(e) => setSide(e.target.value as ProfileSide)}>
+          <FieldSelect value={side} onChange={(e) => setSide(e.target.value as ProfileSide)}>
             <option value="lower">{t("profile.stiffener.side.true")}</option>
             <option value="upper">{t("profile.stiffener.side.false")}</option>
-          </select>
+          </FieldSelect>
         </Field>
         <Explained
           about={t("page.inputs")}

@@ -14,11 +14,13 @@ import { QuantityDisplay } from "../QuantityDisplay";
 import { ReserveValue } from "../ReserveValue";
 import { TableActions } from "../TableActions";
 import { Tabs } from "../Tabs";
-import { Explained, Failure, Field, Notes, OptionalNumber } from "./common";
+import { Explained, Failure, Field, Notes } from "./common";
 import { LaminateSelect } from "./LaminateSelect";
 import { XYChart, type XYSeries } from "./XYChart";
 import { bondedChecks, curveTable } from "./results";
 import { useDetail } from "./useDetail";
+import { FieldSelect } from "../Field";
+import { SafeNumberInput } from "../SafeNumberInput";
 
 type Tab = "joint" | "adhesive";
 
@@ -62,10 +64,10 @@ export function BondedJointContent({ laminateId }: { laminateId: string }) {
         {tab === "joint" ? (
           <div className="calc-fields">
             <Field label={t("joints.in.type")} className="full">
-              <select value={input.joint_type} onChange={(e) => set({ joint_type: e.target.value as LapType })}>
+              <FieldSelect value={input.joint_type} onChange={(e) => set({ joint_type: e.target.value as LapType })}>
                 <option value="single">{t("joints.in.type.single")}</option>
                 <option value="double">{t("joints.in.type.double")}</option>
-              </select>
+              </FieldSelect>
             </Field>
             {!single && (
               <LaminateSelect
@@ -77,7 +79,7 @@ export function BondedJointContent({ laminateId }: { laminateId: string }) {
               />
             )}
             <Field label={t("joints.in.load")}>
-              <OptionalNumber unit="N/mm" signed value={input.load} onChange={(load) => set({ load })} />
+              <SafeNumberInput optional unit="N/mm" signed value={input.load} onChange={(load) => set({ load })} />
             </Field>
             <Field label={t("joints.in.overlap")}>
               <Quantity category="thickness" value={input.overlap} onChange={(overlap) => set({ overlap })} />
@@ -98,18 +100,18 @@ export function BondedJointContent({ laminateId }: { laminateId: string }) {
           <div className="calc-fields">
             {single && (
               <Field label={t("joints.in.adhesive.e")}>
-                <OptionalNumber category="stiffness" value={input.adhesive_e} onChange={(adhesive_e) => set({ adhesive_e })} />
+                <Quantity optional category="stiffness" value={input.adhesive_e} onChange={(adhesive_e) => set({ adhesive_e })} />
               </Field>
             )}
             <Field label={t("joints.in.adhesive.g")}>
-              <OptionalNumber category="stiffness" value={input.adhesive_g} onChange={(adhesive_g) => set({ adhesive_g })} />
+              <Quantity optional category="stiffness" value={input.adhesive_g} onChange={(adhesive_g) => set({ adhesive_g })} />
             </Field>
             <Field label={t("joints.in.allow.shear")}>
-              <OptionalNumber category="stress" value={input.allow_shear} onChange={(allow_shear) => set({ allow_shear })} />
+              <Quantity optional category="stress" value={input.allow_shear} onChange={(allow_shear) => set({ allow_shear })} />
             </Field>
             {single && (
               <Field label={t("joints.in.allow.peel")}>
-                <OptionalNumber category="stress" value={input.allow_peel} onChange={(allow_peel) => set({ allow_peel })} />
+                <Quantity optional category="stress" value={input.allow_peel} onChange={(allow_peel) => set({ allow_peel })} />
               </Field>
             )}
             <Explained

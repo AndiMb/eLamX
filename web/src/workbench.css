@@ -502,8 +502,8 @@
 }
 
 .layup-notation > label,
-.all-plies label,
-.plate-fields label {
+.all-plies :is(label, .field),
+.plate-fields :is(label, .field) {
   display: grid;
   gap: 4px;
   font-size: var(--fs-sm);
@@ -539,8 +539,8 @@
   gap: var(--s-2);
 }
 
-.all-plies > label,
-.plate-fields > label {
+.all-plies > :is(label, .field),
+.plate-fields > :is(label, .field) {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
@@ -650,8 +650,11 @@
 }
 
 .offset-field {
-  display: grid !important;
-  grid-template-columns: auto 1fr auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
 }
 
 /* --- Loads --- */
@@ -754,15 +757,15 @@
   gap: var(--s-3);
 }
 
-.plate-fields > label {
+.plate-fields > :is(label, .field) {
   grid-column: span 3;
 }
 
-.plate-fields > label:nth-of-type(n + 3):nth-of-type(-n + 5) {
+.plate-fields > .field.third {
   grid-column: span 2;
 }
 
-.plate-fields > label:nth-of-type(8),
+.plate-fields > label.full,
 .plate-fields > .plate-note {
   grid-column: 1 / -1;
 }

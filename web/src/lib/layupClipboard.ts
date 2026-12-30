@@ -16,7 +16,7 @@
 // is tested, anywhere.
 
 import { CATEGORY_DEFINITIONS, type QuantityCategory } from "./units";
-import { parseLocaleNumber } from "./numberFormat";
+import { readNumber } from "./numberFormat";
 import { expandLayup, normalizeLayerAngle, parseLayup } from "./angleStack";
 import { toDelimited, toHtmlTable, type TableModel } from "./export/table";
 import type { FormatConfig } from "../store/formatAtoms";
@@ -75,6 +75,8 @@ export interface ClipboardPly {
 export type PasteWarning =
   /** Rows of a table that had no angle to read. */
   | { kind: "skippedRows"; count: number }
+  /** Not one number: the ply gets the thickness of its neighbour. */
+  | { kind: "thickness"; value: string }
   /** A criterion name nothing here answers to; the default is used. */
   | { kind: "unknownCriterion"; value: string };
 
@@ -263,14 +265,23 @@ function splitRows(text: string): string[][] {
     .map((line) => line.split("\t").map((cell) => cell.trim().replace(/^"(.*)"$/, "$1")));
 }
 
-function fromTable(text: string): ParsedLayup | null {
+/** An angle: with three digits behind it the separator is the decimal one, as
+ *  the other reading would be thousands of degrees. */
+function readAngle(text: string, locale: string): number | null {
+  const read = readNumber(text, locale);
+  if (read.ok) return read.value;
+  const decimal = read.reason === "ambiguous" && read.readings[1] ? readNumber(read.readings[1], locale) : read;
+  return decimal.ok ? decimal.value : null;
+}
+
+function fromTable(text: string, locale: string): ParsedLayup | null {
   const rows = splitRows(text);
   if (rows.length === 0) return null;
 
   // A header row is one whose cells name columns rather than hold an angle.
   const header = rows[0].map(readHeader);
   const hasHeader =
-    parseLocaleNumber(rows[0][0] ?? "") === null && header.some((h) => h.role !== null && h.role !== "ignore");
+    readAngle(rows[0][0] ?? "", locale) === null && header.some((h) => h.role !== null && h.role !== "ignore");
   // Without a header the order is the one this app writes: angle, thickness,
   // material, criterion, name.
   const roles: { role: ColumnRole | null; unit: string | null }[] = hasHeader
@@ -291,16 +302,19 @@ function fromTable(text: string): ParsedLayup | null {
   const warnings: PasteWarning[] = [];
   let skipped = 0;
   for (const row of hasHeader ? rows.slice(1) : rows) {
-    const angle = parseLocaleNumber(row[angleAt] ?? "");
+    const angle = readAngle(row[angleAt] ?? "", locale);
     if (angle === null) {
       skipped++;
       continue;
     }
     const ply: ClipboardPly = { angle: toCanonical("angle", roles[angleAt].unit, angle) };
     if (thicknessAt >= 0) {
-      const thickness = parseLocaleNumber(row[thicknessAt] ?? "");
-      if (thickness !== null && thickness > 0) {
-        ply.thickness = toCanonical("thickness", roles[thicknessAt].unit, thickness);
+      const text = row[thicknessAt] ?? "";
+      const thickness = readNumber(text, locale);
+      if (thickness.ok && thickness.value > 0) {
+        ply.thickness = toCanonical("thickness", roles[thicknessAt].unit, thickness.value);
+      } else if (text !== "" && !warnings.some((w) => w.kind === "thickness" && w.value === text)) {
+        warnings.push({ kind: "thickness", value: text });
       }
     }
     if (materialAt >= 0 && row[materialAt]) ply.material = row[materialAt];
@@ -339,15 +353,15 @@ function fromNotation(text: string): ParsedLayup | null {
  * notation: a single line without tabs is notation ("0/45/-45/90"), since
  * a table of one ply would say the same.
  */
-export function parseClipboard({ html, text }: { html?: string; text?: string }): ParsedLayup | null {
+export function parseClipboard({ html, text, locale }: { html?: string; text?: string; locale: string }): ParsedLayup | null {
   if (html) {
     const payload = fromPayload(html);
     if (payload) return payload;
   }
   if (!text || text.trim() === "") return null;
   const oneLine = !/[\r\n]/.test(text.trim());
-  if (oneLine && !text.includes("\t")) return fromNotation(text) ?? fromTable(text);
-  return fromTable(text) ?? fromNotation(text);
+  if (oneLine && !text.includes("\t")) return fromNotation(text) ?? fromTable(text, locale);
+  return fromTable(text, locale) ?? fromNotation(text);
 }
 
 // ---------------------------------------------------------------------------

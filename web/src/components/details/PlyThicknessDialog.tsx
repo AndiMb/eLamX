@@ -18,6 +18,7 @@ import { SafeNumberInput } from "../SafeNumberInput";
 import { useFollowing } from "../useFollowing";
 import { Failure, Field, Label, Notes } from "./common";
 import { DetailDialog } from "./DetailDialog";
+import { FieldSelect } from "../Field";
 
 /** What most datasheets of prepregs start from. */
 const START = { weight: 200, resin: 0.35, phi: 0.6 };
@@ -77,10 +78,10 @@ export function PlyThicknessDialog({ material, onClose }: { material: MaterialDt
           <SafeNumberInput value={weight} unit="g/m²" onChange={setWeight} />
         </Field>
         <Field label={t("plyThickness.given")}>
-          <select value={given} onChange={(e) => setGiven(e.target.value as typeof given)}>
+          <FieldSelect value={given} onChange={(e) => setGiven(e.target.value as typeof given)}>
             <option value="resin_content">{t("plyThickness.mode.false")}</option>
             <option value="phi">{t("plyThickness.mode.true")}</option>
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t(given === "phi" ? "plyThickness.phi" : "plyThickness.resin")}>
           <SafeNumberInput value={shares[given]} onChange={(share) => setShares((s) => ({ ...s, [given]: share }))} />
@@ -110,13 +111,13 @@ export function PlyThicknessDialog({ material, onClose }: { material: MaterialDt
           {laminates.length > 0 && (
             <div className="calc-fields">
               <Field label={t("plyThickness.laminate")} className="full">
-                <select value={laminateId} onChange={(e) => setLaminateId(e.target.value)}>
+                <FieldSelect value={laminateId} onChange={(e) => setLaminateId(e.target.value)}>
                   {laminates.map(({ id, config }) => (
                     <option key={id} value={id}>
                       {config.name}
                     </option>
                   ))}
-                </select>
+                </FieldSelect>
               </Field>
             </div>
           )}

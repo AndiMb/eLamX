@@ -12,13 +12,13 @@ import {
 } from "../store/bucklingAtoms";
 import {
   BOUNDARY_CONDITIONS,
-  clampTerms,
   D_MATRIX_KINDS,
   MAX_RITZ_TERMS,
   type BoundaryConditionId,
   type BucklingInputDto,
   type DMatrixKindId,
 } from "../lib/types";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Info } from "./Info";
@@ -96,14 +96,12 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
           />
         ) : (
           <div className="plate-fields">
-            <label>
-              {t("plate.length")}
+            <Field label={t("plate.length")}>
               <Quantity category="thickness" value={input.length} onChange={(v) => update("length", v)} />
-            </label>
-            <label>
-              {t("plate.width")}
+            </Field>
+            <Field label={t("plate.width")}>
               <Quantity category="thickness" value={input.width} onChange={(v) => update("width", v)} />
-            </label>
+            </Field>
             {(
               [
                 ["n_x", "x"],
@@ -111,12 +109,9 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
                 ["n_xy", "xy"],
               ] as const
             ).map(([key, sub]) => (
-              <label key={key}>
-                <span>
-                  <Sym base="n" sub={sub} /> [N/mm]
-                </span>
+              <Field key={key} className="third" label={<><Sym base="n" sub={sub} /> [N/mm]</>}>
                 <SafeNumberInput value={input[key]} signed onChange={(v) => update(key, v)} />
-              </label>
+              </Field>
             ))}
             <div className="plate-note">
               {t("plate.loads.note")}
@@ -137,7 +132,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
                 </select>
               </label>
             ))}
-            <label>
+            <label className="full">
               {t("plate.dMatrix")}
               <select value={input.d_matrix} onChange={(e) => update("d_matrix", e.target.value as DMatrixKindId)}>
                 {D_MATRIX_KINDS.map((k) => (
@@ -147,14 +142,12 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
                 ))}
               </select>
             </label>
-            <label>
-              {t("plate.termsX")}
-              <SafeNumberInput value={input.m} onChange={(v) => update("m", clampTerms(v, input.ansatz))} />
-            </label>
-            <label>
-              {t("plate.termsY")}
-              <SafeNumberInput value={input.n} onChange={(v) => update("n", clampTerms(v, input.ansatz))} />
-            </label>
+            <Field label={t("plate.termsX")}>
+              <SafeNumberInput value={input.m} min={1} max={MAX_RITZ_TERMS[input.ansatz]} integer onChange={(v) => update("m", v)} />
+            </Field>
+            <Field label={t("plate.termsY")}>
+              <SafeNumberInput value={input.n} min={1} max={MAX_RITZ_TERMS[input.ansatz]} integer onChange={(v) => update("n", v)} />
+            </Field>
             <AnsatzField input={input} onChange={(patch) => setInput((c) => ({ ...c, ...patch }))} />
             <div className="plate-note">
               {t("plate.terms.note", { max: MAX_RITZ_TERMS[input.ansatz] })}

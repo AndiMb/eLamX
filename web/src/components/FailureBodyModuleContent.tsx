@@ -10,6 +10,7 @@ import { BackLink } from "./BackLink";
 import { MobileCollapse } from "./MobileCollapse";
 import { useChartColors } from "../lib/chartColors";
 import { parseVtkSurface, type VtkSurface } from "../lib/vtkSurface";
+import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Info } from "./Info";
 import { Panel } from "./Panel";
@@ -133,10 +134,9 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
         <summary>{t("strength.material.vtk")}</summary>
         <p className="hint">{t("failureBody.import.hint")}</p>
         <div className="field-grid">
-          <label>
-            <span className="field-label">{t("failureBody.import.scale")}</span>
+          <Field label={t("failureBody.import.scale")}>
             <SafeNumberInput value={importScale} onChange={setImportScale} />
-          </label>
+          </Field>
         </div>
         <div className="flags">
           <button type="button" onClick={() => fileInput.current?.click()}>

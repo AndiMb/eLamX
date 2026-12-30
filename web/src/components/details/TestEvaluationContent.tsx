@@ -17,7 +17,7 @@ import { ProjectModuleHeader } from "../ProjectModuleHeader";
 import { ResultLine } from "../ResultLine";
 import { TableActions } from "../TableActions";
 import { useAnalysisName } from "../useAnalysisName";
-import { Explained, Failure, Field, Notes } from "./common";
+import { Explained, Failure, Field, Notes, FieldText, FieldArea } from "./common";
 import { TakeOverDialog } from "./TakeOverDialog";
 import { XYChart } from "./XYChart";
 import { useDetail } from "./useDetail";
@@ -100,7 +100,7 @@ export function TestEvaluationContent() {
         <section className="panel module-input">
           <div className="calc-fields">
             <Field label={t("tests.in.values")} className="full">
-              <textarea
+              <FieldArea
                 className="details-values"
                 value={input.values}
                 spellCheck={false}
@@ -109,7 +109,7 @@ export function TestEvaluationContent() {
               />
             </Field>
             <Field label={t("tests.in.unit")}>
-              <input type="text" list="coupon-units" value={unit} onChange={(e) => set({ unit: e.target.value })} />
+              <FieldText list="coupon-units" value={unit} onChange={(e) => set({ unit: e.target.value })} />
             </Field>
             <datalist id="coupon-units">
               {UNITS.map((u) => (

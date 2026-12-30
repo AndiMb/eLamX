@@ -21,6 +21,7 @@ import { ProfileSketch } from "./ProfileSketch";
 import { StiffenerDialog } from "./StiffenerDialog";
 import { HAS_TOP, HAS_BOTTOM, profileCritical } from "./results";
 import { useDetail } from "./useDetail";
+import { FieldSelect } from "../Field";
 
 const SHAPES: readonly ProfileShape[] = ["i", "c", "t", "l", "hat", "box", "rect"];
 /** The factors of the column buckling load, in the order of their texts. */
@@ -71,13 +72,13 @@ export function ProfileContent({ laminateId }: { laminateId: string }) {
         {tab === "section" ? (
           <div className="calc-fields">
             <Field label={t("profile.in.shape")} className="full">
-              <select value={input.shape} onChange={(e) => set({ shape: e.target.value as ProfileShape })}>
+              <FieldSelect value={input.shape} onChange={(e) => set({ shape: e.target.value as ProfileShape })}>
                 {SHAPES.map((shape) => (
                   <option key={shape} value={shape}>
                     {t(`profile.in.shape.${shape}`)}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </Field>
             <Field label={t("profile.in.web.height")}>
               <Quantity category="thickness" value={input.web_height} onChange={(web_height) => set({ web_height })} />
@@ -117,7 +118,7 @@ export function ProfileContent({ laminateId }: { laminateId: string }) {
               <Quantity category="thickness" value={input.length} onChange={(length) => set({ length })} />
             </Field>
             <Field label={t("profile.in.fixity")}>
-              <select value={input.fixity} onChange={(e) => set({ fixity: Number(e.target.value) })}>
+              <FieldSelect value={input.fixity} onChange={(e) => set({ fixity: Number(e.target.value) })}>
                 {FIXITIES.map((value, i) => (
                   <option key={value} value={value}>
                     {t(`profile.in.fixity.${i as 0 | 1 | 2 | 3}`)}
@@ -126,7 +127,7 @@ export function ProfileContent({ laminateId }: { laminateId: string }) {
                 {!(FIXITIES as readonly number[]).includes(input.fixity) && (
                   <option value={input.fixity}>C = {formatSignificant(input.fixity, 4, locale)}</option>
                 )}
-              </select>
+              </FieldSelect>
             </Field>
             {force("force_n", t("profile.in.force.n"), "N")}
             {force("moment_y", t("profile.in.moment.y"), "Nmm")}

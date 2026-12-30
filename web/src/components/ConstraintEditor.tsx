@@ -5,7 +5,7 @@ import {
   type ConstraintDto,
   type RadiusTypeId,
 } from "../lib/types";
-import type { ReactNode } from "react";
+import { Field, FieldSelect } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { CheckLine } from "./CheckLine";
 import { Quantity } from "./Quantity";
@@ -22,15 +22,6 @@ const LOADS = [
   ["delta_t", "ΔT", "", "K"],
   ["delta_h", "Δc", "", undefined],
 ] as const;
-
-function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <label>
-      <span className="field-label">{label}</span>
-      {children}
-    </label>
-  );
-}
 
 /** The fields of one requirement of the optimisation, by kind. */
 export function ConstraintEditor({
@@ -121,13 +112,13 @@ export function ConstraintEditor({
   const setPlate = (patch: Record<string, unknown>) =>
     onChange({ ...constraint, input: { ...plate, ...patch } } as ConstraintDto);
   const edges = (key: "bc_x" | "bc_y") => (
-    <select value={plate[key]} onChange={(e) => setPlate({ [key]: e.target.value as BoundaryConditionId })}>
+    <FieldSelect value={plate[key]} onChange={(e) => setPlate({ [key]: e.target.value as BoundaryConditionId })}>
       {BOUNDARY_CONDITIONS.map((bc) => (
         <option key={bc} value={bc}>
           {bc}: {t(`buckling.bc.${bc}`)}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 
   return (

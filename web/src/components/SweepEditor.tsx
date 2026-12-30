@@ -12,6 +12,7 @@ import {
   type VariationKind,
 } from "../lib/study/model";
 import { OUTPUT_INFO } from "../lib/study/outputs";
+import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { useT, type MessageKey } from "../i18n";
 
@@ -101,18 +102,15 @@ function VariationEditor({
             </select>
           </label>
         )}
-        <label>
-          <span className="field-label">{t("study.variation.from")}</span>
-          <SafeNumberInput value={value.from} onChange={(from) => set({ from })} />
-        </label>
-        <label>
-          <span className="field-label">{t("study.variation.to")}</span>
-          <SafeNumberInput value={value.to} onChange={(to) => set({ to })} />
-        </label>
-        <label>
-          <span className="field-label">{t("study.variation.steps")}</span>
-          <SafeNumberInput value={value.steps} onChange={(steps) => set({ steps: Math.min(1000, Math.max(1, Math.round(steps))) })} />
-        </label>
+        <Field label={t("study.variation.from")}>
+          <SafeNumberInput value={value.from} signed onChange={(from) => set({ from })} />
+        </Field>
+        <Field label={t("study.variation.to")}>
+          <SafeNumberInput value={value.to} signed onChange={(to) => set({ to })} />
+        </Field>
+        <Field label={t("study.variation.steps")}>
+          <SafeNumberInput value={value.steps} min={1} max={1000} integer onChange={(steps) => set({ steps })} />
+        </Field>
       </div>
       {value.kind === "fraction" && <p className="hint">{t("study.variation.fractionHint")}</p>}
       {(value.kind === "angle" || value.kind === "thickness") && (
@@ -215,24 +213,21 @@ export function SweepEditor({ study }: { study: SweepStudy }) {
         <fieldset>
           <legend>{t("study.sweep.pLaminate")}</legend>
           <div className="field-grid">
-            <label>
-              <span className="field-label">{t("study.sweep.plies")}</span>
-              <SafeNumberInput value={def.plies} onChange={(v) => set({ plies: Math.max(2, 2 * Math.round(v / 2)) })} />
-            </label>
+            <Field label={t("study.sweep.plies")}>
+              <SafeNumberInput value={def.plies} min={2} integer onChange={(v) => set({ plies: 2 * Math.round(v / 2) })} />
+            </Field>
             {(["0°", "±45°", "90°"] as const).map((label, i) => (
-              <label key={label}>
-                <span className="field-label">
-                  p{label} {t("study.sweep.base")}
-                </span>
+              <Field key={label} label={<>p{label} {t("study.sweep.base")}</>}>
                 <SafeNumberInput
                   value={def.fractions[i]}
+                  min={0}
                   onChange={(v) => {
                     const next = [...def.fractions] as SweepDef["fractions"];
-                    next[i] = Math.max(0, v);
+                    next[i] = v;
                     set({ fractions: next });
                   }}
                 />
-              </label>
+              </Field>
             ))}
           </div>
           <p className="hint">{t("study.sweep.pHint")}</p>

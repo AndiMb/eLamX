@@ -7,11 +7,12 @@ import { useLocale } from "../../i18n";
 import { ResultValue, ResultValues } from "../CalculationPage";
 import { QuantityDisplay } from "../QuantityDisplay";
 import { ReserveValue } from "../ReserveValue";
-import { Explained, Failure, Field, Label, Notes, OptionalNumber } from "./common";
+import { Explained, Failure, Field, Label, Notes } from "./common";
 import { Fold } from "./Fold";
 import { XYChart, type XYSeries } from "./XYChart";
 import { curveTable } from "./results";
 import { useDetail } from "./useDetail";
+import { SafeNumberInput } from "../SafeNumberInput";
 
 /** Tension across the plies of the corner when a moment bends it open. */
 export function CornerSection({ laminateId }: { laminateId: string }) {
@@ -25,7 +26,7 @@ export function CornerSection({ laminateId }: { laminateId: string }) {
     <Fold title={t("corner.title")} used={Boolean(input.opening_moment)}>
       <div className="calc-fields">
         <Field label={t("field.opening_moment")}>
-          <OptionalNumber
+          <SafeNumberInput optional
             unit="Nmm/mm"
             signed
             value={input.opening_moment || null}

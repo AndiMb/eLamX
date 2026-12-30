@@ -11,11 +11,13 @@ import { useLocale } from "../../i18n";
 import { ResultValue, ResultValues } from "../CalculationPage";
 import { QuantityDisplay } from "../QuantityDisplay";
 import { ReserveValue } from "../ReserveValue";
-import { Explained, Failure, Field, Label, Notes, OptionalNumber } from "./common";
+import { Explained, Failure, Field, Label, Notes } from "./common";
 import { Fold } from "./Fold";
 import { XYChart, type XYSeries } from "./XYChart";
 import { curveTable } from "./results";
 import { useDetail } from "./useDetail";
+import { FieldSelect } from "../Field";
+import { Quantity } from "../Quantity";
 
 const EMPTY: NotchInput = { strength0: null, method: "psc", distance: null, width: null };
 
@@ -55,22 +57,22 @@ export function NotchSection({ laminateId }: { laminateId: string }) {
     <Fold title={t("notch.title")} used={input.notch !== undefined}>
       <div className="calc-fields">
         <Field label={t("notch.method")}>
-          <select value={notch.method} onChange={(e) => set({ method: e.target.value as NotchMethod, distance: null })}>
+          <FieldSelect value={notch.method} onChange={(e) => set({ method: e.target.value as NotchMethod, distance: null })}>
             <option value="psc">{t("notch.method.psc")}</option>
             <option value="asc">{t("notch.method.asc")}</option>
-          </select>
+          </FieldSelect>
         </Field>
         <Field label={t("field.strength0")}>
-          <OptionalNumber category="stress" value={notch.strength0} onChange={(strength0) => set({ strength0 })} />
+          <Quantity optional category="stress" value={notch.strength0} onChange={(strength0) => set({ strength0 })} />
         </Field>
         <Field label={t("notch.distance", { name: distanceName })}>
-          <OptionalNumber category="thickness" value={notch.distance} onChange={(distance) => set({ distance })} />
+          <Quantity optional category="thickness" value={notch.distance} onChange={(distance) => set({ distance })} />
         </Field>
         <Field label={t("field.width")}>
-          <OptionalNumber category="thickness" value={notch.width} onChange={(width) => set({ width })} />
+          <Quantity optional category="thickness" value={notch.width} onChange={(width) => set({ width })} />
         </Field>
         <Field label={t("field.measured")}>
-          <OptionalNumber category="stress" value={measured} onChange={setMeasured} />
+          <Quantity optional category="stress" value={measured} onChange={setMeasured} />
         </Field>
         <Explained
           about={t("page.inputs")}

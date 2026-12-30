@@ -14,10 +14,12 @@ import { Panel } from "../Panel";
 import { PlyStateTable } from "../PlyStateTable";
 import { ReserveValue } from "../ReserveValue";
 import { TableActions } from "../TableActions";
-import { Explained, Failure, Field, Notes, OptionalNumber } from "./common";
+import { Explained, Failure, Field, Notes } from "./common";
 import { Fold } from "./Fold";
 import { tubeCritical } from "./results";
 import { useDetail } from "./useDetail";
+import { FieldSelect } from "../Field";
+import { SafeNumberInput } from "../SafeNumberInput";
 
 /** What the pressure alone does not have. */
 export function TubeSection({ laminateId }: { laminateId: string }) {
@@ -33,7 +35,7 @@ export function TubeSection({ laminateId }: { laminateId: string }) {
     });
   const field = (key: "axial_force" | "bending_moment" | "torque" | "length", label: string, unit: string) => (
     <Field label={label}>
-      <OptionalNumber
+      <SafeNumberInput optional
         value={input[key] ?? null}
         signed={key !== "length"}
         {...(key === "length" ? { category: "thickness" as const } : { unit })}
@@ -168,14 +170,14 @@ function TubeResults({ laminateId }: { laminateId: string }) {
         <Panel title={t("parts.plies")}>
           <PlyStateTable layers={side.layers} plies={plies} name="rohr-lagen">
             {compression && (
-              <select
+              <FieldSelect
                 aria-label={t("tube.side")}
                 value={side === compression ? "compression" : "tension"}
                 onChange={(e) => setChosen(e.target.value as "tension" | "compression")}
               >
                 <option value="tension">{t("tube.tensionSide")}</option>
                 <option value="compression">{t("tube.compressionSide")}</option>
-              </select>
+              </FieldSelect>
             )}
           </PlyStateTable>
         </Panel>

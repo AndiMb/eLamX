@@ -112,16 +112,18 @@ export function CriteriaPopover({
                   )}
                 </span>
                 {initialLevels && (
-                  <label className="criteria-level">
+                  <span className="criteria-level">
                     j
                     <SafeNumberInput
                       value={level}
+                      min={0.001}
+                      max={MAX_LEVEL}
                       aria-label={t("strength.level.of", { name })}
                       onChange={(value) => {
                         if (isLevel(value)) setList((l) => l.map((c, i) => (i === index ? { ...c, level: value } : c)));
                       }}
                     />
-                  </label>
+                  </span>
                 )}
                 <span className="criteria-actions">
                   <button

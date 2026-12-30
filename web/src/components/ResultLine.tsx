@@ -1,5 +1,7 @@
+import { useAtomValue } from "jotai";
 import { useId, useState, type ReactNode } from "react";
 import { Check, ChevronDown, CircleHelp, LoaderCircle, TriangleAlert, type LucideIcon } from "lucide-react";
+import { hasInvalidInputAtom } from "../store/inputAtoms";
 import { useT } from "../i18n";
 
 export type ResultTone = "holds" | "fails" | "unknown" | "neutral";
@@ -14,15 +16,15 @@ const ICONS: Partial<Record<ResultTone, LucideIcon>> = { holds: Check, fails: Tr
  * not. While a new result is on its way (`stale`) it makes no statement: the
  * old numbers stay, quieter, so that nothing jumps, but no verdict.
  */
-export function ResultLine({
-  tone,
-  icon,
-  verdict,
-  values,
-  detail,
-  scope,
-  stale = false,
-}: {
+export function ResultLine(props: ResultLineProps) {
+  const t = useT();
+  // One place for every module: what is calculated belongs to the last valid
+  // number, and a green line beside a red field would vouch for the red one.
+  const invalid = useAtomValue(hasInvalidInputAtom);
+  return invalid ? <Line tone="unknown" verdict={t("input.check")} scope={t("input.check.scope")} /> : <Line {...props} />;
+}
+
+interface ResultLineProps {
   tone: ResultTone;
   /** For a tone without a sign of its own. */
   icon?: LucideIcon;
@@ -34,7 +36,17 @@ export function ResultLine({
   /** What this answer covers and what not; shown when opened. */
   scope: string;
   stale?: boolean;
-}) {
+}
+
+function Line({
+  tone,
+  icon,
+  verdict,
+  values,
+  detail,
+  scope,
+  stale = false,
+}: ResultLineProps) {
   const t = useT();
   const id = useId();
   const [open, setOpen] = useState(false);

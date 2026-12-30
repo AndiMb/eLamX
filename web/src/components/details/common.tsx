@@ -1,16 +1,12 @@
-import type { ReactNode } from "react";
-import { useAtomValue } from "jotai";
+import type { ComponentProps, ReactNode } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { DetailNote } from "../../lib/generated/DetailNote";
 import { detailError, errorText, isIncomplete, noteText } from "../../lib/details/messages";
-import { formatEditable, formatNumber, parseLocaleNumber } from "../../lib/numberFormat";
-import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "../../lib/units";
-import { formatConfigFamily } from "../../store/formatAtoms";
 import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
+import { Field as LabelledField } from "../Field";
+import { useFieldId } from "../fieldId";
 import { Info } from "../Info";
-import { SignButton } from "../SignButton";
-import { useEditBuffer } from "../useEditBuffer";
 import "./details.css";
 
 // What the pages of the details share: labels with an index, fields that may
@@ -36,69 +32,19 @@ export function Label({ text }: { text: string }) {
 
 export function Field({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <label className={className}>
-      <Label text={label} />
+    <LabelledField label={<Label text={label} />} className={className}>
       {children}
-    </label>
+    </LabelledField>
   );
 }
 
-/** A number or nothing: an empty field says "not known", which is something
- *  else than 0. `Quantity` and `SafeNumberInput` are for the others. */
-export function OptionalNumber({
-  value,
-  onChange,
-  category,
-  unit,
-  signed,
-  "aria-label": ariaLabel,
-}: {
-  value: number | null;
-  onChange: (value: number | null) => void;
-  /** Shown and typed in the unit the user has chosen for it. */
-  category?: QuantityCategory;
-  /** For a quantity whose unit is no setting. */
-  unit?: string;
-  signed?: boolean;
-  "aria-label"?: string;
-}) {
-  const t = useDetailT();
-  const locale = useLocale();
-  // The hook needs one; what it says is used only with a category.
-  const format = useAtomValue(formatConfigFamily(category ?? "stress"));
-  const chosen = category ? (CATEGORY_DEFINITIONS[category].units?.find((u) => u.id === format.unitId) ?? null) : null;
-  // Nothing is "not a number" to the buffer, which keeps it apart from any other.
-  const buffer = useEditBuffer(value ?? Number.NaN, (v) => {
-    if (Number.isNaN(v)) return "";
-    return category ? formatNumber(chosen ? chosen.fromCanonical(v) : v, format, locale) : formatEditable(v, locale);
-  });
-  const shownUnit = chosen ? unitLabel(chosen, t) : unit;
-  return (
-    <span className="quantity">
-      {signed && <SignButton value={value ?? 0} onChange={(v) => value !== null && onChange(v)} />}
-      <input
-        type="text"
-        inputMode="decimal"
-        aria-label={ariaLabel}
-        value={buffer.text}
-        onFocus={buffer.onFocus}
-        onChange={(e) => {
-          const { value: text } = e.target;
-          if (text.trim() === "") {
-            buffer.onText(text, Number.NaN);
-            onChange(null);
-            return;
-          }
-          const typed = parseLocaleNumber(text);
-          const canonical = typed !== null && chosen ? chosen.toCanonical(typed) : typed;
-          buffer.onText(text, canonical);
-          if (canonical !== null) onChange(canonical);
-        }}
-        onBlur={buffer.onBlur}
-      />
-      {shownUnit && <span className="quantity-unit">{shownUnit}</span>}
-    </span>
-  );
+/** A text input that is named by the `Field` around it. */
+export function FieldText(props: ComponentProps<"input">) {
+  return <input type="text" id={useFieldId()} {...props} />;
+}
+
+export function FieldArea(props: ComponentProps<"textarea">) {
+  return <textarea id={useFieldId()} {...props} />;
 }
 
 /** The explanations of several fields behind one question mark. */

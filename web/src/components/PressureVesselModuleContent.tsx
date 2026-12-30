@@ -17,6 +17,7 @@ import { useQuantityFormat } from "../lib/quantityFormat";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
 import { Info } from "./Info";
 import { PlyStateTable } from "./PlyStateTable";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { Sym } from "./Sym";
 import { HowWasThisComputed } from "./HowWasThisComputed";
@@ -68,10 +69,9 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
     <CalculationPage>
       <section className="panel module-input">
         <div className="calc-fields">
-          <label>
-            {t("parts.vessel.radius")}
+          <Field label={t("parts.vessel.radius")}>
             <Quantity category="thickness" value={input.radius} onChange={(v) => update("radius", v)} />
-          </label>
+          </Field>
           <label>
             {t("parts.vessel.radiusType")}
             <select value={input.radius_type} onChange={(e) => update("radius_type", e.target.value as RadiusTypeId)}>
@@ -82,10 +82,9 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
               ))}
             </select>
           </label>
-          <label>
-            {t("parts.vessel.pressure")}
+          <Field label={t("parts.vessel.pressure")}>
             <Quantity category="stress" value={input.pressure} signed onChange={(v) => update("pressure", v)} />
-          </label>
+          </Field>
           <div className="calc-note">
             {t("vessel.pressure")}
             <Info about={t("parts.vessel.input")}>
@@ -95,14 +94,12 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
           </div>
           {!tube && (
             <>
-              <label>
-                {t("parts.vessel.length")}
+              <Field label={t("parts.vessel.length")}>
                 <Quantity category="thickness" value={length} onChange={setLength} />
-              </label>
-              <label>
-                {t("parts.vessel.diameter")}
+              </Field>
+              <Field label={t("parts.vessel.diameter")}>
                 <Quantity category="thickness" value={diameter} onChange={setDiameter} />
-              </label>
+              </Field>
               <div className="calc-note">{t("parts.vessel.sizeNote")}</div>
             </>
           )}

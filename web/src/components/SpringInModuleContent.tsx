@@ -8,6 +8,7 @@ import {
   springInInputFamily,
 } from "../store/springInAtoms";
 import { SPRING_IN_MODELS, type SpringInInputDto, type SpringInModelId } from "../lib/types";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
@@ -99,55 +100,38 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
           </div>
           {enhanced && (
             <>
-              <label>
-                <span>
-                  <Sym base="ε" sub={t("parts.springIn.shrinkSubR")} /> [–]
-                </span>
+              <Field label={<><Sym base="ε" sub={t("parts.springIn.shrinkSubR")} /> [–]</>}>
                 <SafeNumberInput
                   value={enhanced.eps_thickness}
                   signed
                   onChange={(v) => setShrinkage("eps_thickness", v)}
                 />
-              </label>
-              <label>
-                <span>
-                  <Sym base="ε" sub={t("parts.springIn.shrinkSubU")} /> [–]
-                </span>
+              </Field>
+              <Field label={<><Sym base="ε" sub={t("parts.springIn.shrinkSubU")} /> [–]</>}>
                 <SafeNumberInput
                   value={enhanced.eps_circumferential}
                   signed
                   onChange={(v) => setShrinkage("eps_circumferential", v)}
                 />
-              </label>
+              </Field>
               <div className="calc-note">{t("parts.springIn.shrinkNote")}</div>
             </>
           )}
-          <label>
-            {t("parts.springIn.angle")}
-            <Quantity category="angle" value={input.angle} onChange={(v) => update("angle", v)} />
-          </label>
-          <label>
-            {t("parts.springIn.radius")}
+          <Field label={t("parts.springIn.angle")}>
+            <Quantity category="angle" value={input.angle} min={1} max={179} onChange={(v) => update("angle", v)} />
+          </Field>
+          <Field label={t("parts.springIn.radius")}>
             <Quantity category="thickness" value={input.radius} onChange={(v) => update("radius", v)} />
-          </label>
-          <label className="full">
-            <span>
-              <Sym base="α" sub={t("parts.springIn.thickSub")} />
-            </span>
+          </Field>
+          <Field className="full" label={<Sym base="α" sub={t("parts.springIn.thickSub")} />}>
             <Quantity category="thermalExpansion" value={input.alphat_thick} signed onChange={(v) => update("alphat_thick", v)} />
-          </label>
-          <label>
-            <span>
-              <Sym base="T" sub={t("parts.springIn.baseSub")} />
-            </span>
+          </Field>
+          <Field label={<Sym base="T" sub={t("parts.springIn.baseSub")} />}>
             <Quantity category="temperature" value={input.base_temp} signed onChange={(v) => update("base_temp", v)} />
-          </label>
-          <label>
-            <span>
-              <Sym base="T" sub={t("parts.springIn.cureSub")} />
-            </span>
+          </Field>
+          <Field label={<Sym base="T" sub={t("parts.springIn.cureSub")} />}>
             <Quantity category="temperature" value={input.hardening_temp} signed onChange={(v) => update("hardening_temp", v)} />
-          </label>
+          </Field>
           <label className="full">
             {t("parts.springIn.circum")}
             <select

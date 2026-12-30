@@ -17,10 +17,11 @@ import { SafeNumberInput } from "../SafeNumberInput";
 import { TableActions } from "../TableActions";
 import { Tabs } from "../Tabs";
 import { BoltedSketch } from "./BoltedSketch";
-import { Explained, Failure, Field, Notes, OptionalNumber } from "./common";
+import { Explained, Failure, Field, Notes } from "./common";
 import { LaminateSelect } from "./LaminateSelect";
 import { worstBolt } from "./results";
 import { useDetail } from "./useDetail";
+import { FieldSelect } from "../Field";
 
 const FASTENERS: readonly [Fastener, "joints.in.fastener.composite.bolted" | "joints.in.fastener.metal.bolted" | "joints.in.fastener.metal.riveted"][] = [
   ["composite_bolted", "joints.in.fastener.composite.bolted"],
@@ -60,7 +61,7 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
   const { partner } = input;
   const strength = (key: "allow_tension" | "allow_bearing" | "allow_shearout" | "allow_bolt_shear", label: string) => (
     <Field label={label}>
-      <OptionalNumber category="stress" value={input[key]} onChange={(value) => set({ [key]: value })} />
+      <Quantity optional category="stress" value={input[key]} onChange={(value) => set({ [key]: value })} />
     </Field>
   );
 
@@ -76,22 +77,22 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
         {tab === "joint" && (
           <div className="calc-fields">
             <Field label={t("joints.in.shearPlanes")}>
-              <select value={input.shear_planes} onChange={(e) => set({ shear_planes: Number(e.target.value) })}>
+              <FieldSelect value={input.shear_planes} onChange={(e) => set({ shear_planes: Number(e.target.value) })}>
                 <option value={1}>{t("joints.in.shearPlanes.1")}</option>
                 <option value={2}>{t("joints.in.shearPlanes.2")}</option>
-              </select>
+              </FieldSelect>
             </Field>
             <Field label={t("joints.in.bolts")}>
-              <select value={input.bolts} onChange={(e) => set({ bolts: Number(e.target.value) })}>
+              <FieldSelect value={input.bolts} onChange={(e) => set({ bolts: Number(e.target.value) })}>
                 {Array.from({ length: MAX_BOLTS }, (_, i) => (
                   <option key={i} value={i + 1}>
                     {i + 1}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </Field>
             <Field label={t("joints.in.load")}>
-              <OptionalNumber category="force" signed value={input.load} onChange={(load) => set({ load })} />
+              <Quantity optional category="force" signed value={input.load} onChange={(load) => set({ load })} />
             </Field>
             <Field label={t("joints.in.diameter")}>
               <Quantity category="thickness" value={input.diameter} onChange={(diameter) => set({ diameter })} />
@@ -122,13 +123,13 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
         {tab === "parts" && (
           <div className="calc-fields">
             <Field label={t("joints.in.partnerType")} className="full">
-              <select
+              <FieldSelect
                 value={partner.kind === "plate" ? "plate" : "laminate"}
                 onChange={(e) => set({ partner: e.target.value === "plate" ? PLATE : { kind: "same" } })}
               >
                 <option value="laminate">{t("joints.in.partnerType.false")}</option>
                 <option value="plate">{t("joints.in.partnerType.true")}</option>
-              </select>
+              </FieldSelect>
             </Field>
             {partner.kind === "plate" ? (
               <>
@@ -152,13 +153,13 @@ export function BoltedJointContent({ laminateId }: { laminateId: string }) {
               <Quantity category="stiffness" value={input.bolt_e} onChange={(bolt_e) => set({ bolt_e })} />
             </Field>
             <Field label={t("joints.in.fastener")}>
-              <select value={input.fastener} onChange={(e) => set({ fastener: e.target.value as Fastener })}>
+              <FieldSelect value={input.fastener} onChange={(e) => set({ fastener: e.target.value as Fastener })}>
                 {FASTENERS.map(([id, key]) => (
                   <option key={id} value={id}>
                     {t(key)}
                   </option>
                 ))}
-              </select>
+              </FieldSelect>
             </Field>
             <Explained
               about={t("page.inputs")}

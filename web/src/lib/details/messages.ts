@@ -62,7 +62,7 @@ export const FIELD_LABELS: Record<string, DetailKey | MessageKey> = {
 };
 
 /** Symbols of the properties of a material the details need. */
-const PROPERTY_SYMBOLS: Record<string, string> = { g13: "G13", g23: "G23", r13: "R13", r23: "R23", r33t: "R33z" };
+const PROPERTY_SYMBOLS: Record<string, string> = { g13: "G13", g23: "G23", r13: "R13", r23: "R23", r33t: "R33t" };
 
 export const plain = (label: string) => label.replaceAll("_", "");
 
@@ -74,7 +74,7 @@ interface Context {
 function params(message: DetailError | DetailNote, { t, locale }: Context): Record<string, string> {
   const texts: Record<string, string> = {};
   const property = (p: { property: string; material: string }) =>
-    [PROPERTY_SYMBOLS[p.property] ?? p.property, p.material].filter(Boolean).join(" – ");
+    [(p.property === "r33t" && locale === "de" ? "R33z" : PROPERTY_SYMBOLS[p.property]) ?? p.property, p.material].filter(Boolean).join(" – ");
   for (const [name, value] of Object.entries(message)) {
     if (name === "code") continue;
     const field = (id: string) => (FIELD_LABELS[id] ? plain(t(FIELD_LABELS[id])) : id);
