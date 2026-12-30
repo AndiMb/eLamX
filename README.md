@@ -87,8 +87,10 @@ studies, drapings, more than two criteria of a ply - sits in a
   load level, transverse forces, joints, sections, tubes with more loads - is
   saved as file version 2. eLamX² 3.1 to 3.3 refuse it, because they would
   leave those inputs out of the result. The app says so at the first save.
-- **eLamX Web 0.4.0 does open such files, leaves the inputs out and deletes
-  them when it saves.** Please update it wherever such projects are edited.
+- **eLamX Web 0.4.0 does open such files, without a word, and calculates without
+  those inputs.** When it saves, it deletes the second criterion, load levels,
+  transverse forces and the inputs of notched strength and corner unfolding.
+  Please update it wherever such projects are edited.
 
 ## Structure
 
