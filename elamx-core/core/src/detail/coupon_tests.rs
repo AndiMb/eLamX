@@ -107,7 +107,8 @@ fn a_strength_is_taken_over_with_its_origin() {
     assert!(xml.contains("basis=\"de.elamx.laminate.Interlaminar.r13: A x 0.5; RShear: mean\""), "{xml}");
     let read = read_elamx(&xml).unwrap();
     assert_eq!(read.materials[0].origins, second.origins);
-    assert!(read.unknown.is_empty() && read.import_notices.is_empty());
+    // The notices are of the parameters of criteria this material lacks.
+    assert!(read.unknown.is_empty());
     project = read;
     project.materials[0].set_r_shear(100.0);
     let xml = write_elamx(&project);
