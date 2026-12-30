@@ -10,7 +10,7 @@ import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { PressureVesselInputDto, PressureVesselResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -75,20 +75,15 @@ export const pressureVesselSummaryFamily = atomFamily((laminateId: string) =>
     hoopFlow: r.loads.n_y,
     axialStrain: r.strains.epsilon_x,
     hoopStrain: r.strains.epsilon_y,
-    /** The governing reserve factor over every ply and both ply surfaces. */
-    minReserveFactor: r.layer_results.reduce(
-      (min, layer) =>
-        Math.min(min, layer.rr_lower.minimal_reserve_factor, layer.rr_upper.minimal_reserve_factor),
-      Infinity,
-    ),
-    failedPlies: r.layer_results.filter((l) => l.failed).length,
-    plies: r.layer_results.length,
   })),
 );
 
 export const pressureVesselLayersFamily = atomFamily((laminateId: string) =>
   selectFromResult(laminateId, (r) => r.layer_results),
 );
+
+/** Whether the result shown is from before the last change. */
+export const pressureVesselStaleFamily = atomFamily((laminateId: string) => staleOf(loadablePressureVesselFamily(laminateId)));
 
 export const pressureVesselErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadablePressureVesselFamily(laminateId), (state) =>

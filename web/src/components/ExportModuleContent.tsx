@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { Download } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import {
   EXPORT_EXTENSION,
   deckErrorFamily,
@@ -11,7 +12,9 @@ import {
 import { laminateConfigFamily } from "../store/laminateAtoms";
 import type { ExportOptionsDto, OffsetId, SolverId } from "../lib/types";
 import { SafeNumberInput } from "./SafeNumberInput";
-import { BackLink } from "./BackLink";
+import { CalculationPage } from "./CalculationPage";
+import { Info } from "./Info";
+import { SOLVERS } from "../lib/solvers";
 import { Panel } from "./Panel";
 import { useT } from "../i18n";
 
@@ -26,13 +29,6 @@ import { useT } from "../i18n";
 // The preview is not a nicety. A deck is a text file with column-sensitive
 // fields, and seeing it is the only way to notice that a number has been
 // truncated to fit before the solver says so in its own way.
-
-const SOLVERS: { id: SolverId; label: string }[] = [
-  { id: "nastran", label: "Nastran" },
-  { id: "abaqus", label: "Abaqus" },
-  { id: "ansys", label: "ANSYS" },
-  { id: "ls_dyna", label: "LS-DYNA" },
-];
 
 export function ExportModuleContent({ laminateId }: { laminateId: string }) {
   const t = useT();
@@ -50,6 +46,19 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
     setOptions((current) => ({ ...current, [key]: value }));
   };
 
+  // Said on the button, until the text or the settings change.
+  const [copyState, setCopyState] = useState<{ deck: string; result: "done" | "failed" } | null>(null);
+  const copied = copyState && copyState.deck === deck ? copyState.result : null;
+  const copy = async () => {
+    if (!deck) return;
+    try {
+      await navigator.clipboard.writeText(deck);
+      setCopyState({ deck, result: "done" });
+    } catch {
+      setCopyState({ deck, result: "failed" });
+    }
+  };
+
   const download = () => {
     if (!deck) return;
     const blob = new Blob([deck], { type: "text/plain" });
@@ -65,16 +74,10 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
   };
 
   return (
-    <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("export.intro")}</p>
-
-      <div className="module-split">
+    <CalculationPage>
         <section className="panel module-input">
-          <h2>{t("export.input.title")}</h2>
-
-          <div className="field-grid">
-            <label>
+          <div className="calc-fields">
+            <label className="full">
               <span className="field-label">{t("export.solver")}</span>
               <select
                 value={settings.solver}
@@ -136,7 +139,7 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
               </label>
             )}
 
-            <label>
+            <label className="full">
               <span className="field-label">{t("export.offset")}</span>
               <select
                 value={options.offset}
@@ -149,65 +152,74 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
             </label>
           </div>
 
-          {/* Two switches of what goes into the file, written the way every
-              other on/off field in the app is: box first, words after. */}
-          <div className="check-list">
-            <label className="inline-check">
+          <div className="calc-fields">
+            <h3>{t("parts.export.optional")}</h3>
+            <label className="calc-check">
               <input
                 type="checkbox"
                 checked={options.hygrothermal}
                 onChange={(e) => updateOption("hygrothermal", e.target.checked)}
               />
-              {t("export.hygrothermal")}
+              {t("parts.export.hygrothermal")}
             </label>
-            <label className="inline-check">
+            <label className="calc-check">
               <input
                 type="checkbox"
                 checked={options.strength}
                 onChange={(e) => updateOption("strength", e.target.checked)}
               />
-              {t("export.strength")}
+              {t("parts.export.strength")}
             </label>
           </div>
 
           {/* The multipliers only mean something for LS-DYNA, whose cards carry
               no units at all. */}
           {settings.solver === "ls_dyna" && (
-            <>
-              <h3>{t("export.lsDyna.units")}</h3>
-              <p className="hint">{t("export.lsDyna.units.hint")}</p>
-              <div className="field-grid">
+              <div className="calc-fields">
+                <h3>
+                  {t("parts.export.factors")}
+                  <Info about={t("parts.export.factors")}>
+                    <p>{t("export.lsDyna.units.hint")}</p>
+                  </Info>
+                </h3>
                 <label>
-                  <span className="field-label">{t("export.lsDyna.mass")}</span>
+                  {t("parts.export.mass")}
                   <SafeNumberInput value={settings.mass} onChange={(v) => update("mass", v)} />
                 </label>
                 <label>
-                  <span className="field-label">{t("export.lsDyna.length")}</span>
+                  {t("parts.export.length")}
                   <SafeNumberInput value={settings.length} onChange={(v) => update("length", v)} />
                 </label>
                 <label>
-                  <span className="field-label">{t("export.lsDyna.time")}</span>
+                  {t("parts.export.time")}
                   <SafeNumberInput value={settings.time} onChange={(v) => update("time", v)} />
                 </label>
               </div>
-            </>
           )}
+          <p className="hint">{t("parts.export.note")}</p>
         </section>
 
         {/* The download in the head of the file it downloads, where every
             other card keeps its export. */}
+        <div className="module-results">
         <Panel
-          className="module-result"
           title={t("export.preview.title")}
           tools={
             !error && (
+              <>
+              <button type="button" className="head-button" onClick={() => void copy()} disabled={!deck}>
+                {copied === "done" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+                {t(copied === "done" ? "parts.export.copied" : "parts.export.copy")}
+              </button>
               <button type="button" className="primary head-button" onClick={download} disabled={!deck}>
                 <Download size={16} aria-hidden="true" />
                 {t("export.download")}
               </button>
+              </>
             )
           }
         >
+          {copied === "failed" && <p className="warning">{t("parts.export.copyFailed")}</p>}
           {error ? (
             <p className="error">{error}</p>
           ) : (
@@ -216,7 +228,7 @@ export function ExportModuleContent({ laminateId }: { laminateId: string }) {
             </pre>
           )}
         </Panel>
-      </div>
-    </>
+        </div>
+    </CalculationPage>
   );
 }

@@ -9,6 +9,15 @@ import type { MaterialDto } from "../lib/types";
 import { cltStaleFamily, layerResultsFamily } from "../store/derivedAtoms";
 import { defaultLaminateConfig, laminateConfigFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
+import { cutoutInputFamily, cutoutStaleFamily } from "../store/cutoutAtoms";
+import { deformationInputFamily, deformationStaleFamily } from "../store/deformationAtoms";
+import { deckStaleFamily, solverSettingsAtom } from "../store/exportAtoms";
+import { envelopeChoiceFamily, laminateEnvelopeRayKey, loadableLaminateEnvelopeRayFamily } from "../store/laminateEnvelopeAtoms";
+import { lastPlyFailureInputFamily, lastPlyFailureStaleFamily } from "../store/lastPlyFailureAtoms";
+import { pressureVesselInputFamily, pressureVesselStaleFamily } from "../store/pressureVesselAtoms";
+import { springInStaleFamily } from "../store/springInAtoms";
+import { vibrationStaleFamily } from "../store/vibrationAtoms";
+import { MODULE_VIEWS, type LaminateModule } from "../modules";
 import { LayerResultsPanel } from "./LayerResultsPanel";
 
 // The pages and result lines as they are rendered, on results of the real
@@ -81,5 +90,127 @@ describe("the ply table", () => {
     const page = html(store, LayerResultsPanel);
     expect(page).toMatch(/class="[^"]*\bfailing\b/);
     expect(page).not.toContain("nicht bestimmbar");
+  });
+});
+
+const NO_STRENGTHS = { r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0 };
+const STRENGTHS = { r_par_ten: 2000, r_par_com: 1200, r_nor_ten: 60, r_nor_com: 200, r_shear: 90 };
+
+/** The result line and the page of a module, once it has its result. */
+async function rendered(store: Store, moduleId: keyof typeof MODULE_VIEWS, stale: Atom<boolean>) {
+  const module = MODULE_VIEWS[moduleId] as LaminateModule;
+  store.sub(layerResultsFamily(ID), () => {});
+  await settled(store, cltStaleFamily(ID));
+  await settled(store, stale);
+  return {
+    line: html(store, module.Summary as ComponentType<{ laminateId: string }>),
+    page: html(store, module.Content as ComponentType<{ laminateId: string }>),
+  };
+}
+const HOLDS = /result-verdict holds/;
+
+describe("deformation", () => {
+  it("compares with a limit only where there is one", async () => {
+    const store = laminate();
+    store.set(deformationInputFamily(ID), (c) => ({ ...c, loads: [{ kind: "Surface", name: "q", force: 1e-6 }] }) as typeof c);
+    const free = await rendered(store, "deformation", deformationStaleFamily(ID));
+    expect(free.line).not.toMatch(HOLDS);
+    store.set(deformationInputFamily(ID), (c) => ({ ...c, max_displacement_z: 5 }));
+    expect((await rendered(store, "deformation", deformationStaleFamily(ID))).line).toMatch(HOLDS);
+  });
+  it("has no verdict without a load", async () => {
+    const store = laminate();
+    store.set(deformationInputFamily(ID), (c) => ({ ...c, loads: [], max_displacement_z: 5 }));
+    expect((await rendered(store, "deformation", deformationStaleFamily(ID))).line).not.toMatch(HOLDS);
+  });
+});
+
+describe("vibration", () => {
+  it("names the lowest frequency and judges nothing", async () => {
+    const { line, page } = await rendered(laminate({ rho: 1.6e-9 }), "vibration", vibrationStaleFamily(ID));
+    expect(line).toContain("Hz");
+    expect(line).not.toMatch(HOLDS);
+    expect(page).toContain("Eigenfrequenzen");
+  });
+});
+
+describe("last ply failure", () => {
+  it("shows no load factors without strengths", async () => {
+    const store = laminate(NO_STRENGTHS);
+    store.set(lastPlyFailureInputFamily(ID), (c) => ({ ...c, loads: { ...c.loads, n_x: 100 } }));
+    const { line, page } = await rendered(store, "lastPlyFailure", lastPlyFailureStaleFamily(ID));
+    expect(line).toContain("CFK");
+    expect(line).not.toMatch(HOLDS);
+    expect(page).toContain("Festigkeitswerte fehlen bei CFK");
+    expect(page).not.toContain("Lastfaktoren");
+  });
+  it("holds under a small load and not without one", async () => {
+    const store = laminate(STRENGTHS);
+    store.set(lastPlyFailureInputFamily(ID), (c) => ({ ...c, loads: { ...c.loads, n_x: 1 } }));
+    expect((await rendered(store, "lastPlyFailure", lastPlyFailureStaleFamily(ID))).line).toMatch(HOLDS);
+    store.set(lastPlyFailureInputFamily(ID), (c) => ({ ...c, loads: { ...c.loads, n_x: 0 } }));
+    expect((await rendered(store, "lastPlyFailure", lastPlyFailureStaleFamily(ID))).line).not.toMatch(HOLDS);
+  });
+});
+
+describe("failure body", () => {
+  it("shows no surface without strengths", async () => {
+    const store = laminate(NO_STRENGTHS);
+    store.sub(layerResultsFamily(ID), () => {});
+    await settled(store, cltStaleFamily(ID));
+    await settled(
+      store,
+      loadableLaminateEnvelopeRayFamily(laminateEnvelopeRayKey(ID, store.get(envelopeChoiceFamily(ID)).kind)) as Atom<Loadable<unknown>>,
+    );
+    const module = MODULE_VIEWS.laminateFailure as LaminateModule;
+    expect(html(store, module.Summary as ComponentType<{ laminateId: string }>)).not.toMatch(HOLDS);
+    const page = html(store, module.Content as ComponentType<{ laminateId: string }>);
+    expect(page).toContain("CFK");
+    expect(page).not.toContain("<canvas");
+    expect(page).not.toContain("Schnittpunkte");
+  });
+});
+
+describe("cutout", () => {
+  it("names the peak at the edge, and none without a load", async () => {
+    const store = laminate();
+    const loaded = await rendered(store, "cutout", cutoutStaleFamily(ID));
+    expect(loaded.line).toContain("N/mm");
+    expect(loaded.line).not.toMatch(HOLDS);
+    store.set(cutoutInputFamily(ID), (c) => ({ ...c, n_x: 0, n_y: 0, n_xy: 0, m_x: 0, m_y: 0, m_xy: 0 }));
+    expect((await rendered(store, "cutout", cutoutStaleFamily(ID))).line).not.toContain("N/mm");
+  });
+});
+
+describe("pressure vessel", () => {
+  it("judges with strengths and pressure only", async () => {
+    const store = laminate(STRENGTHS);
+    store.set(pressureVesselInputFamily(ID), (c) => ({ ...c, pressure: 0.01 }));
+    expect((await rendered(store, "pressureVessel", pressureVesselStaleFamily(ID))).line).toMatch(HOLDS);
+    store.set(pressureVesselInputFamily(ID), (c) => ({ ...c, pressure: 0 }));
+    expect((await rendered(store, "pressureVessel", pressureVesselStaleFamily(ID))).line).not.toMatch(HOLDS);
+  });
+  it("shows undetermined reserves instead of zero", async () => {
+    const { line, page } = await rendered(laminate(NO_STRENGTHS), "pressureVessel", pressureVesselStaleFamily(ID));
+    expect(line).not.toMatch(HOLDS);
+    expect(page).toContain("nicht bestimmbar");
+    expect(page).not.toMatch(/class="[^"]*\b(failed|failing)\b/);
+  });
+});
+
+describe("spring-in and export", () => {
+  it("names the change of the angle", async () => {
+    const { line } = await rendered(laminate(), "springIn", springInStaleFamily(ID));
+    expect(line).toContain("°");
+    expect(line).not.toMatch(HOLDS);
+  });
+  it("names the solver and offers copy and download", async () => {
+    const store = laminate();
+    store.sub(solverSettingsAtom, () => {});
+    store.set(solverSettingsAtom, (c) => ({ ...c, solver: "ls_dyna" as const }));
+    const { line, page } = await rendered(store, "export", deckStaleFamily(ID));
+    expect(line).toContain("LS-DYNA");
+    expect(page).toContain("Kopieren");
+    expect(page).toContain("Herunterladen");
   });
 });

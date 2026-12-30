@@ -9,7 +9,7 @@ import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { SpringInInputDto, SpringInResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -83,6 +83,9 @@ export const springInResponseFamily = atomFamily((laminateId: string) =>
 export const loadableSpringInFamily = atomFamily((laminateId: string) =>
   loadableWithLastValue(springInResponseFamily(laminateId)),
 );
+
+/** Whether the result shown is from before the last change. */
+export const springInStaleFamily = atomFamily((laminateId: string) => staleOf(loadableSpringInFamily(laminateId)));
 
 export const springInErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableSpringInFamily(laminateId), (state) =>
