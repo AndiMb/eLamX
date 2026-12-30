@@ -1,0 +1,199 @@
+.compare-ticks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: var(--s-2) var(--s-4);
+  max-height: 15rem;
+  overflow: auto;
+}
+
+.compare-ticks fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.compare-ticks legend {
+  padding: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.compare-leaf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.compare-tick {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.compare-tick input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+.compare-scroll {
+  overflow-x: auto;
+}
+
+.compare-columns {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.compare-columns th,
+.compare-columns td {
+  padding: 6px var(--s-2);
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.compare-columns th {
+  font-weight: 500;
+}
+
+.compare-columns th[scope="row"] {
+  text-align: left;
+  color: var(--text-2);
+}
+
+.compare-columns thead th:first-child:empty {
+  width: 12rem;
+}
+
+.compare-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.compare-title {
+  font-weight: 600;
+}
+
+.compare-sub {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.compare-tools {
+  display: flex;
+}
+
+.compare-columns .compare-group th {
+  padding-top: var(--s-3);
+  border-bottom-color: var(--border-strong);
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-align: left;
+}
+
+.compare-columns td.differs {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  font-weight: 600;
+}
+
+.compare-columns td.better {
+  background: color-mix(in srgb, var(--ok) 12%, transparent);
+}
+
+.compare-columns td.worse {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.compare-columns .compare-mark {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
+
+.compare-columns td.better .compare-mark {
+  color: var(--ok);
+}
+
+.compare-columns td.worse .compare-mark {
+  color: var(--danger);
+}
+
+.compare-percent,
+.compare-why {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+
+.compare-columns .compare-note {
+  text-align: left;
+  color: var(--text-2);
+}
+
+.compare-same th {
+  padding: 0;
+  text-align: left;
+}
+
+.compare-same button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.compare-same button:hover {
+  color: var(--text);
+}
+
+@media (max-width: 1023px) {
+  .compare-ticks {
+    max-height: 40dvh;
+  }
+
+  .compare-tick,
+  .compare-same button {
+    min-height: var(--touch-min);
+  }
+
+  .snapshot-list input {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .compare-columns .compare-name th {
+    padding-bottom: 0;
+    border-bottom: 0;
+    color: var(--text-2);
+    font-size: var(--fs-sm);
+    text-align: left;
+  }
+
+  .compare-columns .chip {
+    white-space: normal;
+  }
+}
+
+p.hint.compare-legend {
+  margin-top: var(--s-2);
+}
