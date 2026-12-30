@@ -1490,6 +1490,8 @@ export const de: Messages = {
   "menu.search": "Suchen und ausführen …",
   "menu.explanations.on": "Erklärungen immer aufklappen",
   "menu.explanations.off": "Erklärungen zuklappen",
+  "menu.fullScreen": "Vollbild",
+  "menu.fullScreen.exit": "Vollbild beenden",
   "menu.java": "eLamX als Java-Programm",
   "menu.java.hint": "Gleiche .elamx-Dateien, auf GitHub",
   "nav.compareOptimize": "Vergleich und Optimierung",

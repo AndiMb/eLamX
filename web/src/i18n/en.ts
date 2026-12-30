@@ -1512,6 +1512,8 @@ export const en = {
   "menu.search": "Search and run …",
   "menu.explanations.on": "Always unfold explanations",
   "menu.explanations.off": "Fold explanations",
+  "menu.fullScreen": "Full screen",
+  "menu.fullScreen.exit": "Exit full screen",
   "menu.java": "eLamX as a Java program",
   "menu.java.hint": "Same .elamx files, on GitHub",
   "nav.compareOptimize": "Comparison and optimisation",

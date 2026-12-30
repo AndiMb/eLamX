@@ -10,7 +10,9 @@ import {
   GraduationCap,
   Info,
   Languages,
+  Maximize,
   Menu as MenuIcon,
+  Minimize,
   Moon,
   Ruler,
   SaveAll,
@@ -22,6 +24,7 @@ import { LOCALES, useLocale, useSetLocale, useT } from "../i18n";
 import { MODULE_REGISTRY, modulePath } from "../lib/moduleRegistry";
 import { runCommand } from "../lib/commands";
 import { desktop } from "../lib/desktop";
+import { toggleFullScreen, useFullScreen } from "../lib/fullScreen";
 import { useIsNarrow } from "../lib/useIsMobile";
 import { Menu, type MenuItem } from "./Menu";
 import { NOTICES_ID, ProjectActions } from "./ProjectActions";
@@ -56,6 +59,7 @@ export function TopBar() {
   const [noLanguage, setNoLanguage] = useState<string | null>(null);
   const navigate = useNavigate();
   const narrow = useIsNarrow();
+  const fullScreen = useFullScreen();
   const [studentMode, setStudentMode] = useAtom(studentModeAtom);
   const [theme, setTheme] = useAtom(themeAtom);
   const update = useAtomValue(updateStateAtom);
@@ -89,6 +93,17 @@ export function TopBar() {
       group: t("nav.settings"),
       onSelect: () => setTheme(dark ? "light" : "dark"),
     },
+    ...(fullScreen === null
+      ? []
+      : [
+          {
+            id: "fullScreen",
+            label: t(fullScreen ? "menu.fullScreen.exit" : "menu.fullScreen"),
+            icon: fullScreen ? Minimize : Maximize,
+            group: t("nav.settings"),
+            onSelect: () => void toggleFullScreen(),
+          },
+        ]),
     // Each language names itself, for whoever cannot read the current one.
     ...LOCALES.filter((l) => l.id !== locale).map((l) => ({
       id: `language-${l.id}`,
