@@ -51,5 +51,5 @@ export function useOpenEntry(kind: ModuleType, ownerId: string): string {
     else params.set(ENTRY_PARAM, String(shown + 1));
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: arrived || fewer || given === null });
   });
-  return `${isLoadCase ? cases[open].id : open}/${count}`;
+  return isLoadCase ? cases[open].id : String(open);
 }

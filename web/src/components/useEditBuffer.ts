@@ -77,7 +77,7 @@ export function useEditBuffer(
   const fresh = (): Edit => ({ text: write.editing(value), value, before: value, sent: false, typed: false, focused: true, owner });
 
   let current = edit;
-  if (edit && edit.owner !== owner) {
+  if (edit && !edit.focused && edit.owner !== owner) {
     current = null;
     setEdit(null);
   } else if (edit && !Object.is(edit.value, value)) {

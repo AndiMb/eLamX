@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { HashRouter, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultMaterial } from "../lib/constants";
-import { ModulePage } from "../routes/ModulePage";
+import { ModulePage, ProjectModulePage } from "../routes/ModulePage";
 import { activeAnalysisIndex, addAnalysisAtom, removeAnalysisAtom, selectAnalysisAtom } from "../store/analysisAtoms";
 import { activeLoadCaseFamily, addLaminateAtom, addLoadCaseAtom, laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -48,6 +48,7 @@ async function open(at: string, hash = false) {
     Routes,
     null,
     createElement(Route, { path: "/laminates/:laminateId/modules/:moduleId", element: createElement(ModulePage) }),
+    createElement(Route, { path: "/modules/:moduleId", element: createElement(ProjectModulePage) }),
     createElement(Route, { path: "*", element: null }),
   );
   await act(async () =>
@@ -152,6 +153,24 @@ describe("the address of a calculation", () => {
     await click(second);
     expect(input().value).toBe("0,0");
     expect(input().getAttribute("aria-invalid")).toBeNull();
+  });
+
+  it("keeps what is typed when the first digit adds the calculation", async () => {
+    await act(async () => void (await go("/modules/sandwich")));
+    const input = () => page.querySelector<HTMLInputElement>("input[inputmode=decimal]")!;
+    for (let i = 0; i < 100 && !input(); i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    const field = input();
+    await act(async () => field.focus());
+    const before = field.value;
+    for (const text of ["4", "49"]) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, text);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      expect(field.value).toBe(text);
+    }
+    await act(async () => field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    expect(field.value).toBe(before);
   });
 
   it("follows a calculation that is added on the page", async () => {
