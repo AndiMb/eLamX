@@ -136,11 +136,12 @@ impl Raw {
                 "νxy,m [-]", "νyx,m [-]", "Ex,b,o [MPa]", "Ey,b,o [MPa]", "Gxy,b,o [MPa]", "νxy,b,o [-]", "νyx,b,o [-]",
                 "Ex,b,m [MPa]", "Ey,b,m [MPa]", "Gxy,b,m [MPa]", "νxy,b,m [-]", "νyx,b,m [-]",
             ])],
+            // With contraction prevented there is no Poisson's ratio.
             vec![
                 clt.ex_simple(), clt.ey_simple(), clt.g_simple(), clt.nuxy_simple(), clt.nuyx_simple(),
-                clt.ex_fixed(), clt.ey_fixed(), clt.g_fixed(), clt.nuxy_fixed(), clt.nuyx_fixed(),
+                clt.ex_fixed(), clt.ey_fixed(), clt.g_fixed(), f64::NAN, f64::NAN,
                 clt.ex_bend_simple(), clt.ey_bend_simple(), clt.g_bend_simple(), clt.nuxy_bend_simple(), clt.nuyx_bend_simple(),
-                clt.ex_bend_fixed(), clt.ey_bend_fixed(), clt.g_bend_fixed(), clt.nuxy_bend_fixed(), clt.nuyx_bend_fixed(),
+                clt.ex_bend_fixed(), clt.ey_bend_fixed(), clt.g_bend_fixed(), f64::NAN, f64::NAN,
             ],
         );
         self.add(

@@ -53,6 +53,8 @@ export const NON_WIDTH_CONDITIONS = [
   "(prefers-color-scheme: dark)",
   "(prefers-reduced-motion: reduce)",
   "(pointer: coarse)",
+  // A phone held sideways: next to no height, room to spare in the width.
+  "(max-height: 480px) and (orientation: landscape)",
 ] as const;
 
 export const MOBILE_QUERY = BREAKPOINTS.mobile.condition;

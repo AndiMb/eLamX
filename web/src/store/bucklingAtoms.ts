@@ -103,6 +103,8 @@ export const bucklingSummaryFamily = atomFamily((laminateId: string) =>
   selectFromBuckling(laminateId, (r) => ({
     criticalFactor: r.critical_factor,
     nCrit: r.n_crit,
+    // The one closest to zero: what a load of the other sign would need.
+    reversed: Math.max(...r.modes.map((m) => m.eigenvalue).filter((v) => v < 0 && Number.isFinite(v))),
     symmetryWarning: r.symmetry_warning,
   })),
 );

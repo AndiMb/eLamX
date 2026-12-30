@@ -3,7 +3,7 @@
 
 use elamx_core::draping::{drape, DrapingInput};
 use elamx_core::failure::default_additional_values;
-use elamx_core::sandwich::{calculate, SandwichCheck, SandwichRequest};
+use elamx_core::sandwich::{calculate, SandwichCheck, SandwichRequest, SandwichStructure};
 use serde_json::Value;
 
 fn number(v: &Value) -> f64 {
@@ -68,6 +68,23 @@ fn sandwiches_match() {
     }
 }
 
+/// eLamX counts the displacements of a specimen from three of its corners, here
+/// they count from the supports. Back to the corners.
+fn from_corners(u: &mut [f64], x: &[f64], y: &[f64], thickness: [f64; 3]) {
+    let (nx, ny) = (x.len(), y.len());
+    let w = |i: usize, j: usize| u[((nx + i) * ny + j) * 3 + 2];
+    let b = (w(nx - 1, 0) - w(0, 0)) / (x[nx - 1] - x[0]);
+    let c = (w(0, ny - 1) - w(0, 0)) / (y[ny - 1] - y[0]);
+    let a = w(0, 0) - b * x[0] - c * y[0];
+    let z = [-thickness[1] / 2.0 - thickness[0], 0.0, thickness[1] / 2.0 + thickness[2]];
+    for (n, u) in u.as_chunks_mut::<3>().0.iter_mut().enumerate() {
+        let (surface, i, j) = (n / ny / nx, n / ny % nx, n % ny);
+        u[0] += b * z[surface];
+        u[1] += c * z[surface];
+        u[2] -= a + b * x[i] + c * y[j];
+    }
+}
+
 fn sandwich_matches(case: &Value) {
     let mut request: SandwichRequest = serde_json::from_value(case["request"].clone()).unwrap();
     // eLamX has its own names for these
@@ -105,7 +122,10 @@ fn sandwich_matches(case: &Value) {
     }
     let (nx, ny) = (solution.x.len(), solution.y.len());
     assert_eq!([number(&case["grid"][0]), number(&case["grid"][1])], [nx as f64, ny as f64]);
-    let u = &solution.output.displacement;
+    let mut u = solution.output.displacement.clone();
+    if request.input.structure == SandwichStructure::Bending {
+        from_corners(&mut u, &solution.x, &solution.y, s.thickness);
+    }
     let largest = u.iter().fold(0f64, |m, v| m.max(v.abs()));
     for sample in case["samples"].as_array().unwrap() {
         let v: Vec<f64> = sample.as_array().unwrap().iter().map(number).collect();

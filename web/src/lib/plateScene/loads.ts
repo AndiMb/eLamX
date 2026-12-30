@@ -118,6 +118,37 @@ export function transverseLoadArrows(
   return { arrows, labels };
 }
 
+/** A force spread evenly over a line right across the plate. */
+export interface LineLoad {
+  name: string;
+  /** From the centre of the plate, in its own unit. */
+  x: number;
+  /** The whole force on the line, positive along +z. */
+  force: number;
+}
+
+export function lineLoadArrows(loads: readonly LineLoad[], frame: PlateFrame, height: HeightAt): LoadAnnotation {
+  const arrows: LoadArrow[] = [];
+  const labels: LoadLabel[] = [];
+  const count = Math.max(3, arrowCount(frame.halfWidth * 2));
+  for (const load of loads) {
+    if (!Number.isFinite(load.force) || load.force === 0) continue;
+    const direction: Vec3 = load.force > 0 ? [0, 0, 1] : [0, 0, -1];
+    const u = clamp01(0.5 + halfShare(load.x * frame.scale, frame.halfLength));
+    // From edge to edge: the first and the last arrow show how far it reaches
+    for (let i = 0; i < count; i++) {
+      arrows.push({ tip: tipAt(u, i / (count - 1), frame, height, direction), direction, length: SURFACE_ARROW });
+    }
+    labels.push({
+      at: labelAnchor(tipAt(u, 0.5, frame, height, direction), direction, SURFACE_ARROW, 0),
+      name: load.name,
+      value: load.force,
+      unit: "force",
+    });
+  }
+  return { arrows, labels };
+}
+
 /**
  * The buckling module's in-plane flows, on the edges each of them acts on.
  *

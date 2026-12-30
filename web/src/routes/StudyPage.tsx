@@ -15,6 +15,7 @@ import { formatDuration } from "../lib/study/cost";
 import { MatrixView } from "../components/MatrixView";
 import { SweepEditor } from "../components/SweepEditor";
 import { SweepResult } from "../components/SweepResult";
+import { RawDataOf } from "../components/RawDataOf";
 import { TableActions } from "../components/TableActions";
 import { useLocale, useT, type MessageKey } from "../i18n";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -57,8 +58,14 @@ function StudyBody({ study }: { study: StudyDef }) {
     // Only on arrival: later plan changes mark the results outdated instead.
   }, [study.id]); // oxlint-disable-line react-hooks/exhaustive-deps
 
+  const title = study.name || t(study.kind === "matrix" ? "study.newMatrix" : "study.newSweep");
   return (
     <>
+      <RawDataOf
+        title={title}
+        request={plan && run?.status === "done" && run.hash === plan.hash ? `${study.id} ${run.hash}` : null}
+        load={async () => (await import("../lib/rawProject")).rawStudy(study.kind, plan!.points, run!, t)}
+      />
       <header className="page-header">
         <div className="page-header-text">
           <input

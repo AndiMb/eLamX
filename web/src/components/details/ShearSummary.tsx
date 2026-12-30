@@ -1,5 +1,8 @@
+import { useAtomValue } from "jotai";
 import type { StrengthVerdict } from "../../lib/strengthVerdict";
 import { shearVerdict } from "../../lib/details/shear";
+import { plyName } from "../../lib/plyName";
+import { laminateConfigFamily } from "../../store/laminateAtoms";
 import { shearDetail } from "../../store/detailAtoms";
 import { failureModeLabel, useLocale } from "../../i18n";
 import { useDetailT } from "../../i18n/details";
@@ -24,16 +27,17 @@ export function ShearSummary({
 }) {
   const t = useDetailT();
   const locale = useLocale();
+  const config = useAtomValue(laminateConfigFamily(laminateId));
   const shear = useDetail(shearDetail, laminateId);
   const what = t("shear.strength");
   if (shear.thrown) return <FailureLine what={what} thrown={shear.thrown} scope={scope} />;
   if (!shear.data) return null;
   const verdict = shearVerdict(plies, shear.data);
   const governing = verdict.shear
-    ? t("shear.governing", { nr: verdict.shear.layer_number })
+    ? t("shear.governing", { ply: plyName(verdict.shear.layer_number, config, t) })
     : plies.state === "holds" || plies.state === "fails"
       ? t(plies.middle ? "strength.governingMiddle" : "verdict.governing", {
-          nr: plies.layerNumber,
+          ply: plyName(plies.layerNumber, config, t),
           mode: failureModeLabel(locale, plies.rf.failure_name) || "–",
         })
       : null;

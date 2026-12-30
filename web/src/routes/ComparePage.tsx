@@ -16,7 +16,7 @@ import {
   toggleVariantAtom,
   type Variant,
 } from "../store/comparisonAtoms";
-import { compareColumnsAtom, comparisonLoadAtom, type CompareColumn } from "../store/comparisonColumns";
+import { compareColumnsAtom, comparesLoadCasesAtom, comparisonLoadAtom, type CompareColumn } from "../store/comparisonColumns";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, type ModuleFigureId } from "../store/moduleFigureAtoms";
 import { buildCltRequest, laminateDtoOf, loadCaseByIdFamily } from "../store/derivedAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -41,6 +41,7 @@ import { DOF_NAMES } from "../lib/constants";
 import type { CltResponse } from "../lib/types";
 import { formatFixed, formatScientific, formatSignificant, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
 import { Field, FieldSelect } from "../components/Field";
+import { RawDataOf } from "../components/RawDataOf";
 import { Panel } from "../components/Panel";
 import { Info } from "../components/Info";
 import { TableActions } from "../components/TableActions";
@@ -78,12 +79,19 @@ const FIGURE_ROWS: Record<ModuleFigureId, { labelKey: MessageKey; digits: number
   lpfFinal: { labelKey: "compare.row.lpfFinal", digits: 3 },
 };
 
+const requestOf = ({ laminateName, request }: CompareColumn) => ({ name: laminateName, request });
+
 export function ComparePage() {
   const t = useT();
   const columns = useAtomValue(compareColumnsAtom);
   return (
     <>
       <h1 className="visually-hidden">{t("compare.title")}</h1>
+      <RawDataOf
+        title={t("compare.title")}
+        request={columns.length > 0 ? JSON.stringify(columns.map(requestOf)) : null}
+        load={async () => (await import("../lib/rawProject")).rawComparison(columns.map(requestOf))}
+      />
       <VariantPicker />
       {columns.length > 0 && <ComparisonLoad columns={columns} />}
       {columns.length === 0 ? <p className="empty-note">{t("comparison.empty")}</p> : <CompareTable columns={columns} />}
@@ -493,7 +501,7 @@ function LaminateTicks({ id }: { id: string }) {
   const t = useT();
   const config = useAtomValue(laminateConfigFamily(id));
   const pin = usePin();
-  const own = useAtomValue(comparisonLoadAtom) === null;
+  const own = useAtomValue(comparesLoadCasesAtom);
   const chosen = useAtomValue(comparisonVariantsAtom).find((v) => v.laminateId === id && !v.snapshotId);
   // Under one load a laminate is one column, whichever of its load cases it
   // was ticked with.

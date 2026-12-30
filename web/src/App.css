@@ -1173,6 +1173,11 @@ table.compare-table thead th {
   color: var(--text-2);
 }
 
+/* A caption within .field is text, not a column: "n_x" stays one word. */
+.field-grid .field > label {
+  display: block;
+}
+
 /* Ein Kontrollkaestchen im Feldraster steht neben seinem Text und auf der
    Hoehe der Eingabefelder daneben - als Spalte gesetzt stand das Kaestchen
    ueber dem Text und ueber der Feldkante. */
@@ -2574,7 +2579,7 @@ table.matrix td.block-d {
   --viz-surface: #ffffff;
   --viz-text-primary: #0e131b;
   --viz-text-secondary: #48505f;
-  --viz-text-muted: #6b7486;
+  --viz-text-muted: #5e6777;
   --viz-grid: #dce1e9;
   --viz-axis: #c3cad6;
 
@@ -4628,7 +4633,7 @@ input[aria-invalid="true"],
   --border-strong: #c3cad6;
   --text: #0e131b;
   --text-2: #48505f;
-  --text-muted: #6b7486;
+  --text-muted: #5e6777;
   --accent: #1a56db;
   --ok: #0b7a41;
   --warn: #8a5300;
@@ -4637,7 +4642,7 @@ input[aria-invalid="true"],
   --viz-surface: #ffffff;
   --viz-text-primary: #0e131b;
   --viz-text-secondary: #48505f;
-  --viz-text-muted: #6b7486;
+  --viz-text-muted: #5e6777;
   --viz-grid: #dce1e9;
   --viz-axis: #c3cad6;
   --viz-series-1: #2a78d6;

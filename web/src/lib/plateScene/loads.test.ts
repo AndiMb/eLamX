@@ -3,6 +3,7 @@ import { plateFrame } from "./frame";
 import {
   edgeFlowArrows,
   heightSampler,
+  lineLoadArrows,
   loadMesh,
   transverseLoadArrows,
   type LoadArrow,
@@ -26,6 +27,23 @@ const tailOf = (arrow: LoadArrow) => [
   arrow.tip[1] - arrow.direction[1] * arrow.length,
   arrow.tip[2] - arrow.direction[2] * arrow.length,
 ];
+
+describe("lineLoadArrows", () => {
+  it("presses right across the plate, with one caption per line", () => {
+    const { arrows, labels } = lineLoadArrows([{ name: "F", x: -100, force: -300 }, { name: "F", x: 100, force: -300 }], frame, () => -0.02);
+    expect(labels.map((l) => [l.name, l.value, l.unit])).toEqual([["F", -300, "force"], ["F", -300, "force"]]);
+    expect(new Set(arrows.map((a) => a.tip[0].toFixed(3)))).toEqual(new Set(["-0.250", "0.250"]));
+    const left = arrows.filter((a) => a.tip[0] < 0).map((a) => a.tip[1]);
+    expect(left.length).toBeGreaterThanOrEqual(3);
+    expect(Math.min(...left)).toBeCloseTo(-frame.halfWidth, 9);
+    expect(Math.max(...left)).toBeCloseTo(frame.halfWidth, 9);
+    expect(arrows.every((a) => a.direction[2] === -1 && Math.abs(a.tip[2] - (frame.halfThickness - 0.02)) < 1e-9)).toBe(true);
+  });
+
+  it("draws nothing without a force", () => {
+    expect(lineLoadArrows([{ name: "F", x: 0, force: 0 }], frame, flat)).toEqual({ arrows: [], labels: [] });
+  });
+});
 
 describe("transverseLoadArrows", () => {
   it("points a positive load up and puts its tips on the underside", () => {

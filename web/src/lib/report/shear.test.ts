@@ -63,7 +63,7 @@ describe("a load case with transverse forces in the report", () => {
   it("fails where only the shear does, and names it", async () => {
     const { rows } = await report("de", { q: 1e5 });
     expect(rows).toContainEqual(["Festigkeit und Schub", "nicht erfüllt"]);
-    expect(rows.find(([name]) => name.startsWith("Maßgebender"))![1]).toMatch(/interlaminarer Schub in Lage \d+/);
+    expect(rows.find(([name]) => name.startsWith("Maßgebender"))![1]).toMatch(/interlaminarer Schub, Lage \d+/);
   });
 
   it("is not determinable without the strengths for it", async () => {

@@ -2,6 +2,7 @@ import { useAtomValue } from "jotai";
 import { useId, useState, type ReactNode } from "react";
 import { Check, ChevronDown, CircleHelp, LoaderCircle, TriangleAlert, type LucideIcon } from "lucide-react";
 import { hasInvalidInputAtom } from "../store/inputAtoms";
+import { Info } from "./Info";
 import { useT } from "../i18n";
 
 export type ResultTone = "holds" | "fails" | "unknown" | "neutral";
@@ -33,6 +34,8 @@ interface ResultLineProps {
   values?: ReactNode;
   /** What governs, in words. Cut off where the line is too short. */
   detail?: string;
+  /** What the numbers in it mean; behind a question mark, and when opened. */
+  about?: string;
   /** What this answer covers and what not; shown when opened. */
   scope: string;
   stale?: boolean;
@@ -44,6 +47,7 @@ function Line({
   verdict,
   values,
   detail,
+  about,
   scope,
   stale = false,
 }: ResultLineProps) {
@@ -77,8 +81,14 @@ function Line({
       </button>
       <div id={id} className="result-full" hidden={!open}>
         {detail && <p>{detail}</p>}
+        {about && <p>{about}</p>}
         <p>{scope}</p>
       </div>
+      {about && (
+        <Info about={t("metric.about")}>
+          <p>{about}</p>
+        </Info>
+      )}
     </>
   );
 }

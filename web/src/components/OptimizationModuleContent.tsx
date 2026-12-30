@@ -144,6 +144,7 @@ export function OptimizationModuleContent() {
   const materials = useAtomValue(materialsAtom);
   const addLaminate = useSetAtom(addLaminateAtom);
   const { result, outcome } = state;
+  const stale = outcome !== undefined && (!equal(outcome.setup, setup) || outcome.optimizer !== optimizer);
   const running = state.status === "running";
 
   /**
@@ -197,6 +198,11 @@ export function OptimizationModuleContent() {
           )}
           {state.status === "done" && !result && outcome && (
             <Panel title={t("comparison.opt.result.none")}>
+              {stale && (
+                <p className="warning" role="status">
+                  <TriangleAlert size={16} aria-hidden="true" /> {t("comparison.opt.stale")}
+                </p>
+              )}
               <p>
                 {t("comparison.opt.noStack", {
                   plies:
@@ -223,7 +229,7 @@ export function OptimizationModuleContent() {
             <OptimizationResult
               outcome={outcome}
               result={result}
-              stale={!equal(outcome.setup, setup) || outcome.optimizer !== optimizer}
+              stale={stale}
               cancelled={state.partial === true}
               took={state.took}
               generations={genetic.max_generations}

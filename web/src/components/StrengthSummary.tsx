@@ -33,5 +33,5 @@ export function StrengthSummary({ laminateId }: { laminateId: string }) {
   // Transverse forces are part of the load case: without the shear between the
   // plies "holds" would say too much.
   if (loadCase.transverse) return <ShearSummary laminateId={laminateId} plies={result} about={about} scope={scope} stale={stale || pending} />;
-  return <StrengthLine result={result} about={about} scope={scope} stale={stale || pending} />;
+  return <StrengthLine laminateId={laminateId} result={result} about={about} scope={scope} stale={stale || pending} />;
 }

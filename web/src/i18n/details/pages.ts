@@ -83,7 +83,7 @@ export const en = {
   "shear.strengths": "The strengths R13 and R23 and the moduli G13 and G23 belong to the material.",
   "shear.chart": "Shear over the thickness",
   "shear.strength": "Strength incl. shear",
-  "shear.governing": "interlaminar shear in ply {nr}",
+  "shear.governing": "interlaminar shear, {ply}",
   "shear.scope": "Also checked: the shear between the plies from the transverse forces.",
   "shear.plies": "Smallest {metric} in the plies",
 
@@ -197,7 +197,7 @@ export const de: Record<keyof typeof en, string> = {
   "shear.strengths": "Die Festigkeiten R13 und R23 und die Moduln G13 und G23 stehen beim Material.",
   "shear.chart": "Schub über der Dicke",
   "shear.strength": "Festigkeit und Schub",
-  "shear.governing": "interlaminarer Schub in Lage {nr}",
+  "shear.governing": "interlaminarer Schub, {ply}",
   "shear.scope": "Auch geprüft: der Schub zwischen den Lagen aus den Querkräften.",
   "shear.plies": "Kleinster {metric} in den Lagen",
 

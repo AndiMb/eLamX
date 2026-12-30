@@ -150,13 +150,15 @@ fn check_ply(ply: usize, layer: &CltLayer, material: &Material, offset: f64) -> 
     if !layer.levels().iter().all(|level| crate::model::is_level(*level)) {
         return Err(LaminateError::Level { ply });
     }
+    // A request may leave the names out; the id still says which one it is.
+    let label = || if material.name.is_empty() { layer.material_id().to_string() } else { material.name.clone() };
     let (e1, e2, g) = (material.e_par, material.e_nor, material.g);
     if !(e1 > 0.0 && e2 >= 0.0 && g >= 0.0 && e1.is_finite() && e2.is_finite() && g.is_finite()) {
-        return Err(LaminateError::Moduli { material: material.name.clone() });
+        return Err(LaminateError::Moduli { material: label() });
     }
     let nue12 = material.nue12.abs();
     if !(nue12 * nue12 * e2 < e1) {
-        return Err(LaminateError::Poisson { material: material.name.clone(), nue12, limit: (e1 / e2).sqrt() });
+        return Err(LaminateError::Poisson { material: label(), nue12, limit: (e1 / e2).sqrt() });
     }
     let others = [
         layer.angle_deg, offset, material.alpha_t_par, material.alpha_t_nor, material.beta_par, material.beta_nor,

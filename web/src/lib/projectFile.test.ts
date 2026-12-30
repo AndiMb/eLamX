@@ -426,3 +426,22 @@ describe("Schwellwerte der Aufbauregeln in der Datei", () => {
     expect(reopened.stackingRuleSettings).toEqual(settings);
   });
 });
+
+describe("the names of calculations", () => {
+  it("are the same after saving and opening, given or not", async () => {
+    const opened = await importProject(REFERENCE);
+    const [laminate] = opened.laminates;
+    const input = Object.values(opened.deformations)[0];
+    const saved = (deformationName?: string) =>
+      exportProject({
+        ...opened,
+        laminates: [{ ...laminate, carryOver: { deformationName } }],
+        deformations: { [laminate.id]: input },
+      });
+    const reopened = await importProject(await saved());
+    // eLamX gets the name it uses itself; here the module's own stands in again.
+    expect(await saved()).toContain("Plattenverformung");
+    expect(reopened.laminates[0].carryOver?.deformationName).toBeUndefined();
+    expect((await importProject(await saved("Eigene"))).laminates[0].carryOver?.deformationName).toBe("Eigene");
+  });
+});

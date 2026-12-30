@@ -11,15 +11,16 @@ import { EMPTY_MESH } from "./annotation";
 import { buildColormap, rgbaOf, type ColormapKind } from "./colormap";
 import type { PlateImageLegend } from "./exportImage";
 import type { PlateFrame } from "./frame";
-import { edgeFlowArrows, loadMesh, NO_LOADS, transverseLoadArrows, type HeightAt, type LoadAnnotation } from "./loads";
+import { edgeFlowArrows, lineLoadArrows, loadMesh, NO_LOADS, transverseLoadArrows, type HeightAt, type LineLoad, type LoadAnnotation } from "./loads";
 import { autoDeflectionScale, autoThicknessScale, peakOf } from "./scale";
 import type { PlateAnnotation, PlateSceneStyle } from "./scene";
 import { stiffenerMesh, stiffenerRibbons } from "./stiffeners";
-import { supportEdges, supportMesh } from "./supports";
+import { lineSupportMesh, supportEdges, supportMesh } from "./supports";
 
 /** What is pushing on the plate: the two modules load it differently. */
 export type PlateViewLoad =
   | { kind: "transverse"; loads: readonly NamedLoadDto[] }
+  | { kind: "lines"; loads: readonly LineLoad[] }
   | { kind: "inPlane"; nx: number; ny: number; nxy: number };
 
 /** How much the drawing exaggerates the deflection and the thickness. */
@@ -42,6 +43,7 @@ export function plateScales(
 export function plateLoadArrows(load: PlateViewLoad | undefined, frame: PlateFrame, sampler: HeightAt): LoadAnnotation {
   if (!load) return NO_LOADS;
   if (load.kind === "inPlane") return edgeFlowArrows(load.nx, load.ny, load.nxy, frame);
+  if (load.kind === "lines") return lineLoadArrows(load.loads, frame, sampler);
   return transverseLoadArrows(load.loads, frame, sampler);
 }
 
@@ -52,9 +54,10 @@ export function plateAnnotation(
   bcX: BoundaryConditionId | undefined,
   bcY: BoundaryConditionId | undefined,
   stiffeners: readonly StiffenerDto[] | undefined,
+  lineSupports?: readonly number[],
 ): PlateAnnotation {
   return {
-    supports: bcX && bcY ? supportMesh(supportEdges(bcX, bcY, frame), frame) : EMPTY_MESH,
+    supports: lineSupports ? lineSupportMesh(lineSupports, frame, sampler) : bcX && bcY ? supportMesh(supportEdges(bcX, bcY, frame), frame) : EMPTY_MESH,
     loads: loadMesh(loadArrows),
     stiffeners: stiffeners?.length ? stiffenerMesh(stiffenerRibbons(stiffeners, frame, sampler)) : EMPTY_MESH,
   };

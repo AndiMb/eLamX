@@ -1,6 +1,9 @@
 import { useAtomValue, useSetAtom } from "jotai";
+import { TriangleAlert } from "lucide-react";
+import { materialsAtom } from "../store/materialsAtoms";
 import {
   activeLoadCaseFamily,
+  laminateConfigFamily,
   updateActiveLoadCaseAtom,
   type LoadCase,
 } from "../store/laminateAtoms";
@@ -102,6 +105,7 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
             onChange={(v) => setConfig((c) => ({ ...c, deltaH: v }))}
           />
         </div>
+        <NoEffect laminateId={laminateId} deltaT={config.deltaT} deltaH={config.deltaH} />
         <CheckLine
           label={t("strength.keep")}
           checked={Boolean(config.keepHygrothermalConstant)}
@@ -237,4 +241,22 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
       </div>
     </section>
   );
+}
+
+/** A change of temperature on materials that do not expand gives the result of
+ *  no change at all, which looks like a result. */
+function NoEffect({ laminateId, deltaT, deltaH }: { laminateId: string; deltaT: number; deltaH: number }) {
+  const t = useT();
+  const { layers } = useAtomValue(laminateConfigFamily(laminateId));
+  const materials = useAtomValue(materialsAtom).filter((m) => layers.some((l) => l.materialId === m.id));
+  if (materials.length === 0) return null;
+  const messages = [
+    deltaT !== 0 && materials.every((m) => m.alpha_t_par === 0 && m.alpha_t_nor === 0) ? t("hygrothermal.noExpansion") : null,
+    deltaH !== 0 && materials.every((m) => m.beta_par === 0 && m.beta_nor === 0) ? t("hygrothermal.noSwelling") : null,
+  ].filter((message) => message !== null);
+  return messages.map((message) => (
+    <p key={message} className="warning" role="status">
+      <TriangleAlert size={14} aria-hidden="true" /> {message}
+    </p>
+  ));
 }

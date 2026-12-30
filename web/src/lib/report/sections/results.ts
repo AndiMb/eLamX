@@ -5,12 +5,14 @@ import { sheetPlies } from "../../throughThicknessSheet";
 import { checkName, criterionName } from "../../types";
 import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTable, type LpfPathRow } from "../../tables";
 import { criterionMatrixFormula, lastPlyFailureFormula, sheetFormula } from "../../formulas";
+import { plyName } from "../../plyName";
 import { formatSignificant } from "../../numberFormat";
 import { isNumber } from "../../chartPath";
 import { calculationTitle, derivation, quantity, type ReportContext } from "../context";
 import { shearTable, shearVerdict } from "../../details/shear";
 import { detailError, errorText, noteText } from "../../details/messages";
 import { translateDetail, type DetailT } from "../../../i18n/details";
+import type { LaminateConfig } from "../../../store/laminateAtoms";
 import type { LaminateResults, LoadCaseResults } from "../collect";
 import type { Block } from "../model";
 
@@ -31,7 +33,7 @@ function strengthRow({ verdict }: LoadCaseResults, { t }: ReportContext): [strin
 
 /** What the plies and the shear between them say together, for the top of a
  *  load case with transverse forces. */
-function strengthWithShear({ shear, verdict }: LoadCaseResults, ctx: ReportContext): Block[] {
+function strengthWithShear({ shear, verdict }: LoadCaseResults, config: LaminateConfig, ctx: ReportContext): Block[] {
   if (!shear || !verdict) return [];
   const t: DetailT = (key, params) => translateDetail(ctx.locale, key, params);
   const row = (state: keyof typeof VERDICT_KEYS): [string, string] => [t("shear.strength"), t(VERDICT_KEYS[state])];
@@ -40,7 +42,7 @@ function strengthWithShear({ shear, verdict }: LoadCaseResults, ctx: ReportConte
   const rows = [row(both.state)];
   if (both.reserve !== null && both.state !== "unknown") {
     const value = quantity(ctx, "reserveFactor", toMetric(both.reserve, ctx.metric));
-    const place = both.shear ? ` (${t("shear.governing", { nr: both.shear.layer_number })})` : "";
+    const place = both.shear ? ` (${t("shear.governing", { ply: plyName(both.shear.layer_number, config, ctx.t) })})` : "";
     rows.push([t("report.results.governing", { metric: t(METRIC_LABEL_KEYS[ctx.metric]) }), value + place]);
   }
   return [{ t: "keyValue", rows }];
@@ -70,7 +72,7 @@ function shearBlocks({ shear, clt, loadCase }: LoadCaseResults, ctx: ReportConte
   return blocks;
 }
 
-function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
+function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportContext): Block[] {
   const { t } = ctx;
   const blocks: Block[] = [{ t: "heading", level: 2, text: t("report.results.title", { loadCase: lc.loadCase.name }) }];
   if (!lc.clt) {
@@ -97,7 +99,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
       text: "error" in lc.middles ? t("report.error", { message: `${t("strength.middle")}: ${middleError(lc.middles.error, ctx)}` }) : t("strength.scope.middle"),
     });
   }
-  blocks.push(...strengthWithShear(lc, ctx));
+  blocks.push(...strengthWithShear(lc, config, ctx));
   if (undetermined && layers.length > 0) {
     blocks.push({
       t: "keyValue",
@@ -217,7 +219,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
 }
 
 export function layerResultsSection(results: LaminateResults, ctx: ReportContext): Block[] {
-  return results.cases.flatMap((lc) => caseResults(lc, ctx));
+  return results.cases.flatMap((lc) => caseResults(lc, results.config, ctx));
 }
 
 export function failureSequenceSection(results: LaminateResults, ctx: ReportContext): Block[] {

@@ -54,6 +54,20 @@ import {
   type LoadCase,
 } from "../store/laminateAtoms";
 
+/** What eLamX calls the first calculation of each kind. It stands in the file
+ *  for one that was never named, and is read as that: on screen such a one is
+ *  called what its module is called. */
+const UNNAMED = {
+  buckling: "Plattenbeulen",
+  lastPlyFailure: "Last Ply Failure",
+  pressureVessel: "Drucktank",
+  deformation: "Plattenverformung",
+  vibration: "Plattenschwingung",
+  springIn: "Spring-In",
+  cutout: "Ausschnitt",
+} as const;
+const givenName = (name: string | undefined, unnamed: string) => (name === unnamed ? undefined : name);
+
 /** The shape elamx-core's `project::Project` serialises to. Only the parts
  *  this app reads are typed; the rest travels as `unknown` and is written
  *  back unchanged. */
@@ -424,13 +438,13 @@ export async function importProject(
       // whichever of the two that flag selects (see loadCases above).
       loadCases,
       carryOver: {
-        bucklingName: buckling?.name,
-        lastPlyFailureName: lastPlyFailure?.name,
-        pressureVesselName: pressureVessel?.name,
-        deformationName: deformation?.name,
-        vibrationName: vibration?.name,
-        springInName: springIn?.name,
-        cutoutName: cutout?.name,
+        bucklingName: givenName(buckling?.name, UNNAMED.buckling),
+        lastPlyFailureName: givenName(lastPlyFailure?.name, UNNAMED.lastPlyFailure),
+        pressureVesselName: givenName(pressureVessel?.name, UNNAMED.pressureVessel),
+        deformationName: givenName(deformation?.name, UNNAMED.deformation),
+        vibrationName: givenName(vibration?.name, UNNAMED.vibration),
+        springInName: givenName(springIn?.name, UNNAMED.springIn),
+        cutoutName: givenName(cutout?.name, UNNAMED.cutout),
         bucklingUnknown: buckling?.unknown,
         lastPlyFailureUnknown: lastPlyFailure?.unknown,
         pressureVesselUnknown: pressureVessel?.unknown,
@@ -587,40 +601,40 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
         calculations,
         bucklings: [
           ...(buckling
-            ? [{ name: carry.bucklingName ?? "Plattenbeulen", input: buckling, unknown: carry.bucklingUnknown }]
+            ? [{ name: carry.bucklingName ?? UNNAMED.buckling, input: buckling, unknown: carry.bucklingUnknown }]
             : []),
           ...((carry.extraBucklings ?? []) as BucklingEntryDto[]),
         ],
         last_ply_failures: [
           ...(lastPlyFailure
-            ? [{ name: carry.lastPlyFailureName ?? "Last Ply Failure", input: lastPlyFailure, unknown: carry.lastPlyFailureUnknown }]
+            ? [{ name: carry.lastPlyFailureName ?? UNNAMED.lastPlyFailure, input: lastPlyFailure, unknown: carry.lastPlyFailureUnknown }]
             : []),
           ...((carry.extraLastPlyFailures ?? []) as LastPlyFailureEntryDto[]),
         ],
         pressure_vessels: [
           ...(pressureVessel
-            ? [{ name: carry.pressureVesselName ?? "Drucktank", input: pressureVessel, unknown: carry.pressureVesselUnknown }]
+            ? [{ name: carry.pressureVesselName ?? UNNAMED.pressureVessel, input: pressureVessel, unknown: carry.pressureVesselUnknown }]
             : []),
           ...((carry.extraPressureVessels ?? []) as PressureVesselEntryDto[]),
         ],
         deformations: [
           ...(deformation
-            ? [{ name: carry.deformationName ?? "Plattenverformung", input: deformation, unknown: carry.deformationUnknown }]
+            ? [{ name: carry.deformationName ?? UNNAMED.deformation, input: deformation, unknown: carry.deformationUnknown }]
             : []),
           ...((carry.extraDeformations ?? []) as DeformationEntryDto[]),
         ],
         vibrations: [
           ...(vibration
-            ? [{ name: carry.vibrationName ?? "Plattenschwingung", input: vibration, unknown: carry.vibrationUnknown }]
+            ? [{ name: carry.vibrationName ?? UNNAMED.vibration, input: vibration, unknown: carry.vibrationUnknown }]
             : []),
           ...((carry.extraVibrations ?? []) as VibrationEntryDto[]),
         ],
         spring_ins: [
-          ...(springIn ? [{ name: carry.springInName ?? "Spring-In", input: springIn, unknown: carry.springInUnknown }] : []),
+          ...(springIn ? [{ name: carry.springInName ?? UNNAMED.springIn, input: springIn, unknown: carry.springInUnknown }] : []),
           ...((carry.extraSpringIns ?? []) as SpringInEntryDto[]),
         ],
         cutouts: [
-          ...(cutout ? [{ name: carry.cutoutName ?? "Ausschnitt", input: cutout, unknown: carry.cutoutUnknown }] : []),
+          ...(cutout ? [{ name: carry.cutoutName ?? UNNAMED.cutout, input: cutout, unknown: carry.cutoutUnknown }] : []),
           ...((carry.extraCutouts ?? []) as CutoutEntryDto[]),
         ],
         unsupported_modules: carry.unsupportedModules ?? [],

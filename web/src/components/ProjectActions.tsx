@@ -147,7 +147,7 @@ export function ProjectActions() {
         setStarted(true);
         navigate("/");
       } catch (e) {
-        report(e);
+        setError(t("project.broken", { name: project.name, message: e instanceof Error ? e.message : String(e) }));
       } finally {
         setBusy(false);
       }
