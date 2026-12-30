@@ -2,12 +2,16 @@
 //! smallest applicable reserve factor governs).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Edge.java
 
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Edge;
 
 impl Criterion for Edge {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn evaluate(
         &self,
         material: &Material,

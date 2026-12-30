@@ -11,7 +11,8 @@
 }
 
 @media (max-width: 640px) {
-  .raw-data-bar + .panel {
+  .raw-data-bar + .panel,
+  .raw-data-bar ~ .dash {
     clear: both;
   }
 

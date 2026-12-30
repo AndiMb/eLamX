@@ -1323,7 +1323,7 @@ export const en = {
   "report.figure.bucklingMode": "First buckling mode (load factor {factor}), normalised to 1; default view with supports and in-plane loads",
   "report.figure.vibrationMode": "First mode shape ({frequency} Hz), normalised to 1; default view with supports",
   "report.figure.deflection": "Deflection w, default view with supports and loads; height and thickness exaggerated",
-  "report.figure.failureBody": "Failure body of ply {nr} ({criterion}, {material}) with its stress states at the lower and upper surface, load case {loadCase}; green dot inside, red cross outside; each axis scaled to the extent of the body",
+  "report.figure.failureBody": "Failure body of ply {nr} ({criterion}, {material}) with its stress states at the lower and upper surface, load case {loadCase}; green dot inside, red cross outside; all three axes at the same scale",
   "report.figure.flat": "Drawn without WebGL: a simplified view without the ply stack, supports and loads.",
   "report.figure.missing": "Figure not available, the browser offers no canvas to draw it on: {caption}",
   "batch.cancel": "Cancel",

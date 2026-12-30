@@ -4,7 +4,7 @@ import { materialsAtom } from "../store/materialsAtoms";
 import { failureBodiesKey, loadableFailureBodiesFamily, shownCriteriaFamily } from "../store/failureBodyAtoms";
 import { CRITERIA, type CriterionId } from "../lib/types";
 import { FailureBody3D, type FailureBodySurface } from "./charts/FailureBody3D";
-import { downloadVtk, gridToQuads, quadsToVtk } from "../lib/vtkExport";
+import { downloadVtk, quadsToVtk, surfaceQuads } from "../lib/vtkExport";
 import { ChartLegend } from "./charts/ChartLegend";
 import { BackLink } from "./BackLink";
 import { MobileCollapse } from "./MobileCollapse";
@@ -201,7 +201,7 @@ function FailureBodies({
 
   const bodies: FailureBodySurface[] = state.data.map((envelope, index) => ({
     key: selected[index],
-    points: envelope.points,
+    patches: envelope.patches,
     color: index === 0 ? undefined : colors.series[(index - 1) % colors.series.length],
   }));
   if (imported) {
@@ -249,7 +249,7 @@ function FailureBodies({
             key: "vtk",
             label: t("failureBody.export.vtk"),
             run: () =>
-              downloadVtk(quadsToVtk(bodies.flatMap((body) => body.quads ?? gridToQuads(body.points ?? []))), exportName),
+              downloadVtk(quadsToVtk(bodies.flatMap(surfaceQuads)), exportName),
           },
         ]}
       />

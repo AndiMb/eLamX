@@ -1,12 +1,16 @@
 //! Mayes failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Mayes.java
 
-use super::{fibre_or_matrix, Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{fibre_or_matrix, BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Mayes;
 
 impl Criterion for Mayes {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn evaluate(
         &self,
         material: &Material,

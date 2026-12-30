@@ -15,7 +15,7 @@ use elamx_core::clt::{
 use elamx_core::detail::interlaminar::{self, InterlaminarResult, TransverseForces};
 use elamx_core::detail::DetailError;
 use elamx_core::failure::{
-    default_criterion_registry, failure_envelope, laminate_envelope, FailureEnvelope,
+    default_criterion_registry, failure_body, laminate_envelope,
     laminate_rf_along, LaminateEnvelope, LaminateEnvelopeInput, LaminateFailureKind, DEFAULT_QUALITY,
 };
 use elamx_core::mathtools::{self, Vectors};
@@ -713,11 +713,11 @@ fn default_envelope_quality() -> f64 {
     DEFAULT_QUALITY
 }
 
-/// Samples a failure criterion's failure surface in the ply's own stress space
-/// (sigma_par, sigma_nor, tau), as a grid of points that all have a reserve
+/// Meshes a failure criterion's failure surface in the ply's own stress space
+/// (sigma_par, sigma_nor, tau), as grids of points that all have a reserve
 /// factor of exactly 1.
 ///
-/// The response is [`FailureEnvelope`] as JSON. A `null` point marks a
+/// The response is [`elamx_core::failure::FailureBody`] as JSON. A `null` point marks a
 /// direction the criterion cannot evaluate; the surface has a hole there
 /// rather than the whole body being refused.
 #[cfg_attr(feature = "full", wasm_bindgen)]
@@ -740,11 +740,9 @@ fn compute_failure_envelope_impl(request_json: &str) -> Result<String, String> {
         .get(&request.criterion_id)
         .ok_or_else(|| format!("failure criterion '{}' not found in the registry", request.criterion_id))?;
 
-    let envelope: FailureEnvelope =
-        failure_envelope(criterion.as_ref(), &request.material, request.quality)
-            .map_err(|e| e.to_string())?;
+    let body = failure_body(criterion.as_ref(), &request.material, request.quality).map_err(|e| e.to_string())?;
 
-    serde_json::to_string(&envelope).map_err(|e| e.to_string())
+    serde_json::to_string(&body).map_err(|e| e.to_string())
 }
 
 /// Parses an `.elamx` project file into the JSON shape of
@@ -1632,17 +1630,15 @@ mod tests {
 
     #[test]
     fn compute_failure_envelope_returns_a_grid_of_surface_points() {
-        let response = compute_failure_envelope_impl(&envelope_request("max_stress", 0.4))
+        let response = compute_failure_envelope_impl(&envelope_request("fibre_failure", 0.4))
             .expect("compute_failure_envelope_impl should succeed");
         let parsed: serde_json::Value = serde_json::from_str(&response).unwrap();
 
-        let polar = parsed["polar_samples"].as_u64().unwrap() as usize;
-        let azimuth = parsed["azimuth_samples"].as_u64().unwrap() as usize;
-        assert_eq!(polar, 2 * azimuth);
-
-        let points = parsed["points"].as_array().unwrap();
-        assert_eq!(points.len(), polar);
-        assert_eq!(points[0].as_array().unwrap().len(), azimuth);
+        let patches = parsed["patches"].as_array().unwrap();
+        assert_eq!(patches.len(), 1);
+        let points = patches[0].as_array().unwrap();
+        assert_eq!(points.len(), 24);
+        assert_eq!(points[0].as_array().unwrap().len(), 12);
 
         // The tension pole is the fibre tensile strength.
         let pole = points[0].as_array().unwrap()[0].as_array().unwrap();

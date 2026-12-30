@@ -133,7 +133,7 @@ export function LayerDetailPanel({
           {body.state === "loading" && <p className="hint">{t("results.computing")}</p>}
           {body.state === "hasData" && (
             <FailureBody3D
-              bodies={[{ key: "ply", points: body.data.points }]}
+              bodies={[{ key: "ply", patches: body.data.patches }]}
               markers={markers}
             />
           )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gridToQuads, quadsToVtk, type Quad } from "./vtkExport";
+import { gridToQuads, quadNormal, quadsToVtk, surfaceQuads, type Quad } from "./vtkExport";
 import { parseVtkSurface } from "./vtkSurface";
 
 // The exporter and the importer are the two halves of the same assumption, so
@@ -76,5 +76,22 @@ describe("der VTK-Export", () => {
 
     grid[1][1] = null;
     expect(gridToQuads(grid)).toHaveLength(0);
+  });
+
+  /// At a tip all points of a row are one, and a patch may run out in a point:
+  /// the first leaves triangles, the second faces without an area.
+  it("lässt Flächen ohne Inhalt weg und behält Dreiecke", () => {
+    const tip: [number, number, number] = [2, 0, 0];
+    const fan: [number, number, number][][] = [
+      [tip, tip, tip],
+      [
+        [0, 1, 0],
+        [0, 0, 1],
+        [0, 0, 1],
+      ],
+    ];
+    const quads = surfaceQuads({ patches: [fan, fan] });
+    expect(quads).toHaveLength(2);
+    expect(quadNormal(quads[0])).not.toEqual([0, 0, 0]);
   });
 });

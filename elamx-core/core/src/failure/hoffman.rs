@@ -1,12 +1,16 @@
 //! Hoffman failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Hoffman.java
 
-use super::{missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use super::{missing_strengths, quadratic, BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Hoffman;
 
 impl Criterion for Hoffman {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Closer
+    }
+
     fn input_error(&self, material: &Material, _parameters: &Parameters) -> Option<ReserveFactorNote> {
         missing_strengths(self.required_strengths(), material)
             .or_else(|| quadratic::open_tensor(material, f12(material)))
