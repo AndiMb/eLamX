@@ -526,6 +526,13 @@ export async function importProject(
   };
 }
 
+/** Whether reading failed because the file is of a later version: then it is not
+ *  damaged, and must not be called so. The core's words, before translation. */
+export const isNewerFile = (e: unknown): boolean => /^das Dateiformat \d+ ist neuer/.test(e instanceof Error ? e.message : String(e));
+
+/** Whether an exported file is of the format eLamX before 3.4 does not open. */
+export const needsNewerElamx = (xml: string): boolean => /^(?:<\?xml[^>]*>\s*)?<elamx version="2"/.test(xml);
+
 /** Serialises the app's state to `.elamx` XML. */
 export async function exportProject(snapshot: ProjectSnapshot): Promise<string> {
 

@@ -49,6 +49,7 @@ export const en = {
   "hygrothermal.noExpansion": "ΔT has no effect: all coefficients of thermal expansion of the materials used are 0.",
   "hygrothermal.noSwelling": "Δc has no effect: all swelling coefficients of the materials used are 0.",
   "project.opened": "“{name}” opened.",
+  "project.savedNewer": "Saved. The project has inputs that are new in eLamX: eLamX² 3.1 to 3.3 does not open the file, even older versions and eLamX Web up to 0.4.0 leave them out.",
   "project.started": "New project started.",
   "history.label.project": "Project changed",
   "history.label.laminates": "Laminates changed",

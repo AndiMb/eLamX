@@ -43,6 +43,7 @@ export const de: Messages = {
   "hygrothermal.noExpansion": "ΔT wirkt nicht: Alle Wärmeausdehnungskoeffizienten der verwendeten Materialien sind 0.",
   "hygrothermal.noSwelling": "Δc wirkt nicht: Alle Quellkoeffizienten der verwendeten Materialien sind 0.",
   "project.opened": "„{name}“ geöffnet.",
+  "project.savedNewer": "Gespeichert. Das Projekt enthält Eingaben, die in eLamX neu sind: eLamX² 3.1 bis 3.3 öffnet die Datei nicht, noch ältere Versionen und eLamX Web bis 0.4.0 lassen sie weg.",
   "project.started": "Neues Projekt begonnen.",
   "history.label.project": "Projekt geändert",
   "history.label.laminates": "Laminate geändert",

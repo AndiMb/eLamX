@@ -303,6 +303,9 @@ const CORE_WORDS: Record<CoreErrorKey, readonly string[]> = {
   "coreError.file.root": [
     "kein <elamx>-Wurzelelement",
   ],
+  "coreError.file.newer": [
+    "das Dateiformat {value} ist neuer als dieses Programm",
+  ],
   "coreError.file.missing": [
     "{context}: <{text}> fehlt",
   ],

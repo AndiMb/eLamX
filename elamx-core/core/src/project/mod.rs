@@ -27,6 +27,7 @@ mod read;
 mod reduced;
 mod sandwich;
 mod unknown;
+mod version;
 mod web_extension;
 mod write;
 
@@ -61,8 +62,8 @@ use std::collections::BTreeMap;
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct Project {
-    /// Format version from the `<elamx version="...">` attribute. Written back
-    /// as read so a file does not silently change format generation.
+    /// Format version from the `<elamx version="...">` attribute, as read. What
+    /// is written goes by the content alone, see `project::version`.
     pub version: String,
     pub materials: Vec<Material>,
     /// Fibre materials, from `<fibres>`. Not ply materials: they only exist to

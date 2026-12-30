@@ -31,6 +31,7 @@ and would stay green even if a formula were mistranscribed.
 | `java/tubes.csv` | **buckling loads of tubes by ring elements**, a second way of calculation | copied from eLamX's `TubeReferenceTest`; its `test/ringelements` makes it |
 | `java/{notch,bolted_joint,bonded_joint,profile}_java.txt` | **the expected values for them**, inputs included | `java/dump.sh` |
 | `java/*example1.elamx` | eLamX's own examples of the functions new in 3.3 | copied from `eLamX2/Example_Files/` |
+| `java/version/*.elamx` | **one file for each element that makes a file version 2**, named after it, and two that stay 1 (`ohne`, `coupontests`) | written by this crate, then opened and saved by the eLamX that introduced version 2 |
 | `java/examples_java.txt` | **the raw data of these examples** | eLamX batch mode, then `java/examples.sh` |
 | `with_extension.elamx` | `reference.elamx` plus a `<webExtension>`, to show eLamX ignores it | by hand, see below |
 

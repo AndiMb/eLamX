@@ -1642,3 +1642,76 @@ fn unreadable_sandwiches_stay_in_the_file() {
     assert_eq!((&again.sandwiches, &again.import_notices), (&project.sandwiches, &project.import_notices));
     assert_eq!(write_elamx(&again), written);
 }
+
+// ---- the version of the file ----
+
+/// The version a file is written with.
+fn version_of(xml: &str) -> &str {
+    xml.split("<elamx version=\"").nth(1).unwrap().split('"').next().unwrap()
+}
+
+fn with_criterion(xml: &str) -> String {
+    xml.replace("CRITERION", "de.elamx.laminate.failure.Puck").replace("<materials>", "<materials>\n")
+}
+
+/// A file eLamX 3.3 would misread or damage is a 2, and it refuses that; every
+/// other one stays readable there. Decided at each save, not by what was read.
+#[test]
+fn only_what_older_versions_get_wrong_is_version_2() {
+    let layer = |extra: &str| MINIMAL.replace("</layer>", &format!("{extra}</layer>"));
+    let module = |extra: &str| MINIMAL.replace("</laminate>", &format!("{extra}</laminate>"));
+    let project = |extra: &str| MINIMAL.replace("</materials>", &format!("</materials>{extra}"));
+    let two = [
+        layer("<criterion_level>0.6667</criterion_level>"),
+        layer("<criterion2 level=\"1.0\">de.elamx.laminate.failure.Puck</criterion2>"),
+        // Not understood here either, but it would be lost there all the same.
+        module("<tube name=\"T\"><tube_pressure>1.0</tube_pressure><tube_radius>50.0</tube_radius><tube_radiustype>2</tube_radiustype><axial_force>10.0</axial_force></tube>"),
+        module("<fremd><laminate><profile/></laminate></fremd>"),
+    ];
+    for xml in two {
+        let read = read_elamx(&with_criterion(&xml)).unwrap();
+        assert_eq!(read.version, "1");
+        assert_eq!(version_of(&write_elamx(&read)), "2", "{xml}");
+    }
+    let one = [
+        MINIMAL.to_string(),
+        layer("<criterion_level>1.0</criterion_level>"),
+        module("<fremd><profile/><q_x>1.0</q_x></fremd>"),
+        project("<coupontests><coupontest name=\"T\" unit=\"MPa\" modifiedcv=\"false\">1 2 3</coupontest></coupontests>"),
+        MINIMAL.replace("name=\"M\"", "name=\"&lt;laminate>&lt;tube>\""),
+        with_criterion(MINIMAL).replace("<elamx version=\"1\">", "<elamx version=\"2\">"),
+    ];
+    for xml in one {
+        assert_eq!(version_of(&write_elamx(&read_elamx(&with_criterion(&xml)).unwrap())), "1", "{xml}");
+    }
+}
+
+/// What only the web version has is in its own element, which eLamX 3.3 hands
+/// back as it came: a third criterion is no reason, the second is.
+#[test]
+fn the_web_extension_does_not_make_a_file_version_2() {
+    let mut project = read_elamx(include_str!("golden/with_extension.elamx")).unwrap();
+    for layer in project.laminates.iter_mut().flat_map(|l| &mut l.laminate.layers) {
+        layer.extra_criteria.clear();
+    }
+    let xml = write_elamx(&project);
+    assert!(xml.contains("<webExtension"));
+    assert_eq!(version_of(&xml), "1");
+    project.laminates[0].laminate.layers[0].extra_criteria = vec!["hashin".into()];
+    assert_eq!(version_of(&write_elamx(&project)), "2");
+}
+
+#[test]
+fn the_version_of_a_file_is_read_as_elamx_does() {
+    let with = |version: &str| read_elamx(&with_criterion(MINIMAL).replace(" version=\"1\"", version));
+    for (attribute, version) in [("", "1"), (" version=\"\"", "1"), (" version=\"1\"", "1"), (" version=\"2\"", "2")] {
+        assert_eq!(with(attribute).unwrap().version, version, "{attribute}");
+    }
+    for newer in ["3", "17"] {
+        let refused = with(&format!(" version=\"{newer}\"")).unwrap_err();
+        assert_eq!(refused, ReadError::NewerVersion { version: newer.into() });
+    }
+    for wrong in ["2.0", "zwei"] {
+        assert!(matches!(with(&format!(" version=\"{wrong}\"")), Err(ReadError::NotAWholeNumber { .. })), "{wrong}");
+    }
+}
