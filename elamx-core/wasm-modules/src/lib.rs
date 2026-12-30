@@ -93,11 +93,6 @@ impl DrapingBody {
         json(&SpacingRange::of(&self.surface))
     }
 
-    /// The start point (u, v) that lies at or next to a point in space.
-    pub fn coordinates(&self, x: f64, y: f64, z: f64) -> Vec<f64> {
-        self.surface.coordinates(&[x, y, z]).map(|c| c.clamp(-1.0, 1.0)).to_vec()
-    }
-
     /// The point in space of a start point.
     pub fn point(&self, u: f64, v: f64) -> Vec<f64> {
         self.surface.point(u, v).to_vec()
@@ -120,6 +115,11 @@ impl DrapingBody {
     /// `DrapingCell` of a cell of a net on this body, `null` without one.
     pub fn cell(&self, ply: &DrapedPly, index: usize) -> String {
         json(&(index < ply.net.len()).then(|| ply.net.describe(index, &self.surface)))
+    }
+
+    /// The cell at the start point (u, v) of a net on this body, if there is one.
+    pub fn cell_at_start(&self, ply: &DrapedPly, u: f64, v: f64) -> Option<usize> {
+        ply.net.nearest_cell(&self.surface.point(u, v))
     }
 }
 

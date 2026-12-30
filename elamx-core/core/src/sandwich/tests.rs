@@ -295,7 +295,8 @@ fn impossible_input_is_refused() {
     assert_eq!(refused(&r), SandwichError::Memory);
 }
 
-/// Loads that only pull: no buckling, and the other checks are there all the same.
+/// Loads that only pull: a factor on the safe side or none at all, and the other
+/// checks are there all the same.
 #[test]
 fn tension_does_not_stop_the_other_checks() {
     let mut r = request(laminate("cfk", 0.25, &[0.0, 45.0]));
@@ -304,8 +305,9 @@ fn tension_does_not_stop_the_other_checks() {
     let result = run(&r);
     assert!(reserve(&result, SandwichCheck::FaceTop).is_finite());
     let buckling = result.summary.reserves.iter().find(|r| r.check == SandwichCheck::Buckling);
-    let warned = result.summary.warnings.contains(&SandwichWarning::NoResult { check: SandwichCheck::Buckling });
-    assert!(warned != buckling.is_some(), "{:?}", result.summary);
+    assert!(buckling.unwrap().value.is_none_or(|v| v > 1e3), "{:?}", result.summary);
+    // The shape that goes with such a factor is all short waves
+    assert!(result.summary.warnings.iter().all(|w| *w == SandwichWarning::CoarseMesh), "{:?}", result.summary);
 }
 
 #[test]

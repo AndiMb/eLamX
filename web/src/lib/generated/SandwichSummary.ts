@@ -29,6 +29,11 @@ area_weight: number,
  */
 eigenvalues: Array<number>, 
 /**
+ * The buckling factor is not the exact one but one on the safe side: under
+ * loads that hardly press the exact one is very high and hard to find.
+ */
+buckling_bound: boolean, 
+/**
  * Lower face, core, upper face.
  */
 thickness: [number, number, number], 

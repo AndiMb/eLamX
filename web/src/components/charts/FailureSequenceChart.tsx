@@ -7,7 +7,7 @@ import { criterionName } from "../../lib/types";
 import { ChartTooltip } from "./ChartTooltip";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { lpfPathTable } from "../../lib/tables";
-import { formatFixed, formatSignificant } from "../../lib/numberFormat";
+import { formatFixed, formatReserve, formatSignificant } from "../../lib/numberFormat";
 import { failureModeLabel, useLocale, useT, type MessageKey } from "../../i18n";
 import { useChartWidth } from "../../lib/useChartWidth";
 
@@ -177,7 +177,7 @@ export function FailureSequenceChartView({ plies, events, fpf, lpf, locale, labe
             {labels.criterion(hover.event.criterion)}
             {hover.event.failureName ? `, ${labels.mode(hover.event.failureName)}` : ""}
           </div>
-          <div>RF = {formatFixed(hover.event.rf, 3, locale)}</div>
+          <div>RF = {formatReserve(hover.event.rf, { decimals: 3, notation: "fixed" }, locale)}</div>
         </ChartTooltip>
       )}
     </div>

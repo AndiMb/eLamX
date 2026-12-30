@@ -165,11 +165,7 @@ impl Calculation<'_> {
         let input_loads = [input.nx, input.ny, input.nxy];
         if input.structure == SandwichStructure::Plate && input_loads.iter().any(|v| *v != 0.0) {
             let value = self.output.eigenvalues.first().copied();
-            if self.output.buckling_unknown {
-                warnings.push(SandwichWarning::NoResult { check: SandwichCheck::Buckling });
-            } else {
-                reserves.push((SandwichCheck::Buckling, Reserve { value: value.unwrap_or(f64::INFINITY), ..NONE }));
-            }
+            reserves.push((SandwichCheck::Buckling, Reserve { value: value.unwrap_or(f64::INFINITY), ..NONE }));
             if value.is_some() && !self.resolves_mode() {
                 warnings.push(SandwichWarning::CoarseMesh);
             }
@@ -198,6 +194,7 @@ impl Calculation<'_> {
             deflection: self.deflection(),
             area_weight: self.top.area_weight() + self.bottom.area_weight() + input.core_density * input.core_thickness,
             eigenvalues: self.output.eigenvalues.clone(),
+            buckling_bound: self.output.buckling_bound,
             thickness: [self.bottom.thickness, input.core_thickness, self.top.thickness],
             unknowns: self.output.unknowns,
             residual: self.output.residual,

@@ -67,6 +67,12 @@ function laminateChange(before: LaminateConfig, after: LaminateConfig): Change {
       label: t("history.label.loadCases", { name }),
     };
   }
+  // Further analyses of a kind live in the laminate; to the user they are
+  // analyses like the first.
+  if (field === "carryOver" || field === "analyses") {
+    const kind = singleField(before[field] ?? {}, after[field] ?? {});
+    return { path: `${base}:${field}:${kind ?? "*"}`, label: t("history.label.analysis", { name }) };
+  }
   if (field === "name") return { path: `${base}:name`, label: t("history.label.rename", { name }) };
   return { path: `${base}:${field ?? "*"}`, label: t("history.label.laminate", { name }) };
 }
@@ -123,19 +129,17 @@ export function describeChange(before: ProjectSnapshotV2, after: ProjectSnapshot
       return { path: "snapshots", label: t("history.label.snapshots") };
     case "stackingRuleSettings":
       return { path: "stackingRuleSettings", label: t("history.label.ruleSettings") };
+    case "analyses":
+      return {
+        path: `analyses:${singleField(before.analyses ?? {}, after.analyses ?? {}) ?? "*"}`,
+        label: t("history.label.project"),
+      };
     case "studies": {
       // Coalesced per study, so typing a range is one step.
       const study = singleChanged(before.studies ?? [], after.studies ?? []);
       return study
         ? { path: `study:${study.after.id}`, label: t("history.label.study", { name: study.after.name }) }
         : { path: "studies", label: t("history.label.studies") };
-    }
-    case "sandwiches":
-    case "drapings": {
-      const item = singleChanged<{ id: string; name: string }>(before[key] ?? [], after[key] ?? []);
-      return item
-        ? { path: `${key}:${item.after.id}`, label: t("history.label.analysis", { name: item.after.name }) }
-        : { path: key, label: t("history.label.project") };
     }
     default:
       return { path: key, label: t("history.label.project") };

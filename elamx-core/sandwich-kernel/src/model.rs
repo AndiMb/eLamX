@@ -84,8 +84,8 @@ pub struct Output {
     /// bottom/middle/top.
     pub core_stress: Vec<f64>,
     pub eigenvalues: Vec<f64>,
-    /// No buckling factor was found although there may be one, if a high one.
-    pub buckling_unknown: bool,
+    /// The buckling factor is no exact one but one on the safe side.
+    pub buckling_bound: bool,
     /// Buckling modes, largest displacement 1.
     pub modes: Vec<Surfaces>,
     /// Empty for a strip.
@@ -550,15 +550,9 @@ pub fn solve(mut input: Input, progress: &mut Progress) -> Result<Output, Error>
     }
     if input.modes > 0 && input.membrane.iter().any(|v| *v != 0.0) {
         let geometric = |x: &[f64]| model.geometric(x);
-        let found = match buckling(model.mesh.unknowns, &factor, input.modes, geometric, &mut |part| progress(Stage::Buckling, part)) {
-            // The rest of the results is as good as without buckling
-            Err(Error::NotConverged) if !input.strip => {
-                out.buckling_unknown = true;
-                Vec::new()
-            }
-            found => found?,
-        };
-        for (value, x) in found {
+        let found = buckling(model.mesh.unknowns, &factor, input.modes, geometric, &mut |part| progress(Stage::Buckling, part))?;
+        out.buckling_bound = found.bound;
+        for (value, x) in found.modes {
             let mut mode = model.mesh.surfaces(&model.mesh.expand(&x));
             let largest = mode.iter().fold(0f64, |m, v| if v.abs() > m.abs() { *v } else { m });
             if !value.is_finite() || largest == 0.0 || !largest.is_finite() {

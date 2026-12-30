@@ -75,17 +75,18 @@ fn sandwich_matches(case: &Value) {
     let name = case["request"]["input"].to_string();
     let solution = calculate(&request, &mut |_| true).unwrap_or_else(|error| panic!("{error} {name}"));
     let s = &solution.summary;
-    if case["error"] == "No buckling factor was found." {
-        // Here that costs only the one check
-        assert_eq!(s.warnings, [SandwichWarning::NoResult { check: SandwichCheck::Buckling }], "{name}");
-        return;
-    }
     assert!(case["error"].is_null(), "eLamX: {} {name}", case["error"]);
     let reserves = case["reserves"].as_object().unwrap();
     assert_eq!(reserves.len(), s.reserves.len(), "{:?} {name}", s.warnings);
     for reserve in &s.reserves {
         let check = serde_json::to_value(reserve.check).unwrap();
         let expected = number(&reserves[check.as_str().unwrap()]);
+        if reserve.check == SandwichCheck::Buckling && s.buckling_bound {
+            // Both on the safe side; here after fewer steps
+            let found = reserve.value.unwrap();
+            assert!(found > 0.01 * expected && found <= expected * (1.0 + 1e-5), "{found} {expected} {name}");
+            continue;
+        }
         // The stress through the core is the small difference of large strains
         let tolerance = if reserve.check == SandwichCheck::CoreNormal { 2e-4 } else { 1e-5 };
         close(&format!("{check} of {name}"), expected, reserve.value.unwrap_or(f64::INFINITY), tolerance * expected.abs());
@@ -98,7 +99,9 @@ fn sandwich_matches(case: &Value) {
     let eigenvalues = case["eigenvalues"].as_array().unwrap();
     assert_eq!(eigenvalues.len(), s.eigenvalues.len(), "{name}");
     for (expected, found) in eigenvalues.iter().zip(&s.eigenvalues) {
-        close(&format!("buckling of {name}"), number(expected), *found, 1e-5 * found.abs());
+        if !s.buckling_bound {
+            close(&format!("buckling of {name}"), number(expected), *found, 1e-5 * found.abs());
+        }
     }
     let (nx, ny) = (solution.x.len(), solution.y.len());
     assert_eq!([number(&case["grid"][0]), number(&case["grid"][1])], [nx as f64, ny as f64]);

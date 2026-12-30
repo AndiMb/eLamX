@@ -28,12 +28,16 @@ export interface DrapingBodyData {
   /** Three points to a triangle. */
   indices: Uint32Array;
   size: number;
-  spacing: SpacingRange;
 }
 
 /** A net to draw: plain triangles, three corners each, in space and flat. */
 export interface DrapedNetData {
   figures: DrapingFigures;
+  /** The mesh size it has, and what this body allows. */
+  spacing: number;
+  range: SpacingRange;
+  /** Warp direction and the direction across, mm. */
+  patternSize: [number, number];
   /** x, y, z of each corner. */
   positions: Float32Array;
   normals: Float32Array;
@@ -49,6 +53,10 @@ export interface DrapedNetData {
   /** 1 for a piece of a yarn through the start point. */
   yarnStart: Uint8Array;
 }
+
+/** Which mesh size: the one of the input - 0 is the usual one, and outside of what
+ *  the body allows its limit - or one of twice that, while something is dragged. */
+export type DrapingFineness = "fine" | "coarse";
 
 /** What the colours show. `limit`: the locking angle for `shear`, the end of the
  *  scale to both sides for `warp` and `weft`; degrees. */
@@ -80,15 +88,15 @@ export interface ModuleCalls {
   /** The bodies with their dimensions, limits and starting values. */
   bodies: { args: []; result: BodyInfo[] };
   body: { args: [body: Body, dimensions: number[]]; result: DrapingBodyData };
-  drape: { args: [input: DrapingInput, colors: DrapingColors]; result: DrapedNetData };
+  drape: { args: [input: DrapingInput, colors: DrapingColors, fineness: DrapingFineness]; result: DrapedNetData };
   /** New colours for a net already drawn. */
-  colors: { args: [input: DrapingInput, colors: DrapingColors]; result: Uint8Array };
+  colors: { args: [input: DrapingInput, colors: DrapingColors, fineness: DrapingFineness]; result: Uint8Array };
   /** Everything about one cell; `coordinates` can become the start point. */
   cell: { args: [input: DrapingInput, index: number]; result: DrapingCell | null };
   /** The cell at a point of the flat pattern. */
   cellAt: { args: [input: DrapingInput, x: number, y: number]; result: DrapingCell | null };
-  /** The start point (u, v) next to a point on the body. */
-  startAt: { args: [body: Body, dimensions: number[], point: [number, number, number]]; result: [number, number] };
+  /** The cell at a place on the body, given like a start point. */
+  cellNear: { args: [input: DrapingInput, u: number, v: number]; result: DrapingCell | null };
   drapingRaw: { args: [input: DrapingInput]; result: RawData };
   /** Starting values, limits and typical cores for the input form. */
   sandwichInfo: { args: []; result: SandwichInfo };

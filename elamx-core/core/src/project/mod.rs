@@ -31,7 +31,7 @@ pub use read::{read_elamx, ReadError};
 pub use reduced::read_elamxb;
 pub use web_extension::{
     ComparisonState, ComparisonVariant, ReportTemplate, ImportNotice, LayerCriteriaEntry,
-    LoadCaseRef, MatrixSpec, SavedDraping, SavedDrapingVariant, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
+    LoadCaseRef, MatrixSpec, SavedDraping, SavedDrapingInput, SavedDrapingVariant, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
     Variation, WebExtension,
     WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
@@ -114,6 +114,13 @@ pub struct NamedOptimization {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct NamedSandwich {
     pub name: String,
+    pub input: SandwichPanel,
+}
+
+/// What a sandwich is made of: its faces are laminates of the project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct SandwichPanel {
     /// The laminate of the upper face, by its uuid; the file may name one that is
     /// gone.
     pub upper_laminate: Option<String>,
@@ -121,7 +128,7 @@ pub struct NamedSandwich {
     pub lower_laminate: Option<String>,
     /// The lower face is the upper one in reverse order.
     pub mirrored: bool,
-    pub input: SandwichInput,
+    pub values: SandwichInput,
 }
 
 /// A laminate together with the module data attached to it. The original

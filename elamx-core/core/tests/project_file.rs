@@ -12,7 +12,7 @@ use elamx_core::plate::Stiffener;
 use elamx_core::project::{
     read_elamx, write_elamx, ComparisonState, ComparisonVariant, ImportNotice, LayerCriteriaEntry, LoadCaseRef, MatrixSpec, ReportTemplate,
     Project, ReadError, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec, Variation,
-    NamedSandwich, SavedDraping, SavedDrapingVariant, WebExtension, WEB_EXTENSION_TAG,
+    NamedSandwich, SandwichPanel, SavedDraping, SavedDrapingInput, SavedDrapingVariant, WebExtension, WEB_EXTENSION_TAG,
 };
 use elamx_core::sandwich::{EdgeSupport, SandwichInput, SandwichMesh, SandwichStructure, SANDWICH_VALUES};
 use elamx_core::cutout::CutoutInput;
@@ -1040,13 +1040,24 @@ fn full_extension() -> WebExtension {
         }),
         stacking_rule_settings: Some(elamx_core::stacking_rules::RuleSettings { min_fraction: 0.125, max_consecutive: 3 }),
         drapings: vec![SavedDraping {
-            id: "d1".into(),
             name: "Kuppel".into(),
-            body: "dome".into(),
-            dimensions: vec![125.0, 25.0, 70.0],
-            variants: vec![SavedDrapingVariant { start_u: 0.25, spacing: 5.5, fabric: "unidirectional".into(), ..Default::default() }; 2],
-            locking_angle: 40.0,
-            quantity: "warp".into(),
+            input: SavedDrapingInput {
+                variants: vec![
+                    SavedDrapingVariant {
+                        body: "dome".into(),
+                        dimensions: vec![125.0, 25.0, 70.0],
+                        start_u: 0.25,
+                        spacing: 5.5,
+                        fabric: "unidirectional".into(),
+                        ..Default::default()
+                    };
+                    2
+                ],
+                compare: true,
+                kept: vec![SavedDrapingVariant::default()],
+                locking_angle: 45.0,
+                quantity: "warp".into(),
+            },
         }],
         ..WebExtension::new()
     }
@@ -1465,12 +1476,15 @@ fn java_sandwiches() -> Vec<NamedSandwich> {
     input.nx = -1.25e-10;
     let first = NamedSandwich {
         name: "Prüfkörper <1> & \"2\"".into(),
-        upper_laminate: Some("lam-1".into()),
-        lower_laminate: Some("lam-2".into()),
-        mirrored: false,
-        input,
+        input: SandwichPanel {
+            upper_laminate: Some("lam-1".into()),
+            lower_laminate: Some("lam-2".into()),
+            mirrored: false,
+            values: input,
+        },
     };
-    let second = NamedSandwich { name: "leer".into(), upper_laminate: None, lower_laminate: None, mirrored: true, input: Default::default() };
+    let empty = SandwichPanel { upper_laminate: None, lower_laminate: None, mirrored: true, values: Default::default() };
+    let second = NamedSandwich { name: "leer".into(), input: empty };
     vec![first, second]
 }
 
@@ -1529,8 +1543,8 @@ fn unreadable_sandwiches_stay_in_the_file() {
     let project = read_elamx(&xml).unwrap();
     let expected = SandwichInput { length: 400.0, mesh: SandwichMesh::Fine, ..Default::default() };
     assert_eq!(project.sandwiches.len(), 1);
-    assert_eq!(project.sandwiches[0].input, expected);
-    assert!(project.sandwiches[0].mirrored);
+    assert_eq!(project.sandwiches[0].input.values, expected);
+    assert!(project.sandwiches[0].input.mirrored);
     let notice = |name: &str, field: &str| ImportNotice::UnreadableSandwich { name: name.into(), field: field.into() };
     assert_eq!(
         project.import_notices,

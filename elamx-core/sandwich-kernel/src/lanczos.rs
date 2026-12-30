@@ -7,8 +7,16 @@ use crate::Error;
 const MAX_STEPS: usize = 250;
 const TOLERANCE: f64 = 1e-5;
 /// A positive factor worth knowing shows by this step. Under loads that only pull
-/// the iteration would otherwise go on to the end and find nothing.
+/// the iteration would otherwise go on to the end and get no closer.
 const GIVE_UP: usize = 60;
+
+pub struct Found {
+    /// Factors with their shapes, the smallest first.
+    pub modes: Vec<(f64, Vec<f64>)>,
+    /// None has converged; the only one is a bound that the smallest will not be
+    /// below.
+    pub bound: bool,
+}
 
 /// Smallest positive factors of (K + lambda G) x = 0 with their shapes, at most
 /// `count`. Iterates for 1/lambda in the inner product of K.
@@ -21,7 +29,7 @@ pub fn buckling(
     count: usize,
     geometric: impl Fn(&[f64]) -> Vec<f64>,
     progress: &mut dyn FnMut(f64) -> bool,
-) -> Result<Vec<(f64, Vec<f64>)>, Error> {
+) -> Result<Found, Error> {
     let (mut alpha, mut beta): (Vec<f64>, Vec<f64>) = Default::default();
     // The basis q and with it p = K q
     let (mut q, mut p): (Vec<Vec<f64>>, Vec<Vec<f64>>) = Default::default();
@@ -30,7 +38,7 @@ pub fn buckling(
     let mut w = factor.solve(&r);
     let mut norm = dot(&w, &r).max(0.0).sqrt();
     if norm == 0.0 {
-        return Ok(Vec::new());
+        return Ok(Found { modes: Vec::new(), bound: false });
     }
     let limit = MAX_STEPS.min(n);
     for step in 1..=limit {
@@ -60,16 +68,30 @@ pub fn buckling(
         let exhausted = norm <= 1e-12 * scale;
         if exhausted || step == limit || (step >= count + 4 && step % 3 == 0) {
             let (converged, enough) = ritz(&alpha, &beta, norm, count);
-            if step >= GIVE_UP && !enough && converged.is_empty() && !exhausted && !any_positive(&alpha, &beta) {
-                return Err(Error::NotConverged);
-            }
             if enough || exhausted || (step == limit && !converged.is_empty()) {
-                return Ok(converged.into_iter().map(|(theta, s)| (1.0 / theta, combine(&q, &s))).collect());
+                let modes = converged.into_iter().map(|(theta, s)| (1.0 / theta, combine(&q, &s))).collect();
+                return Ok(Found { modes, bound: false });
+            }
+            if step == limit || (step >= GIVE_UP && converged.is_empty() && !any_positive(&alpha, &beta)) {
+                return lower_bound(&alpha, &beta, norm, &q);
             }
         }
         beta.push(norm);
     }
     Err(Error::NotConverged)
+}
+
+/// Under loads that hardly press anywhere the factors are very high and close
+/// together, and none converges. An eigenvalue 1/lambda is no further from its
+/// estimate than the residual: the larger value gives a factor on the safe side.
+fn lower_bound(alpha: &[f64], beta: &[f64], next: f64, q: &[Vec<f64>]) -> Result<Found, Error> {
+    let (values, vectors) = tridiagonal(alpha, beta).ok_or(Error::NotConverged)?;
+    let i = (0..values.len()).max_by(|a, b| values[*a].total_cmp(&values[*b])).ok_or(Error::NotConverged)?;
+    let theta = values[i] + next * vectors[i][values.len() - 1].abs();
+    if !(theta > 0.0) {
+        return Ok(Found { modes: Vec::new(), bound: false });
+    }
+    Ok(Found { modes: vec![(1.0 / theta, combine(q, &vectors[i]))], bound: true })
 }
 
 /// Whether any eigenvalue of the tridiagonal matrix is positive: whether a pivot of
@@ -188,12 +210,27 @@ mod tests {
         let f = Factor::new(n, &elements, &order, |e| &k[e as usize..=e as usize], &order, &mut |_| true).unwrap();
         let g = |x: &[f64]| x.iter().enumerate().map(|(i, x)| if i % 2 == 0 { *x } else { -x }).collect();
         let r = buckling(n, &f, 3, g, &mut |_| true).unwrap();
-        for (value, expected) in r.iter().map(|m| m.0).zip([1.0, 3.0, 5.0]) {
+        for (value, expected) in r.modes.iter().map(|m| m.0).zip([1.0, 3.0, 5.0]) {
             assert!((value - expected).abs() < 1e-8, "{value}");
         }
         assert!(matches!(buckling(n, &f, 3, g, &mut |_| false), Err(Error::Cancelled)));
         let tension = |x: &[f64]| x.iter().map(|x| -x).collect();
-        assert!(buckling(n, &f, 3, tension, &mut |_| true).unwrap().is_empty());
+        assert!(buckling(n, &f, 3, tension, &mut |_| true).unwrap().modes.is_empty());
+    }
+
+    /// Hardly any pressure: the factors are very high, close together and converge
+    /// slowly.
+    #[test]
+    fn slow_convergence_ends_on_the_safe_side() {
+        let n = 5000;
+        let elements: Vec<Vec<u32>> = (0..n as u32).map(|i| vec![i]).collect();
+        let order: Vec<u32> = (0..n as u32).collect();
+        let f = Factor::new(n, &elements, &order, |_| &[1.0], &order, &mut |_| true).unwrap();
+        let g = |x: &[f64]| x.iter().enumerate().map(|(i, x)| x * i as f64 / n as f64 * if i % 2 == 0 { -1.0 } else { 1e-6 }).collect();
+        let r = buckling(n, &f, 3, g, &mut |_| true).unwrap();
+        let expected = 1e6 / (1.0 - 1.0 / n as f64);
+        assert!(r.bound && r.modes.len() == 1);
+        assert!(r.modes[0].0 <= expected * (1.0 + 1e-6) && r.modes[0].0 > 100.0, "{}", r.modes[0].0);
     }
 
     /// The second difference matrix has the eigenvalues 2 - 2 cos(k pi / (n + 1)).

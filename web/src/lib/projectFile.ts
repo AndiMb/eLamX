@@ -8,12 +8,13 @@
 // the atoms the UI edits.
 //
 // What this app does not model yet is carried through untouched rather than
-// dropped: analyses beyond the first of each kind, and sections no module here
-// answers to. Load cases are not among them - every <calculation> in the file
+// dropped: sections no module here answers to. Analyses beyond the first of
+// each kind travel the same way and are shown (see store/analysisAtoms.ts). Load cases are not among them - every <calculation> in the file
 // becomes a real load case. See `CarryOver` in store/laminateAtoms.ts.
 
 import type { ReportTemplate } from "./report/model";
 import { fromFileTemplate, toFileTemplate } from "../store/reportAtoms";
+import { LISTED_KINDS, type AnalysisEntry } from "../store/analyses";
 import { elamx } from "./wasm";
 import { DEFAULT_CRITERION_ID, LOAD_FIELDS, STRAIN_FIELDS, type LayerRow } from "./constants";
 import {
@@ -42,7 +43,6 @@ import type { ImportNotice } from "./webExtension";
 import type { Snapshot } from "./generated/Snapshot";
 import type { NamedSandwich } from "./generated/NamedSandwich";
 import type { SavedDraping } from "./generated/SavedDraping";
-import type { SandwichDef } from "../store/moduleAtoms";
 import {
   defaultLaminateConfig,
   defaultLoadCase,
@@ -71,6 +71,7 @@ interface ProjectDto {
   web_extension?: WebExtension | null;
   /** What the core could not use - filled on read, ignored on write. */
   import_notices?: CoreImportNotice[];
+  [listedKind: string]: unknown;
 }
 
 interface ProjectLaminateDto {
@@ -84,6 +85,8 @@ interface ProjectLaminateDto {
   spring_ins?: SpringInEntryDto[];
   cutouts?: CutoutEntryDto[];
   unsupported_modules?: unknown[];
+  /** The kinds kept as lists, under their `fileKey` - see store/analyses. */
+  [listedKind: string]: unknown;
 }
 
 interface LaminateDto {
@@ -161,6 +164,22 @@ interface OptimizationEntryDto {
   input: OptimizationInputDto;
 }
 
+/** The lists of the newer kinds, out of the JSON of a laminate or a project.
+ *  Undefined when there are none, so that nothing changes for a file without. */
+function readListed(scope: "laminate" | "project", from: Record<string, unknown>): Record<string, AnalysisEntry[]> | undefined {
+  const lists = LISTED_KINDS.filter((k) => k.scope === scope && k.fileKey !== null)
+    .map((k) => [k.id, (from[k.fileKey!] ?? []) as AnalysisEntry[]] as const)
+    .filter(([, entries]) => entries.length > 0);
+  return lists.length > 0 ? Object.fromEntries(lists) : undefined;
+}
+
+/** The reverse. */
+function writeListed(scope: "laminate" | "project", lists: Record<string, AnalysisEntry[]> | undefined): Record<string, AnalysisEntry[]> {
+  return Object.fromEntries(
+    LISTED_KINDS.filter((k) => k.scope === scope && k.fileKey !== null && lists?.[k.id]?.length).map((k) => [k.fileKey!, lists![k.id]]),
+  );
+}
+
 /** A whole session: what a file turns into on open, and what a save turns
  *  back into a file. The same shape in both directions on purpose - anything
  *  that survives one has to survive the other. */
@@ -203,13 +222,10 @@ export interface ProjectSnapshot {
   /** Parameter studies (F4.1, F4.2): their definitions. Optional so that a
    *  snapshot written before they existed still reads. */
   studies?: StudyDef[];
-  /** Sandwich panels, from the file's own section for them. Optional, as are the
-   *  next two, so that a snapshot written before they existed still reads. */
-  sandwiches?: SandwichDef[];
   /** Sandwiches that could not be read, carried through untouched. */
   unsupportedSandwiches?: unknown[];
-  /** Drapings: their definitions, in the file's `<webExtension>`. */
-  drapings?: SavedDraping[];
+  /** Analyses of the project as a whole, by kind (see store/analyses). */
+  analyses?: Record<string, AnalysisEntry[]>;
   /** What could not be used when the file was read. Empty on the way out. */
   importNotices?: ImportNotice[];
 }
@@ -276,7 +292,7 @@ function toWebExtension(snapshot: ProjectSnapshot): WebExtension | null {
     report_templates: (snapshot.reportTemplates ?? []).map(toFileTemplate),
     comparison: variants.length > 0 ? { variants } : null,
     stacking_rule_settings: snapshot.stackingRuleSettings ?? null,
-    drapings: snapshot.drapings ?? [],
+    drapings: (writeListed("project", snapshot.analyses).drapings ?? []) as SavedDraping[],
   };
   const empty =
     extension.layer_criteria.length === 0 &&
@@ -395,6 +411,7 @@ export async function importProject(
         extraDeformations,
         unsupportedModules: entry.unsupported_modules ?? [],
       },
+      analyses: readListed("laminate", entry),
     };
 
     if (buckling) bucklings[dto.id] = buckling.input;
@@ -452,11 +469,9 @@ export async function importProject(
     studies,
     reportTemplates: (extension?.report_templates ?? []).map(fromFileTemplate),
     stackingRuleSettings: extension?.stacking_rule_settings ?? null,
-    // An id for the session; the file has names only
-    sandwiches: (project.sandwiches ?? []).map((s) => ({ ...s, id: crypto.randomUUID() })),
     unsupportedSandwiches: project.unsupported_sandwiches ?? [],
-    drapings: extension?.drapings ?? [],
     importNotices,
+    analyses: readListed("project", { ...project, drapings: extension?.drapings }),
   };
 }
 
@@ -464,9 +479,9 @@ export async function importProject(
 export async function exportProject(snapshot: ProjectSnapshot): Promise<string> {
 
   const project: ProjectDto = {
+    ...writeListed("project", snapshot.analyses),
     version: snapshot.version || "1",
     unsupported_sections: snapshot.unsupportedSections,
-    sandwiches: (snapshot.sandwiches ?? []).map(({ name, upper_laminate, lower_laminate, mirrored, input }) => ({ name, upper_laminate, lower_laminate, mirrored, input })),
     unsupported_sandwiches: snapshot.unsupportedSandwiches ?? [],
     web_extension: toWebExtension(snapshot),
     materials: snapshot.materials,
@@ -504,6 +519,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
       const cutout = snapshot.cutouts[config.id];
 
       return {
+        ...writeListed("laminate", config.analyses),
         laminate: {
           id: config.id,
           name: config.name,

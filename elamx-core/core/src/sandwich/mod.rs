@@ -167,6 +167,9 @@ pub struct SandwichSummary {
     pub area_weight: f64,
     /// Buckling factors on the loads in the plane, the smallest first.
     pub eigenvalues: Vec<f64>,
+    /// The buckling factor is not the exact one but one on the safe side: under
+    /// loads that hardly press the exact one is very high and hard to find.
+    pub buckling_bound: bool,
     /// Lower face, core, upper face.
     pub thickness: [f64; 3],
     /// Unknowns of the finite element model.

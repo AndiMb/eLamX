@@ -134,4 +134,16 @@ describe("die Historie am Store", () => {
     expect(store.get(historyAtom)!.past).toHaveLength(0);
     expect(angle(store)).toBe(0);
   });
+
+  it("hat nach dem Öffnen einer Datei nichts rückgängig zu machen", () => {
+    const store = setup();
+    setAngle(store, 30);
+    const file = emptyProject();
+    // As importProject builds it: a name the file did not have is undefined,
+    // and gone once the laminate has been through storage.
+    file.laminates = [{ ...file.laminates[0], id: "from-file", analyses: undefined, carryOver: { bucklingName: "B", cutoutName: undefined } }];
+    store.set(loadProjectAtom, file);
+    expect(store.get(historyAtom)?.past).toHaveLength(0);
+    expect(undoProject()).toBe(false);
+  });
 });

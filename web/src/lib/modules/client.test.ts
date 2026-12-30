@@ -1,4 +1,6 @@
 // The modules' client with a faked worker, and the real module in this thread.
+import { drapingKind } from "../../store/analyses/draping";
+import { defaultSandwichInput } from "../../store/analyses/sandwich";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defaultMaterial } from "../constants";
 import type { DrapingInput } from "../generated/DrapingInput";
@@ -58,10 +60,10 @@ describe("the modules' client", () => {
   it("replaces a waiting call for the same slot and answers both callers", async () => {
     const { client, workers } = fakeClient();
     expect(client.alive).toBe(false);
-    const first = client.call("drape", [input(0), colors], { slot: "A" });
-    const second = client.call("drape", [input(0.1), colors], { slot: "A" });
-    const other = client.call("drape", [input(0.5), colors], { slot: "B" });
-    const third = client.call("drape", [input(0.2), colors], { slot: "A" });
+    const first = client.call("drape", [input(0), colors, "fine"], { slot: "A" });
+    const second = client.call("drape", [input(0.1), colors, "fine"], { slot: "A" });
+    const other = client.call("drape", [input(0.5), colors, "fine"], { slot: "B" });
+    const third = client.call("drape", [input(0.2), colors, "fine"], { slot: "A" });
     const [worker] = workers;
     expect(worker.posted).toHaveLength(1);
     worker.answer({ type: "done", id: 1, value: "first" });
@@ -130,8 +132,12 @@ describe("the module itself", () => {
       const body = await client.call("body", [id, dimensions]);
       expect(body.positions).toBeInstanceOf(Float32Array);
       expect(body.indices.length).toBe(6 * 48 * 48);
-      const net = { ...input(0.1), body: id, dimensions, spacing: body.spacing.initial };
-      const drawn = await client.call("drape", [net, colors]);
+      const net = { ...input(0.1), body: id, dimensions, spacing: 0 };
+      const drawn = await client.call("drape", [net, colors, "fine"]);
+      expect(drawn.spacing).toBe(drawn.range.initial);
+      const coarse = await client.call("drape", [net, colors, "coarse"]);
+      expect(coarse.spacing).toBe(Math.min(drawn.range.maximum, 2 * drawn.spacing));
+      expect(coarse.figures.cells).toBeLessThan(drawn.figures.cells);
       const corners = drawn.cells.length;
       expect([drawn.positions, drawn.normals, drawn.colors].map((a) => a.length)).toEqual(Array(3).fill(3 * corners));
       expect(drawn.pattern.length).toBe(2 * corners);
@@ -147,18 +153,30 @@ describe("the module itself", () => {
     expect(await client.call("cellAt", [input(0), x, y])).toEqual(cell);
     expect(await client.call("cellAt", [input(0), 1e6, 0])).toBeNull();
     expect(await client.call("cell", [input(0), 1e6])).toBeNull();
-    const start = await client.call("startAt", ["hemisphere", [100], cell!.point]);
-    expect(start[0]).toBeCloseTo(cell!.coordinates[0], 9);
-    const orange = await client.call("colors", [input(0), { quantity: "shear", limit: 0 }]);
+    expect(await client.call("cellNear", [input(0), ...cell!.coordinates])).toEqual(cell);
+    const orange = await client.call("colors", [input(0), { quantity: "shear", limit: 0 }, "fine"]);
     expect(orange[0]).toBeGreaterThan(orange[2]);
     const raw = await client.call("drapingRaw", [input(0)]);
     expect(raw).toMatchObject({ format: "elamx-raw/1", method: "draping" });
     for (const q of raw.quantities) expect(q.values.length).toBe(q.axes.reduce((n, a) => n * a.labels.length, 1));
   });
 
+  it("takes the nearest mesh size a body allows", async () => {
+    const { spacing, range } = await client.call("drape", [{ ...input(0), spacing: 0.001 }, colors, "fine"]);
+    expect(spacing).toBe(range.minimum);
+  });
+
+  it("starts a draping and a sandwich as the core does", async () => {
+    const bodies = await client.call("bodies", []);
+    for (const { body, dimensions } of drapingKind.defaultInput!().variants) {
+      expect(dimensions).toEqual(bodies.find((b) => b.id === body)!.parameters.map((p) => p.initial));
+    }
+    expect(defaultSandwichInput()).toEqual((await client.call("sandwichInfo", [])).defaults);
+  });
+
   it("names the number that is not possible", async () => {
-    const wrong = { ...input(0), spacing: 0.001 };
-    await expect(client.call("drape", [wrong, colors])).rejects.toMatchObject({ reason: { code: "value", field: "spacing" } });
+    const wrong = { ...input(0), weave_angle: 1 };
+    await expect(client.call("drape", [wrong, colors, "fine"])).rejects.toMatchObject({ reason: { code: "value", field: "weave_angle" } });
     await expect(client.call("body", ["hemisphere", [-1]])).rejects.toMatchObject({ reason: { code: "value", field: "radius" } });
     await expect(client.call("body", ["torus" as "plane", [1]])).rejects.toMatchObject({ reason: { code: "request" } });
   });

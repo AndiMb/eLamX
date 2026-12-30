@@ -8,7 +8,7 @@
 use super::read::{attr, serialise, text};
 use super::web_extension::ImportNotice;
 use super::write::{escape, num, tag};
-use super::{NamedSandwich, RawElement};
+use super::{NamedSandwich, RawElement, SandwichPanel};
 use crate::sandwich::{EdgeSupport, SandwichInput, SandwichMesh, SandwichStructure, SANDWICH_VALUES};
 use roxmltree::Node;
 
@@ -69,10 +69,12 @@ fn item<'a>(node: Node<'a, 'a>) -> Result<NamedSandwich, &'a str> {
     }
     Ok(NamedSandwich {
         name: attr(node, "name").unwrap_or_default().to_string(),
-        upper_laminate: filled("upperlaminate").map(str::to_string),
-        lower_laminate: filled("lowerlaminate").map(str::to_string),
-        mirrored: filled("mirrored").is_none_or(|t| t.eq_ignore_ascii_case("true")),
-        input,
+        input: SandwichPanel {
+            upper_laminate: filled("upperlaminate").map(str::to_string),
+            lower_laminate: filled("lowerlaminate").map(str::to_string),
+            mirrored: filled("mirrored").is_none_or(|t| t.eq_ignore_ascii_case("true")),
+            values: input,
+        },
     })
 }
 
@@ -81,11 +83,11 @@ pub(super) fn write(sandwiches: &[NamedSandwich], unsupported: &[RawElement], ou
         return;
     }
     out.push_str(&format!("    <{LIST}>\n"));
-    for s in sandwiches {
-        out.push_str(&format!("        <{ITEM} name=\"{}\">\n", escape(&s.name)));
-        tag(out, 12, "structure", name(&STRUCTURES, s.input.structure));
-        tag(out, 12, "mesh", name(&MESHES, s.input.mesh));
-        tag(out, 12, "edges", &s.input.edges.map(|e| name(&SUPPORTS, e)).join(" "));
+    for NamedSandwich { name: title, input: s } in sandwiches {
+        out.push_str(&format!("        <{ITEM} name=\"{}\">\n", escape(title)));
+        tag(out, 12, "structure", name(&STRUCTURES, s.values.structure));
+        tag(out, 12, "mesh", name(&MESHES, s.values.mesh));
+        tag(out, 12, "edges", &s.values.edges.map(|e| name(&SUPPORTS, e)).join(" "));
         for (name, laminate) in [("upperlaminate", &s.upper_laminate), ("lowerlaminate", &s.lower_laminate)] {
             if let Some(uuid) = laminate {
                 tag(out, 12, name, &escape(uuid));
@@ -93,7 +95,7 @@ pub(super) fn write(sandwiches: &[NamedSandwich], unsupported: &[RawElement], ou
         }
         tag(out, 12, "mirrored", &s.mirrored.to_string());
         for quantity in SANDWICH_VALUES {
-            tag(out, 12, quantity.name, &num((quantity.get)(&s.input)));
+            tag(out, 12, quantity.name, &num((quantity.get)(&s.values)));
         }
         out.push_str(&format!("        </{ITEM}>\n"));
     }

@@ -3,9 +3,10 @@
 
 import type * as Core from "../../modules-pkg/elamx_modules_wasm.js";
 import type { DrapingInput } from "../generated/DrapingInput";
+import type { SpacingRange } from "../generated/SpacingRange";
 import type { SandwichError } from "../generated/SandwichError";
 import type { SandwichRequest } from "../generated/SandwichRequest";
-import { ModuleError, type ModuleCalls, type ModuleFn } from "./protocol";
+import { ModuleError, type DrapingFineness, type ModuleCalls, type ModuleFn } from "./protocol";
 
 /** Two plies compared on a body, and the two from before while one is dragged. */
 const KEPT_PLIES = 4;
@@ -59,6 +60,16 @@ export function toModuleError(error: unknown): ModuleError {
   return new ModuleError(null, error instanceof Error ? error.message : String(error));
 }
 
+function extentOf(points: Float32Array): [number, number] {
+  const low = [Infinity, Infinity];
+  const high = [-Infinity, -Infinity];
+  points.forEach((value, i) => {
+    low[i % 2] = Math.min(low[i % 2], value);
+    high[i % 2] = Math.max(high[i % 2], value);
+  });
+  return [high[0] - low[0], high[1] - low[1]];
+}
+
 type Handlers = {
   [F in ModuleFn]: (...args: ModuleCalls[F]["args"]) => ModuleCalls[F]["result"];
 };
@@ -74,8 +85,14 @@ export function createEvaluator(core: typeof Core): Evaluate {
 
   const bodyOf = (body: string, dimensions: number[]) =>
     bodies.get(JSON.stringify([body, dimensions]), () => new core.DrapingBody(body, new Float64Array(dimensions)));
-  const plyOf = (input: DrapingInput) => {
-    const json = JSON.stringify(input);
+  const rangeOf = (input: DrapingInput): SpacingRange => JSON.parse(bodyOf(input.body, input.dimensions).spacing_range());
+  const spacingOf = (input: DrapingInput, fineness: DrapingFineness) => {
+    const { minimum, maximum, initial } = rangeOf(input);
+    const wanted = (input.spacing || initial) * (fineness === "coarse" ? 2 : 1);
+    return Math.min(maximum, Math.max(minimum, wanted));
+  };
+  const plyOf = (input: DrapingInput, fineness: DrapingFineness = "fine") => {
+    const json = JSON.stringify({ ...input, spacing: spacingOf(input, fineness) });
     return plies.get(json, () => bodyOf(input.body, input.dimensions).drape(json));
   };
   const sandwichOf = (request: SandwichRequest) => {
@@ -99,14 +116,16 @@ export function createEvaluator(core: typeof Core): Evaluate {
         normals: mesh.normals,
         indices: mesh.indices,
         size: body.size,
-        spacing: JSON.parse(body.spacing_range()),
       };
       mesh.free();
       return data;
     },
-    drape: (input, colors) => {
-      const ply = plyOf(input);
+    drape: (input, colors, fineness) => {
+      const ply = plyOf(input, fineness);
       return {
+        spacing: spacingOf(input, fineness),
+        range: rangeOf(input),
+        patternSize: extentOf(ply.pattern),
         figures: JSON.parse(ply.figures()),
         positions: ply.positions,
         normals: ply.normals,
@@ -118,15 +137,15 @@ export function createEvaluator(core: typeof Core): Evaluate {
         yarnStart: ply.yarn_start,
       };
     },
-    colors: (input, colors) => plyOf(input).colors(colors.quantity, colors.limit),
+    colors: (input, colors, fineness) => plyOf(input, fineness).colors(colors.quantity, colors.limit),
     cell: cellOf,
     cellAt: (input, x, y) => {
       const index = plyOf(input).find_cell(x, y);
       return index === undefined ? null : cellOf(input, index);
     },
-    startAt: (id, dimensions, [x, y, z]) => {
-      const [u, v] = bodyOf(id, dimensions).coordinates(x, y, z);
-      return [u, v];
+    cellNear: (input, u, v) => {
+      const index = bodyOf(input.body, input.dimensions).cell_at_start(plyOf(input), u, v);
+      return index === undefined ? null : cellOf(input, index);
     },
     drapingRaw: (input) => JSON.parse(plyOf(input).raw()),
     sandwichInfo: () => JSON.parse(core.sandwich_info()),

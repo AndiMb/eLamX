@@ -4,6 +4,7 @@ import { plateViewFamily } from "../../store/plateViewAtoms";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
 import { SafeNumberInput } from "../SafeNumberInput";
 import type { LayerPositionId, PlateFieldId } from "../../lib/types";
+import { formatSignificant } from "../../lib/numberFormat";
 import { useLocale, useT } from "../../i18n";
 
 // Which quantity, in which ply, at which face of it - and, when the automatic
@@ -60,7 +61,7 @@ export function PlateFieldControls({ laminateId, currentBounds }: PlateFieldCont
             <option key={ply.layer_number} value={index}>
               {t("plateView.layerOption", {
                 nr: ply.layer_number,
-                angle: ply.angle_deg.toLocaleString(locale),
+                angle: formatSignificant(ply.angle_deg, 5, locale),
               })}
             </option>
           ))}

@@ -20,22 +20,26 @@ export function MobileCollapse({
   title,
   children,
   disabled = false,
+  below = NARROW_QUERY,
 }: {
   title: string;
+  /** The width below which it collapses, for a panel that needs more room
+   *  than most. */
+  below?: string;
   children: ReactNode;
   /** Leaves the children where they are, at any width. For a panel that is
    *  usually output and occasionally input - hiding a field someone has to
    *  fill in is worse than a long page. */
   disabled?: boolean;
 }) {
-  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW_QUERY).matches);
+  const [narrow, setNarrow] = useState(() => window.matchMedia(below).matches);
 
   useEffect(() => {
-    const query = window.matchMedia(NARROW_QUERY);
+    const query = window.matchMedia(below);
     const handler = () => setNarrow(query.matches);
     query.addEventListener("change", handler);
     return () => query.removeEventListener("change", handler);
-  }, []);
+  }, [below]);
 
   if (!narrow || disabled) return <>{children}</>;
 

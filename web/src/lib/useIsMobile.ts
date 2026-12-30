@@ -1,22 +1,19 @@
-import { useEffect, useState } from "react";
-import { MOBILE_QUERY } from "./breakpoints";
+import { useSyncExternalStore } from "react";
+import { MOBILE_QUERY, NARROW_QUERY } from "./breakpoints";
 
-// One shell-level branch (see App.tsx), not scattered individual checks -
-// per the architecture plan, the mobile/desktop decision belongs at the
-// shell, not sprinkled through every component.
-// Re-exported for the call sites that already import it from here; the value
-// itself lives with the other three in lib/breakpoints.ts.
-export { MOBILE_QUERY as MOBILE_BREAKPOINT_QUERY } from "./breakpoints";
-
-export function useIsMobile(): boolean {
-  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
-
-  useEffect(() => {
-    const mql = window.matchMedia(MOBILE_QUERY);
-    const handler = () => setIsMobile(mql.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, []);
-
-  return isMobile;
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (listener) => {
+      const media = window.matchMedia(query);
+      media.addEventListener("change", listener);
+      return () => media.removeEventListener("change", listener);
+    },
+    () => window.matchMedia(query).matches,
+  );
 }
+
+/** A phone's width: tables become cards. */
+export const useIsMobile = () => useMedia(MOBILE_QUERY);
+
+/** The touch shell: a bottom bar in place of the tree (see App.tsx). */
+export const useIsNarrow = () => useMedia(NARROW_QUERY);

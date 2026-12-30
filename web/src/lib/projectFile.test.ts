@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { exportProject, importProject } from "./projectFile";
-import { drapingsAtom, sandwichesAtom } from "../store/moduleAtoms";
+import { projectAnalysesAtom } from "../store/analysisAtoms";
+import { drapingKind, drapingVariant } from "../store/analyses/draping";
+import type { NamedSandwich } from "./generated/NamedSandwich";
 import {
   loadProjectAtom, newProjectAtom, projectSnapshotAtom, projectSnapshotV2Atom, restoreProjectAtom,
 } from "../store/projectAtoms";
@@ -212,30 +214,27 @@ describe("die Web-Erweiterung der Projektdatei", () => {
     );
     const later = '<sandwich name="später"><structure>SHELL</structure></sandwich>';
     const opened = await importProject(java.replace("</sandwiches>", `${later}</sandwiches>`));
-    expect(opened.sandwiches!.map((s) => s.name)).toEqual(['Prüfkörper <1> & "2"', "leer"]);
-    expect(opened.sandwiches![0].input.structure).toBe("bending");
-    expect(new Set(opened.sandwiches!.map((s) => s.id)).size).toBe(2);
+    const read = opened.analyses!.sandwich as NamedSandwich[];
+    expect(read.map((s) => s.name)).toEqual(['Prüfkörper <1> & "2"', "leer"]);
+    expect(read[0].input.values.structure).toBe("bending");
     expect(opened.importNotices).toEqual([{ kind: "unreadable_sandwich", name: "später", field: "structure" }]);
 
     const store = createStore();
     store.set(loadProjectAtom, opened);
     const before = store.get(projectSnapshotV2Atom);
-    const variant = { start_u: 0.5, start_v: 0, warp_angle: 45, weave_angle: 90, spacing: 0, fabric: "woven", start_line: "geodesic" };
-    const draping = { id: "d", name: "Kuppel", body: "dome", dimensions: [100, 25], variants: [variant], locking_angle: 40, quantity: "shear" };
-    store.set(drapingsAtom, [draping]);
-    store.set(sandwichesAtom, []);
-    store.set(restoreProjectAtom, { ...before, drapings: [draping] });
+    store.set(projectAnalysesAtom, {});
+    const input = { ...drapingKind.defaultInput!(), compare: true, kept: [drapingVariant("dome", [100, 25, 70, 40])], locking_angle: 35 };
+    const draping = [{ name: "Kuppel", input }];
+    store.set(restoreProjectAtom, { ...before, analyses: { ...before.analyses, draping } });
 
     const xml = await exportProject(store.get(projectSnapshotAtom));
     expect(xml).toContain(later);
     const again = await importProject(xml);
-    const named = (s: typeof opened) => s.sandwiches!.map((x) => ({ ...x, id: "" }));
-    expect(named(again)).toEqual(named(opened));
-    expect(again.drapings).toEqual([draping]);
+    expect(again.analyses).toEqual({ sandwich: read, draping });
     // The next project starts without them
     store.set(newProjectAtom);
     const empty = store.get(projectSnapshotAtom);
-    expect([empty.sandwiches, empty.unsupportedSandwiches, empty.drapings]).toEqual([[], [], []]);
+    expect([empty.analyses, empty.unsupportedSandwiches]).toEqual([{}, []]);
   });
 
   /// A study of a later version - a kind this build does not know - is kept

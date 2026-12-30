@@ -433,6 +433,6 @@ the class path and the sandwich kernel in `elamx.sandwich.kernel`:
          -Delamx.sandwich.kernel=<eLamX>/build/cluster/modules/lib \
          -cp <classes and jars> ModulesGolden <this directory>/modules
 
-One sandwich is calculated differently on purpose: under loads that only pull
-eLamX finds no buckling factor and gives up altogether, here only that check is
-missing.
+Under loads that only pull neither program finds an exact buckling factor in
+reasonable time; both then report one on the safe side. Here it takes fewer
+steps, so that factor is smaller than eLamX's.

@@ -3,9 +3,8 @@ import { useAtom } from "jotai";
 import { useNavigate } from "react-router-dom";
 import { Check, Diamond } from "lucide-react";
 import { materialsAtom } from "../store/materialsAtoms";
-import { defaultMaterial } from "../lib/constants";
-import { MATERIAL_CATALOG, type CatalogKind, type CatalogMaterial } from "../lib/materialCatalog";
-import type { MaterialDto } from "../lib/types";
+import { MATERIAL_CATALOG, type CatalogKind } from "../lib/materialCatalog";
+import { adoptFromCatalog } from "../lib/catalogImport";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { BackLink } from "../components/BackLink";
 import { Sym } from "../components/Sym";
@@ -67,30 +66,18 @@ export function MaterialCatalogPage() {
   const adopt = () => {
     const chosen = [...picked].sort((a, b) => a - b).map((i) => MATERIAL_CATALOG[i]);
     if (chosen.length === 0) return;
-    // The catalogue's names are not unique - three entries are called
-    // `C-'T300' | EP-'-'`. eLamX imports them under that name regardless and
-    // leaves the user with three identical rows in its tree; here a name that
-    // would collide gains the one figure that actually separates them, the
-    // fibre volume fraction. Only on a collision, so a single pick still comes
-    // out under exactly the original's name.
-    const taken = new Set(materials.map((m) => m.name));
-    const created = chosen.map((entry) => {
-      const material = toMaterial(entry);
-      material.name = unusedName(material.name, taken, (n) =>
-        t("catalog.nameWithPhi", { name: n, phi: formatSignificant(entry.phi, 3, locale) }),
-      );
-      taken.add(material.name);
-      return material;
-    });
+    const created = adoptFromCatalog(chosen, materials, (name, phi) =>
+      t("catalog.nameWithPhi", { name, phi: formatSignificant(phi, 3, locale) }),
+    );
     setMaterials((ms) => [...ms, ...created]);
     // One material: straight to its page, which is where the user was heading.
     // Several: back to the list, because there is no single page to land on.
-    navigate(created.length === 1 ? `/materials/${created[0].id}` : "/materials");
+    navigate(created.length === 1 ? `/materials/${created[0].id}` : "/");
   };
 
   return (
     <>
-      <BackLink to="/materials" label={t("nav.materials")} />
+      <BackLink to="/" label={t("tree.title")} />
       <p className="hint">{t("catalog.intro")}</p>
 
       <section className="panel">
@@ -209,48 +196,4 @@ export function MaterialCatalogPage() {
       </section>
     </>
   );
-}
-
-/**
- * A name nothing in the project uses yet.
- *
- * The fibre volume fraction is tried first because it is what usually tells
- * two same-named entries apart. Usually, not always: of the three
- * `C-'T300' | EP-'-'` entries two are both at 60%, differing only in their
- * stiffness, so a counter has to finish the job. Putting the stiffness in the
- * name instead would make it unreadable for a difference the user is about to
- * see on the material's own page anyway.
- */
-function unusedName(base: string, taken: Set<string>, withPhi: (name: string) => string): string {
-  if (!taken.has(base)) return base;
-  const qualified = withPhi(base);
-  if (!taken.has(qualified)) return qualified;
-  for (let n = 2; ; n++) {
-    const numbered = `${qualified} (${n})`;
-    if (!taken.has(numbered)) return numbered;
-  }
-}
-
-/**
- * A catalogue entry as a material of this project.
- *
- * Built on `defaultMaterial()` rather than from nothing, so the criterion
- * parameters (Puck's inclinations, Tsai-Wu's F12*, the max-strain limits) come
- * out at their defaults instead of zero - the catalogue has none, and the
- * original's `ExtendedDefaultMaterial` inherits them the same way.
- *
- * The two transverse shear moduli go the other way and come out ZERO, which
- * is not an oversight: the catalogue lists none, `DefaultMaterial` starts them
- * at 0.0, and the original's import leaves them there. Carrying the app's own
- * default across instead would be inventing a measurement.
- */
-function toMaterial(entry: CatalogMaterial): MaterialDto {
-  return {
-    ...defaultMaterial(),
-    id: crypto.randomUUID(),
-    name: entry.name,
-    ...entry.properties,
-    g13: 0,
-    g23: 0,
-  };
 }

@@ -154,45 +154,56 @@ impl Default for ReportTemplate {
     }
 }
 
-/// A draping: a body with one or more plies to compare on it.
+/// A draping: one or two plies to compare, each on a body of its own.
 ///
 /// Flat, with plain strings and defaults, for the reason [`ReportTemplate`]
-/// gives. The names are those of `DrapingInput`, which is made from a variant and
-/// the body; one this build does not know is refused when it is calculated.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// gives. The names are those of `DrapingInput`, which is made from a
+/// variant; one this build does not know is refused when it is calculated.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 #[serde(default)]
 pub struct SavedDraping {
-    pub id: String,
     pub name: String,
-    pub body: String,
-    pub dimensions: Vec<f64>,
+    pub input: SavedDrapingInput,
+}
+
+/// The plies and how they are shown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(default)]
+pub struct SavedDrapingInput {
+    /// A and B; B is kept while it is not shown.
     pub variants: Vec<SavedDrapingVariant>,
+    /// Whether B is shown beside A.
+    pub compare: bool,
+    /// Further ones whose figures stand in the table.
+    pub kept: Vec<SavedDrapingVariant>,
     /// Shear angle from which wrinkles are to be expected, degrees.
     pub locking_angle: f64,
     /// `shear`, `warp` or `weft`: what the colours show.
     pub quantity: String,
 }
 
-impl Default for SavedDraping {
+impl Default for SavedDrapingInput {
     fn default() -> Self {
-        SavedDraping {
-            id: String::new(),
-            name: String::new(),
-            body: "hemisphere".into(),
-            dimensions: Vec::new(),
+        SavedDrapingInput {
             variants: Vec::new(),
-            locking_angle: 45.0,
+            compare: false,
+            kept: Vec::new(),
+            locking_angle: 40.0,
             quantity: "shear".into(),
         }
     }
 }
 
-/// How one ply lies on the body of a [`SavedDraping`].
+/// How one ply lies on its body.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 #[serde(default)]
 pub struct SavedDrapingVariant {
+    pub body: String,
+    /// In the order of the body's parameters, mm and degrees.
+    pub dimensions: Vec<f64>,
     pub start_u: f64,
     pub start_v: f64,
     pub warp_angle: f64,
@@ -206,6 +217,8 @@ pub struct SavedDrapingVariant {
 impl Default for SavedDrapingVariant {
     fn default() -> Self {
         SavedDrapingVariant {
+            body: "hemisphere".into(),
+            dimensions: Vec::new(),
             start_u: 0.0,
             start_v: 0.0,
             warp_angle: 0.0,

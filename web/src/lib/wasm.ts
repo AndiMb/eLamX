@@ -51,6 +51,36 @@ const pending = new Map<number, Pending[]>();
 /** Not yet posted, in the order they were made. */
 const queue: Queued[] = [];
 let inFlight = false;
+/** The call the worker is on, kept so its question can be filed with its
+ *  answer. */
+let current: Queued | null = null;
+
+/** One finished calculation: what went into the core and what came out. */
+export interface CoreCall {
+  args: (string | number)[];
+  value: string;
+}
+
+/** The last finished call per entry point and slot, for the raw-data view.
+ *  Kept here rather than rebuilt from the atoms, so that what it shows IS the
+ *  JSON the core was handed, not a second construction of it. */
+const lastCalls = new Map<string, CoreCall>();
+const callListeners = new Set<() => void>();
+
+export function lastCall(fn: WasmEntryPoint, slot: string): CoreCall | null {
+  return lastCalls.get(`${fn}|${slot}`) ?? null;
+}
+
+function remember(fn: WasmEntryPoint, slot: string | null, args: (string | number)[], value: string) {
+  if (slot === null) return;
+  lastCalls.set(`${fn}|${slot}`, { args, value });
+  for (const listener of callListeners) listener();
+}
+
+export function subscribeLastCalls(listener: () => void): () => void {
+  callListeners.add(listener);
+  return () => void callListeners.delete(listener);
+}
 
 /** In-thread fallback, for environments without workers (the Node test setup,
  *  and any browser where constructing one throws). Same module, same call. */
@@ -116,6 +146,8 @@ function startWorker(): Worker | null {
       if (created !== worker) return;
       const entries = pending.get(event.data.id);
       inFlight = false;
+      if (event.data.ok && current) remember(current.fn, current.slot, current.args, event.data.value);
+      current = null;
       if (entries) {
         pending.delete(event.data.id);
         for (const entry of entries) {
@@ -181,6 +213,7 @@ function pump(active: Worker) {
   const id = nextId++;
   pending.set(id, next.waiting);
   inFlight = true;
+  current = next;
   active.postMessage({ id, fn: next.fn, args: next.args } satisfies WasmRequest);
 }
 
@@ -193,7 +226,9 @@ async function call(
 
   if (worker === null) {
     const mod = await loadInThread();
-    return (mod[fn] as (...a: (string | number)[]) => string)(...args);
+    const value = (mod[fn] as (...a: (string | number)[]) => string)(...args);
+    remember(fn, slot, args, value);
+    return value;
   }
 
   const active = worker;

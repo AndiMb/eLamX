@@ -56,8 +56,8 @@ function layer(nr: number, criteria: [string, number][]): LayerResultDto {
 
 describe("the numbers in a formula", () => {
   test("are written in the language's notation", () => {
-    expect(texNumber("de")(141000.5, 1)).toBe("141.000{,}5");
-    expect(texNumber("en")(141000.5, 1)).toBe("141{,}000.5");
+    expect(texNumber("de")(141000.5, 1)).toBe("141000{,}5");
+    expect(texNumber("en")(141000.5, 1)).toBe("141000.5");
     expect(texNumber("de")(Number.NaN)).toBe("\\text{–}");
     expect(texExp(-1.674e-6, "de")).toBe("-1{,}674\\times 10^{-6}");
   });
@@ -70,15 +70,15 @@ describe("the explanations show what they showed before the registry, the comma 
       "\\nu_{21} = \\nu_{12}\\dfrac{E_\\perp}{E_\\parallel},\\quad Q_{11} = \\dfrac{E_\\parallel}{1-\\nu_{12}\\nu_{21}},\\quad Q_{12} = \\nu_{21}Q_{11},\\quad Q_{22} = \\dfrac{E_\\perp}{1-\\nu_{12}\\nu_{21}},\\quad Q_{66} = G",
     );
     expect(f.substituted?.split("\n")[1]).toBe(
-      "\\nu_{21} &= 0{,}300 \\cdot \\dfrac{10.000}{140.000} = 0{,}0214 \\\\",
+      "\\nu_{21} &= 0{,}300 \\cdot \\dfrac{10000}{140000} = 0{,}0214 \\\\",
     );
-    expect(f.substituted).toContain("Q_{11} &= \\dfrac{140.000}{1 - 0{,}300 \\cdot 0{,}0214} = 140.905{,}8\\ \\text{MPa}");
+    expect(f.substituted).toContain("Q_{11} &= \\dfrac{140000}{1 - 0{,}300 \\cdot 0{,}0214} = 140905{,}8\\ \\text{MPa}");
   });
 
   test("the rotated stiffness names the core's value", () => {
     const f = qBarFormula({ angle_deg: 0, q_global: [[140904.4]] }, material, de);
     expect(f.substituted).toContain("\\theta &= 0{,}0^\\circ, \\quad c = 1{,}000, \\quad s = 0{,}000");
-    expect(f.substituted).toContain("&= 140.904{,}4\\ \\text{MPa} \\quad (\\text{");
+    expect(f.substituted).toContain("&= 140904{,}4\\ \\text{MPa} \\quad (\\text{");
   });
 
   test("A11 as a sum", () => {
@@ -88,7 +88,7 @@ describe("the explanations show what they showed before the registry, the comma 
 
   test("Ex and nuxy from the inverse", () => {
     expect(exFormula(abdInv, 3.25, ec, de).substituted).toBe(
-      "E_x = \\dfrac{1}{5{,}360\\times 10^{-6} \\cdot 3{,}25} = 57.381{,}2\\ \\text{MPa}",
+      "E_x = \\dfrac{1}{5{,}360\\times 10^{-6} \\cdot 3{,}25} = 57381{,}2\\ \\text{MPa}",
     );
     expect(nuxyFormula(abdInv, ec, de).substituted).toBe(
       "\\nu_{xy} = -\\dfrac{-1{,}674\\times 10^{-6}}{5{,}360\\times 10^{-6}} = 0{,}3123",

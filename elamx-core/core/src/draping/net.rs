@@ -317,6 +317,19 @@ impl DrapedNet {
         })
     }
 
+    /// The cell next to a point on the body, if the net reaches there.
+    pub fn nearest_cell(&self, point: &Vec3) -> Option<usize> {
+        let mut nearest = (self.input.spacing * self.input.spacing, None);
+        for cell in 0..self.len() {
+            let d = minus(&self.point(cell, [0.5, 0.5]), point);
+            let distance = dot(&d, &d);
+            if distance < nearest.0 {
+                nearest = (distance, Some(cell));
+            }
+        }
+        nearest.1
+    }
+
     pub fn figures(&self) -> DrapingFigures {
         let woven = self.input.fabric == Fabric::Woven;
         let share = |sum: f64| if self.covered_area > 0.0 { sum / self.covered_area } else { 0.0 };
