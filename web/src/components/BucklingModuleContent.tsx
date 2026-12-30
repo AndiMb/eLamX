@@ -12,6 +12,7 @@ import {
 } from "../store/bucklingAtoms";
 import {
   BOUNDARY_CONDITIONS,
+  clampTerms,
   D_MATRIX_KINDS,
   MAX_RITZ_TERMS,
   type BoundaryConditionId,
@@ -27,6 +28,8 @@ import { BucklingShapeView } from "./charts/BucklingShapeView";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { PlateCheckList } from "./PlateCheckList";
 import { StiffenerPanel } from "./StiffenerPanel";
+import { AnsatzField } from "./PlateSupportFields";
+import { BucklingAccuracy } from "./BucklingAccuracy";
 import { hasBlockingCheck, plateChecks } from "../lib/plateChecks";
 import { formatFixed, formatSignificant } from "../lib/numberFormat";
 import { Panel } from "./Panel";
@@ -89,6 +92,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
             onChange={(stiffeners) => update("stiffeners", stiffeners)}
             length={input.length}
             width={input.width}
+            carry={{ value: input.stiffeners_carry_load, onChange: (value) => update("stiffeners_carry_load", value) }}
           />
         ) : (
           <div className="plate-fields">
@@ -145,16 +149,18 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
             </label>
             <label>
               {t("plate.termsX")}
-              <SafeNumberInput value={input.m} onChange={(v) => update("m", clampTerms(v))} />
+              <SafeNumberInput value={input.m} onChange={(v) => update("m", clampTerms(v, input.ansatz))} />
             </label>
             <label>
               {t("plate.termsY")}
-              <SafeNumberInput value={input.n} onChange={(v) => update("n", clampTerms(v))} />
+              <SafeNumberInput value={input.n} onChange={(v) => update("n", clampTerms(v, input.ansatz))} />
             </label>
+            <AnsatzField input={input} onChange={(patch) => setInput((c) => ({ ...c, ...patch }))} />
             <div className="plate-note">
-              {t("plate.terms.note", { max: MAX_RITZ_TERMS })}
+              {t("plate.terms.note", { max: MAX_RITZ_TERMS[input.ansatz] })}
               <Info about={t("plate.termsX")}>
-                <p>{t("buckling.terms.hint", { max: MAX_RITZ_TERMS })}</p>
+                <p>{t("buckling.terms.hint", { max: MAX_RITZ_TERMS[input.ansatz] })}</p>
+                <p>{t("plates.ansatz.info")}</p>
                 <p>{t("buckling.boundary.hint")}</p>
               </Info>
             </div>
@@ -192,6 +198,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
             )
           }
         >
+          <BucklingAccuracy laminateId={laminateId} criticalFactor={summary.criticalFactor} />
           <div className="grid shape-and-list">
             <BucklingShapeView laminateId={laminateId} />
             {modes && modes.length > 1 && (
@@ -237,12 +244,4 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
       </div>
     </>
   );
-}
-
-// The Ritz term count is an integer in 1..MAX_RITZ_TERMS; the core rejects
-// anything else outright, so the input is clamped here rather than letting a
-// stray keystroke turn into a failed calculation.
-function clampTerms(value: number): number {
-  if (!Number.isFinite(value)) return 1;
-  return Math.min(MAX_RITZ_TERMS, Math.max(1, Math.round(value)));
 }

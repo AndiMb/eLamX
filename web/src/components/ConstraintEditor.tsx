@@ -7,6 +7,7 @@ import {
 } from "../lib/types";
 import type { ReactNode } from "react";
 import { SafeNumberInput } from "./SafeNumberInput";
+import { CheckLine } from "./CheckLine";
 import { Quantity } from "./Quantity";
 import { Sym } from "./Sym";
 import { useT } from "../i18n";
@@ -54,6 +55,11 @@ export function ConstraintEditor({
             />
           </Field>
         ))}
+        <CheckLine
+          label={t("strength.keep")}
+          checked={Boolean(constraint.keep_hygrothermal_constant)}
+          onChange={(keep_hygrothermal_constant) => onChange({ ...constraint, keep_hygrothermal_constant })}
+        />
       </div>
     );
   }

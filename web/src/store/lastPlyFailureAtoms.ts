@@ -3,12 +3,6 @@
 // Same shape as bucklingAtoms: module-specific input in its own persisted
 // family, the laminate itself read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
-//
-// Note that the analysis ignores three parts of that shared state on purpose,
-// because eLamX does (see elamx-core's clt::last_ply_failure): the materials'
-// criterion parameters, their expansion coefficients, and the laminate's
-// reference-plane offset. The module page says so - a user who changes p_spd
-// and sees nothing move deserves an explanation rather than a puzzle.
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";

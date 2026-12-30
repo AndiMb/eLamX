@@ -1,4 +1,5 @@
-import { BOUNDARY_CONDITIONS, D_MATRIX_KINDS, MAX_RITZ_TERMS, type BoundaryConditionId, type DMatrixKindId } from "../lib/types";
+import type { Ansatz } from "../lib/generated/Ansatz";
+import { BOUNDARY_CONDITIONS, clampTerms, D_MATRIX_KINDS, MAX_RITZ_TERMS, withAnsatz, type BoundaryConditionId, type DMatrixKindId } from "../lib/types";
 import { Info } from "./Info";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
@@ -12,6 +13,7 @@ export interface PlateBasics {
   m: number;
   n: number;
   d_matrix: DMatrixKindId;
+  ansatz: Ansatz;
 }
 
 interface PlateFieldsProps {
@@ -66,17 +68,18 @@ export function PlateSupportFields({ input, onChange }: PlateFieldsProps) {
       </label>
       <label>
         {t("plate.termsX")}
-        <SafeNumberInput value={input.m} onChange={(v) => onChange({ m: clampTerms(v) })} />
+        <SafeNumberInput value={input.m} onChange={(v) => onChange({ m: clampTerms(v, input.ansatz) })} />
       </label>
       <label>
         {t("plate.termsY")}
-        <SafeNumberInput value={input.n} onChange={(v) => onChange({ n: clampTerms(v) })} />
+        <SafeNumberInput value={input.n} onChange={(v) => onChange({ n: clampTerms(v, input.ansatz) })} />
       </label>
-      {/* The shape functions ("Ansatzfunktionen") of Java 3.3 go here. */}
+      <AnsatzField input={input} onChange={onChange} />
       <div className="calc-note">
-        {t("plate.terms.note", { max: MAX_RITZ_TERMS })}
+        {t("plate.terms.note", { max: MAX_RITZ_TERMS[input.ansatz] })}
         <Info about={t("plate.termsX")}>
-          <p>{t("buckling.terms.hint", { max: MAX_RITZ_TERMS })}</p>
+          <p>{t("buckling.terms.hint", { max: MAX_RITZ_TERMS[input.ansatz] })}</p>
+          <p>{t("plates.ansatz.info")}</p>
           <p>{t("buckling.boundary.hint")}</p>
         </Info>
       </div>
@@ -84,8 +87,22 @@ export function PlateSupportFields({ input, onChange }: PlateFieldsProps) {
   );
 }
 
-/** The core refuses anything outside 1..MAX_RITZ_TERMS. */
-function clampTerms(value: number): number {
-  if (!Number.isFinite(value)) return 1;
-  return Math.min(MAX_RITZ_TERMS, Math.max(1, Math.round(value)));
+/** Which functions the deflection is made of. */
+export function AnsatzField({
+  input,
+  onChange,
+}: {
+  input: Pick<PlateBasics, "ansatz" | "m" | "n">;
+  onChange: (patch: Pick<PlateBasics, "ansatz" | "m" | "n">) => void;
+}) {
+  const t = useT();
+  return (
+    <label className="full">
+      {t("plates.ansatz")}
+      <select value={input.ansatz} onChange={(e) => onChange(withAnsatz(e.target.value as Ansatz, input))}>
+        <option value="legendre">{t("plates.ansatz.legendre")}</option>
+        <option value="beam">{t("plates.ansatz.beam")}</option>
+      </select>
+    </label>
+  );
 }

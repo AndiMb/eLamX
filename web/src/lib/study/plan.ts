@@ -109,19 +109,21 @@ export function pliesOf(config: LaminateConfig): number {
 /** The load case's mechanical loads, as the last-ply-failure input takes
  *  them - or null when it prescribes a strain, which that analysis cannot
  *  follow (it scales a load). */
-export function lpfLoadsOf(loadCase: LoadCase): LastPlyFailureInputDto["loads"] | null {
+export function lpfLoadsOf(loadCase: LoadCase): Pick<LastPlyFailureInputDto, "loads" | "keep_hygrothermal_constant"> | null {
   if (loadCase.useStrain.some(Boolean)) return null;
   const loads = emptyLoads();
   loadCase.dofValues.forEach((value, i) => {
     loads[LOAD_FIELDS[i]] = value;
   });
-  return loads;
+  loads.delta_t = loadCase.deltaT;
+  loads.delta_h = loadCase.deltaH;
+  return { loads, keep_hygrothermal_constant: Boolean(loadCase.keepHygrothermalConstant) };
 }
 
 /** Content of a load case, without its id and name - two cases with equal
  *  content are one column. */
 function loadKey(c: LoadCase): string {
-  return JSON.stringify([c.dofValues, c.useStrain, c.deltaT, c.deltaH]);
+  return JSON.stringify([c.dofValues, c.useStrain, c.deltaT, c.deltaH, Boolean(c.keepHygrothermalConstant)]);
 }
 
 const DEFAULT_MATRIX_CRITERIA: CriterionId[] = ["puck", "tsai_wu", "max_stress", "max_strain", "hashin"];
@@ -224,7 +226,7 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
         const input = { ...(project.lastPlyFailures[config.id] ?? defaultLastPlyFailureInput()) };
         points.push(
           loads
-            ? { outputs: ["lpf"], requests: { lpf: JSON.stringify({ laminate, materials, input: { ...input, loads } }) } }
+            ? { outputs: ["lpf"], requests: { lpf: JSON.stringify({ laminate, materials, input: { ...input, ...loads } }) } }
             : { outputs: ["lpf"], invalid: messages.lpfNeedsLoads, requests: {} },
         );
         costMs += callCostMs("lpf", { plies });

@@ -1008,6 +1008,7 @@ fn full_extension() -> WebExtension {
                 use_strain: vec![false, false, false, false, false, true],
                 delta_t: -80.0,
                 delta_h: 0.0,
+                keep_hygrothermal_constant: true,
             },
             key_figures: [("min_rf".to_string(), 1.25), ("ex".to_string(), 51234.5)].into_iter().collect(),
         }],

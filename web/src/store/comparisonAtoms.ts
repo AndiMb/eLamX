@@ -13,6 +13,7 @@
 import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { Snapshot } from "../lib/compare/snapshot";
+import { withoutUnknownReserve } from "../lib/compare/knownFigures";
 
 export interface Variant {
   laminateId: string;
@@ -81,10 +82,12 @@ export const removeVariantAtom = atom(null, (get, set, index: number) => {
 
 export const SNAPSHOTS_STORAGE_KEY = "elamx.snapshots";
 
+const snapshotJson = createJSONStorage<Snapshot[]>(() => localStorage);
+
 export const snapshotsAtom = atomWithStorage<Snapshot[]>(
   SNAPSHOTS_STORAGE_KEY,
   [],
-  createJSONStorage<Snapshot[]>(() => localStorage),
+  { ...snapshotJson, getItem: (key, initial) => snapshotJson.getItem(key, initial).map(withoutUnknownReserve) },
   { getOnInit: true },
 );
 

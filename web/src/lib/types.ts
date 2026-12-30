@@ -11,6 +11,7 @@
 // Renaming or removing a Rust type now breaks this file, which is the point.
 
 import type { MessageKey } from "../i18n";
+import type { Ansatz } from "./generated/Ansatz";
 import type { AngleSweepResponse as GenAngleSweepResponse } from "./generated/AngleSweepResponse";
 import type { BoundaryCondition as GenBoundaryCondition } from "./generated/BoundaryCondition";
 import type { BucklingInput as GenBucklingInput } from "./generated/BucklingInput";
@@ -465,7 +466,20 @@ export const STIFFENER_PROFILES = [
 export type StiffenerProfileId = (typeof STIFFENER_PROFILES)[number]["id"];
 
 /** eLamX2 caps the Ritz term counts here, and so do the ported integral tables. */
-export const MAX_RITZ_TERMS = 20;
+/** Terms an input field offers: elamx-core's `Ansatz::max_input_terms`. */
+export const MAX_RITZ_TERMS: Record<Ansatz, number> = { legendre: 30, beam: 20 };
+
+export function clampTerms(value: number, ansatz: Ansatz): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(MAX_RITZ_TERMS[ansatz], Math.max(1, Math.round(value)));
+}
+
+/** The other shape functions, with as many terms as they can have. */
+export const withAnsatz = (ansatz: Ansatz, { m, n }: { m: number; n: number }) => ({
+  ansatz,
+  m: clampTerms(m, ansatz),
+  n: clampTerms(n, ansatz),
+});
 
 export const RADIUS_TYPES = [
   { id: "Inner", labelKey: "vessel.radius.inner" },

@@ -33,6 +33,7 @@ import {
   type OptimizationInputDto,
   type OptimizerKindId,
 } from "./types";
+import { withoutUnknownReserve } from "./compare/knownFigures";
 import type { ComparisonVariant } from "./generated/ComparisonVariant";
 import type { ImportNotice as CoreImportNotice } from "./generated/ImportNotice";
 import type { WebExtension } from "./generated/WebExtension";
@@ -445,7 +446,7 @@ export async function importProject(
   const extension = project.web_extension ?? null;
   const importNotices: ImportNotice[] = [...(project.import_notices ?? [])];
   const comparison: Variant[] = [];
-  const snapshots = extension?.snapshots ?? [];
+  const snapshots = (extension?.snapshots ?? []).map(withoutUnknownReserve);
   for (const variant of extension?.comparison?.variants ?? []) {
     const resolved = resolveVariant(variant, laminates, snapshots);
     if (resolved) {

@@ -152,6 +152,7 @@ export function buildCltRequest(
     loads,
     strains,
     use_strain: loadCase.useStrain as CltRequest["use_strain"],
+    ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
   };
 }
 

@@ -88,7 +88,7 @@ function requestsOf(input: SweepInput, calls: Set<PointCall>, project: StudyProj
     const loads = lpfLoadsOf(input.loadCase);
     if (!loads) return { invalid: messages.lpfNeedsLoads };
     const params = project.lastPlyFailures[input.laminate.id] ?? defaultLastPlyFailureInput();
-    requests.lpf = JSON.stringify({ laminate, materials, input: { ...params, loads } });
+    requests.lpf = JSON.stringify({ laminate, materials, input: { ...params, ...loads } });
   }
   if (calls.has("buckling")) requests.buckling = JSON.stringify({ laminate, materials, input: input.buckling, shapes: 0 });
   if (calls.has("vibration")) requests.vibration = JSON.stringify({ laminate, materials, input: input.vibration, shapes: 0 });

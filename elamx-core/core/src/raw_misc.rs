@@ -7,7 +7,7 @@
 
 use crate::clt::{alpha_global, CltLaminate};
 use crate::cutout::potential::{Mapping, Potentials};
-use crate::cutout::{self, CutoutError, CutoutInput};
+use crate::cutout::{self, CutoutError, CutoutGeometry, CutoutInput};
 use crate::mathtools::Complex;
 use crate::micromechanics::{Fibre, MatrixMaterial, MicroMechanics, Model};
 use crate::raw::{Axis, Quantity, Text};
@@ -29,17 +29,34 @@ pub fn cutout(laminate: &CltLaminate, input: &CutoutInput) -> Result<Vec<Quantit
     cutout::check_input(laminate, input)?;
     let mapping = Mapping::new(&input.geometry);
     let coefficients = &mapping.constants()[1..];
+    let extent = match input.geometry {
+        CutoutGeometry::Circular { .. } => Text::new("Durchmesser des Ausschnitts", "Diameter of the cutout"),
+        CutoutGeometry::Elliptical { .. } => {
+            Text::new("Achsen des Ausschnitts, ganze Länge in x und y", "Axes of the cutout, full length in x and y")
+        }
+        CutoutGeometry::Square { .. } | CutoutGeometry::Rectangular { .. } => {
+            Text::new("Seiten des Ausschnitts, ganze Länge in x und y", "Sides of the cutout, full length in x and y")
+        }
+    };
     let mut out = vec![Quantity::new(
+        "cutout.size",
+        "a, b",
+        extent,
+        "mm",
+        vec![Axis::new("Maß", "Extent", ["a", "b"])],
+        vec![input.geometry.a(), input.geometry.b()],
+    )];
+    out.push(Quantity::new(
         "cutout.mapping",
         "m_k",
         Text::new(
-            "Koeffizienten der konformen Abbildung (auf (a+b)/2 bezogen)",
+            "Koeffizienten der konformen Abbildung (auf ihr erstes Glied bezogen)",
             "Coefficients of the conformal mapping (relative to its first term)",
         ),
         "",
         vec![Axis::numbered("Potenz k", "Power k", coefficients.len())],
         coefficients.to_vec(),
-    )];
+    ));
 
     let parts = if laminate.is_symmetric() {
         cutout::symmetric_parts(laminate, input, &mapping)?

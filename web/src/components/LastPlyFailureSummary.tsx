@@ -33,7 +33,7 @@ export function LastPlyFailureSummary({ laminateId }: { laminateId: string }) {
   if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (state.state !== "hasData" || !plies) return null;
 
-  const result = lpfVerdict(state.data, input.loads, plies, materials);
+  const result = lpfVerdict(state.data, input, plies, materials);
   switch (result.state) {
     case "unloaded":
       return <ResultLine tone="neutral" verdict={t("strength.lpf.unloaded")} scope={scope} stale={stale} />;

@@ -5,10 +5,9 @@ import { criticalLayerIndex, governingSurface } from "./failureMetric";
 import { LOAD_FIELDS } from "./constants";
 import { parseReserves } from "./reserve";
 import {
-  DEFAULT_ADDITIONAL_VALUES,
+  type LastPlyFailureInputDto,
   type LastPlyFailureResponse,
   type LayerContributionDto,
-  type LoadsDto,
   type MaterialDto,
 } from "./types";
 
@@ -47,27 +46,29 @@ export type LpfVerdict =
       failureName: string;
     };
 
-/** Materials without the strengths this analysis needs. It computes with the
- *  criteria's default parameters, so those are what counts here - not the ones
- *  stored with the material. */
+/** Whether nothing acts that a reserve factor could refer to: temperature and
+ *  moisture are a load unless they are held constant. */
+export function lpfUnloaded({ loads, keep_hygrothermal_constant }: Pick<LastPlyFailureInputDto, "loads" | "keep_hygrothermal_constant">): boolean {
+  const hygrothermal = !keep_hygrothermal_constant && (loads.delta_t !== 0 || loads.delta_h !== 0);
+  return !hygrothermal && LOAD_FIELDS.every((field) => loads[field] === 0);
+}
+
+/** Materials without the strengths this analysis needs. */
 export function lpfMissingStrengths(
   iterations: LastPlyFailureResponse["iterations"],
   plies: readonly Pick<LayerContributionDto, "material_id">[],
   materials: Record<string, MaterialDto>,
 ): string[] {
-  const used = Object.fromEntries(
-    Object.entries(materials).map(([id, m]) => [id, { ...m, additional_values: DEFAULT_ADDITIONAL_VALUES }]),
-  );
-  return iterations.length > 0 ? knownReserves(iterations[0].layer_results, plies, used).missing : [];
+  return iterations.length > 0 ? knownReserves(iterations[0].layer_results, plies, materials).missing : [];
 }
 
 export function lpfVerdict(
   response: LastPlyFailureResponse,
-  loads: LoadsDto,
+  input: Pick<LastPlyFailureInputDto, "loads" | "keep_hygrothermal_constant">,
   plies: readonly Pick<LayerContributionDto, "material_id">[],
   materials: Record<string, MaterialDto>,
 ): LpfVerdict {
-  if (LOAD_FIELDS.every((field) => loads[field] === 0)) return { state: "unloaded" };
+  if (lpfUnloaded(input)) return { state: "unloaded" };
   const { iterations } = response;
   const materialIds = lpfMissingStrengths(iterations, plies, materials);
   if (materialIds.length > 0) return { state: "missingStrengths", materialIds };

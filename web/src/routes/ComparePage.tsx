@@ -303,7 +303,7 @@ function CellValue({ row, column }: { row: CompareRow; column: CompareColumn }):
     case "areaWeight":
       return column.areaWeight === null ? NO_VALUE : <QuantityDisplay category="arealMass" value={column.areaWeight} />;
     default:
-      return `${formatFixed(column.deltaT, 1, locale)} / ${formatFixed(column.deltaH, 2, locale)}`;
+      return `${formatFixed(column.deltaT, 1, locale)} / ${formatFixed(column.deltaH, 2, locale)}${column.keepHygrothermalConstant ? ` ${t("strength.keep.short")}` : ""}`;
   }
 }
 
@@ -363,7 +363,7 @@ function usePin() {
       loadCase: loadCase.name,
       date: at.toLocaleString(locale === "de" ? "de-DE" : "en-GB", { dateStyle: "short", timeStyle: "short" }),
     });
-    const snapshot = takeSnapshot(name, config, loadCase, materials, keyFiguresOf(clt, modules), at);
+    const snapshot = takeSnapshot(name, config, loadCase, materials, keyFiguresOf(clt, materials, modules), at);
     historyStep(t("compare.snapshot.pin"), () => store.set(addSnapshotAtom, snapshot));
   };
 }

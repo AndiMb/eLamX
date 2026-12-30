@@ -112,6 +112,7 @@ const projectRequirementsAtom = atom((get): ProjectRequirement[] =>
               delta_t: c.deltaT,
               delta_h: c.deltaH,
             },
+            ...(c.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
           },
     }));
     if (get(moduleConfiguredFamily(configuredKey("buckling", id)))) {

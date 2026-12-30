@@ -51,8 +51,21 @@ describe("lpfVerdict", () => {
     });
   const materials = { m: { ...defaultMaterial(), id: "m", r_par_ten: 1, r_par_com: 1, r_nor_ten: 1, r_nor_com: 1, r_shear: 1 } };
   const loads = { ...emptyLoads(), n_x: 1 };
-  const verdict = (text: string, l = loads, m: Parameters<typeof lpfVerdict>[3] = materials) =>
-    lpfVerdict(parseLastPlyFailure(text), l, [{ material_id: "m" }], m);
+  const verdict = (text: string, l = loads, m: Parameters<typeof lpfVerdict>[3] = materials, keep = false) =>
+    lpfVerdict(parseLastPlyFailure(text), { loads: l, keep_hygrothermal_constant: keep }, [{ material_id: "m" }], m);
+
+  it("counts temperature as a load unless it is held constant", () => {
+    const cooled = { ...emptyLoads(), delta_t: -100 };
+    expect(verdict(json(1.2, 2), cooled).state).toBe("holds");
+    expect(verdict(json(1.2, 2), cooled, materials, true).state).toBe("unloaded");
+  });
+
+  it("asks for the limits of the material's own, which the analysis computes with", () => {
+    const strain = json(1.2, 2).replaceAll("max_stress", "max_strain");
+    const without = { m: { ...materials.m, additional_values: { ...materials.m.additional_values, "max_strain.eps_x": 0 } } };
+    expect(verdict(strain).state).toBe("holds");
+    expect(verdict(strain, loads, without).state).toBe("missingStrengths");
+  });
 
   it("tells first-ply failure from the failure of the laminate", () => {
     expect(verdict(json(1.2, 2)).state).toBe("holds");

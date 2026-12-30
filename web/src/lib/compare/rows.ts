@@ -61,7 +61,7 @@ export function compareRows(columns: readonly CompareColumn[]): CompareRow[] {
         same: (c) => `${c.useStrain[i] ? "e" : "n"}:${c.dofValues[i]}`,
       }),
     ),
-    { key: "hygrothermal", group: "load", same: (c) => `${c.deltaT}/${c.deltaH}` },
+    { key: "hygrothermal", group: "load", same: (c) => `${c.deltaT}/${c.deltaH}/${Boolean(c.keepHygrothermalConstant)}` },
   ];
 }
 

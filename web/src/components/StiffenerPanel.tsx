@@ -1,5 +1,6 @@
 import { Plus, X } from "lucide-react";
 import { Info } from "./Info";
+import { CheckLine } from "./CheckLine";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { defaultStiffener, withProfile } from "../lib/stiffeners";
 import {
@@ -44,6 +45,7 @@ export function StiffenerPanel({
   length,
   width,
   mass = false,
+  carry,
 }: {
   stiffeners: StiffenerDto[];
   onChange: (next: StiffenerDto[]) => void;
@@ -52,6 +54,8 @@ export function StiffenerPanel({
   width: number;
   /** Whether the analysis uses the stiffeners' mass. */
   mass?: boolean;
+  /** Whether the stiffeners take their share of the load; only buckling asks. */
+  carry?: { value: boolean; onChange: (value: boolean) => void };
 }) {
   const t = useT();
 
@@ -79,9 +83,15 @@ export function StiffenerPanel({
         <Info about={t("stiffener.title")}>
           <p>{t("stiffener.hint")}</p>
           <p>{t("stiffener.position.hint")}</p>
-          <p>{t(mass ? "plates.stiffener.mass" : "plates.stiffener.noMass")}</p>
+          <p>{t(mass ? "plates.stiffener.mass" : carry ? "plates.stiffener.carryArea" : "plates.stiffener.noMass")}</p>
         </Info>
       </h3>
+
+      {carry && (
+        <CheckLine label={t("plates.stiffener.carry")} checked={carry.value} onChange={carry.onChange}>
+          <p>{t("plates.stiffener.carry.info")}</p>
+        </CheckLine>
+      )}
 
       {stiffeners.map((stiffener, index) => {
         const profile = STIFFENER_PROFILES.find((p) => p.id === stiffener.profile);
@@ -147,6 +157,7 @@ export function StiffenerPanel({
               ))}
               <p className="hint field-grid-note">
                 {t(`stiffener.profile.hint.${stiffener.profile}`)}
+                {carry?.value && stiffener.profile === "direct" && !(stiffener.a > 0) && ` ${t("plates.stiffener.noArea")}`}
                 {outside && ` ${t("stiffener.position.outside", { name: stiffener.name })}`}
               </p>
             </div>

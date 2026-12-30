@@ -366,6 +366,10 @@ pub struct SnapshotLoadCase {
     pub delta_t: f64,
     #[serde(default)]
     pub delta_h: f64,
+    /// Whether the reserve factors apply to the mechanical loads only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub keep_hygrothermal_constant: bool,
 }
 
 /// Something about the file the reader could not use, for the UI to tell the

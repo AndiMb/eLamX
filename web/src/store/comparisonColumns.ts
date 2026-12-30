@@ -26,6 +26,7 @@ export interface CompareColumn {
   useStrain: boolean[];
   deltaT: number;
   deltaH: number;
+  keepHygrothermalConstant?: boolean;
   result: CltResponse | null;
   /** Why there is no result, when the core refused. */
   error: string | null;
@@ -49,7 +50,7 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
     const snapshot = variant.snapshotId ? snapshots.find((s) => s.id === variant.snapshotId) : undefined;
     let laminate: LaminateDto;
     let used: MaterialDto[];
-    let load: Pick<CompareColumn, "laminateName" | "loadCaseName" | "dofValues" | "useStrain" | "deltaT" | "deltaH">;
+    let load: Pick<CompareColumn, "laminateName" | "loadCaseName" | "dofValues" | "useStrain" | "deltaT" | "deltaH" | "keepHygrothermalConstant">;
     if (snapshot) {
       const c = snapshot.load_case;
       laminate = snapshot.laminate;
@@ -61,6 +62,7 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
         useStrain: c.use_strain,
         deltaT: c.delta_t,
         deltaH: c.delta_h,
+        keepHygrothermalConstant: c.keep_hygrothermal_constant,
       };
     } else {
       const config = get(laminateConfigFamily(variant.laminateId));
@@ -75,6 +77,7 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
         useStrain: c.useStrain,
         deltaT: c.deltaT,
         deltaH: c.deltaH,
+        keepHygrothermalConstant: c.keepHygrothermalConstant,
       };
     }
 

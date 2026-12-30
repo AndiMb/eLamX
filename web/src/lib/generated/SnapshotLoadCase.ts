@@ -4,4 +4,8 @@
  * A load case as the web version keeps one: per degree of freedom a value
  * and whether it is a strain.
  */
-export type SnapshotLoadCase = { name: string, dof_values: Array<number>, use_strain: Array<boolean>, delta_t: number, delta_h: number, };
+export type SnapshotLoadCase = { name: string, dof_values: Array<number>, use_strain: Array<boolean>, delta_t: number, delta_h: number, 
+/**
+ * Whether the reserve factors apply to the mechanical loads only.
+ */
+keep_hygrothermal_constant?: boolean, };

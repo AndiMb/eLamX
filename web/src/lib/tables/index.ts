@@ -360,7 +360,7 @@ export function loadCasesTable(cases: readonly LoadCase[], t: Translate): TableM
       { key: "dh", label: "Δc", category: "percent" as const },
     ],
     rows: cases.map((c) => [
-      c.name,
+      c.keepHygrothermalConstant ? `${c.name} (${t("strength.keep")})` : c.name,
       ...c.dofValues.map((v, i) => (c.useStrain[i] ? `${symText(DOF_NAMES[i].strain)} = ${v}` : v)),
       c.deltaT,
       c.deltaH,

@@ -12,8 +12,7 @@ import {
 } from "../store/lastPlyFailureAtoms";
 import { layerContributionsFamily } from "../store/derivedAtoms";
 import { materialsByIdAtom } from "../store/knownReservesAtoms";
-import { LOAD_FIELDS } from "../lib/constants";
-import { lpfMissingStrengths } from "../lib/lpfVerdict";
+import { lpfMissingStrengths, lpfUnloaded } from "../lib/lpfVerdict";
 import { criterionName, type FailureType, type LastPlyFailureInputDto } from "../lib/types";
 import { FailureSequenceChart } from "./charts/FailureSequenceChart";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
@@ -65,6 +64,9 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
     value: LastPlyFailureInputDto[K],
   ) => setInput((c) => ({ ...c, [key]: value }));
 
+  const setLoad = (field: keyof LastPlyFailureInputDto["loads"], value: number) =>
+    setInput((c) => ({ ...c, loads: { ...c.loads, [field]: value } }));
+
   const plies = useAtomValue(layerContributionsFamily(laminateId));
   const iterationPlies = useAtomValue(lastPlyFailurePliesFamily(laminateId));
   const materials = useAtomValue(materialsByIdAtom);
@@ -74,7 +76,7 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
   const iteration = path ? Math.min(selected, path.length - 1) : 0;
   const response = loadableState.state === "hasData" ? loadableState.data : null;
   const missing = response && plies ? lpfMissingStrengths(response.iterations, plies, materials) : [];
-  const unloaded = LOAD_FIELDS.every((field) => input.loads[field] === 0);
+  const unloaded = lpfUnloaded(input);
 
   const open = (index: number) => {
     setSelected(index);
@@ -93,9 +95,16 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
         <div className="calc-fields">
           <LoadFlowFields
             values={input.loads}
-            onChange={(field, value) => setInput((c) => ({ ...c, loads: { ...c.loads, [field]: value } }))}
+            onChange={setLoad}
           />
-          {/* ΔT and Δc of Java 3.3 go here, after m_xy. */}
+          <label>
+            ΔT
+            <Quantity category="temperatureDelta" signed value={input.loads.delta_t} onChange={(v) => setLoad("delta_t", v)} />
+          </label>
+          <label>
+            Δc
+            <Quantity category="percent" signed value={input.loads.delta_h} onChange={(v) => setLoad("delta_h", v)} />
+          </label>
           <div className="calc-note">
             {t("strength.lpf.loadNote")}
             <Info about={t("lpf.loads")}>
@@ -128,15 +137,19 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
               />
               {t("strength.lpf.degradeAll")}
             </label>
-            {/* "ΔT und Δc konstant halten" of Java 3.3 goes here. */}
+            <label className="calc-check">
+              <input
+                type="checkbox"
+                checked={Boolean(input.keep_hygrothermal_constant)}
+                onChange={(e) => update("keep_hygrothermal_constant", e.target.checked)}
+              />
+              {t("strength.keep")}
+            </label>
+            <div className="calc-note">{t("strength.keep.info")}</div>
             <div className="calc-note">
               {t("lpf.degradation")}
               <Info about={t("lpf.degradation")}>
                 <p>{t("strength.lpf.degradationInfo")}</p>
-                {/* The analysis drops parts of its own input, exactly as eLamX
-                    does; without this a changed Puck parameter that moves
-                    nothing is a puzzle. */}
-                <p>{t("lpf.ignores")}</p>
               </Info>
             </div>
           </Expert>

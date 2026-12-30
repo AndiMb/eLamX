@@ -75,6 +75,9 @@ export const en = {
   "strength.cutout.scope": "Calculated: the resultants along the edge of the cutout in an infinite plate. Not checked: whether the plies carry them, and the distance to the plate edge.",
   "strength.material.about": "failure body",
   "strength.material.vtk": "Compare with a VTK file",
+  "strength.keep": "Keep ΔT and Δc constant",
+  "strength.keep.short": "(constant)",
+  "strength.keep.info": "If selected, the reserve factor applies to the mechanical loads only, while the stresses from ΔT and Δc stay as they are. Otherwise it scales all of them together.",
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
@@ -153,4 +156,7 @@ export const de: Record<keyof typeof en, string> = {
   "strength.cutout.scope": "Gerechnet: die Schnittlasten längs des Ausschnittrands in einer unendlich großen Platte. Nicht geprüft: ob die Lagen sie tragen und wie weit der Plattenrand entfernt ist.",
   "strength.material.about": "Versagenskörper",
   "strength.material.vtk": "Mit einer VTK-Datei vergleichen",
+  "strength.keep": "ΔT und Δc konstant halten",
+  "strength.keep.short": "(konstant)",
+  "strength.keep.info": "Eingeschaltet gilt der Reservefaktor nur für die mechanische Last, während die Spannungen aus ΔT und Δc gleich bleiben. Sonst steigert er alles gemeinsam.",
 };

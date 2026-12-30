@@ -8,6 +8,7 @@ import { solvedLoadsFamily, solvedStrainsFamily } from "../store/derivedAtoms";
 import { DOF_NAMES, HYGROTHERMAL_FIELDS, LOAD_FIELDS, STRAIN_FIELDS } from "../lib/constants";
 import { BREAKPOINTS } from "../lib/breakpoints";
 import { Info } from "./Info";
+import { CheckLine } from "./CheckLine";
 import { MobileCollapse } from "./MobileCollapse";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Quantity } from "./Quantity";
@@ -101,6 +102,13 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
             onChange={(v) => setConfig((c) => ({ ...c, deltaH: v }))}
           />
         </div>
+        <CheckLine
+          label={t("strength.keep")}
+          checked={Boolean(config.keepHygrothermalConstant)}
+          onChange={(keepHygrothermalConstant) => setConfig((c) => ({ ...c, keepHygrothermalConstant }))}
+        >
+          <p>{t("strength.keep.info")}</p>
+        </CheckLine>
       </div>
 
       <div className="equation-row">

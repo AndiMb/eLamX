@@ -16,7 +16,7 @@ import { batchClient, type BatchHandle } from "../lib/batchClient";
 import type { BucklingRequest } from "../lib/generated/BucklingRequest";
 import type { RawData } from "../lib/generated/RawData";
 import type { BucklingResponse, CltRequest, CltResponse } from "../lib/types";
-import { bucklingRawData, cltRawData, type Names } from "../lib/rawData";
+import { bucklingFormulas, cltFormulas, type Names } from "../lib/rawData";
 import { jsonTables, quantityTables, rawFile, tablesCsv } from "../lib/rawTables";
 import { saveFile } from "../lib/saveFile";
 import { elamx, lastCall, subscribeLastCalls } from "../lib/wasm";
@@ -144,9 +144,9 @@ export function RawDataPanel({
       answer: jsonTables(data.result, t("raw.response"), context),
       formulas:
         data.method === "compute_clt"
-          ? cltRawData(data.input as CltRequest, data.result as CltResponse, names, context).formulas
+          ? cltFormulas(data.input as CltRequest, data.result as CltResponse, names, context)
           : data.method === "compute_buckling"
-            ? bucklingRawData(data.input as BucklingRequest, data.result as BucklingResponse, names, context).formulas
+            ? bucklingFormulas(data.input as BucklingRequest, data.result as BucklingResponse, context)
             : [],
     };
   }, [data, materials, layup, t, locale]);

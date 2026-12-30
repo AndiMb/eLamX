@@ -265,7 +265,7 @@ export const runOptimizationAtom = atom(null, async (get, set) => {
     } catch (error) {
       // The core's words for "no stack within the limit" - an answer, not a
       // failure (OptimizationError::Exhausted).
-      if (/no stack of up to \d+ plies/.test(String(error))) return null;
+      if (/no stack of up to \d+ plies|more plies do not help/.test(String(error))) return null;
       const spent = /looked at (\d+) stacking sequences without/.exec(String(error));
       if (spent) throw new Error(t(optimizer === "genetic" ? "comparison.opt.budget.genetic" : "comparison.opt.budget", { count: Number(spent[1]) }), { cause: error });
       throw error;
