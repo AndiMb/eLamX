@@ -104,6 +104,9 @@ export function MaterialPage() {
   const material = materials.find((m) => m.id === materialId);
   const filled = useAtomValue(filledCriteriaAtom)[material?.name ?? ""];
   const [thickness, setThickness] = useState(false);
+  // As it was on opening the page: a value typed or taken back must not open
+  // or close it under the field.
+  const [interlaminar] = useState(() => INTERLAMINAR.some(({ key }) => (material?.additional_values[key] ?? 0) > 0));
   const setLast = useSetAtom(lastMaterialAtom);
   useEffect(() => setLast(materialId ?? null), [materialId, setLast]);
 
@@ -151,6 +154,19 @@ export function MaterialPage() {
   const updateAdditionalValue = (key: string, value: number) => {
     setMaterials((ms) =>
       ms.map((m) => (m.id === material.id ? { ...m, additional_values: { ...m.additional_values, [key]: value } } : m)),
+    );
+  };
+
+  /** 0 says "not known", as does a value that is not there: it goes back to
+   *  that, and leaves nothing in the file. */
+  const updateInterlaminar = (key: string, value: number) => {
+    if (value !== 0) return updateAdditionalValue(key, value);
+    setMaterials((ms) =>
+      ms.map((m) => {
+        if (m.id !== material.id) return m;
+        const { [key]: _, ...rest } = m.additional_values;
+        return { ...m, additional_values: rest };
+      }),
     );
   };
 
@@ -218,7 +234,7 @@ export function MaterialPage() {
         </h2>
         <PropertyList>
           {(["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as const).map(property)}
-          <details className="property-more" open={INTERLAMINAR.some(({ key }) => material.additional_values[key] > 0) || undefined}>
+          <details className="property-more" open={interlaminar}>
             <summary>{t("materialPage.interlaminar")}</summary>
             <p className="hint">{t("materialPage.interlaminar.hint")}</p>
             {INTERLAMINAR.map(({ key, sub, name }) => (
@@ -228,7 +244,7 @@ export function MaterialPage() {
                 symbol={<Sym base="R" sub={sub} />}
                 category="stress"
                 value={material.additional_values[key] ?? 0}
-                onChange={(v) => updateAdditionalValue(key, v)}
+                onChange={(v) => updateInterlaminar(key, v)}
               />
             ))}
           </details>
