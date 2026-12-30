@@ -40,11 +40,11 @@ fn plate(thickness: f64) -> CltLaminate {
 fn a_hole_without_a_radius_or_a_load_that_is_none_is_refused() {
     let input = CutoutInput { n_x: 1.0, ..Default::default() };
     for a in [0.0, -5.0, f64::NAN, f64::INFINITY] {
-        let input = CutoutInput { geometry: CutoutGeometry::Circular { a }, ..input.clone() };
+        let input = CutoutInput { geometry: CutoutGeometry::Circular { a }, ..input };
         assert!(cutout::calculate(&plate(0.125), &input).is_err(), "{a}");
     }
     for n_x in [f64::NAN, f64::INFINITY] {
-        assert!(cutout::calculate(&plate(0.125), &CutoutInput { n_x, ..input.clone() }).is_err());
+        assert!(cutout::calculate(&plate(0.125), &CutoutInput { n_x, ..input }).is_err());
     }
 }
 
