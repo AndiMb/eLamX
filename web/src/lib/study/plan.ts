@@ -17,7 +17,7 @@ import type {
 } from "../types";
 import { emptyLoads } from "../types";
 import { LOAD_FIELDS } from "../constants";
-import { withChecks } from "../criteriaList";
+import { hasLoadLevel, withChecks } from "../criteriaList";
 import { expandedStack } from "../angleStack";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
@@ -46,7 +46,9 @@ export type PlanProblem =
   | { kind: "termsCapped"; max: number }
   | { kind: "noLayers" }
   /** Last ply failure of a load case with transverse forces. */
-  | { kind: "shearIgnored"; loadCase: LoadCase };
+  | { kind: "shearIgnored"; loadCase: LoadCase }
+  /** Last ply failure of a laminate whose criteria have load levels. */
+  | { kind: "levelsIgnored" };
 
 export interface MatrixAxis {
   id: string;
@@ -252,6 +254,8 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
   if (def.output === "lpf") {
     const used = new Set(def.columns === "load_case" ? colCases : rowCases);
     for (const loadCase of used) if (loadCase.transverse) problems.push({ kind: "shearIgnored", loadCase });
+    // A column for a criterion checks it at the full load.
+    if (def.columns === "load_case" && rowsCfg.some((l) => hasLoadLevel(l.layers))) problems.push({ kind: "levelsIgnored" });
   }
   return finish(points, { kind: "matrix", rows, cols, output: def.output, rowLoadCase }, costMs, problems);
 }

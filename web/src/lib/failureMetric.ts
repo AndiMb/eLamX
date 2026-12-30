@@ -73,7 +73,9 @@ export function governingSurface(layer: LayerResultDto): {
   criterion: string;
   level?: number;
 } {
-  const { middle } = layer;
+  const surfaces = Math.min(layer.rr_upper.minimal_reserve_factor, layer.rr_lower.minimal_reserve_factor);
+  // Under the same stress over the whole ply the middle differs by rounding.
+  const middle = layer.middle && layer.middle.rr.minimal_reserve_factor >= surfaces * (1 - 1e-9) ? undefined : layer.middle;
   return [
     { position: "upper" as const, rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper },
     ...(middle ? [{ position: "middle" as const, rf: middle.rr, criterion: middle.governing, level: middle.level }] : []),

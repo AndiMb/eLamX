@@ -14,6 +14,8 @@ import { scaleBounds } from "../../plateScene/scale";
 import { anchorFraction, legendTicks } from "../../plateScene/legend";
 import type { PlateLegendSpec, PlateViewLoad } from "../../plateScene/assemble";
 import { createQuantityFormatter } from "../../quantityFormat";
+import { shearIgnored } from "../../strengthText";
+import { loadCasesOf } from "../../../store/laminateAtoms";
 
 interface PlateInput {
   length: number;
@@ -159,7 +161,10 @@ function vibrationBlocks(results: LaminateResults, { name, outcome, shape }: Lam
 }
 
 export function deformationSection(results: LaminateResults, ctx: ReportContext): Block[] {
-  return results.deformation.flatMap((calculation) => deformationBlocks(results, calculation, ctx));
+  const blocks = results.deformation.flatMap((calculation) => deformationBlocks(results, calculation, ctx));
+  if (blocks.length === 0) return blocks;
+  const ignored = loadCasesOf(results.config).filter((c) => c.transverse);
+  return [...blocks, ...ignored.map((c): Block => ({ t: "paragraph", text: shearIgnored(c, ctx.t, ctx.locale) }))];
 }
 
 /** The deflection, never rounded onto a limit it exceeds. */

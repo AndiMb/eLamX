@@ -140,6 +140,7 @@ const PROBLEM_KEYS: Record<Exclude<PlanProblem["kind"], "shearIgnored">, Message
   unknownKind: "study.problem.unknownKind",
   termsCapped: "study.problem.termsCapped",
   noLayers: "study.problem.noLayers",
+  levelsIgnored: "strength.levels.ignored",
 };
 
 function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; run: StudyRun | null }) {

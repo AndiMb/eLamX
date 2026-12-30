@@ -119,8 +119,16 @@ async function main() {
     const ITEMS = `[...document.querySelectorAll("[role=menuitem]")]`;
     const openAdd = async () => {
       await page.evaluate(`location.hash = "/laminates/${laminate}/modules/clt"`);
-      await page.until(`location.hash.includes("/modules/clt") && document.querySelector(".result-line") && (() => { const b = document.querySelector(".calculation-tabs .add, .calculation-tabs .add button"); b?.click(); return !!b; })()`, "the button that adds a calculation");
-      return page.until(`${ITEMS}.length`, "the calculations to add");
+      // Pressed again while no menu is open: the page before may still be there,
+      // and its menu goes with it.
+      return page.until(
+        `(() => {
+          if (!location.hash.includes("/modules/clt") || !document.querySelector(".result-line")) return 0;
+          if (!document.querySelector("[role=menu]:popover-open")) document.querySelector(".calculation-tabs .add, .calculation-tabs .add button")?.click();
+          return ${ITEMS}.length;
+        })()`,
+        "the calculations to add",
+      );
     };
     const count = await openAdd();
     // The next press of the button would only close the menu.

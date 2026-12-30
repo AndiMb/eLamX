@@ -55,10 +55,9 @@ export const plyMiddleFamily = atomFamily((_laminateId: string) => atom(false));
 export const knownReservesFamily = atomFamily((laminateId: string) =>
   atom((get): KnownReserves | null => {
     const result = get(strengthResultFamily(laminateId));
-    const verdict = get(strengthVerdictFamily(laminateId));
-    if (!result || !verdict) return null;
+    if (!result) return null;
     const { layers, missing } = knownReserves(result.layer_results, result.layer_contributions, get(materialsByIdAtom));
-    return { layers: shownPlaces(layers, verdict, get(plyMiddleFamily(laminateId))), missing };
+    return { layers: shownPlaces(layers, get(plyMiddleFamily(laminateId))), missing };
   }),
 );
 

@@ -2,6 +2,7 @@
 // or two, each point asked of the core for the outputs chosen.
 
 import type { BucklingInputDto, DeformationInputDto, VibrationInputDto } from "../types";
+import { hasLoadLevel } from "../criteriaList";
 import { buildCltRequest } from "../../store/derivedAtoms";
 import { loadCasesOf, type LaminateConfig } from "../../store/laminateAtoms";
 import { defaultBucklingInput } from "../../store/bucklingAtoms";
@@ -112,6 +113,7 @@ export function planSweep(def: SweepDef, project: StudyProject, messages: PlanMe
   if (calls.has("lpf")) {
     const loadCase = base.loadCases.find((c) => c.id === def.loadCaseId) ?? loadCasesOf(base)[0];
     if (loadCase.transverse) problems.push({ kind: "shearIgnored", loadCase });
+    if (hasLoadLevel(base.layers)) problems.push({ kind: "levelsIgnored" });
   }
   for (const y of ys) {
     for (const x of xs) {

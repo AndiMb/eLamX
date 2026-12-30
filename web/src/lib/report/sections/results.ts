@@ -9,6 +9,8 @@ import { formatEntered, formatSignificant } from "../../numberFormat";
 import { isNumber } from "../../chartPath";
 import { calculationTitle, derivation, enteredLoads, quantity, type ReportContext } from "../context";
 import { shearTable } from "../../details/shear";
+import { hasLoadLevel } from "../../criteriaList";
+import { worstMiddleNote } from "../../plyMiddles";
 import { failedPlies } from "../../strengthVerdict";
 import { governingText, shearIgnored } from "../../strengthText";
 import { errorText, noteText } from "../../details/messages";
@@ -110,6 +112,8 @@ function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCon
     t: "paragraph",
     text: [t("strength.scope.middle"), lc.loadCase.transverse ? t("strength.scope.shear") : null].filter(Boolean).join(" "),
   });
+  const middleNote = worstMiddleNote(layers, { t, metric: ctx.metric, format: (value) => quantity(ctx, "reserveFactor", value) });
+  if (middleNote) blocks.push({ t: "paragraph", text: middleNote });
   const rows = strengthRows(lc, config, ctx);
   if (rows.length > 0) blocks.push({ t: "keyValue", rows });
   blocks.push({ t: "table", table: layerResultsTable(layers, { metric: ctx.metric, minOnly: false, t, locale: ctx.locale }) });
@@ -140,12 +144,12 @@ function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCon
   if (body && governingPly && critical >= 0) {
     blocks.push({
       t: "figure",
-      caption: t("report.figure.failureBody", {
+      caption: `${t("report.figure.failureBody", {
         nr: governingPly.layer_number,
         criterion: criterionName(body.criterion, t),
         material: body.materialName,
         loadCase: lc.loadCase.name,
-      }),
+      })}${hasLoadLevel(config.layers) ? `. ${t("strength.fullLoadOnly")}` : ""}`,
       widthMm: 130,
       request: {
         kind: "failureBody",
@@ -204,7 +208,9 @@ export function failureSequenceSection(results: LaminateResults, ctx: ReportCont
   const blocks = results.lastPlyFailure.flatMap((calculation) => failureSequence(results, calculation, ctx));
   if (blocks.length === 0) return blocks;
   const ignored = loadCasesOf(results.config).filter((c) => c.transverse);
-  return [...blocks, ...ignored.map((c): Block => ({ t: "paragraph", text: shearIgnored(c, ctx.t, ctx.locale) }))];
+  const notes = ignored.map((c) => shearIgnored(c, ctx.t, ctx.locale));
+  if (hasLoadLevel(results.config.layers)) notes.push(ctx.t("strength.levels.ignored"));
+  return [...blocks, ...notes.map((text): Block => ({ t: "paragraph", text }))];
 }
 
 function failureSequence(

@@ -507,7 +507,7 @@ export const de: Messages = {
   "lpf.type.none": "keines",
   "layerDetail.title": "Lage {nr} — Versagenskörper",
   "layerDetail.close": "Schließen",
-  "layerDetail.subtitle": "{material} unter {angle}°, bewertet mit {criterion}. Die Fläche ist die Menge aller Spannungszustände, die das Kriterium als genau versagend ansieht; die Punkte sind der Zustand dieser Lage an ihren beiden Oberflächen.",
+  "layerDetail.subtitle": "{material} unter {angle}°, bewertet mit {criterion}. Die Fläche ist die Menge aller Spannungszustände, die das Kriterium als genau versagend ansieht; die Punkte sind der Zustand dieser Lage an den Stellen der Tabelle.",
   "layerDetail.hint": "Ziehen zum Drehen, Scrollen oder Zwei-Finger-Geste zum Zoomen. Maßstäblich zeigt der Körper die echten Proportionen: die Faserfestigkeit ist rund dreißigmal so groß wie die Schubfestigkeit. „Gestreckt“ zieht jede Achse auf die Ausdehnung des Körpers und spreizt so den Quer- und Schubbereich, in dem der Spannungszustand meist liegt.",
   "layerDetail.rf": "Reservefaktor",
   "layerDetail.error": "Versagenskörper nicht berechenbar: {message}",
@@ -706,7 +706,7 @@ export const de: Messages = {
   "criterionMatrix.notChecked": "nicht geprüft",
   "criterionMatrix.governing": "maßgebend",
   "criterionMatrix.hint":
-    "markiert das maßgebende Kriterium der Lage. Jede Zelle ist die kleinere der beiden Seiten; „–“: Die Lage wird mit diesem Kriterium nicht geprüft.",
+    "markiert das maßgebende Kriterium der Lage. Jede Zelle ist die kleinere der beiden Seiten, oder die Schichtmitte, wo sie maßgebend ist; „–“: Die Lage wird mit diesem Kriterium nicht geprüft.",
   "criterionMatrix.howTitle": "Reserve einer Lage mit mehreren Kriterien",
   "criterionMatrix.word.layer": "Lage",
   "criterionMatrix.word.criteria": "Kriterien",

@@ -170,7 +170,11 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
   // the whole width: beside the names not one number was on screen.
   const width = columns.length + (isMobile ? 0 : 1);
   // One line per load case that the figures of last ply failure leave out.
-  const ignored = [...new Map(columns.filter((c) => c.transverse && (c.figures.lpfFinal != null || c.figures.lpfFirstMatrix != null)).map((c) => [c.loadCaseName, c])).values()];
+  const lastPly = columns.filter((c) => c.figures.lpfFinal != null || c.figures.lpfFirstMatrix != null);
+  const levels = lastPly.some(({ request }) =>
+    request.laminate.layers.some((l) => [l.criterion_level, ...(l.extra_levels ?? [])].some((level) => level !== undefined && level !== 1)),
+  );
+  const ignored = [...new Map(lastPly.filter((c) => c.transverse).map((c) => [c.loadCaseName, c])).values()];
   const computed = columns.every((c) => c.result || c.error);
 
   const body = (rows: CompareRow[]) =>
@@ -262,6 +266,11 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
           <TriangleAlert size={14} aria-hidden="true" /> {t("strength.shear.ignored", { name: column.loadCaseName, forces: forcesText(column.transverse!, locale) })}
         </p>
       ))}
+      {levels && (
+        <p className="warning compare-legend">
+          <TriangleAlert size={14} aria-hidden="true" /> {t("strength.levels.ignored")}
+        </p>
+      )}
       <p className="hint compare-legend">{t(columns.length === 1 ? "comparison.one" : "comparison.legend")}</p>
     </Panel>
   );

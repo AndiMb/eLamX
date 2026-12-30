@@ -7,6 +7,8 @@ import { failureMetricAtom } from "../store/settingsAtoms";
 import { checkName } from "../lib/types";
 import { markedLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutLengthNoise, withoutNoise } from "../lib/numberFormat";
+import { worstMiddleNote } from "../lib/plyMiddles";
+import { useQuantityFormat } from "../lib/quantityFormat";
 import { plyPlaces, plyStateTable } from "../lib/rawData";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
@@ -45,9 +47,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
   }, [selected]);
 
   const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
+  const format = useQuantityFormat("reserveFactor");
   const results = known?.layers;
   if (!known || !results || !contributions || results.length === 0) return null;
   const critical = markedLayerIndex(results);
+  const middleNote = middle ? null : worstMiddleNote(results, { t, metric, format: format.compact });
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
   return (
@@ -161,6 +165,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
           })}
         </tbody>
       </table>
+      {middleNote && (
+        <p className="warning">
+          <TriangleAlert size={14} aria-hidden="true" /> {middleNote} {t("strength.middle.shown")}
+        </p>
+      )}
       {known.missing.length > 0 && (
         <p className="hint">{t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}</p>
       )}

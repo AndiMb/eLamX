@@ -25,6 +25,7 @@ import { PlateTabs } from "./PlateTabs";
 import { Sym } from "./Sym";
 import { PlateView3D, type PlateViewLoad } from "./charts/PlateView3D";
 import { HowWasThisComputed } from "./HowWasThisComputed";
+import { ShearIgnored } from "./ShearIgnored";
 import { PlateCheckList } from "./PlateCheckList";
 import { hasBlockingCheck, plateChecks } from "../lib/plateChecks";
 import { plyGeometryOf } from "../lib/plateScene/plyGeometry";
@@ -291,6 +292,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
                 <TriangleAlert size={14} /> {t("deformation.largeDeflection")}
               </p>
             )}
+            <ShearIgnored laminateId={laminateId} />
             <PlateCheckList checks={checks} severity="warning" />
             {summary.symmetryWarning && (
               <p className="warning">

@@ -518,7 +518,7 @@ export const en = {
   "lpf.type.none": "none",
   "layerDetail.title": "Ply {nr} — failure body",
   "layerDetail.close": "Close",
-  "layerDetail.subtitle": "{material} at {angle}°, evaluated with {criterion}. The surface is every stress state the criterion calls exactly failing; the dots are this ply's state at its two surfaces.",
+  "layerDetail.subtitle": "{material} at {angle}°, evaluated with {criterion}. The surface is every stress state the criterion calls exactly failing; the dots are this ply's state at the places in the table.",
   "layerDetail.hint": "Drag to rotate, scroll or pinch to zoom. At true scale the body shows the real proportions: the fibre strength is some thirty times the shear strength. \"Stretched\" scales each axis to the body's extent, spreading out the transverse and shear region where the stress state usually lies.",
   "layerDetail.rf": "Reserve factor",
   "layerDetail.error": "Failure body could not be computed: {message}",
@@ -718,7 +718,7 @@ export const en = {
   "criterionMatrix.notChecked": "not checked",
   "criterionMatrix.governing": "governing",
   "criterionMatrix.hint":
-    "marks the layer's governing criterion. Each cell is the smaller of the two surfaces; “–”: the layer is not checked with this criterion.",
+    "marks the layer's governing criterion. Each cell is the smaller of the two surfaces, or the ply middle where that governs; “–”: the layer is not checked with this criterion.",
   "criterionMatrix.howTitle": "Reserve of a layer with several criteria",
   "criterionMatrix.word.layer": "layer",
   "criterionMatrix.word.criteria": "criteria",

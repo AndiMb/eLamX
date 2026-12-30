@@ -272,9 +272,9 @@ async function solvePlies(
 ): Promise<{ clt: CltResponse; missingStrengths: string[]; unjudged: string[]; verdict: StrengthVerdict }> {
   const solved = parseReserves<CltResponse>(await compute.compute_clt(JSON.stringify(request)));
   const verdict = strengthVerdict(solved, materials);
-  const { clt, missing } = withKnownReserves({ ...solved, layer_results: shownPlaces(solved.layer_results, verdict, middles) }, materials);
+  const { clt, missing } = withKnownReserves(solved, materials);
   return {
-    clt,
+    clt: { ...clt, layer_results: shownPlaces(clt.layer_results, middles) },
     verdict,
     missingStrengths: namesOf(missing, materials),
     unjudged: verdict.state === "missingStrengths" ? namesOf(verdict.materialIds, materials) : [],

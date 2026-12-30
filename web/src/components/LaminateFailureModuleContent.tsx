@@ -31,7 +31,7 @@ import { Sym } from "./Sym";
 import { useChartColors } from "../lib/chartColors";
 import { formatReserve, formatSignificant } from "../lib/numberFormat";
 import { Panel } from "./Panel";
-import { ShearIgnored } from "./ShearIgnored";
+import { LevelsIgnored, ShearIgnored } from "./ShearIgnored";
 import { TableActions } from "./TableActions";
 import { useLocale, useT } from "../i18n";
 
@@ -225,6 +225,7 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
 
         <div className="module-results">
           <ShearIgnored laminateId={laminateId} />
+          <LevelsIgnored laminateId={laminateId} />
           {state.state === "hasError" && (
             <p className="error">{t("laminateFailure.error", { message: String(state.error) })}</p>
           )}

@@ -39,6 +39,12 @@ export function criteriaOf(row: CriteriaRow): CriterionId[] {
  *  leaves the row as it is: a ply always has a criterion. What says nothing -
  *  no further criteria, full load - is absent, so a row with one criterion
  *  looks exactly as it did before there could be more. */
+/** Whether a ply has a criterion that need not hold at the full load, but at
+ *  another level: some calculations go by the actual load alone. */
+export function hasLoadLevel(layers: readonly Pick<LayerRow, "criterionLevel" | "extraLevels">[]): boolean {
+  return layers.some((l) => [l.criterionLevel, ...(l.extraLevels ?? [])].some((level) => level !== undefined && level !== 1));
+}
+
 export function withChecks<T extends CriteriaRow>(row: T, list: readonly CriterionCheck[]): T {
   const unique = dedupe(list);
   if (unique.length === 0) return row;

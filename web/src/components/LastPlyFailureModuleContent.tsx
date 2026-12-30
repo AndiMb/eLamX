@@ -31,7 +31,7 @@ import { Tabs } from "./Tabs";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { formatReserve, NO_VALUE } from "../lib/numberFormat";
 import { Panel } from "./Panel";
-import { ShearIgnored } from "./ShearIgnored";
+import { LevelsIgnored, ShearIgnored } from "./ShearIgnored";
 import { TableActions } from "./TableActions";
 import { failureModeLabel, useLocale, useT, type MessageKey } from "../i18n";
 import { lpfPathTable } from "../lib/tables";
@@ -152,6 +152,7 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
 
       <div className="module-results">
         <ShearIgnored laminateId={laminateId} />
+        <LevelsIgnored laminateId={laminateId} />
         {error && <p className="error">{t("lpf.error", { message: error })}</p>}
         {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
         {unloaded && !error && <p className="hint">{t("strength.lpf.unloaded")}</p>}

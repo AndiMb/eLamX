@@ -113,6 +113,15 @@ describe("the matrix", () => {
     expect(said({ output: "lpf", loadCases: [{ laminateId: "a", loadCaseId: "a-zug" }] })).toEqual([]);
   });
 
+  it("says that last ply failure leaves the load levels out", () => {
+    const p = project();
+    p.laminates[0].layers[0] = { ...p.laminates[0].layers[0], criterionLevel: 0.667 };
+    const said = (patch: Partial<MatrixDef>) => planMatrix(matrix({ laminates: ["a"], ...patch }), p, MESSAGES).problems.map((x) => x.kind);
+    expect(said({ output: "lpf" })).toEqual(["levelsIgnored"]);
+    expect(said({})).toEqual([]);
+    expect(said({ laminates: ["b"], output: "lpf" })).toEqual([]);
+  });
+
   it("leaves a gap with a reason where last ply failure cannot follow a prescribed strain", () => {
     const p = project();
     p.laminates[0].loadCases[1] = { ...p.laminates[0].loadCases[1], useStrain: [true, false, false, false, false, false] };
