@@ -663,6 +663,29 @@
   display: contents;
 }
 
+/* The rows are level with the matrix and the columns as wide as their
+   numbers: a message lies over the calculated values next to its field
+   instead of pushing the field aside. */
+.equation-cell {
+  position: relative;
+}
+
+.equation-cell > .input-problem {
+  position: absolute;
+  left: calc(100% + 6px);
+  z-index: 2;
+  padding: 3px 8px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.equation-cells-last .input-problem {
+  left: auto;
+  right: calc(100% + 6px);
+}
+
 .equation-block h3 small {
   font-weight: 400;
 }
@@ -674,11 +697,23 @@
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
     gap: var(--s-2) var(--s-4);
+    align-items: start;
     max-width: 620px;
   }
 
   .equation-cells .equation-cell {
     height: auto;
+    flex-wrap: wrap;
+  }
+
+  .equation-cells .equation-cell > .input-problem {
+    position: static;
+    flex: 0 0 100%;
+    justify-content: flex-end;
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: normal;
   }
 
   .equation-cells .equation-label {

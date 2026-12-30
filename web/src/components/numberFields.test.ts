@@ -9,14 +9,16 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultMaterial } from "../lib/constants";
 import { MODULE_VIEWS, type LaminateModule } from "../modules";
 import { bucklingInputFamily } from "../store/bucklingAtoms";
-import { defaultLaminateConfig, laminateConfigFamily } from "../store/laminateAtoms";
+import { activeLoadCaseFamily, defaultLaminateConfig, laminateConfigFamily, updateActiveLoadCaseAtom } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
+import { EquationPanel } from "./EquationPanel";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { ResultLine } from "./ResultLine";
 
 // The number fields the way they are used: clicked, typed into, left.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+window.matchMedia ??= ((media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} })) as never;
 
 const ID = "fields";
 let root: Root;
@@ -80,6 +82,27 @@ describe("the caption of a signed field", () => {
     await act(async () => caption("nx").click());
     expect(store.get(bucklingInputFamily(ID)).n_x).toBe(1);
     expect(field("nx").tagName).toBe("INPUT");
+  });
+});
+
+describe("the captions of the load table", () => {
+  it("lead to a field that takes a number, and turn no sign", async () => {
+    const state = () => store.get(activeLoadCaseFamily(ID));
+    await act(async () => {
+      store.set(updateActiveLoadCaseAtom, {
+        laminateId: ID,
+        update: (c) => ({ ...c, useStrain: [false, true, false, false, false, false], dofValues: [100, 0.002, 0, 0, 0, 0] }),
+      });
+      root.render(createElement(Provider, { store }, createElement(MemoryRouter, null, createElement(EquationPanel, { laminateId: ID }))));
+    });
+    const before = state();
+    for (const [name, value] of [["nx", "100"], ["εy", "0,002"]]) {
+      await act(async () => caption(name).click());
+      expect(field(name).value).toBe(value);
+    }
+    expect(state()).toEqual(before);
+    // A calculated value has no field to lead to.
+    expect(caption("ny")).toBeUndefined();
   });
 });
 

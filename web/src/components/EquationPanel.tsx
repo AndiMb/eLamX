@@ -13,10 +13,11 @@ import { BREAKPOINTS } from "../lib/breakpoints";
 import { Info } from "./Info";
 import { CheckLine } from "./CheckLine";
 import { MobileCollapse } from "./MobileCollapse";
+import { FieldScope } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Quantity } from "./Quantity";
 import { AbdMatrixPanel } from "./AbdMatrixPanel";
-import { symText } from "../lib/symbols";
+import { symText, type SymbolSpec } from "../lib/symbols";
 import { Sym } from "./Sym";
 import { formatNumber, formatScientific, isFiniteResult, matrixScale, NO_VALUE, withoutNoise } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
@@ -24,6 +25,20 @@ import { useLocale, useT } from "../i18n";
 // Where the blocks stop fitting in a row the loads alone stay open: the page
 // is loads and answer then, and what lies between them a tap away.
 const EQUATION_QUERY = BREAKPOINTS.equation.condition;
+
+/** A prescribed load or strain: a click on its symbol leads to the field. */
+function Prescribed({ symbol, value, onChange }: { symbol: SymbolSpec; value: number; onChange: (value: number) => void }) {
+  return (
+    <FieldScope>
+      {(id) => (
+        <>
+          <label className="equation-label" htmlFor={id}><Sym {...symbol} /></label>
+          <SafeNumberInput value={value} aria-label={symText(symbol)} signed onChange={onChange} />
+        </>
+      )}
+    </FieldScope>
+  );
+}
 
 // Mirrors the classic CLT equation's spatial layout, as in the Java
 // original's CalculationPanel:
@@ -128,14 +143,9 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
             const editable = !config.useStrain[i];
             return (
               <div className="equation-cell" key={symText(names.load)}>
-                <span className="equation-label"><Sym {...names.load} /></span>
+                {!editable && <span className="equation-label"><Sym {...names.load} /></span>}
                 {editable ? (
-                  <SafeNumberInput
-                    value={config.dofValues[i]}
-                    aria-label={symText(names.load)}
-                    signed
-                    onChange={(v) => updateDofValue(i, v)}
-                  />
+                  <Prescribed symbol={names.load} value={config.dofValues[i]} onChange={(v) => updateDofValue(i, v)} />
                 ) : (
                   <button
                     type="button"
@@ -204,19 +214,14 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
         <div className="equation-block">
           <h3>{t("equation.strains")}</h3>
           <div className="equation-head-spacer" aria-hidden="true" />
-          <div className="equation-cells">
+          <div className="equation-cells equation-cells-last">
           {DOF_NAMES.map((names, i) => {
             const editable = config.useStrain[i];
             return (
               <div className="equation-cell" key={symText(names.strain)}>
-                <span className="equation-label"><Sym {...names.strain} /></span>
+                {!editable && <span className="equation-label"><Sym {...names.strain} /></span>}
                 {editable ? (
-                  <SafeNumberInput
-                    value={config.dofValues[i]}
-                    aria-label={symText(names.strain)}
-                    signed
-                    onChange={(v) => updateDofValue(i, v)}
-                  />
+                  <Prescribed symbol={names.strain} value={config.dofValues[i]} onChange={(v) => updateDofValue(i, v)} />
                 ) : (
                   <button
                     type="button"
