@@ -114,13 +114,13 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
                 <SafeNumberInput value={input[key]} signed onChange={(v) => update(key, v)} />
               </label>
             ))}
-            <p className="plate-note">
+            <div className="plate-note">
               {t("plate.loads.note")}
               <Info about={t("buckling.loads")}>
                 <p>{t("buckling.intro")}</p>
                 <p>{t("buckling.loads.hint")}</p>
               </Info>
-            </p>
+            </div>
             {(["bc_x", "bc_y"] as const).map((key) => (
               <label key={key}>
                 {t(key === "bc_x" ? "plate.bcX" : "plate.bcY")}
@@ -151,13 +151,13 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
               {t("plate.termsY")}
               <SafeNumberInput value={input.n} onChange={(v) => update("n", clampTerms(v))} />
             </label>
-            <p className="plate-note">
+            <div className="plate-note">
               {t("plate.terms.note", { max: MAX_RITZ_TERMS })}
               <Info about={t("plate.termsX")}>
                 <p>{t("buckling.terms.hint", { max: MAX_RITZ_TERMS })}</p>
                 <p>{t("buckling.boundary.hint")}</p>
               </Info>
-            </p>
+            </div>
           </div>
         )}
       </section>
