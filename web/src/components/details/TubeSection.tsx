@@ -1,13 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { useAtom, useAtomValue } from "jotai";
-import type { PressureVesselInput } from "../../lib/generated/PressureVesselInput";
-import type { TubeResult } from "../../lib/generated/TubeResult";
 import { formatSignificant } from "../../lib/numberFormat";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
-import { isTube } from "../../lib/isTube";
+import { hasEndCaps, isTube, withTubeField, type TubeField } from "../../lib/isTube";
 import { tubeDetail } from "../../store/detailAtoms";
 import { pressureVesselInputFamily } from "../../store/pressureVesselAtoms";
-import { useDetailT, type DetailT } from "../../i18n/details";
+import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
 import { ResultValue, ResultValues } from "../CalculationPage";
 import { Panel } from "../Panel";
@@ -16,7 +14,7 @@ import { ReserveValue } from "../ReserveValue";
 import { TableActions } from "../TableActions";
 import { Explained, Failure, Field, Notes } from "./common";
 import { Fold } from "./Fold";
-import { tubeCritical } from "./results";
+import { tubeCritical, sharesTable, wave } from "./results";
 import { useDetail } from "./useDetail";
 import { FieldSelect } from "../Field";
 import { SafeNumberInput } from "../SafeNumberInput";
@@ -26,19 +24,13 @@ export function TubeSection({ laminateId }: { laminateId: string }) {
   const t = useDetailT();
   const [input, setInput] = useAtom(pressureVesselInputFamily(laminateId));
   const tube = isTube(input);
-  // An empty field is no value of the file: without any of them it is an
-  // ordinary vessel again.
-  const set = (key: "axial_force" | "bending_moment" | "torque" | "length" | "end_caps", value: number | boolean | null) =>
-    setInput((current) => {
-      const { [key]: _, ...rest } = current as PressureVesselInput;
-      return value === null || value === false ? rest : { ...rest, [key]: value };
-    });
+  const set = (key: TubeField, value: number | boolean | null) => setInput((current) => withTubeField(current, key, value));
   const field = (key: "axial_force" | "bending_moment" | "torque" | "length", label: string, unit: string) => (
     <Field label={label}>
       <SafeNumberInput optional
         value={input[key] ?? null}
         signed={key !== "length"}
-        {...(key === "length" ? { category: "thickness" as const } : { unit })}
+        {...(key === "length" ? { category: "thickness" as const, min: 0 } : { unit })}
         onChange={(value) => set(key, value)}
       />
     </Field>
@@ -62,7 +54,7 @@ export function TubeSection({ laminateId }: { laminateId: string }) {
           {field("torque", t("profile.in.torque"), "Nmm")}
           {field("length", t("profile.in.length"), "mm")}
           <label className="checkbox full">
-            <input type="checkbox" checked={input.end_caps ?? false} onChange={(e) => set("end_caps", e.target.checked)} /> {t("tube.endCaps")}
+            <input type="checkbox" checked={hasEndCaps(input)} onChange={(e) => set("end_caps", e.target.checked)} /> {t("tube.endCaps")}
           </label>
           <Explained
             about={t("page.inputs")}
@@ -79,24 +71,6 @@ export function TubeSection({ laminateId }: { laminateId: string }) {
       {tube && <TubeResults laminateId={laminateId} />}
     </>
   );
-}
-
-const wave = (share: TubeResult["shares"][number]) => `${share.axial_waves} × ${share.circumferential_waves}`;
-
-function sharesTable(result: TubeResult, t: DetailT) {
-  return {
-    title: t("tube.buckling"),
-    columns: [
-      { key: "load", label: t("tube.share") },
-      { key: "present", label: t("tube.present") },
-      { key: "classic", label: t("tube.classic") },
-      { key: "gamma", label: t("tube.gamma") },
-      { key: "allowable", label: t("tube.allowable") },
-      { key: "ratio", label: t("tube.ratio") },
-      { key: "waves", label: t("tube.waves") },
-    ],
-    rows: result.shares.map((s) => [t(`tube.share.${s.kind}`), s.present, s.classic, s.knock_down, s.allowable, s.ratio, wave(s)]),
-  };
 }
 
 function TubeResults({ laminateId }: { laminateId: string }) {
