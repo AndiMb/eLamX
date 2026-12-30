@@ -184,9 +184,9 @@ fn the_first_ply_envelope_of_a_list_is_the_inner_hull_of_the_singles() {
     let mut inner_from = [0usize; 3];
     for (i, row) in list.points.iter().enumerate() {
         for (j, point) in row.iter().enumerate() {
-            let radii: Vec<f64> = singles.iter().map(|s| norm(s.points[i][j].load)).collect();
+            let radii: Vec<f64> = singles.iter().map(|s| norm(s.points[i][j].load.unwrap())).collect();
             let inner = radii.iter().copied().fold(f64::INFINITY, f64::min);
-            let r = norm(point.load);
+            let r = norm(point.load.unwrap());
             assert!((r - inner).abs() <= 1e-12 * inner, "({i},{j}): {r} vs {inner}");
             inner_from[radii.iter().position(|x| *x == inner).unwrap()] += 1;
         }

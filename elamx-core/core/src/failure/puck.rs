@@ -1,10 +1,7 @@
 //! Puck failure criterion - the application's default criterion for new plies.
 //! Reference: eLamX2/Laminate/src/de/elamx/laminate/failure/Puck.java
 
-use super::{
-    additional_value, non_negative, Criterion, CriterionError, FailureType, LayerContext,
-    ReserveFactor,
-};
+use super::{non_negative, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const PSPD: &str = "puck.p_spd";
@@ -15,20 +12,20 @@ pub const LAMBDA_MIN: &str = "puck.lambda_min";
 pub struct Puck;
 
 impl Criterion for Puck {
-    fn reserve_factor(
+    fn parameters(&self) -> &'static [&'static str] {
+        &[PSPD, PSPZ, A0, LAMBDA_MIN]
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        &[p_spd, p_spz, a0, lambda_min]: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        let p_spd = additional_value(material, PSPD)?;
-        let p_spz = additional_value(material, PSPZ)?;
-        let a0 = additional_value(material, A0)?;
-        let lambda_min = additional_value(material, LAMBDA_MIN)?;
-
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
         let afb = if s[0] >= 0.0 {
@@ -37,98 +34,89 @@ impl Criterion for Puck {
             -s[0] / material.r_par_com
         };
 
-        let mut r_ass = 0.5 * material.r_shear / p_spd;
-        let d_temp = 1.0 + 2.0 * p_spd * material.r_nor_com / material.r_shear;
-        non_negative(d_temp, "Puck: fracture resistance R_ASS")?;
-        r_ass *= d_temp.sqrt() - 1.0;
-
+        let r_ass = fracture_resistance(material, p_spd)?;
         let p_ssd = p_spd * r_ass / material.r_shear;
-
         let d_temp = 1.0 + 2.0 * p_ssd;
         non_negative(d_temp, "Puck: shear strength tau_xyc")?;
         let tauxyc = material.r_shear * d_temp.sqrt();
 
-        // Matches the Java original: if there's no transverse/shear stress at
-        // all, `azfb`/`name` stay at these defaults. That's fine because the
-        // final `if afb > azfb` block below always fires in that case
-        // (afb > 0 == azfb) and overwrites both.
+        // Without transverse and shear stress there is no matrix exposure, and
+        // the comparison at the end leaves the ply to its fibres.
         let mut azfb = 0.0_f64;
-        let mut name = String::new();
-
+        let mut mode = "";
         if !(s[1] == 0.0 && s[2] == 0.0) {
+            let b = 1.0 / material.r_shear / material.r_shear;
             if s[1] > 0.0 {
                 // Mode A
-                let a = ((1.0 - p_spz * material.r_nor_ten / material.r_shear) / material.r_nor_ten)
-                    .powi(2);
-                let b = 1.0 / (material.r_shear * material.r_shear);
+                let mut a = (1.0 - p_spz * material.r_nor_ten / material.r_shear) / material.r_nor_ten;
+                a *= a;
                 let c = p_spz / material.r_shear;
-                let d_temp = a * s[1] * s[1] + b * s[2] * s[2];
-                non_negative(d_temp, "Puck: mode A")?;
-                azfb = d_temp.sqrt() + c * s[1];
-                name = "MatrixFailureModusA".to_string();
+                azfb = (a * s[1] * s[1] + b * s[2] * s[2]).sqrt() + c * s[1];
+                mode = "MatrixFailureModusA";
             } else if (s[1] / s[2]).abs() <= r_ass / tauxyc.abs() {
                 // Mode B
-                let a = (p_spd / material.r_shear).powi(2);
-                let b = 1.0 / (material.r_shear * material.r_shear);
+                let mut a = p_spd / material.r_shear;
+                a *= a;
                 let c = p_spd / material.r_shear;
-                let d_temp = a * s[1] * s[1] + b * s[2] * s[2];
-                non_negative(d_temp, "Puck: mode B")?;
-                azfb = d_temp.sqrt() + c * s[1];
-                name = "MatrixFailureModusB".to_string();
+                azfb = (a * s[1] * s[1] + b * s[2] * s[2]).sqrt() + c * s[1];
+                mode = "MatrixFailureModusB";
             } else {
                 // Mode C
-                let a = 1.0 / (material.r_nor_com * material.r_nor_com);
-                let b = (0.5 / ((1.0 + p_ssd) * material.r_shear)).powi(2);
+                let a = 1.0 / material.r_nor_com / material.r_nor_com;
+                let mut b = 0.5 / ((1.0 + p_ssd) * material.r_shear);
+                b *= b;
                 let c = -material.r_nor_com;
                 azfb = (a * s[1] * s[1] + b * s[2] * s[2]) * c / s[1];
-                name = "MatrixFailureModusC".to_string();
+                mode = "MatrixFailureModusC";
             }
         }
 
         let rf_temp_min = if afb > azfb { 1.0 / afb } else { 1.0 / azfb };
 
+        // Weakening of the fracture body near the fiber-failure envelope. There
+        // is none with lambda_min = 1.
         if azfb != 0.0
+            && lambda_min != 1.0
             && (rf_temp_min * s[0] > a0 * material.r_par_ten
                 || rf_temp_min * s[0] < -a0 * material.r_par_com)
         {
-            // Weakening of the fracture body near the fiber-failure envelope.
             let d_temp = 1.0 - lambda_min * lambda_min;
             non_negative(d_temp, "Puck: weakening term (lambda_min)")?;
             let a = (1.0 - a0) / d_temp.sqrt();
-
             let delta = azfb / afb;
 
             let d_temp = 1.0 + delta * delta * (a * a - a0 * a0);
             non_negative(d_temp, "Puck: weakening term (lambda)")?;
             let lambda = (a0 + a * d_temp.sqrt()) / (1.0 + a * a * delta * delta) * delta;
-
             azfb /= lambda;
         }
 
-        let mut minimal_reserve_factor = 1.0 / azfb;
-        let mut failure_type = FailureType::MatrixFailure;
-
-        if afb > azfb {
-            minimal_reserve_factor = 1.0 / afb;
-            name = if s[0] >= 0.0 {
-                "FiberFailureTension".to_string()
-            } else {
-                "FiberFailureCompression".to_string()
-            };
-            failure_type = FailureType::FiberFailure;
-        }
-
-        Ok(ReserveFactor {
-            failure_name: name,
-            minimal_reserve_factor,
-            failure_type,
+        Ok(if afb > azfb {
+            Verdict::fibre(
+                1.0 / afb,
+                if s[0] >= 0.0 { "FiberFailureTension" } else { "FiberFailureCompression" },
+            )
+        } else {
+            Verdict::matrix(1.0 / azfb, mode)
         })
     }
+}
+
+/// The action plane's resistance to fracture from transverse shear.
+fn fracture_resistance(material: &Material, p_spd: f64) -> Result<f64, CriterionError> {
+    if p_spd == 0.0 {
+        // The limit for a fracture curve without inclination.
+        return Ok(0.5 * material.r_nor_com);
+    }
+    let d_temp = 1.0 + 2.0 * p_spd * material.r_nor_com / material.r_shear;
+    non_negative(d_temp, "Puck: fracture resistance R_ASS")?;
+    Ok(0.5 * material.r_shear / p_spd * (d_temp.sqrt() - 1.0))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
     use std::collections::HashMap;
 
@@ -147,6 +135,20 @@ mod tests {
             (LAMBDA_MIN.to_string(), 0.5),
         ]);
         m
+    }
+
+    /// Puck is not made for fabrics: with p R_nor_ten / R_shear above 1 the ply
+    /// fails across the fibres before its strength. That is on the safe side,
+    /// and existing projects calculate with it.
+    #[test]
+    fn a_fabric_fails_before_its_strength() {
+        let mut m = material();
+        (m.r_nor_ten, m.r_shear) = (580.0, 90.0);
+        let slope = 0.35 * 580.0 / 90.0;
+        let state = StressStrainState { stress: [0.0, 580.0, 0.0], strain: [0.0; 3] };
+        let rf = Puck.reserve_factor(&m, None, &state).unwrap();
+        assert_eq!(rf.note, None);
+        assert_relative_eq!(rf.minimal_reserve_factor, 1.0 / (2.0 * slope - 1.0), max_relative = 1e-12);
     }
 
     #[test]

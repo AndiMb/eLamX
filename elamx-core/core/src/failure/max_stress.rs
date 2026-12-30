@@ -1,73 +1,44 @@
 //! Maximum stress criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/MaxStress.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct MaxStress;
 
 impl Criterion for MaxStress {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
-        let (mut rf_value, mut name, mut ftype) = if s[0] >= 0.0 {
-            (
-                material.r_par_ten / s[0],
-                "FiberFailureTension",
-                FailureType::FiberFailure,
-            )
+        let fibre = if s[0] >= 0.0 {
+            Verdict::fibre(material.r_par_ten / s[0], "FiberFailureTension")
         } else {
-            (
-                -material.r_par_com / s[0],
-                "FiberFailureCompression",
-                FailureType::FiberFailure,
-            )
+            Verdict::fibre(-material.r_par_com / s[0], "FiberFailureCompression")
         };
-
-        let (matrix_value, matrix_name) = if s[1] >= 0.0 {
-            (material.r_nor_ten / s[1], "MatrixFailureTension")
+        let matrix = if s[1] >= 0.0 {
+            Verdict::matrix(material.r_nor_ten / s[1], "MatrixFailureTension")
         } else {
-            (-material.r_nor_com / s[1], "MatrixFailureCompression")
+            Verdict::matrix(-material.r_nor_com / s[1], "MatrixFailureCompression")
         };
-        if matrix_value < rf_value {
-            rf_value = matrix_value;
-            name = matrix_name;
-            ftype = FailureType::MatrixFailure;
-        }
-
-        let shear_value = material.r_shear / s[2].abs();
-        if shear_value < rf_value {
-            rf_value = shear_value;
-            name = "MatrixFailureShear";
-            ftype = FailureType::MatrixFailure;
-        }
-
-        let failure_name = if rf_value.is_infinite() {
-            String::new()
-        } else {
-            name.to_string()
-        };
-
-        Ok(ReserveFactor {
-            failure_name,
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+        let shear = Verdict::matrix(material.r_shear / s[2].abs(), "MatrixFailureShear");
+        let governing = fibre.or_smaller(matrix).or_smaller(shear);
+        Ok(if governing.factor == f64::INFINITY { Verdict { mode: "", ..governing } } else { governing })
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

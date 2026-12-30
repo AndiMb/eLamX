@@ -54,11 +54,59 @@ pub fn java_exponential(value: f64, decimals: usize) -> String {
         return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
     }
 
-    let formatted = format!("{value:.*e}", decimals);
-    let (mantissa, exponent) = formatted.split_once('e').expect("{:e} writes an exponent");
-    let exponent: i32 = exponent.parse().expect("{:e} writes an integer exponent");
+    // Rounded like `java_fixed`, on the shortest decimal and half up.
+    let shortest = format!("{value:e}");
+    let (mantissa, exponent) = shortest.split_once('e').expect("{:e} writes an exponent");
+    let mut exponent: i32 = exponent.parse().expect("{:e} writes an integer exponent");
+    let mut mantissa = java_fixed(mantissa.parse().expect("a number"), decimals);
+    if mantissa.trim_start_matches('-').starts_with("10") {
+        mantissa = mantissa.replacen("10", "1", 1);
+        if decimals > 0 {
+            // 9.99996 became 10.0000; one place moves in front of the point.
+            mantissa = java_fixed(mantissa.parse().expect("a number"), decimals);
+        }
+        exponent += 1;
+    }
     let sign = if exponent < 0 { '-' } else { '+' };
     format!("{mantissa}e{sign}{:02}", exponent.abs())
+}
+
+/// Java's `%.<decimals>f`: it rounds the shortest decimal half up, where Rust
+/// rounds the exact binary value half to even.
+pub fn java_fixed(value: f64, decimals: usize) -> String {
+    let exact = format!("{value}");
+    let digits_after = exact.split_once('.').map_or(0, |(_, after)| after.len());
+    if !value.is_finite() || digits_after <= decimals {
+        return format!("{value:.decimals$}");
+    }
+    let (whole, after) = exact.split_once('.').expect("has decimals");
+    let negative = whole.starts_with('-');
+    let mut digits: Vec<u8> =
+        whole.trim_start_matches('-').bytes().chain(after.bytes().take(decimals)).collect();
+    if after.as_bytes()[decimals] >= b'5' {
+        let mut carry = true;
+        for digit in digits.iter_mut().rev() {
+            if *digit == b'9' {
+                *digit = b'0';
+            } else {
+                *digit += 1;
+                carry = false;
+                break;
+            }
+        }
+        if carry {
+            digits.insert(0, b'1');
+        }
+    }
+    let point = digits.len() - decimals;
+    let mut out = String::from_utf8(digits).expect("only digits");
+    if decimals > 0 {
+        out.insert(point, '.');
+    }
+    if negative {
+        out.insert(0, '-');
+    }
+    out
 }
 
 /// The same, uppercase: Java's `%.<decimals>E`.
@@ -91,6 +139,18 @@ mod tests {
     /// The switch between plain and scientific notation, at both ends, plus the
     /// cases that made the function necessary in the first place: a density of
     /// 1.6e-9 and a modulus of 141000 have to come out as Java writes them.
+    /// 1.00005 lies just below its own decimal in binary: Java rounds what it
+    /// prints, half up, and so 1.0001 is what its deck says.
+    #[test]
+    fn exponentials_round_the_printed_decimal_half_up() {
+        assert_eq!(java_exponential(1.00005, 4), "1.0001e+00");
+        assert_eq!(java_exponential(-2.00025e-9, 4), "-2.0003e-09");
+        assert_eq!(java_exponential(9.99996, 4), "1.0000e+01");
+        assert_eq!(java_exponential(-9.99996e-11, 4), "-1.0000e-10");
+        assert_eq!(java_exponential(9.6, 0), "1e+01");
+        assert_eq!(java_exponential(0.0, 4), "0.0000e+00");
+    }
+
     #[test]
     fn java_double_switches_notation_where_java_does() {
         for (value, expected) in [

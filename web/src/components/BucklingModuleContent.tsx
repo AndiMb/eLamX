@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { bucklingFormula, howProps } from "../lib/formulas";
+import { useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { TriangleAlert } from "lucide-react";
 import {
@@ -7,7 +8,6 @@ import {
   bucklingInputFamily,
   bucklingModeListFamily,
   bucklingSummaryFamily,
-  loadableBucklingFamily,
   selectedBucklingModeFamily,
 } from "../store/bucklingAtoms";
 import {
@@ -18,17 +18,20 @@ import {
   type BucklingInputDto,
   type DMatrixKindId,
 } from "../lib/types";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
-import { QuantityDisplay } from "./QuantityDisplay";
 import { SafeNumberInput } from "./SafeNumberInput";
-import { BackLink } from "./BackLink";
+import { Info } from "./Info";
+import { Tabs } from "./Tabs";
 import { Sym } from "./Sym";
 import { BucklingShapeView } from "./charts/BucklingShapeView";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { PlateCheckList } from "./PlateCheckList";
 import { StiffenerPanel } from "./StiffenerPanel";
+import { AnsatzField } from "./PlateSupportFields";
+import { BucklingAccuracy } from "./BucklingAccuracy";
 import { hasBlockingCheck, plateChecks } from "../lib/plateChecks";
-import { formatFixed, formatSignificant, isFiniteResult } from "../lib/numberFormat";
+import { formatFixed, formatSignificantBeside } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { useLocale, useT } from "../i18n";
 import { bucklingModesTable } from "../lib/tables";
@@ -49,7 +52,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
   const summary = useAtomValue(bucklingSummaryFamily(laminateId));
   const modes = useAtomValue(bucklingModeListFamily(laminateId));
   const error = useAtomValue(bucklingErrorFamily(laminateId));
-  const loadableState = useAtomValue(loadableBucklingFamily(laminateId));
+  const [tab, setTab] = useState<"general" | "stiffener">("general");
   const [selectedMode, setSelectedMode] = useAtom(selectedBucklingModeFamily(laminateId));
   // The list shortens when the term count drops, so the stored index can fall
   // past its end - see selectedBucklingModeFamily on why it is not reset.
@@ -65,196 +68,115 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
     setInput((c) => ({ ...c, [key]: value }));
   };
 
-  const criticalFlow = (index: 0 | 1 | 2) => {
-    const v = summary?.nCrit?.[index];
-    return isFiniteResult(v) ? v : null;
-  };
-
   return (
     <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("buckling.intro")}</p>
-
       {/* Input left and standing, results right and scrolling, from 1024 px
           up - see .module-split in App.css. */}
       <div className="module-split">
       <section className="panel module-input">
-        <h2>{t("buckling.input.title")}</h2>
-
-        <h3>{t("buckling.geometry")}</h3>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">
-              <Sym base="a" sub="x" />
-            </span>
-            <Quantity
-              category="thickness"
-              value={input.length}
-              onChange={(v) => update("length", v)}
-            />
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="b" sub="y" />
-            </span>
-            <Quantity category="thickness" value={input.width} onChange={(v) => update("width", v)} />
-          </label>
-        </div>
-
-        <h3>{t("buckling.loads")}</h3>
-        <p className="hint">{t("buckling.loads.hint")}</p>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">
-              <Sym base="n" sub="x" />
-            </span>
-            <SafeNumberInput value={input.n_x} onChange={(v) => update("n_x", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="n" sub="y" />
-            </span>
-            <SafeNumberInput value={input.n_y} onChange={(v) => update("n_y", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="n" sub="xy" />
-            </span>
-            <SafeNumberInput value={input.n_xy} onChange={(v) => update("n_xy", v)} />
-          </label>
-        </div>
-
-        <h3>{t("buckling.boundary")}</h3>
-        <p className="hint">{t("buckling.boundary.hint")}</p>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">{t("buckling.bcX")}</span>
-            <select
-              value={input.bc_x}
-              onChange={(e) => update("bc_x", e.target.value as BoundaryConditionId)}
-            >
-              {BOUNDARY_CONDITIONS.map((bc) => (
-                <option key={bc} value={bc}>
-                  {bc} — {t(`buckling.bc.${bc}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="field-label">{t("buckling.bcY")}</span>
-            <select
-              value={input.bc_y}
-              onChange={(e) => update("bc_y", e.target.value as BoundaryConditionId)}
-            >
-              {BOUNDARY_CONDITIONS.map((bc) => (
-                <option key={bc} value={bc}>
-                  {bc} — {t(`buckling.bc.${bc}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <h3>{t("buckling.method")}</h3>
-        <div className="field-grid">
-          {/* The page's longest option ("D = D - B A^-1 B, also for
-              unsymmetric laminates") needs two grid columns; in one it is cut
-              off mid-formula. */}
-          <label className="wide">
-            <span className="field-label">{t("buckling.dMatrix")}</span>
-            <select
-              value={input.d_matrix}
-              onChange={(e) => update("d_matrix", e.target.value as DMatrixKindId)}
-            >
-              {D_MATRIX_KINDS.map((k) => (
-                <option key={k.id} value={k.id}>
-                  {t(k.labelKey)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="m" />
-            </span>
-            <SafeNumberInput
-              value={input.m}
-              onChange={(v) => update("m", clampTerms(v))}
-            />
-          </label>
-          <label>
-            <span className="field-label">
-              <Sym base="n" />
-            </span>
-            <SafeNumberInput
-              value={input.n}
-              onChange={(v) => update("n", clampTerms(v))}
-            />
-          </label>
-        </div>
-        <p className="hint">{t("buckling.terms.hint", { max: MAX_RITZ_TERMS })}</p>
-
-        <StiffenerPanel
-          stiffeners={input.stiffeners}
-          onChange={(stiffeners) => update("stiffeners", stiffeners)}
-          length={input.length}
-          width={input.width}
+        <Tabs
+          label={t("buckling.input.title")}
+          tabs={[
+            { id: "general", label: t("plate.tab.general") },
+            {
+              id: "stiffener",
+              label: input.stiffeners.length > 0 ? `${t("plate.tab.stiffener")} (${input.stiffeners.length})` : t("plate.tab.stiffener"),
+            },
+          ]}
+          value={tab}
+          onChange={setTab}
         />
+        {tab === "stiffener" ? (
+          <StiffenerPanel
+            stiffeners={input.stiffeners}
+            onChange={(stiffeners) => update("stiffeners", stiffeners)}
+            length={input.length}
+            width={input.width}
+            carry={{ value: input.stiffeners_carry_load, onChange: (value) => update("stiffeners_carry_load", value) }}
+          />
+        ) : (
+          <div className="plate-fields">
+            <Field label={t("plate.length")}>
+              <Quantity category="thickness" value={input.length} onChange={(v) => update("length", v)} />
+            </Field>
+            <Field label={t("plate.width")}>
+              <Quantity category="thickness" value={input.width} onChange={(v) => update("width", v)} />
+            </Field>
+            {(
+              [
+                ["n_x", "x"],
+                ["n_y", "y"],
+                ["n_xy", "xy"],
+              ] as const
+            ).map(([key, sub]) => (
+              <Field key={key} className="third" label={<><Sym base="n" sub={sub} /> [N/mm]</>}>
+                <SafeNumberInput value={input[key]} signed onChange={(v) => update(key, v)} />
+              </Field>
+            ))}
+            <div className="plate-note">
+              {t("plate.loads.note")}
+              <Info about={t("buckling.loads")}>
+                <p>{t("buckling.intro")}</p>
+                <p>{t("buckling.loads.hint")}</p>
+              </Info>
+            </div>
+            {(["bc_x", "bc_y"] as const).map((key) => (
+              <label key={key}>
+                {t(key === "bc_x" ? "plate.bcX" : "plate.bcY")}
+                <select value={input[key]} onChange={(e) => update(key, e.target.value as BoundaryConditionId)}>
+                  {BOUNDARY_CONDITIONS.map((bc) => (
+                    <option key={bc} value={bc}>
+                      {bc} — {t(`buckling.bc.${bc}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            <label className="full">
+              {t("plate.dMatrix")}
+              <select value={input.d_matrix} onChange={(e) => update("d_matrix", e.target.value as DMatrixKindId)}>
+                {D_MATRIX_KINDS.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {t(k.labelKey)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Field label={t("plate.termsX")}>
+              <SafeNumberInput value={input.m} min={1} max={MAX_RITZ_TERMS[input.ansatz]} integer onChange={(v) => update("m", v)} />
+            </Field>
+            <Field label={t("plate.termsY")}>
+              <SafeNumberInput value={input.n} min={1} max={MAX_RITZ_TERMS[input.ansatz]} integer onChange={(v) => update("n", v)} />
+            </Field>
+            <AnsatzField input={input} onChange={(patch) => setInput((c) => ({ ...c, ...patch }))} />
+            <div className="plate-note">
+              {t("plate.terms.note", { max: MAX_RITZ_TERMS[input.ansatz] })}
+              <Info about={t("plate.termsX")}>
+                <p>{t("buckling.terms.hint", { max: MAX_RITZ_TERMS[input.ansatz] })}</p>
+                <p>{t("plates.ansatz.info")}</p>
+                <p>{t("buckling.boundary.hint")}</p>
+              </Info>
+            </div>
+          </div>
+        )}
       </section>
 
       <div className="module-results">
       <PlateCheckList checks={checks} severity="error" />
       {error && !blocked && <p className="error">{t("buckling.error", { message: error })}</p>}
-      {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
 
       {summary && (
-        <section className="panel">
-          <h2>{t("buckling.result.title")}</h2>
-
+        <>
           <PlateCheckList checks={checks} severity="warning" />
-
           {summary.symmetryWarning && (
             <p className="warning">
               <TriangleAlert size={14} /> {t("buckling.symmetryWarning")}{" "}
               <Link to={`/laminates/${laminateId}`}>{t("buckling.symmetryWarning.link")}</Link>
             </p>
           )}
-
-          {summary.criticalFactor == null ? (
-            <p className="hint">{t("buckling.noBuckling")}</p>
-          ) : (
-            <>
-              <div className="stat-tiles">
-                <div className="stat-tile">
-                  <span className="label">{t("buckling.loadFactor")}</span>
-                  <span className="value">
-                    <QuantityDisplay category="reserveFactor" value={summary.criticalFactor} />
-                  </span>
-                </div>
-                {([0, 1, 2] as const).map((i) => {
-                  const value = criticalFlow(i);
-                  const sub = ["x", "y", "xy"][i];
-                  return (
-                    <div className="stat-tile" key={sub}>
-                      <span className="label">
-                        <Sym base="n" sub={`${sub},crit`} />
-                      </span>
-                      <span className="value">
-                        {formatFixed(value, 3, locale)}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <HowWasThisComputed
-                {...howProps(bucklingFormula(summary.criticalFactor, { m: input.m, n: input.n }, { t, locale }))}
-              >
-                <p className="hint">{t("buckling.how.hint", { m: input.m, n: input.n })}</p>
-              </HowWasThisComputed>
-            </>
-          )}
-        </section>
+          {summary.criticalFactor == null && <p className="hint">{t("buckling.noBuckling")}</p>}
+          <BucklingAccuracy laminateId={laminateId} criticalFactor={summary.criticalFactor ?? null} />
+        </>
       )}
 
       {summary?.criticalFactor != null && (
@@ -294,7 +216,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
                         onClick={() => setSelectedMode(i)}
                       >
                         <td>{i + 1}</td>
-                        <td>{formatSignificant(mode.eigenvalue, 5, locale)}</td>
+                        <td>{formatSignificantBeside(mode.eigenvalue, 1, 5, locale)}</td>
                         <td>{formatFixed(mode.eigenvalue / modes[0].eigenvalue, 2, locale)}</td>
                       </tr>
                     ))}
@@ -304,18 +226,15 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
               </div>
             )}
           </div>
+          <HowWasThisComputed
+            {...howProps(bucklingFormula(summary.criticalFactor, { m: input.m, n: input.n }, { t, locale }))}
+          >
+            <p className="hint">{t("buckling.how.hint", { m: input.m, n: input.n })}</p>
+          </HowWasThisComputed>
         </Panel>
       )}
       </div>
       </div>
     </>
   );
-}
-
-// The Ritz term count is an integer in 1..MAX_RITZ_TERMS; the core rejects
-// anything else outright, so the input is clamped here rather than letting a
-// stray keystroke turn into a failed calculation.
-function clampTerms(value: number): number {
-  if (!Number.isFinite(value)) return 1;
-  return Math.min(MAX_RITZ_TERMS, Math.max(1, Math.round(value)));
 }

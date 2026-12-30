@@ -8,13 +8,16 @@
 // the atoms the UI edits.
 //
 // What this app does not model yet is carried through untouched rather than
-// dropped: analyses beyond the first of each kind, and sections no module here
-// answers to. Load cases are not among them - every <calculation> in the file
+// dropped: sections no module here answers to. Analyses beyond the first of
+// each kind travel the same way and are shown (see store/analysisAtoms.ts). Load cases are not among them - every <calculation> in the file
 // becomes a real load case. See `CarryOver` in store/laminateAtoms.ts.
 
 import type { ReportTemplate } from "./report/model";
 import { fromFileTemplate, toFileTemplate } from "../store/reportAtoms";
+import { LISTED_KINDS, type AnalysisEntry } from "../store/analyses";
 import { elamx } from "./wasm";
+import { levelsDto, withChecks, type CriterionCheck } from "./criteriaList";
+import type { TransverseForces } from "./generated/TransverseForces";
 import { DEFAULT_CRITERION_ID, LOAD_FIELDS, STRAIN_FIELDS, type LayerRow } from "./constants";
 import {
   CRITERIA,
@@ -32,20 +35,38 @@ import {
   type OptimizationInputDto,
   type OptimizerKindId,
 } from "./types";
+import { withoutUnknownReserve } from "./compare/knownFigures";
 import type { ComparisonVariant } from "./generated/ComparisonVariant";
 import type { ImportNotice as CoreImportNotice } from "./generated/ImportNotice";
 import type { WebExtension } from "./generated/WebExtension";
+import type { Unknown } from "./generated/Unknown";
 import type { RuleSettings } from "./generated/RuleSettings";
 import type { Variant } from "../store/comparisonAtoms";
 import { fromFileStudy, toFileStudy, type DroppedStudyRef, type StudyDef } from "./study/model";
 import type { ImportNotice } from "./webExtension";
 import type { Snapshot } from "./generated/Snapshot";
+import type { NamedSandwich } from "./generated/NamedSandwich";
+import type { SavedDraping } from "./generated/SavedDraping";
 import {
   defaultLaminateConfig,
-  defaultLoadCase,
+  unsavedLoadCaseId,
   type LaminateConfig,
   type LoadCase,
 } from "../store/laminateAtoms";
+
+/** What eLamX calls the first calculation of each kind. It stands in the file
+ *  for one that was never named, and is read as that: on screen such a one is
+ *  called what its module is called. */
+const UNNAMED = {
+  buckling: "Plattenbeulen",
+  lastPlyFailure: "Last Ply Failure",
+  pressureVessel: "Drucktank",
+  deformation: "Plattenverformung",
+  vibration: "Plattenschwingung",
+  springIn: "Spring-In",
+  cutout: "Ausschnitt",
+} as const;
+const givenName = (name: string | undefined, unnamed: string) => (name === unnamed ? undefined : name);
 
 /** The shape elamx-core's `project::Project` serialises to. Only the parts
  *  this app reads are typed; the rest travels as `unknown` and is written
@@ -61,10 +82,18 @@ interface ProjectDto {
    *  this app does not touch, carried so that saving a desktop project does
    *  not delete work the desktop put there. */
   unsupported_sections?: unknown[];
+  /** Attributes and elements the core does not know on the root, the sections
+   *  and everything with an id, by a key of its own. Carried like the
+   *  sections; `unknown` on an analysis is the same for that analysis. */
+  unknown?: Record<string, Unknown>;
+  sandwiches?: NamedSandwich[];
+  /** Sandwiches the core could not read, as raw XML. */
+  unsupported_sandwiches?: unknown[];
   /** `<webExtension>`: what only this app uses, read by the core. */
   web_extension?: WebExtension | null;
   /** What the core could not use - filled on read, ignored on write. */
   import_notices?: CoreImportNotice[];
+  [listedKind: string]: unknown;
 }
 
 interface ProjectLaminateDto {
@@ -78,6 +107,8 @@ interface ProjectLaminateDto {
   spring_ins?: SpringInEntryDto[];
   cutouts?: CutoutEntryDto[];
   unsupported_modules?: unknown[];
+  /** The kinds kept as lists, under their `fileKey` - see store/analyses. */
+  [listedKind: string]: unknown;
 }
 
 interface LaminateDto {
@@ -99,6 +130,8 @@ interface LayerDto {
   criterion_id: string | null;
   /** Absent in a JSON written before extra criteria existed. */
   extra_criteria?: string[];
+  criterion_level?: number;
+  extra_levels?: number[];
 }
 
 interface CalculationDto {
@@ -106,41 +139,51 @@ interface CalculationDto {
   loads: Record<string, number>;
   strains: Record<string, number>;
   use_strain: boolean[];
+  keep_hygrothermal_constant?: boolean;
+  transverse?: TransverseForces;
+  unknown?: Unknown;
 }
 
 interface BucklingEntryDto {
   name: string;
   input: BucklingInputDto;
+  unknown?: Unknown;
 }
 
 interface LastPlyFailureEntryDto {
   name: string;
   input: LastPlyFailureInputDto;
+  unknown?: Unknown;
 }
 
 interface PressureVesselEntryDto {
   name: string;
   input: PressureVesselInputDto;
+  unknown?: Unknown;
 }
 
 interface DeformationEntryDto {
   name: string;
   input: DeformationInputDto;
+  unknown?: Unknown;
 }
 
 interface VibrationEntryDto {
   name: string;
   input: VibrationInputDto;
+  unknown?: Unknown;
 }
 
 interface SpringInEntryDto {
   name: string;
   input: SpringInInputDto;
+  unknown?: Unknown;
 }
 
 interface CutoutEntryDto {
   name: string;
   input: CutoutInputDto;
+  unknown?: Unknown;
 }
 
 /** The optimisation is the one module that hangs off the project rather than
@@ -153,6 +196,23 @@ interface OptimizationEntryDto {
   optimizer: OptimizerKindId;
   angle_type: number;
   input: OptimizationInputDto;
+  unknown?: Unknown;
+}
+
+/** The lists of the newer kinds, out of the JSON of a laminate or a project.
+ *  Undefined when there are none, so that nothing changes for a file without. */
+function readListed(scope: "laminate" | "project", from: Record<string, unknown>): Record<string, AnalysisEntry[]> | undefined {
+  const lists = LISTED_KINDS.filter((k) => k.scope === scope && k.fileKey !== null)
+    .map((k) => [k.id, (from[k.fileKey!] ?? []) as AnalysisEntry[]] as const)
+    .filter(([, entries]) => entries.length > 0);
+  return lists.length > 0 ? Object.fromEntries(lists) : undefined;
+}
+
+/** The reverse. */
+function writeListed(scope: "laminate" | "project", lists: Record<string, AnalysisEntry[]> | undefined): Record<string, AnalysisEntry[]> {
+  return Object.fromEntries(
+    LISTED_KINDS.filter((k) => k.scope === scope && k.fileKey !== null && lists?.[k.id]?.length).map((k) => [k.fileKey!, lists![k.id]]),
+  );
 }
 
 /** A whole session: what a file turns into on open, and what a save turns
@@ -181,6 +241,9 @@ export interface ProjectSnapshot {
   version: string;
   /** Project-level sections carried through untouched - see ProjectDto. */
   unsupportedSections: unknown[];
+  /** What the core does not know inside what it does - see ProjectDto.
+   *  Optional so that a snapshot written before it existed still reads. */
+  unknown?: Record<string, Unknown>;
   /** The comparison page's columns. In the file since `<webExtension>`
    *  gave them a place; before that they lived in browser storage only. */
   comparison: Variant[];
@@ -197,6 +260,10 @@ export interface ProjectSnapshot {
   /** Parameter studies (F4.1, F4.2): their definitions. Optional so that a
    *  snapshot written before they existed still reads. */
   studies?: StudyDef[];
+  /** Sandwiches that could not be read, carried through untouched. */
+  unsupportedSandwiches?: unknown[];
+  /** Analyses of the project as a whole, by kind (see store/analyses). */
+  analyses?: Record<string, AnalysisEntry[]>;
   /** What could not be used when the file was read. Empty on the way out. */
   importNotices?: ImportNotice[];
 }
@@ -219,6 +286,7 @@ function resolveVariant(
   }
   const laminate = laminates.find((l) => l.id === variant.laminate_uuid);
   if (!laminate) return null;
+  if (laminate.loadCases.length === 0) return { laminateId: laminate.id, loadCaseId: unsavedLoadCaseId(laminate.id) };
   const atIndex = laminate.loadCases[variant.load_case_index];
   if (atIndex && atIndex.name === variant.load_case_name) {
     return { laminateId: laminate.id, loadCaseId: atIndex.id };
@@ -237,6 +305,7 @@ function toFileVariant(variant: Variant, laminates: LaminateConfig[], snapshots:
       : null;
   }
   const laminate = laminates.find((l) => l.id === variant.laminateId);
+  if (laminate?.loadCases.length === 0) return { laminate_uuid: laminate.id, load_case_index: 0, load_case_name: "" };
   const index = laminate?.loadCases.findIndex((c) => c.id === variant.loadCaseId) ?? -1;
   if (!laminate || index < 0) return null;
   return {
@@ -263,6 +332,7 @@ function toWebExtension(snapshot: ProjectSnapshot): WebExtension | null {
     report_templates: (snapshot.reportTemplates ?? []).map(toFileTemplate),
     comparison: variants.length > 0 ? { variants } : null,
     stacking_rule_settings: snapshot.stackingRuleSettings ?? null,
+    drapings: (writeListed("project", snapshot.analyses).drapings ?? []) as SavedDraping[],
   };
   const empty =
     extension.layer_criteria.length === 0 &&
@@ -270,7 +340,8 @@ function toWebExtension(snapshot: ProjectSnapshot): WebExtension | null {
     extension.snapshots.length === 0 &&
     extension.report_templates.length === 0 &&
     extension.comparison === null &&
-    extension.stacking_rule_settings === null;
+    extension.stacking_rule_settings === null &&
+    extension.drapings.length === 0;
   return empty ? null : extension;
 }
 
@@ -284,12 +355,13 @@ function asCriterionId(value: string | null): CriterionId {
   return value && KNOWN_CRITERIA.has(value) ? (value as CriterionId) : DEFAULT_CRITERION_ID;
 }
 
-/** A layer's extra criteria as the row keeps them: absent when there are
- *  none, so a layer from eLamX 3.x looks exactly as it did before extra
+/** A layer's criteria as the row keeps them: what says nothing is absent, so a layer from eLamX 3.x looks exactly as it did before extra
  *  criteria existed. The core has already dropped ids it does not know. */
-function extraCriteriaOf(ids: string[] | undefined): { extraCriteria?: CriterionId[] } {
-  const known = (ids ?? []).filter((id): id is CriterionId => KNOWN_CRITERIA.has(id));
-  return known.length > 0 ? { extraCriteria: known } : {};
+function criteriaRowOf(l: LayerDto): Pick<LayerRow, "criterionId" | "extraCriteria" | "criterionLevel" | "extraLevels"> {
+  const extra = (l.extra_criteria ?? [])
+    .map((id, i) => ({ id, level: l.extra_levels?.[i] ?? 1 }))
+    .filter((c): c is CriterionCheck => KNOWN_CRITERIA.has(c.id));
+  return withChecks({ criterionId: DEFAULT_CRITERION_ID }, [{ id: asCriterionId(l.criterion_id), level: l.criterion_level ?? 1 }, ...extra]);
 }
 
 /** Which of the two input formats a file is.
@@ -329,8 +401,8 @@ export async function importProject(
     const [springIn, ...extraSpringIns] = entry.spring_ins ?? [];
     const [cutout, ...extraCutouts] = entry.cutouts ?? [];
 
-    // Every <calculation> becomes a load case, in file order. A file with none
-    // still opens - it gets the default case, the same one a new laminate has.
+    // Every <calculation> becomes a load case, in file order. A laminate with
+    // none keeps none (see loadCasesOf).
     const loadCases: LoadCase[] = entry.calculations.map((calculation, i) => ({
       id: crypto.randomUUID(),
       name: calculation.name || `${i + 1}`,
@@ -340,6 +412,9 @@ export async function importProject(
       useStrain: [...calculation.use_strain],
       deltaT: calculation.loads.delta_t ?? 0,
       deltaH: calculation.loads.delta_h ?? 0,
+      ...(calculation.keep_hygrothermal_constant ? { keepHygrothermalConstant: true } : {}),
+      ...(calculation.transverse ? { transverse: calculation.transverse } : {}),
+      ...(calculation.unknown ? { unknown: calculation.unknown } : {}),
     }));
 
     const config: LaminateConfig = {
@@ -351,8 +426,7 @@ export async function importProject(
           angle: l.angle,
           thickness: l.thickness,
           materialId: l.material_id,
-          criterionId: asCriterionId(l.criterion_id),
-          ...extraCriteriaOf(l.extra_criteria),
+          ...criteriaRowOf(l),
         }),
       ),
       symmetric: dto.symmetric,
@@ -362,15 +436,22 @@ export async function importProject(
       // A file's load case may prescribe strains for some degrees of freedom
       // and loads for the others, so the stored value per DOF comes from
       // whichever of the two that flag selects (see loadCases above).
-      loadCases: loadCases.length > 0 ? loadCases : [defaultLoadCase("1")],
+      loadCases,
       carryOver: {
-        bucklingName: buckling?.name,
-        lastPlyFailureName: lastPlyFailure?.name,
-        pressureVesselName: pressureVessel?.name,
-        deformationName: deformation?.name,
-        vibrationName: vibration?.name,
-        springInName: springIn?.name,
-        cutoutName: cutout?.name,
+        bucklingName: givenName(buckling?.name, UNNAMED.buckling),
+        lastPlyFailureName: givenName(lastPlyFailure?.name, UNNAMED.lastPlyFailure),
+        pressureVesselName: givenName(pressureVessel?.name, UNNAMED.pressureVessel),
+        deformationName: givenName(deformation?.name, UNNAMED.deformation),
+        vibrationName: givenName(vibration?.name, UNNAMED.vibration),
+        springInName: givenName(springIn?.name, UNNAMED.springIn),
+        cutoutName: givenName(cutout?.name, UNNAMED.cutout),
+        bucklingUnknown: buckling?.unknown,
+        lastPlyFailureUnknown: lastPlyFailure?.unknown,
+        pressureVesselUnknown: pressureVessel?.unknown,
+        deformationUnknown: deformation?.unknown,
+        vibrationUnknown: vibration?.unknown,
+        springInUnknown: springIn?.unknown,
+        cutoutUnknown: cutout?.unknown,
         extraVibrations,
         extraSpringIns,
         extraCutouts,
@@ -380,6 +461,7 @@ export async function importProject(
         extraDeformations,
         unsupportedModules: entry.unsupported_modules ?? [],
       },
+      analyses: readListed("laminate", entry),
     };
 
     if (buckling) bucklings[dto.id] = buckling.input;
@@ -395,7 +477,7 @@ export async function importProject(
   const extension = project.web_extension ?? null;
   const importNotices: ImportNotice[] = [...(project.import_notices ?? [])];
   const comparison: Variant[] = [];
-  const snapshots = extension?.snapshots ?? [];
+  const snapshots = (extension?.snapshots ?? []).map(withoutUnknownReserve);
   for (const variant of extension?.comparison?.variants ?? []) {
     const resolved = resolveVariant(variant, laminates, snapshots);
     if (resolved) {
@@ -432,21 +514,34 @@ export async function importProject(
     extraOptimizations,
     version: project.version,
     unsupportedSections: project.unsupported_sections ?? [],
+    unknown: project.unknown ?? {},
     comparison,
     snapshots,
     studies,
     reportTemplates: (extension?.report_templates ?? []).map(fromFileTemplate),
     stackingRuleSettings: extension?.stacking_rule_settings ?? null,
+    unsupportedSandwiches: project.unsupported_sandwiches ?? [],
     importNotices,
+    analyses: readListed("project", { ...project, drapings: extension?.drapings }),
   };
 }
+
+/** Whether reading failed because the file is of a later version: then it is not
+ *  damaged, and must not be called so. The core's words, before translation. */
+export const isNewerFile = (e: unknown): boolean => /^das Dateiformat \d+ ist neuer/.test(e instanceof Error ? e.message : String(e));
+
+/** Whether an exported file is of the format eLamX before 3.4 does not open. */
+export const needsNewerElamx = (xml: string): boolean => /^(?:<\?xml[^>]*>\s*)?<elamx version="2"/.test(xml);
 
 /** Serialises the app's state to `.elamx` XML. */
 export async function exportProject(snapshot: ProjectSnapshot): Promise<string> {
 
   const project: ProjectDto = {
+    ...writeListed("project", snapshot.analyses),
     version: snapshot.version || "1",
     unsupported_sections: snapshot.unsupportedSections,
+    unknown: snapshot.unknown ?? {},
+    unsupported_sandwiches: snapshot.unsupportedSandwiches ?? [],
     web_extension: toWebExtension(snapshot),
     materials: snapshot.materials,
     fibres: snapshot.fibres,
@@ -471,7 +566,15 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
           if (loadCase.useStrain[i]) strains[STRAIN_FIELDS[i]] = value;
           else loads[LOAD_FIELDS[i]] = value;
         });
-        return { name: loadCase.name, loads, strains, use_strain: [...loadCase.useStrain] };
+        return {
+          name: loadCase.name,
+          loads,
+          strains,
+          use_strain: [...loadCase.useStrain],
+          keep_hygrothermal_constant: loadCase.keepHygrothermalConstant ?? false,
+          ...(loadCase.transverse ? { transverse: loadCase.transverse } : {}),
+          unknown: loadCase.unknown,
+        };
       });
 
       const buckling = snapshot.bucklings[config.id];
@@ -483,6 +586,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
       const cutout = snapshot.cutouts[config.id];
 
       return {
+        ...writeListed("laminate", config.analyses),
         laminate: {
           id: config.id,
           name: config.name,
@@ -494,6 +598,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
             material_id: l.materialId,
             criterion_id: l.criterionId,
             extra_criteria: l.extraCriteria ?? [],
+            ...levelsDto(l),
           })),
           symmetric: config.symmetric,
           with_middle_layer: config.withMiddleLayer,
@@ -503,40 +608,40 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
         calculations,
         bucklings: [
           ...(buckling
-            ? [{ name: carry.bucklingName ?? "Plattenbeulen", input: buckling }]
+            ? [{ name: carry.bucklingName ?? UNNAMED.buckling, input: buckling, unknown: carry.bucklingUnknown }]
             : []),
           ...((carry.extraBucklings ?? []) as BucklingEntryDto[]),
         ],
         last_ply_failures: [
           ...(lastPlyFailure
-            ? [{ name: carry.lastPlyFailureName ?? "Last Ply Failure", input: lastPlyFailure }]
+            ? [{ name: carry.lastPlyFailureName ?? UNNAMED.lastPlyFailure, input: lastPlyFailure, unknown: carry.lastPlyFailureUnknown }]
             : []),
           ...((carry.extraLastPlyFailures ?? []) as LastPlyFailureEntryDto[]),
         ],
         pressure_vessels: [
           ...(pressureVessel
-            ? [{ name: carry.pressureVesselName ?? "Drucktank", input: pressureVessel }]
+            ? [{ name: carry.pressureVesselName ?? UNNAMED.pressureVessel, input: pressureVessel, unknown: carry.pressureVesselUnknown }]
             : []),
           ...((carry.extraPressureVessels ?? []) as PressureVesselEntryDto[]),
         ],
         deformations: [
           ...(deformation
-            ? [{ name: carry.deformationName ?? "Plattenverformung", input: deformation }]
+            ? [{ name: carry.deformationName ?? UNNAMED.deformation, input: deformation, unknown: carry.deformationUnknown }]
             : []),
           ...((carry.extraDeformations ?? []) as DeformationEntryDto[]),
         ],
         vibrations: [
           ...(vibration
-            ? [{ name: carry.vibrationName ?? "Plattenschwingung", input: vibration }]
+            ? [{ name: carry.vibrationName ?? UNNAMED.vibration, input: vibration, unknown: carry.vibrationUnknown }]
             : []),
           ...((carry.extraVibrations ?? []) as VibrationEntryDto[]),
         ],
         spring_ins: [
-          ...(springIn ? [{ name: carry.springInName ?? "Spring-In", input: springIn }] : []),
+          ...(springIn ? [{ name: carry.springInName ?? UNNAMED.springIn, input: springIn, unknown: carry.springInUnknown }] : []),
           ...((carry.extraSpringIns ?? []) as SpringInEntryDto[]),
         ],
         cutouts: [
-          ...(cutout ? [{ name: carry.cutoutName ?? "Ausschnitt", input: cutout }] : []),
+          ...(cutout ? [{ name: carry.cutoutName ?? UNNAMED.cutout, input: cutout, unknown: carry.cutoutUnknown }] : []),
           ...((carry.extraCutouts ?? []) as CutoutEntryDto[]),
         ],
         unsupported_modules: carry.unsupportedModules ?? [],

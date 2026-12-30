@@ -139,7 +139,7 @@ const temperatureUnits: UnitOption[] = [
 ];
 
 const temperatureDeltaUnits: UnitOption[] = [
-  identity("dC", "Δ°C / ΔK"),
+  identity("dC", "K"),
   scaling("dF", "Δ°F", 5 / 9),
 ];
 
@@ -202,7 +202,9 @@ export const CATEGORY_DEFINITIONS: Record<QuantityCategory, CategoryDefinition> 
     labelKey: "quantity.thickness",
     units: thicknessUnits,
     defaultUnitId: "mm",
-    defaultDecimals: 2,
+    // Three, for the ply thickness nearly everything starts from: 0.125 mm
+    // under two decimals reads as 0.13.
+    defaultDecimals: 3,
     defaultNotation: "fixed",
   },
   angle: {

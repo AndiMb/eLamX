@@ -15,14 +15,16 @@ pub mod pressure_vessel;
 pub mod strains;
 
 pub use calculator::{
-    alpha_global, beta_global, determine_values, get_layer_results, get_layer_results_radial,
-    hygro_thermal_forces, CriterionRf, LayerResult, LayerResultError,
+    alpha_global, beta_global, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal,
+    get_layer_results_radial, get_layer_results_with_middle, hygro_thermal_forces, CriterionRf, LayerResult, LayerResultError,
+    MidPly, StrainParts,
 };
-pub use laminate::{CltLaminate, LayerContribution, MassMoments, MissingMaterialError};
+pub use laminate::{CltLaminate, LayerContribution, LaminateError, MassMoments};
 pub use last_ply_failure::{
     calculate as calculate_last_ply_failure, LastPlyFailureError, LastPlyFailureEvent,
     LastPlyFailureInput, LastPlyFailureIteration, LastPlyFailureResult,
 };
+pub(crate) use last_ply_failure::calculate_observed as calculate_last_ply_failure_observed;
 pub use layer::{CltLayer, LayerPosition};
 pub use pressure_vessel::{
     calculate as calculate_pressure_vessel, PressureVesselError, PressureVesselInput,

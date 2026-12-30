@@ -10,6 +10,8 @@ import { Sym } from "../Sym";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { angleSweepTable } from "../../lib/tables/charts";
 import { useChartWidth } from "../../lib/useChartWidth";
+import { gapPath, isNumber } from "../../lib/chartPath";
+import { NoNumbers } from "../NoNumbers";
 import { Panel } from "../Panel";
 
 // How a laminate's stiffness depends on the direction it is loaded from, as a
@@ -102,14 +104,14 @@ export function PolarChartView({ data, keys, locale, aria, svgRef, size }: Polar
     if (!data || shown.length === 0) return null;
     const perGroup = {} as Record<SeriesDef["group"], { min: number; max: number }>;
     for (const group of ["A", "B", "D"] as const) {
-      const values = shown.filter((s) => s.group === group).flatMap((s) => data[s.key]);
+      const values = shown.filter((s) => s.group === group).flatMap((s) => data[s.key]).filter(isNumber);
       if (values.length === 0) continue;
       // The axis starts at zero unless something goes below it - a B term can.
       // Then zero is a circle inside the plot rather than the centre.
       const min = Math.min(0, ...values);
       perGroup[group] = { min, max: Math.max(...values, min + 1e-12) };
     }
-    return perGroup;
+    return Object.keys(perGroup).length > 0 ? perGroup : null;
   }, [data, shown]);
 
   if (!scales) return null;
@@ -137,13 +139,11 @@ export function PolarChartView({ data, keys, locale, aria, svgRef, size }: Polar
 
   const paths = shown.map((s) => ({
     ...s,
+    // Closed only when it is whole: a line across a gap would be a result.
     d:
-      data.angle_deg
-        .map((angle, i) => {
-          const [x, y] = point(s.group, angle, data[s.key][i]);
-          return `${i === 0 ? "M" : "L"}${x.toFixed(2)},${y.toFixed(2)}`;
-        })
-        .join(" ") + " Z",
+      gapPath(data.angle_deg.length, (i) =>
+        isNumber(data[s.key][i]) ? point(s.group, data.angle_deg[i], data[s.key][i]) : null,
+      ) + (data[s.key].every(isNumber) ? " Z" : ""),
   }));
 
   const rings = [min, (min + max) / 2, max];
@@ -321,6 +321,7 @@ export const AngleSweepChart = memo(function AngleSweepChart({ laminateId }: { l
 
       {!showTable && shown.length > 0 && (
         <>
+          {!shown.some((s) => data[s.key].some(isNumber)) && <NoNumbers />}
           <PolarChartView data={data} keys={shown.map((s) => s.key)} locale={locale} aria={t("chart.angleSweep.aria")} svgRef={svgRef} />
           <p className="hint">{t("chart.angleSweep.hint")}</p>
           {groups.length > 1 && <p className="hint">{t("chart.angleSweep.scales.hint")}</p>}

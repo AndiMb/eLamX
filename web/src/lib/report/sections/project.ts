@@ -3,7 +3,8 @@
 
 import { materialsTable } from "../../tables";
 import type { TableModel } from "../../export/table";
-import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, toMetric } from "../../failureMetric";
+import { METRIC_LABEL_KEYS, toMetric } from "../../failureMetric";
+import { reserveOf } from "../../strengthVerdict";
 import type { ReportContext } from "../context";
 import type { CollectedResults } from "../collect";
 import type { Block } from "../model";
@@ -36,8 +37,9 @@ export function comparisonSection(collected: CollectedResults, ctx: ReportContex
     rows: collected.comparison.map((c) => {
       if (!c.clt) return [c.laminateName, c.loadCaseName, null, null, null, null, null, null, null];
       const ec = c.clt.engineering_constants;
-      const critical = criticalLayerIndex(c.clt.layer_results);
-      const governing = critical >= 0 ? governingSurface(c.clt.layer_results[critical]) : null;
+      const { verdict } = c;
+      const reserve = reserveOf(verdict);
+      const governing = verdict?.state === "holds" || verdict?.state === "fails" ? verdict : null;
       return [
         c.laminateName,
         c.loadCaseName,
@@ -46,8 +48,12 @@ export function comparisonSection(collected: CollectedResults, ctx: ReportContex
         ec.ey_simple,
         ec.g_simple,
         ec.nuxy_simple,
-        governing ? toMetric(governing.rf.minimal_reserve_factor, ctx.metric) : null,
-        critical >= 0 ? String(c.clt.layer_results[critical].layer_number) : null,
+        reserve !== null
+          ? toMetric(reserve, ctx.metric)
+          : verdict?.state === "unloaded"
+            ? toMetric(Infinity, ctx.metric)
+            : t("strength.undetermined"),
+        governing && `${governing.layerNumber}${governing.place === "shear" ? ` (${t("strength.shear.place")})` : ""}`,
       ];
     }),
   };

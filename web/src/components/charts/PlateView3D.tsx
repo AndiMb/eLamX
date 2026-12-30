@@ -14,6 +14,7 @@ import { plateImageBlob } from "../../lib/plateScene/exportImage";
 import { saveFile } from "../../lib/saveFile";
 import type { PlateLegendModel } from "./PlateLegend";
 import { heightSampler, type HeightAt } from "../../lib/plateScene/loads";
+import { placeCaptions } from "../../lib/plateScene/captions";
 import { autoBounds } from "../../lib/plateScene/scale";
 import {
   normalisedSurface,
@@ -37,7 +38,7 @@ import {
 import { useOrbitControls } from "../../lib/useOrbitControls";
 import { pickPlate } from "../../lib/gl/pick";
 import { useChartColors } from "../../lib/chartColors";
-import { formatSignificant } from "../../lib/numberFormat";
+import { formatEntered, formatSignificant } from "../../lib/numberFormat";
 import { BucklingPlate3D } from "./BucklingPlate3D";
 import {
   PlateViewOverlay,
@@ -93,6 +94,9 @@ export interface PlateView3DProps {
   bcX?: BoundaryConditionId;
   /** Condition of the two edges normal to y. */
   bcY?: BoundaryConditionId;
+  /** Supports right across the plate instead, at these places along x from its
+   *  centre. Hold it stable like `load`. */
+  lineSupports?: readonly number[];
   /**
    * What loads the plate. Hold this stable across renders - a fresh object
    * every time would rebuild the arrows and re-upload their buffers for a
@@ -146,6 +150,7 @@ export const PlateView3D = memo(function PlateView3D({
   scale = "diverging",
   bcX,
   bcY,
+  lineSupports,
   load,
   stiffeners,
   layers,
@@ -226,8 +231,8 @@ export const PlateView3D = memo(function PlateView3D({
   const loadArrows = useMemo(() => plateLoadArrows(load, body.frame, sampler), [load, body, sampler]);
 
   const annotation = useMemo(
-    () => plateAnnotation(body.frame, sampler, loadArrows, bcX, bcY, stiffeners),
-    [bcX, bcY, body, loadArrows, stiffeners, sampler],
+    () => plateAnnotation(body.frame, sampler, loadArrows, bcX, bcY, stiffeners, lineSupports),
+    [bcX, bcY, lineSupports, body, loadArrows, stiffeners, sampler],
   );
 
   const requestRender = useCallback(() => {
@@ -369,7 +374,7 @@ export const PlateView3D = memo(function PlateView3D({
         y: at.y,
       });
     });
-    return placed;
+    return placeCaptions(placed, canvasSize.width, canvasSize.height);
   }, [loadArrows, camera, canvasSize, layers.loads, t, locale]);
 
   const viewProjection = useMemo(
@@ -458,7 +463,7 @@ export const PlateView3D = memo(function PlateView3D({
         scene,
         scale: factor,
         legend: legend ? plateImageLegend(legend, colors) : null,
-        captions: [captionLine, t("plate3d.export.size", { length, width })],
+        captions: [captionLine, t("plate3d.export.size", { length: formatEntered(length, locale), width: formatEntered(width, locale) })],
         style: {
           background: styles.backgroundColor,
           ink: styles.color,
@@ -471,7 +476,7 @@ export const PlateView3D = memo(function PlateView3D({
       requestRender();
       if (blob) await saveFile(blob, `${exportName ?? "plate"}-${factor}x.png`);
     },
-    [legend, colors, captionLine, exportName, length, width, t, requestRender],
+    [legend, colors, captionLine, exportName, length, width, t, requestRender, locale],
   );
 
   const updateProbe = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -534,7 +539,7 @@ export const PlateView3D = memo(function PlateView3D({
         layers={layers}
         onToggle={onToggleLayer}
         available={{
-          supports: Boolean(bcX && bcY),
+          supports: Boolean((bcX && bcY) || lineSupports),
           loads: loadArrows.arrows.length > 0,
           stiffeners: Boolean(stiffeners?.length),
         }}

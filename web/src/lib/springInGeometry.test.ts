@@ -23,6 +23,14 @@ describe("springInOutline", () => {
     expect(outline).toHaveLength(7 + 2 * segmentsFor(90));
   });
 
+  it("draws any angle, also a negative or an absurd one", () => {
+    for (const angle of [-1e9, -100, -3, 0, 1e9]) {
+      const outline = springInOutline({ angle, radius: RADIUS, thickness: THICKNESS });
+      expect(outline.length).toBeLessThanOrEqual(7 + 2 * 1001);
+      expect(outline.flat().every(Number.isFinite)).toBe(true);
+    }
+  });
+
   it("starts as a flange of constant thickness along the y axis", () => {
     const outline = springInOutline({ angle: 90, radius: RADIUS, thickness: THICKNESS });
     // Outer face at x = 0, inner face at x = thickness, both from the free end

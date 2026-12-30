@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["core", "wasm"]
+members = ["core", "wasm", "sandwich-kernel", "wasm-modules"]
 
 [workspace.lints.clippy]
 # `if !(x > 0.0)` all over the input validation is deliberate, not clumsy:
@@ -9,5 +9,36 @@ members = ["core", "wasm"]
 # came from a JSON payload, so NaN is a value it can actually have.
 neg_cmp_op_on_partial_ord = "allow"
 
+# The finite elements would take minutes in the tests otherwise.
+[profile.dev.package.elamx-sandwich-kernel]
+opt-level = 3
+
+# For elamx-modules-wasm: small, and as fast as it gets.
+[profile.modules]
+inherits = "release"
+lto = true
+codegen-units = 1
+panic = "abort"
+
 # Future workspace members (added in later migration phases):
 #   mobile  - uniffi-rs FFI bindings for Android/iOS (Phase 2)
+
+# The core goes over the network to every browser: 7 % smaller than without, and
+# no slower. `opt-level = "s"` would save another 16 % compressed (84 of 523 kB)
+# but costs up to a third of the speed; SIMD gained too little and too unevenly
+# to ship a second build for browsers without it.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+
+# The buckling of tubes decomposes tens of thousands of matrices: minutes
+# instead of seconds without optimisation. Debug assertions stay on.
+[profile.test]
+opt-level = 1
+
+# For the core a start loads first (wasm without `full`): it calculates one
+# laminate until the whole core is there, so only its size counts.
+[profile.start]
+inherits = "release"
+opt-level = "z"

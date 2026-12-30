@@ -6,6 +6,7 @@ import { csvOptions } from "../export/tableExport";
 import { recordsTableModel } from "../export/records";
 import {
   abdTable,
+  bucklingModesTable,
   criterionMatrixTable,
   engineeringConstantsTable,
   layerResultsTable,
@@ -40,6 +41,18 @@ function layer(nr: number, lower: number, upper: number, extra?: { id: string; l
 const formats = () => ({ unitId: null, decimals: 3, notation: "fixed" as const });
 
 describe("result tables", () => {
+  test("a ply without a load has not passed a check", () => {
+    for (const minOnly of [true, false]) {
+      const table = layerResultsTable([layer(1, Infinity, Infinity), layer(2, 2, 3)], { metric: "rf", minOnly, t, locale: "de" });
+      expect(table.rows.map((r) => r.at(-1))).toEqual([null, t("layerResults.passed")]);
+    }
+  });
+
+  test("a load factor just below 1 is shown as one below 1", () => {
+    const shown = toDisplayTable(bucklingModesTable([0.99996, 1, 1.25], t), { locale: "de" });
+    expect(shown.rows.map((r) => r[1])).toEqual(["0,99996", "1", "1,25"]);
+  });
+
   test("the ply table marks the critical ply and writes the chosen metric", () => {
     const layers = [layer(1, 2, 4), layer(2, 0.5, 0.8)];
     const table = layerResultsTable(layers, { metric: "irf", minOnly: false, t, locale: "de" });
@@ -64,8 +77,8 @@ describe("result tables", () => {
       ]),
       layer(2, 5, 6),
     ];
-    const table = criterionMatrixTable(layers, { metric: "rf", t });
-    expect(table.columns.map((c) => c.key)).toEqual(["nr", "puck", "max_stress", "governing"]);
+    const table = criterionMatrixTable(layers, { metric: "rf", t, locale: "en" });
+    expect(table.columns.map((c) => c.key)).toEqual(["nr", "puck|1", "max_stress|1", "governing"]);
     expect(table.rows[0].slice(1, 3)).toEqual([1.2, 2]);
     expect(table.rows[1].slice(1, 3)).toEqual([5, null]);
   });

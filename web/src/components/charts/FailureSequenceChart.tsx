@@ -1,3 +1,4 @@
+import { Symbols } from "../Symbols";
 import { memo, useRef, useState, type Ref } from "react";
 import { useAtomValue } from "jotai";
 import { lastPlyFailurePathFamily, lastPlyFailureSummaryFamily } from "../../store/lastPlyFailureAtoms";
@@ -7,7 +8,7 @@ import { criterionName } from "../../lib/types";
 import { ChartTooltip } from "./ChartTooltip";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { lpfPathTable } from "../../lib/tables";
-import { formatFixed, formatSignificant } from "../../lib/numberFormat";
+import { formatFixed, formatReserve, formatSignificant } from "../../lib/numberFormat";
 import { failureModeLabel, useLocale, useT, type MessageKey } from "../../i18n";
 import { useChartWidth } from "../../lib/useChartWidth";
 
@@ -75,15 +76,18 @@ function Mark({ type, x, y }: { type: FailureType; x: number; y: number }) {
 }
 
 /** Pure: everything through its props, so the report can draw it too. */
-export function FailureSequenceChartView({ plies, events, fpf, lpf, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
+export function FailureSequenceChartView({ plies, events: all, fpf: first, lpf: last, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
+  // A factor that is no number, or infinite, has no place on the axis.
+  const events = all.filter((e) => Number.isFinite(e.rf));
+  const fpf = Number.isFinite(first) ? first : null;
+  const lpf = Number.isFinite(last) ? last : null;
   const [hover, setHover] = useState<{ event: SequenceEvent; x: number; y: number } | null>(null);
   const { ref: boxRef, width: WIDTH } = useChartWidth(DEFAULT_WIDTH, width);
   if (plies.length === 0 || events.length === 0) return null;
   const plotH = plies.length * ROW;
   const height = MARGIN.top + plotH + MARGIN.bottom;
   const plotW = WIDTH - MARGIN.left - MARGIN.right;
-  const finite = events.map((e) => e.rf).filter(Number.isFinite);
-  const xMax = Math.max(...finite, lpf ?? 0, fpf ?? 0, 1) * 1.08;
+  const xMax = Math.max(...events.map((e) => e.rf), lpf ?? 0, fpf ?? 0, 1) * 1.08;
   const x = (v: number) => MARGIN.left + (Math.min(Math.max(v, 0), xMax) / xMax) * plotW;
   const rowOf = new Map(plies.map((p, i) => [p.number, i]));
   const y = (layerNumber: number) => MARGIN.top + ((rowOf.get(layerNumber) ?? 0) + 0.5) * ROW;
@@ -177,7 +181,7 @@ export function FailureSequenceChartView({ plies, events, fpf, lpf, locale, labe
             {labels.criterion(hover.event.criterion)}
             {hover.event.failureName ? `, ${labels.mode(hover.event.failureName)}` : ""}
           </div>
-          <div>RF = {formatFixed(hover.event.rf, 3, locale)}</div>
+          <div>RF = {formatReserve(hover.event.rf, { decimals: 3, notation: "fixed" }, locale)}</div>
         </ChartTooltip>
       )}
     </div>
@@ -199,6 +203,7 @@ export const FailureSequenceChart = memo(function FailureSequenceChart({ laminat
   const summary = useAtomValue(lastPlyFailureSummaryFamily(laminateId));
   const contributions = useAtomValue(layerContributionsFamily(laminateId));
   if (!path || path.length === 0 || !summary) return null;
+  if (!path.some((r) => Number.isFinite(r.reserveFactor))) return <p className="hint">{t("lpf.sequence.none")}</p>;
 
   // The stack's angles come from the CLT response of the same laminate: the
   // last-ply analysis numbers the same expanded stack.
@@ -252,7 +257,7 @@ export const FailureSequenceChart = memo(function FailureSequenceChart({ laminat
           mode: (name) => failureModeLabel(locale, name),
         }}
       />
-      <p className="hint">{t("lpf.sequence.hint")}</p>
+      <p className="hint"><Symbols>{t("lpf.sequence.hint")}</Symbols></p>
       <div className="chart-actions">
         <ChartSnapshotButton
           target={svgRef}

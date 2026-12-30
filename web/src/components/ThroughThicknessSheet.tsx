@@ -4,16 +4,12 @@ import { ToggleGroup } from "./ToggleGroup";
 import { sheetFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
 import { atomWithStorage } from "jotai/utils";
-import {
-  layerContributionsFamily,
-  layerResultsFamily,
-  solvedStrainsFamily,
-} from "../store/derivedAtoms";
-import { materialsAtom } from "../store/materialsAtoms";
+import { layerContributionsFamily, solvedStrainsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { hoverZFamily } from "../store/uiAtoms";
 import {
-  criticalLayerIndex,
+  markedLayerIndex,
   isFailing,
   metricLimit,
   METRIC_LABEL_KEYS,
@@ -34,13 +30,15 @@ import {
 import { angleColor } from "../lib/stackLayout";
 import { symText, type SymbolSpec } from "../lib/symbols";
 import { formatFixed, formatScientific, formatSignificant } from "../lib/numberFormat";
-import { criterionName, type FailureType } from "../lib/types";
+import { checkName, type FailureType } from "../lib/types";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 import { ChartSnapshotButton } from "./charts/ChartSnapshotButton";
 import { throughThicknessTable } from "../lib/tables/charts";
 import { useChartWidth } from "../lib/useChartWidth";
+import { isNumber } from "../lib/chartPath";
+import { ReserveValue } from "./ReserveValue";
 
 // The sampling-point sheet (F2.6): the stack and its state on one shared
 // z-axis - the plies, a strain component, a stress component and the
@@ -235,6 +233,7 @@ export function ThroughThicknessSheetView({
     const x = (v: number) => LEFT + ((v - lo) / (hi - lo)) * (colW - LEFT - RIGHT);
     const fmt = (v: number) => (quantity === "strain" ? formatScientific(v, 1, locale) : formatSignificant(v, 3, locale));
     const hoverPly = hoverZ !== null ? plyAt(plies, hoverZ) : null;
+    const hovered = hoverPly && hoverZ !== null ? valueAt(hoverPly, quantity, system, component, hoverZ) : NaN;
     return (
       <svg {...svgProps(colW, title)}>
         <text x={LEFT} y={14} className="tt-col-title">
@@ -251,6 +250,7 @@ export function ThroughThicknessSheetView({
         {plies.map((p) => {
           const lower = p[quantity][system].lower[component];
           const upper = p[quantity][system].upper[component];
+          if (!isNumber(lower) || !isNumber(upper)) return null;
           return (
             <line
               key={p.number}
@@ -263,8 +263,8 @@ export function ThroughThicknessSheetView({
           );
         })}
         {crosshair(colW)}
-        {hoverPly && hoverZ !== null && (
-          <circle cx={x(valueAt(hoverPly, quantity, system, component, hoverZ))} cy={TOP + scale.y(hoverZ)} r={3.5} className="tt-hover-dot" />
+        {hoverZ !== null && !Number.isNaN(hovered) && (
+          <circle cx={x(hovered)} cy={TOP + scale.y(hoverZ)} r={3.5} className="tt-hover-dot" />
         )}
       </svg>
     );
@@ -326,21 +326,26 @@ export function ThroughThicknessSheetView({
             {formatFixed(v, 1, locale)}
           </text>
         ))}
+        {/* A reserve that is not known has no place on the axis: no mark. */}
         {plies.map((p) => {
-          const points = (["lower", "upper"] as const).map((side) => {
+          const points = (["lower", "middle", "upper"] as const).flatMap((side) => {
             const rf = p.rf[side];
+            if (!rf) return [];
             const value = toMetric(rf.minimal_reserve_factor, metric);
-            return {
+            if (Number.isNaN(value)) return [];
+            return [{
               side,
               value,
               type: rf.failure_type,
-              y: TOP + scale.y(side === "lower" ? p.zLower : p.zUpper),
+              y: TOP + scale.y({ lower: p.zLower, middle: (p.zLower + p.zUpper) / 2, upper: p.zUpper }[side]),
               clipped: !Number.isFinite(value) || value > hi || value < lo,
-            };
+            }];
           });
           return (
             <g key={p.number}>
-              <line x1={x(points[0].value)} x2={x(points[1].value)} y1={points[0].y} y2={points[1].y} className="tt-metric-line" />
+              {points.slice(1).map((pt, i) => (
+                <line key={pt.side} x1={x(points[i].value)} x2={x(pt.value)} y1={points[i].y} y2={pt.y} className="tt-metric-line" />
+              ))}
               {points.map((pt) => (
                 <TypeMarker
                   key={pt.side}
@@ -399,21 +404,23 @@ export const ThroughThicknessSheet = memo(function ThroughThicknessSheet({ lamin
   const t = useT();
   const locale = useLocale();
   const contributions = useAtomValue(layerContributionsFamily(laminateId));
-  const results = useAtomValue(layerResultsFamily(laminateId));
+  // A strength of zero gives a reserve of zero, which is no failure.
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const results = known?.layers;
   const strains = useAtomValue(solvedStrainsFamily(laminateId));
   const metric = useAtomValue(failureMetricAtom);
   const [hoverZ, setHoverZ] = useAtom(hoverZFamily(laminateId));
   const [options, setOptions] = useAtom(sheetOptionsAtom);
   const sheetRef = useRef<HTMLDivElement>(null);
-  useAtomValue(materialsAtom);
 
   const plies = useMemo(
     () => (contributions && results && contributions.length === results.length ? sheetPlies(contributions, results) : []),
     [contributions, results],
   );
-  if (plies.length === 0 || !results) return null;
+  if (plies.length === 0 || !results || !known) return null;
 
-  const critical = criticalLayerIndex(results);
+  const critical = markedLayerIndex(results);
   const strainSym = STRAIN_SYMBOLS[options.system][options.component];
   const stressSym = STRESS_SYMBOLS[options.system][options.component];
   const metricName = t(METRIC_LABEL_KEYS[metric]);
@@ -527,6 +534,11 @@ export const ThroughThicknessSheet = memo(function ThroughThicknessSheet({ lamin
         }}
       />
 
+      {known.missing.length > 0 && (
+        <p className="hint">
+          {t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}
+        </p>
+      )}
       <SheetReadout plies={plies} hoverZ={hoverZ} options={options} metric={metric} />
       <p className="hint tt-legend">
         <span className="tt-legend-item">
@@ -544,7 +556,7 @@ export const ThroughThicknessSheet = memo(function ThroughThicknessSheet({ lamin
         <span>{t("sheet.hint")}</span>
       </p>
 
-      {strains && (
+      {strains && isNumber(strains.epsilon_x) && isNumber(strains.kappa_x) && isNumber(epsX) && (
         <HowWasThisComputed
           {...howProps(sheetFormula({ number: example.number, zExample, epsilonX0: strains.epsilon_x, kappaX: strains.kappa_x, epsilonX: epsX }, { t, locale }))}
         >
@@ -593,8 +605,8 @@ function SheetReadout({
       {(["upper", "lower"] as const).map((side) => (
         <span key={side}>
           {metricName} {t(side === "upper" ? "common.top" : "common.bottom")} ={" "}
-          <QuantityDisplay category="reserveFactor" value={toMetric(ply.rf[side].minimal_reserve_factor, metric)} />{" "}
-          ({criterionName(ply.criterion[side], t)}, {failureModeLabel(locale, ply.rf[side].failure_name) || "–"})
+          <ReserveValue value={toMetric(ply.rf[side].minimal_reserve_factor, metric)} />{" "}
+          ({checkName(ply.criterion[side], ply.level?.[side], t, locale)}, {failureModeLabel(locale, ply.rf[side].failure_name) || "–"})
         </span>
       ))}
     </div>

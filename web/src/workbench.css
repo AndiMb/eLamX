@@ -1,0 +1,1364 @@
+/* The workbench: project tree, laminate head, result bar, raw data, and the
+   input parts of the laminate, calculation and buckling pages.
+
+   Layered over App.css. Two shells, one threshold (see lib/breakpoints.ts):
+   from 1024 px the tree stands beside the page, below it a bottom bar takes
+   its place and every control is at least 44 px high. */
+
+:root {
+  --tabbar-h: 56px;
+  --resultbar-h: 44px;
+}
+
+/* --- Top bar --- */
+
+.topbar-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-h);
+  padding: 0 10px;
+  border: 1px solid var(--chrome-border);
+  border-radius: var(--radius-control);
+  background: var(--chrome-2);
+  color: var(--chrome-text);
+  font-size: var(--fs-md);
+}
+
+/* --- Menus and explanations --- */
+
+.menu,
+.info-text {
+  position: fixed;
+  inset: auto;
+  left: var(--popover-left, 0);
+  top: var(--popover-top, 0);
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+/* Inside the dark chrome a menu is still a sheet of the working area: its
+   roles are the page's, restored from the values the chrome does not touch. */
+.topbar .menu,
+.sidebar .menu {
+  --accent-bg: rgb(106 164 255 / 14%);
+}
+
+.menu {
+  min-width: 230px;
+  max-width: 340px;
+  max-height: min(75vh, 620px);
+  overflow-y: auto;
+  padding: var(--s-1);
+}
+
+.menu-group {
+  margin-top: var(--s-1);
+  padding: var(--s-2) var(--s-3) var(--s-1);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.menu-item {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 34px;
+  padding: 5px var(--s-3);
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-md);
+  text-align: left;
+}
+
+.menu-item:hover:not(:disabled),
+.menu-item:focus-visible {
+  background: var(--accent-bg);
+}
+
+.menu-item svg,
+.menu-no-icon {
+  flex: 0 0 18px;
+  color: var(--text-muted);
+}
+
+.menu-item small {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.menu-item.danger,
+.menu-item.danger svg {
+  color: var(--danger);
+}
+
+.menu-item:disabled {
+  opacity: 0.55;
+}
+
+.info-button {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  min-height: 28px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  vertical-align: middle;
+}
+
+.info-text {
+  max-width: min(420px, calc(100vw - 16px));
+  padding: var(--s-3) var(--s-4);
+  font-size: var(--fs-md);
+  font-weight: 400;
+}
+
+.info-text p {
+  margin: 0 0 var(--s-2);
+}
+
+.info-text p:last-child {
+  margin: 0;
+}
+
+/* --- Tabs --- */
+
+.tabs {
+  display: flex;
+  gap: var(--s-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: var(--s-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs .tab {
+  flex: 0 0 auto;
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  white-space: nowrap;
+}
+
+.tabs .tab:hover {
+  color: var(--text);
+}
+
+.tabs .tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* --- Project tree --- */
+
+/* As a page of its own the tree lies on the working area, not in the chrome. */
+.content .tree-node {
+  color: var(--text);
+}
+
+.content .tree-node svg {
+  color: var(--text-muted);
+}
+
+.project-tree .tree-section {
+  margin-bottom: var(--s-3);
+}
+
+.tree-node-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.tree-node .tree-node-label {
+  flex: 0 1 auto;
+}
+
+.tree-menu {
+  flex: 0 0 auto;
+  opacity: 0.65;
+}
+
+.tree-node-row:hover .tree-menu,
+.tree-menu:focus-visible {
+  opacity: 1;
+}
+
+.tree-children {
+  margin: 0 0 var(--s-2) 14px;
+  padding-left: var(--s-2);
+  border-left: 1px solid var(--border);
+}
+
+.tree-note {
+  padding: var(--s-1) var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.tree-add {
+  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 30px;
+  padding: 0 var(--s-2);
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-md);
+  text-align: left;
+}
+
+/* --- Head of a laminate's pages --- */
+
+.laminate-header {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: var(--s-4);
+  margin: calc(var(--s-5) * -1) calc(var(--s-5) * -1) var(--s-4);
+  padding: var(--s-2) var(--s-5);
+  min-height: 40px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.laminate-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.laminate-title {
+  display: grid;
+  min-width: 0;
+}
+
+.laminate-title .context-name {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.laminate-title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.laminate-title .context-notation {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.laminate-header .context-facts {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--fs-sm);
+}
+
+.raw-data-button {
+  flex: 0 0 auto;
+}
+
+/* At the right edge on every page, with a result beside it or without. */
+.context-facts + .raw-data-button {
+  margin-left: auto;
+}
+
+/* --- The answer --- */
+
+.result-bar {
+  position: relative;
+  display: flex;
+  margin-left: auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The whole line is the button that opens it. */
+.result-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1) var(--s-3);
+  min-width: 0;
+  padding: 0 var(--s-1);
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+/* A new result on its way: the verdict makes room without a jump. */
+.result-answer {
+  display: grid;
+  flex: 0 0 auto;
+}
+
+.result-answer > * {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.result-verdict {
+  font-weight: 600;
+}
+
+.result-verdict.holds {
+  color: var(--ok);
+}
+
+.result-verdict.fails {
+  color: var(--danger);
+}
+
+.result-verdict.unknown {
+  color: var(--text);
+}
+
+.result-line.stale .result-verdict {
+  visibility: hidden;
+}
+
+.result-line.stale .result-value,
+.result-line.stale .result-detail {
+  opacity: 0.6;
+}
+
+/* Most results take a few milliseconds: only a slow one says so. */
+.result-computing {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  animation: result-appear 1ms 150ms both;
+}
+
+.result-computing svg {
+  animation: result-spin 1s linear infinite;
+}
+
+.result-value {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: var(--fs-md);
+}
+
+.result-value strong {
+  font-size: var(--fs-xl);
+}
+
+.result-detail {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.result-more {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+}
+
+.result-line[aria-expanded="true"] .result-more {
+  transform: rotate(180deg);
+}
+
+.result-full {
+  position: absolute;
+  top: calc(100% + var(--s-2));
+  right: 0;
+  z-index: 6;
+  width: max-content;
+  max-width: min(46ch, 90vw);
+  padding: var(--s-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  box-shadow: 0 6px 18px rgb(13 20 33 / 16%);
+  font-size: var(--fs-md);
+}
+
+.result-full[hidden] {
+  display: none;
+}
+
+.result-full p {
+  margin: 0;
+}
+
+.result-full p + p {
+  margin-top: var(--s-2);
+  color: var(--text-2);
+}
+
+@keyframes result-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes result-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-computing svg {
+    animation: none;
+  }
+}
+
+/* --- First start --- */
+
+.start-banner {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+  border-radius: var(--radius-control);
+  background: var(--accent-bg);
+  font-size: var(--fs-md);
+}
+
+.start-banner p {
+  flex: 1;
+  margin: 0;
+}
+
+/* --- Signed numbers on touch devices --- */
+
+.sign-button {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .sign-button {
+    display: grid;
+    place-items: center;
+    flex: 0 0 36px;
+    min-height: 40px;
+    padding: 0;
+    border: none;
+    border-right: 1px solid var(--border);
+    border-radius: 0;
+    background: none;
+    color: var(--accent);
+    font-size: 18px;
+  }
+
+  /* Below 16 px iOS zooms the page into the field, and it stays zoomed. */
+  input[type="text"],
+  input[type="search"],
+  select,
+  .quantity input {
+    font-size: 16px;
+  }
+}
+
+/* --- Layup --- */
+
+.layup-notation {
+  margin-bottom: var(--s-4);
+}
+
+.layup-notation > label,
+.all-plies :is(label, .field),
+.plate-fields :is(label, .field) {
+  display: grid;
+  gap: 4px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.layup-notation-field {
+  display: flex;
+  gap: var(--s-2);
+  margin-top: 4px;
+}
+
+.layup-notation-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  font-size: var(--fs-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.layup-notation .hint {
+  margin: 4px 0 var(--s-2);
+}
+
+.layup-notation .notation-error {
+  color: var(--danger);
+}
+
+.layup-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.all-plies > :is(label, .field),
+.plate-fields > :is(label, .field) {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.plate-fields input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.layup-symmetric {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  margin-left: var(--s-2);
+}
+
+.all-plies {
+  /* A fieldset is as wide as its longest option unless told otherwise. */
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 2fr 1fr 1.4fr;
+  gap: var(--s-3);
+  margin: 0 0 var(--s-4);
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--inset);
+}
+
+.all-plies legend {
+  padding: 0 var(--s-1);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.all-plies select,
+.plate-fields select {
+  width: 100%;
+  max-width: none;
+}
+
+/* The row's four actions are one menu now, and the angles and thicknesses
+   need no more than their digits: the table fits its card at 1280 px. */
+.layer-table :is(th, td):nth-child(5),
+.layer-table :is(th, td):nth-child(6) {
+  width: 90px;
+}
+
+.layer-table .quantity {
+  width: 100%;
+}
+
+.layer-table :is(th, td):last-child {
+  width: 44px;
+}
+
+@media (min-width: 1024px) {
+  /* The same switch stands in the panel beside it. */
+  .layup-symmetric {
+    display: none;
+  }
+}
+
+@media (max-width: 1279px) {
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editor-side {
+    position: static;
+    max-height: none;
+  }
+
+  .widest-only {
+    display: none;
+  }
+
+  .equation-row {
+    gap: var(--s-2);
+  }
+
+  .panel .mobile-collapse > summary {
+    padding-block: 0;
+  }
+}
+
+/* Beside the tree a laptop has no room for the grip: the row's menu and
+   Alt+arrows move a ply as well. */
+@media (min-width: 1024px) {
+  @media (max-width: 1279px) {
+    .layer-table :is(th, td):nth-child(1) {
+      display: none;
+    }
+
+    .layer-table :is(th, td):nth-child(4) {
+      width: 58px;
+    }
+
+    .layer-table :is(th, td):nth-child(8) {
+      width: 146px;
+    }
+
+    .layer-table :is(th, td) {
+      padding-inline: 4px;
+    }
+  }
+}
+
+.offset-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+/* --- Loads --- */
+
+.equation-cells {
+  display: contents;
+}
+
+/* The rows are level with the matrix and the columns as wide as their
+   numbers: a message lies over the calculated values next to its field
+   instead of pushing the field aside. */
+.equation-cell,
+.equation-state-field {
+  position: relative;
+}
+
+:is(.equation-cell, .equation-state-field) > .input-problem {
+  position: absolute;
+  left: calc(100% + 6px);
+  z-index: 2;
+  padding: 3px 8px;
+  border: 1px solid var(--danger);
+  border-radius: 6px;
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.equation-cells-last .input-problem {
+  left: auto;
+  right: calc(100% + 6px);
+}
+
+/* Next to this one is the next field: below it are only headings. */
+.equation-state-field > .input-problem {
+  top: calc(100% + 4px);
+  left: auto;
+  right: 0;
+}
+
+.equation-block h3 small {
+  font-weight: 400;
+}
+
+@media (max-width: 1279px) {
+  .equation-cells {
+    display: grid;
+    grid-template-rows: repeat(3, auto);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--s-2) var(--s-4);
+    align-items: start;
+    max-width: 620px;
+  }
+
+  .equation-cells .equation-cell {
+    height: auto;
+    flex-wrap: wrap;
+  }
+
+  .equation-state {
+    align-items: flex-start;
+  }
+
+  .equation-state-field {
+    flex-wrap: wrap;
+  }
+
+  /* As wide as the row, without a say in how wide that is. */
+  :is(.equation-cells .equation-cell, .equation-state-field) > .input-problem {
+    position: static;
+    flex: none;
+    width: 0;
+    min-width: 100%;
+    /* The gap in front of it would count. */
+    margin-right: -8px;
+    justify-content: flex-end;
+    padding: 0;
+    border: 0;
+    background: none;
+    white-space: normal;
+  }
+
+  .equation-cells .equation-label {
+    flex: 0 0 auto;
+  }
+
+  .equation-cells .equation-cell :is(.quantity, .equation-computed, .equation-derived) {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* --- Ply table --- */
+
+.ply-table {
+  width: 100%;
+}
+
+.ply-table th small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.ply-table td {
+  padding-block: 3px;
+}
+
+.ply-table tr {
+  cursor: pointer;
+}
+
+.ply-table tr.upper > td {
+  border-top: 1px solid var(--border-strong);
+  border-bottom: none;
+}
+
+.ply-table tr.middle > td {
+  border-block: none;
+}
+
+.ply-table tr.lower > td {
+  border-top: none;
+}
+
+.ply-table tr.critical > td.metric-value {
+  background: var(--accent-bg);
+  font-weight: 700;
+}
+
+.ply-table .metric-value svg {
+  margin-right: 4px;
+  vertical-align: -2px;
+}
+
+.ply-open {
+  min-width: 30px;
+  min-height: 28px;
+  padding: 0;
+  border-color: var(--border);
+  background: none;
+}
+
+/* A matrix wider than a phone scrolls in its half, not the page with it. */
+.layer-detail-grid > * {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* --- Plate --- */
+
+.plate-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.plate-fields > :is(label, .field) {
+  grid-column: span 3;
+}
+
+.plate-fields > .field.third {
+  grid-column: span 2;
+}
+
+/* As in .field-grid: "n_x [N/mm]" is one line of text, not three items. */
+.plate-fields .field > label {
+  display: block;
+}
+
+.plate-fields > label.full,
+.plate-fields > .plate-note {
+  grid-column: 1 / -1;
+}
+
+.plate-note {
+  margin: calc(var(--s-2) * -1) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+/* The unit under three narrow fields in a row would be cut off mid-word. */
+.plate-fields .quantity {
+  min-width: 0;
+  gap: 2px;
+}
+
+.module-split > .module-input {
+  max-height: calc(100svh - var(--topbar-height) - 80px);
+  overflow-y: auto;
+}
+
+/* The mode shape is what the page is for: it takes the card's width, and the
+   table of further modes stands under it. Beside it, the plate was a third of
+   the card, above an empty lower half. */
+.grid.shape-and-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container content (min-width: 1500px) {
+  .grid.shape-and-list {
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .shape-and-list .plate3d-canvas {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 1279px) {
+  .module-split {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
+}
+
+.material-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.material-views a {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--card);
+  color: var(--text);
+  text-decoration: none;
+}
+
+/* --- Raw data --- */
+
+.raw-data {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(860px, 100vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+}
+
+.raw-data::backdrop {
+  background: rgb(13 20 33 / 35%);
+}
+
+.raw-data-sheet {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.raw-data-head,
+.raw-data-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-4);
+}
+
+.raw-data-head h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+
+.raw-data-head small {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.raw-data .tabs {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0 var(--s-2);
+}
+
+.raw-data-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--s-4);
+}
+
+.raw-data-actions {
+  justify-content: flex-end;
+  border-top: 1px solid var(--border);
+  padding-bottom: calc(var(--s-2) + env(safe-area-inset-bottom, 0px));
+}
+
+.raw-table,
+.raw-formula {
+  margin-bottom: var(--s-5);
+}
+
+.raw-table-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.raw-table-head h3,
+.raw-formula h3 {
+  margin: 0;
+  font-size: var(--fs-base);
+}
+
+.raw-table-scroll,
+.raw-formula {
+  overflow-x: auto;
+}
+
+.raw-table .data-table {
+  width: auto;
+  min-width: 50%;
+  white-space: nowrap;
+}
+
+.raw-json {
+  margin: 0;
+  font: var(--fs-sm) / 1.45 var(--mono);
+  white-space: pre;
+  user-select: text;
+}
+
+/* --- Touch shell --- */
+
+.app.mobile .content {
+  width: 100%;
+  max-width: none;
+  padding: var(--s-3);
+  padding-bottom: calc(var(--tabbar-h) + var(--s-4) + env(safe-area-inset-bottom, 0px));
+}
+
+.app.mobile .content:has(.result-bar.docked) {
+  padding-bottom: calc(var(--tabbar-h) + var(--resultbar-h) + var(--s-4) + env(safe-area-inset-bottom, 0px));
+}
+
+.app.mobile .laminate-header {
+  position: static;
+  gap: var(--s-2);
+  margin: calc(var(--s-3) * -1) calc(var(--s-3) * -1) 0;
+  padding: var(--s-1) var(--s-3);
+  border-bottom: none;
+}
+
+.app.mobile .laminate-identity {
+  flex: 1;
+}
+
+.calculation-tabs {
+  position: sticky;
+  top: var(--topbar-height);
+  z-index: 5;
+  display: flex;
+  gap: var(--s-1);
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(var(--s-3) * -1) var(--s-3);
+  padding: 0 var(--s-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+}
+
+.calculation-tab {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  min-height: var(--touch-min);
+  padding: 0 var(--s-2);
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text-2);
+  font-size: var(--fs-base);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.calculation-tab.active {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Always in reach, however many calculations stand before it. */
+.calculation-tab.add {
+  position: sticky;
+  right: calc(var(--s-2) * -1);
+  min-width: var(--touch-min);
+  justify-content: center;
+  margin-left: auto;
+  background: var(--card);
+  color: var(--accent);
+}
+
+.result-bar.docked {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px));
+  z-index: 9;
+  /* Opened, the text stands above the line, which stays where the thumb is. */
+  flex-direction: column-reverse;
+  margin: 0;
+  border-top: 1px solid var(--border-strong);
+  background: var(--card);
+  box-shadow: 0 -4px 12px rgb(13 20 33 / 10%);
+}
+
+.result-bar.docked .result-line {
+  width: 100%;
+  min-height: var(--resultbar-h);
+  padding: 0 var(--s-3);
+}
+
+/* Opened, the line says the same; a row of its own would cost the page 48 px. */
+.result-bar.docked > .info-button {
+  display: none;
+}
+
+.result-bar.docked .result-more {
+  margin-left: auto;
+  transform: rotate(180deg);
+}
+
+.result-bar.docked .result-line[aria-expanded="true"] .result-more {
+  transform: none;
+}
+
+.result-bar.docked .result-full {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: var(--s-3) var(--s-3) 0;
+  border: none;
+  box-shadow: none;
+}
+
+.bottom-tab[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+@media (max-width: 1023px) {
+  /* Clear of the row above, whose buttons are as high as a finger here. */
+  .plate3d-export {
+    top: calc(var(--touch-min) + 12px);
+  }
+
+  .segmented button {
+    padding: 0 var(--s-3);
+  }
+
+  .tree-node {
+    font-size: var(--fs-lg);
+  }
+
+  /* A menu is a sheet at the lower edge, where the thumb is. */
+  .menu {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    max-width: none;
+    padding-bottom: calc(var(--s-2) + env(safe-area-inset-bottom, 0px));
+    border-radius: var(--radius-card) var(--radius-card) 0 0;
+  }
+
+  .menu::backdrop {
+    background: rgb(13 20 33 / 35%);
+  }
+
+  .menu-item {
+    font-size: var(--fs-lg);
+  }
+
+  .module-split > .module-input {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar {
+    padding: 0 var(--s-2);
+    gap: var(--s-1);
+  }
+
+  .topbar-file {
+    justify-content: center;
+    min-width: var(--touch-min);
+    padding: 0 var(--s-2);
+    border: none;
+    background: none;
+  }
+
+  /* The folder and the disk are the two icons everybody reads. */
+  .topbar-file span {
+    display: none;
+  }
+
+  .panel,
+  .editor-main {
+    padding: var(--s-3);
+  }
+
+  .panel-head {
+    flex-wrap: wrap;
+  }
+
+  .context-facts {
+    display: none;
+  }
+
+  .laminate-title .context-notation {
+    font-size: var(--fs-base);
+  }
+
+  .start-banner {
+    padding-left: var(--s-3);
+  }
+
+  .layup-keys > button {
+    flex: 1 1 44px;
+    padding: 0;
+    font-size: var(--fs-base);
+  }
+
+  .layup-symmetric {
+    margin-left: 0;
+  }
+
+  .equation-state {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-2);
+  }
+
+  /* The raw data has every table to copy and to save. */
+  .ply-results .table-actions {
+    display: none;
+  }
+
+  .format-settings-table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  .equation-state-title {
+    display: none;
+  }
+
+
+  .ply-results .panel-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .all-plies {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .all-plies-material {
+    grid-column: 1 / -1;
+  }
+
+  .equation-cells {
+    gap: var(--s-2);
+  }
+
+  .equation-state-field .quantity {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .wide-only {
+    display: none;
+  }
+
+  .ply-table th,
+  .ply-table td {
+    padding: 5px 4px;
+    font-size: var(--fs-md);
+  }
+
+  /* Mode, not value: the bar has room for the verdict and the ply. */
+  .result-bar.docked .result-detail {
+    font-size: var(--fs-sm);
+  }
+
+  .raw-data-actions button {
+    flex: 1;
+    justify-content: center;
+  }
+}
+
+/* --- Touch targets ---
+
+   On phones and tablets everything one presses is a finger wide and high.
+   `:not(#_)` excludes nothing; it lifts the rule above every class that sets
+   a smaller size for the mouse, so that no page has to repeat it. A checkbox
+   stays small: its label is what one presses (App.css). */
+@media (max-width: 1023px) {
+  button:not(#_, .sign-button) {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  select:not(#_),
+  summary:not(#_),
+  input[type="text"],
+  input[type="search"],
+  input[type="range"],
+  .quantity,
+  .equation-computed,
+  .tree-node,
+  .material-views a,
+  .topbar-file {
+    min-height: var(--touch-min);
+  }
+
+  /* Inside the border of its field, which grows with it. */
+  .sign-button {
+    flex-basis: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  .warning a,
+  .hint a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
+  /* The room the wider handle, checkbox and criteria button take. */
+  .layer-table.layer-table th,
+  .layer-table.layer-table td {
+    padding-inline: 3px;
+  }
+
+  .layer-table.layer-table :is(th, td):nth-child(-n + 2) {
+    width: 50px;
+  }
+
+  label.check-only {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
+  }
+}
+
+/* --- A phone held sideways ---
+
+   Head, tabs, result and bottom bar took half of its height. The bar keeps
+   its icons, which have their names for a screen reader, and the rest is one
+   finger high and no more. */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --tabbar-h: 40px;
+    --resultbar-h: 36px;
+    --topbar-height: 40px;
+  }
+
+  .bottom-tab {
+    flex-direction: row;
+    min-height: var(--tabbar-h);
+  }
+
+  .bottom-tab-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app.mobile .laminate-header {
+    padding-block: 0;
+  }
+
+  /* What names the page goes with it; the result and the way on stay. */
+  .app.mobile :is(.topbar, .calculation-tabs) {
+    position: static;
+  }
+}

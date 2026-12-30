@@ -12,11 +12,14 @@
 import { atom, getDefaultStore } from "jotai";
 import equal from "fast-deep-equal";
 import {
-  projectGenerationAtom,
   projectSnapshotV2Atom,
   restoreProjectAtom,
+  takenOverAtom,
   type ProjectSnapshotV2,
 } from "../../store/projectAtoms";
+import { derivedWrite } from "../../store/micromechanicsAtoms";
+import { onProjectTakenOver, takeOverProject } from "../projectStorage";
+import { t } from "../../i18n";
 import { isTextField } from "../commands/shortcuts";
 import { describeChange } from "./changePath";
 import {
@@ -26,6 +29,7 @@ import {
   record,
   redo,
   undo,
+  withdraw,
   type HistoryState,
 } from "./history";
 
@@ -63,6 +67,21 @@ function defaultFieldActive(): boolean {
   return typeof document !== "undefined" && isTextField(document.activeElement as HTMLElement | null);
 }
 
+/** A value as it comes back from storage, where a field that is `undefined`
+ *  is no field at all. A file just opened has such fields - names it did not
+ *  give - and showing its first laminate re-reads it: that used to be an
+ *  "undo" right after opening. */
+function asStored<T>(value: T): T;
+function asStored(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(asStored);
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, field]) => field !== undefined)
+      .map(([key, field]) => [key, asStored(field)]),
+  );
+}
+
 /**
  * Starts recording. Returns the function that stops it. One history per
  * app: a second install replaces the first.
@@ -78,9 +97,6 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
   };
   active = controller;
 
-  const reset = () =>
-    store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
-
   const onChange = () => {
     if (controller.restoring) return;
     const state = store.get(historyAtom);
@@ -90,27 +106,40 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
     // Mounting a storage atom re-reads it, which hands out a new object with
     // the same content; that is not an edit.
     if (next === previous || equal(next, previous)) return;
-    const change = describeChange(previous, next);
+    const [after, before] = [asStored(next), asStored(previous)];
+    if (equal(after, before)) return;
+    // Typed and taken back within the step, as a number field does with a text
+    // that turns out to be none.
+    const settle = (recorded: ProjectHistory) => {
+      const start = recorded.past.length === state.past.length ? recorded.past.at(-1)?.snapshot : undefined;
+      store.set(historyAtom, start && equal(after, asStored(start)) ? withdraw(recorded) : recorded);
+    };
+    if (derivedWrite.active) return settle({ ...state, present: { ...state.present, snapshot: next } });
+    // Another file is a step of its own, whatever was being typed.
+    const opened = next.document !== previous.document;
+    const change = opened ? { label: t("history.label.opened"), path: `document:${next.document}` } : describeChange(before, after);
     const labelled = controller.label !== null;
-    store.set(
-      historyAtom,
-      record(state, next, {
-        label: controller.label ?? change.label,
-        path: labelled ? `step:${controller.sequence}` : change.path,
-        now: controller.now(),
-        windowMs: labelled || controller.fieldActive() ? Infinity : COALESCE_MS,
-      }),
-    );
+    const recorded = record(state, next, {
+      label: controller.label ?? change.label,
+      path: labelled ? `step:${controller.sequence}` : change.path,
+      now: controller.now(),
+      windowMs: labelled || controller.fieldActive() ? Infinity : COALESCE_MS,
+    });
+    settle(recorded);
+    if (opened) checkpointHistory();
   };
 
-  reset();
+  store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
   const stopProject = store.sub(projectSnapshotV2Atom, onChange);
-  // A new document starts a new history - after its content is in, so the
-  // starting point is the document and not what was open before.
-  const stopGeneration = store.sub(projectGenerationAtom, reset);
+  // Another window has opened another project: what could be undone here was
+  // done to the one that is gone.
+  const stopTakeOver = onProjectTakenOver(() => {
+    store.set(takenOverAtom);
+    store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
+  });
   return () => {
     stopProject();
-    stopGeneration();
+    stopTakeOver();
     if (active === controller) active = null;
   };
 }
@@ -129,6 +158,7 @@ export function checkpointHistory() {
  */
 export function historyStep<T>(label: string, action: () => T): T {
   const controller = active;
+  takeOverProject();
   if (!controller) return action();
   checkpointHistory();
   controller.label = label;
@@ -143,7 +173,7 @@ export function historyStep<T>(label: string, action: () => T): T {
 
 function travel(direction: typeof undo): boolean {
   const controller = active;
-  if (!controller) return false;
+  if (!controller || takeOverProject()) return false;
   const { store } = controller;
   const state = store.get(historyAtom);
   if (!state) return false;

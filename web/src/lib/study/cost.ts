@@ -1,21 +1,18 @@
 // What a study will cost, said before it runs.
 //
-// A matrix of CLT cells is over before anyone could read a warning; a sweep
-// of plate buckling at twenty terms would take a quarter of an hour. So every
-// study is priced from its point count and the per-call times below, and
-// the page warns from ten seconds on and asks from two minutes on.
+// Few studies take longer than a warning needs to be read. But a sweep of plate
+// buckling at twenty terms has thousands of points of 25 ms, and four to six
+// times that on a phone. So every study is priced from its point count and the
+// per-call times below, and the page warns from ten seconds on and asks from two
+// minutes on.
 //
-// The times were measured on the release core (per call, one laminate):
-// the CLT 0.13 ms at 4 plies to 0.6 ms at 64; last ply failure, which is up
-// to 2n CLT solves, 0.35 ms at 4 plies to 24 ms at 64 - quadratic in the
-// plies; buckling of a stack of only 0 and 90 degree plies 2.5 ms at 10x10
-// terms and 6.5 ms at 12x12, but of any other stack - whose bend-twist
-// coupling D16, D26 fills the whole eigenvalue problem - 26 ms and 96 ms,
-// growing with about (m n)^3.7; vibration and deformation do not make that
-// difference, about 2.3 and 0.6 ms at 10 terms. A browser tab is slower than
-// that bench (measured: a 400-point buckling sweep of angled plies at 10
-// terms, 19 s in headless Chromium, 47 ms a point), and a phone slower
-// still, hence the margin.
+// The times were measured on the release core (per call, one laminate): the CLT
+// 0.13 ms at 4 plies to 0.6 ms at 64; last ply failure, which is up to 2n CLT
+// solves, 0.35 ms at 4 plies to 24 ms at 64 - quadratic in the plies; buckling
+// and vibration without the mode shapes 1.1 ms at 10x10 terms, 2.3 ms at 12x12
+// and 24 ms at 20x20, whatever the ply angles; deformation 0.5 to 3 ms. A
+// browser tab is slower than that bench, and a phone slower still, hence the
+// margin.
 
 import type { PointCall } from "./evaluate";
 import { formatSignificant } from "../numberFormat";
@@ -26,7 +23,7 @@ export const WARN_MS = 10_000;
 export const CONFIRM_MS = 120_000;
 /** The Ritz terms a plate solve in a study may use, per direction. More is a
  *  question for the module page, one solve at a time. */
-export const MAX_STUDY_TERMS = 12;
+export const MAX_STUDY_TERMS = 20;
 
 /** Bench to browser, with room for a slower machine. */
 const MARGIN = 2;
@@ -36,14 +33,6 @@ export interface CallSize {
   plies: number;
   /** Ritz terms m and n of a plate solve. */
   terms?: [number, number];
-  /** Only 0 and 90 degree plies: no bend-twist coupling, and a buckling
-   *  problem that splits into small ones. */
-  orthotropic?: boolean;
-}
-
-/** Whether every ply of the stack lies at 0 or 90 degrees. */
-export function isCrossPly(angles: readonly number[]): boolean {
-  return angles.every((a) => Math.abs(a % 90) < 1e-9);
 }
 
 /** Estimated milliseconds of one core call. */
@@ -60,13 +49,11 @@ export function callCostMs(call: PointCall, size: CallSize): number {
       ms = 0.2 + 0.006 * plies * plies;
       break;
     case "buckling":
-      ms = size.orthotropic ? 0.8 + 3e-6 * unknowns ** 3 : 0.5 + 26 * (unknowns / 100) ** 3.7;
-      break;
     case "vibration":
-      ms = 0.6 + 2.2e-6 * unknowns ** 3;
+      ms = 0.1 + (unknowns / 100) ** 2.3;
       break;
     case "deformation":
-      ms = 0.6 + 4e-7 * unknowns ** 3;
+      ms = 0.35 + 0.15 * (unknowns / 100) ** 2;
       break;
   }
   return ms * MARGIN;

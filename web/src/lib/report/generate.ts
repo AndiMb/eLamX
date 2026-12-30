@@ -13,6 +13,7 @@ import { buildReport, type ReportInfo } from "./build";
 import { collectResults, type ReportProject } from "./collect";
 import type { ReportContext } from "./context";
 import { resolveFigures } from "./figures";
+import type { LoadCase } from "../../store/laminateAtoms";
 import type { ReportTemplate } from "./model";
 import { renderReportPdf } from "./pdf";
 
@@ -26,13 +27,16 @@ export interface GenerateOptions {
   ctx: ReportContext;
   info: ReportInfo;
   onProgress?: (stage: ReportStage, done: number, total: number) => void;
+  comparisonLoad?: LoadCase | null;
+  middles?: (laminateId: string) => boolean;
+  without?: readonly string[];
   /** A finished run of a study's current inputs, if the page holds one -
    *  the report takes it rather than computing the study again. */
   cachedStudy?: (id: string, hash: string) => (PointResult | undefined)[] | null;
 }
 
 export async function generateReport(options: GenerateOptions): Promise<Blob> {
-  const { template, project, activeLoadCase, ctx, info, onProgress, cachedStudy } = options;
+  const { template, project, activeLoadCase, ctx, info, onProgress, cachedStudy, comparisonLoad, middles, without } = options;
   const studies: StudyRunner = {
     plan: (study) => planStudy(study, project, planMessages(ctx.t)),
     run: async (study, plan) => {
@@ -48,8 +52,7 @@ export async function generateReport(options: GenerateOptions): Promise<Blob> {
     project,
     elamx,
     activeLoadCase,
-    (done, total) => onProgress?.("compute", done, total),
-    studies,
+    { onProgress: (done, total) => onProgress?.("compute", done, total), studies, comparisonLoad, middles, without },
   );
   const doc = buildReport(template, collected, ctx, info);
   const drawn = await resolveFigures(doc, ctx.t, ctx.locale, (done, total) => onProgress?.("figures", done, total));

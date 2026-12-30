@@ -16,12 +16,13 @@
 // is tested, anywhere.
 
 import { CATEGORY_DEFINITIONS, type QuantityCategory } from "./units";
-import { parseLocaleNumber } from "./numberFormat";
+import { readNumber } from "./numberFormat";
 import { expandLayup, normalizeLayerAngle, parseLayup } from "./angleStack";
 import { toDelimited, toHtmlTable, type TableModel } from "./export/table";
 import type { FormatConfig } from "../store/formatAtoms";
 import { CRITERIA, type CriterionId, type MaterialDto } from "./types";
 import { DEFAULT_CRITERION_ID, type LayerRow } from "./constants";
+import { isLevel } from "./criteriaList";
 import { translate, type Locale } from "../i18n";
 
 /** The version of the `data-elamx-layup` payload. */
@@ -35,6 +36,8 @@ interface PayloadPly {
   criterionId: CriterionId;
   /** Absent in a payload written before extra criteria existed. */
   extraCriteria?: CriterionId[];
+  criterionLevel?: number;
+  extraLevels?: number[];
 }
 
 interface LayupPayload {
@@ -42,6 +45,15 @@ interface LayupPayload {
   plies: PayloadPly[];
   /** The definitions of the materials the plies use. */
   materials: MaterialDto[];
+}
+
+/** The load levels, as far as they are any: a payload may come from anywhere. */
+function levelsOf(ply: Pick<PayloadPly, "criterionLevel" | "extraLevels">): Pick<PayloadPly, "criterionLevel" | "extraLevels"> {
+  const { criterionLevel, extraLevels } = ply;
+  return {
+    ...(criterionLevel !== undefined && isLevel(criterionLevel) ? { criterionLevel } : {}),
+    ...(Array.isArray(extraLevels) && extraLevels.every(isLevel) ? { extraLevels } : {}),
+  };
 }
 
 /** One ply as the clipboard described it; what it did not say is absent. */
@@ -55,12 +67,16 @@ export interface ClipboardPly {
   criterion?: CriterionId;
   /** Only an eLamX payload carries these. */
   extraCriteria?: CriterionId[];
+  criterionLevel?: number;
+  extraLevels?: number[];
   name?: string;
 }
 
 export type PasteWarning =
   /** Rows of a table that had no angle to read. */
   | { kind: "skippedRows"; count: number }
+  /** Not one number: the ply gets the thickness of its neighbour. */
+  | { kind: "thickness"; value: string }
   /** A criterion name nothing here answers to; the default is used. */
   | { kind: "unknownCriterion"; value: string };
 
@@ -147,6 +163,7 @@ export function layupClipboardData(
       materialId: l.materialId,
       criterionId: l.criterionId,
       ...(l.extraCriteria?.length ? { extraCriteria: l.extraCriteria } : {}),
+      ...levelsOf(l),
     })),
     materials: materials.filter((m) => used.has(m.id)),
   };
@@ -179,6 +196,7 @@ function fromPayload(html: string): ParsedLayup | null {
         ...(Array.isArray(p.extraCriteria) && p.extraCriteria.length > 0
           ? { extraCriteria: p.extraCriteria }
           : {}),
+        ...levelsOf(p),
         name: p.name,
       })),
       symmetric: false,
@@ -239,22 +257,34 @@ export function matchCriterion(text: string): CriterionId | null {
   return null;
 }
 
+/** Fields are separated by tabs or, as in a CSV file of a German Excel, by
+ *  semicolons - those within quotes excepted. */
 function splitRows(text: string): string[][] {
+  const separator = text.includes("\t") ? "\t" : /;(?=(?:[^"]*"[^"]*")*[^"]*$)/;
   return text
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .filter((line) => line.trim() !== "")
-    .map((line) => line.split("\t").map((cell) => cell.trim().replace(/^"(.*)"$/, "$1")));
+    .map((line) => line.split(separator).map((cell) => cell.trim().replace(/^"(.*)"$/, "$1").replaceAll('""', '"')));
 }
 
-function fromTable(text: string): ParsedLayup | null {
+/** An angle: with three digits behind it the separator is the decimal one, as
+ *  the other reading would be thousands of degrees. */
+function readAngle(text: string, locale: string): number | null {
+  const read = readNumber(text, locale);
+  if (read.ok) return read.value;
+  const decimal = read.reason === "ambiguous" && read.readings[1] ? readNumber(read.readings[1], locale) : read;
+  return decimal.ok ? decimal.value : null;
+}
+
+function fromTable(text: string, locale: string): ParsedLayup | null {
   const rows = splitRows(text);
   if (rows.length === 0) return null;
 
   // A header row is one whose cells name columns rather than hold an angle.
   const header = rows[0].map(readHeader);
   const hasHeader =
-    parseLocaleNumber(rows[0][0] ?? "") === null && header.some((h) => h.role !== null && h.role !== "ignore");
+    readAngle(rows[0][0] ?? "", locale) === null && header.some((h) => h.role !== null && h.role !== "ignore");
   // Without a header the order is the one this app writes: angle, thickness,
   // material, criterion, name.
   const roles: { role: ColumnRole | null; unit: string | null }[] = hasHeader
@@ -275,16 +305,19 @@ function fromTable(text: string): ParsedLayup | null {
   const warnings: PasteWarning[] = [];
   let skipped = 0;
   for (const row of hasHeader ? rows.slice(1) : rows) {
-    const angle = parseLocaleNumber(row[angleAt] ?? "");
+    const angle = readAngle(row[angleAt] ?? "", locale);
     if (angle === null) {
       skipped++;
       continue;
     }
     const ply: ClipboardPly = { angle: toCanonical("angle", roles[angleAt].unit, angle) };
     if (thicknessAt >= 0) {
-      const thickness = parseLocaleNumber(row[thicknessAt] ?? "");
-      if (thickness !== null && thickness > 0) {
-        ply.thickness = toCanonical("thickness", roles[thicknessAt].unit, thickness);
+      const text = row[thicknessAt] ?? "";
+      const thickness = readNumber(text, locale);
+      if (thickness.ok && thickness.value > 0) {
+        ply.thickness = toCanonical("thickness", roles[thicknessAt].unit, thickness.value);
+      } else if (text !== "" && !warnings.some((w) => w.kind === "thickness" && w.value === text)) {
+        warnings.push({ kind: "thickness", value: text });
       }
     }
     if (materialAt >= 0 && row[materialAt]) ply.material = row[materialAt];
@@ -323,15 +356,18 @@ function fromNotation(text: string): ParsedLayup | null {
  * notation: a single line without tabs is notation ("0/45/-45/90"), since
  * a table of one ply would say the same.
  */
-export function parseClipboard({ html, text }: { html?: string; text?: string }): ParsedLayup | null {
+export function parseClipboard({ html, text, locale }: { html?: string; text?: string; locale: string }): ParsedLayup | null {
   if (html) {
     const payload = fromPayload(html);
     if (payload) return payload;
   }
   if (!text || text.trim() === "") return null;
   const oneLine = !/[\r\n]/.test(text.trim());
-  if (oneLine && !text.includes("\t")) return fromNotation(text) ?? fromTable(text);
-  return fromTable(text) ?? fromNotation(text);
+  // Angles in one line with semicolons are no table: the second would be read
+  // as the thickness of the first.
+  if (oneLine && text.includes(";")) return null;
+  if (oneLine && !text.includes("\t")) return fromNotation(text) ?? fromTable(text, locale);
+  return fromTable(text, locale) ?? fromNotation(text);
 }
 
 // ---------------------------------------------------------------------------
@@ -456,6 +492,7 @@ export function resolvePaste(
     materialId: materialFor(ply),
     criterionId: ply.criterion ?? defaults.criterionId,
     ...(ply.criterion && ply.extraCriteria ? { extraCriteria: ply.extraCriteria } : {}),
+    ...(ply.criterion ? levelsOf(ply) : {}),
   }));
   return { layers, newMaterials };
 }

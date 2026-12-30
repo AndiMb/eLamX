@@ -7,15 +7,15 @@
 // translation and every leftover key after a rename into a compile error.
 //
 // Adding a language: create `src/i18n/xx.ts` typed as `Messages` (TypeScript
-// then lists any key still missing), add it to CATALOGS and LOCALES below.
+// then lists any key still missing), add it to LOADERS and LOCALES below.
 // Nothing else in the app needs to change.
 // (A .tsx file, not .ts, only because useTx() below builds React elements.)
 import { Fragment, useCallback } from "react";
 import { atom, useAtomValue, useSetAtom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { ReactNode } from "react";
-import { en } from "./en";
-import { de } from "./de";
+import type { en } from "./en";
+import { coreMessage } from "../lib/coreMessages";
 
 export type MessageKey = keyof typeof en;
 export type Messages = Record<MessageKey, string>;
@@ -28,7 +28,19 @@ export const LOCALES: { id: Locale; label: string; short: string }[] = [
   { id: "en", label: "English", short: "EN" },
 ];
 
-const CATALOGS: Record<Locale, Messages> = { en, de };
+/** What is loaded so far. A start waits for the language it is in and for no
+ *  other - a catalog is as large as a fifth of the app - and the rest follows
+ *  once there is a result on screen (see start.tsx). */
+const CATALOGS: Partial<Record<Locale, Messages>> = {};
+
+const LOADERS: Record<Locale, () => Promise<Messages>> = {
+  en: () => import("./en").then((m) => m.en),
+  de: () => import("./de").then((m) => m.de),
+};
+
+export async function loadCatalog(locale: Locale): Promise<void> {
+  CATALOGS[locale] ??= await LOADERS[locale]();
+}
 
 const STORAGE_KEY = "elamx.locale";
 
@@ -55,7 +67,7 @@ function detectInitialLocale(): Locale {
   return "en";
 }
 
-const initialLocale = detectInitialLocale();
+export const initialLocale = detectInitialLocale();
 
 // Mirrors localeAtom for the handful of call sites that cannot be React
 // hooks - the default-name factories in lib/constants.ts and
@@ -85,26 +97,40 @@ export const localeAtom = atomWithStorage<Locale>(STORAGE_KEY, initialLocale, lo
   getOnInit: true,
 });
 
-/** The only supported way to change the language - see `currentLocale`. */
-export const setLocaleAtom = atom(null, (_get, set, locale: Locale) => {
-  currentLocale = locale;
-  set(localeAtom, locale);
+/** The only supported way to change the language - see `currentLocale`.
+ *  Rejects, and changes nothing, when the language cannot be loaded. */
+export const setLocaleAtom = atom(null, (_get, set, locale: Locale): void | Promise<void> => {
+  const change = () => {
+    currentLocale = locale;
+    set(localeAtom, locale);
+  };
+  if (CATALOGS[locale]) change();
+  else return loadCatalog(locale).then(change);
 });
 
 export type MessageParams = Record<string, string | number>;
 
 const PLACEHOLDER = /\{(\w+)\}/g;
 
+/** Another language's text, or the key itself, is the safety net behind the
+ *  compile-time guarantee: `locale` is only a type, and a catalog may still be
+ *  on its way. Neither can bring the app down. */
+function templateOf(locale: Locale, key: MessageKey): string {
+  return (CATALOGS[locale]?.[key] ?? CATALOGS.en?.[key] ?? CATALOGS.de?.[key] ?? key) as string;
+}
+
 export function translate(locale: Locale, key: MessageKey, params?: MessageParams): string {
-  // `?? en[key]` is the runtime safety net behind the compile-time guarantee:
-  // it also covers a catalog loaded from somewhere less typed later on.
-  // The `?? en` on the catalog itself is the second line of the same defence:
-  // `translate` is exported and its argument is only a type, so a caller that
-  // never went through localeAtom cannot bring the app down either.
-  const template = (CATALOGS[locale] ?? en)[key] ?? en[key];
+  return fillTemplate(locale, templateOf(locale, key), params);
+}
+
+/** Puts the parameters into a text, for the texts a page brings itself too. */
+export function fillTemplate(locale: Locale, template: string, params?: MessageParams): string {
   if (!params) return template;
   return template.replace(PLACEHOLDER, (match, name: string) => {
     const value = params[name];
+    // What the core reports is English; see lib/coreMessages.
+    const core = name === "message" ? coreMessage(String(value), locale === "de" ? "," : ".") : null;
+    if (core) return translate(locale, core.key, core.params);
     return value === undefined ? match : String(value);
   });
 }
@@ -122,7 +148,7 @@ export function useLocale(): Locale {
   return useAtomValue(localeAtom);
 }
 
-export function useSetLocale(): (locale: Locale) => void {
+export function useSetLocale(): (locale: Locale) => void | Promise<void> {
   return useSetAtom(setLocaleAtom);
 }
 
@@ -145,7 +171,7 @@ export function useTx(): (key: MessageKey, params: Record<string, ReactNode>) =>
   const locale = useAtomValue(localeAtom);
   return useCallback(
     (key: MessageKey, params: Record<string, ReactNode>) => {
-      const template = (CATALOGS[locale] ?? en)[key] ?? en[key];
+      const template = templateOf(locale, key);
       // split() with a capturing group yields [text, name, text, name, ...],
       // so odd indices are the placeholder names. Index keys are safe here:
       // the array's length and order are fixed by the template, and it is
@@ -174,5 +200,6 @@ export function useTx(): (key: MessageKey, params: Record<string, ReactNode>) =>
 export function failureModeLabel(locale: Locale, failureName: string): string {
   if (!failureName) return "";
   const key = `failureMode.${failureName}` as MessageKey;
-  return key in en ? translate(locale, key) : failureName;
+  const label = translate(locale, key);
+  return label === key ? failureName : label;
 }

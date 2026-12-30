@@ -6,11 +6,15 @@
 // read off a core response, the same response the module pages show - which
 // is what lets a matrix cell be checked against the CLT page.
 
+import { parseReserves } from "../reserve";
+import { hasStrengthsFor, reserveOf, strengthVerdict } from "../strengthVerdict";
 import type {
   BucklingResponse,
   CltResponse,
   DeformationResponse,
+  LaminateDto,
   LastPlyFailureResponse,
+  MaterialDto,
   VibrationResponse,
 } from "../types";
 
@@ -54,9 +58,13 @@ export interface PointTask {
 }
 
 /** A point's numbers, or the reason there are none. A point that cannot be
- *  computed is a gap with a reason, never an error of the whole study. */
+ *  computed is a gap with a reason, never an error of the whole study.
+ *
+ *  `missingStrengths` are the ids of materials without a strength that a
+ *  criterion here divides by. A reserve factor is only given beside them when
+ *  the plies that do have their strengths fail already. */
 export type PointResult =
-  | { ok: true; values: Partial<Record<StudyOutput, number | null>> }
+  | { ok: true; values: Partial<Record<StudyOutput, number | null>>; missingStrengths?: string[] }
   | { ok: false; reason: string };
 
 /** The entry points a point may call, as the wasm module exports them. */
@@ -76,23 +84,21 @@ const ENTRY: Record<PointCall, keyof PointCore> = {
   deformation: "compute_deformation",
 };
 
-/** The governing reserve factor over every ply and both ply surfaces. */
-export function minReserveFactorOf(result: CltResponse): number | null {
-  let min = Infinity;
-  for (const layer of result.layer_results) {
-    min = Math.min(min, layer.rr_lower.minimal_reserve_factor, layer.rr_upper.minimal_reserve_factor);
-  }
-  return Number.isFinite(min) ? min : null;
-}
-
 function finite(value: number | null | undefined): number | null {
   return value !== null && value !== undefined && Number.isFinite(value) ? value : null;
 }
 
-function read(output: StudyOutput, response: unknown): number | null {
+/** The materials that lack a strength some ply of theirs is checked with. */
+export function lackingStrengths(laminate: LaminateDto, materials: Record<string, MaterialDto>): string[] {
+  const lacking = laminate.layers.filter((layer) => {
+    const material = materials[layer.material_id];
+    return !material || ![layer.criterion_id, ...(layer.extra_criteria ?? [])].every((c) => c === null || hasStrengthsFor(material, c));
+  });
+  return [...new Set(lacking.map((layer) => layer.material_id))];
+}
+
+function read(output: Exclude<StudyOutput, "min_rf">, response: unknown, missing: string[]): number | null {
   switch (output) {
-    case "min_rf":
-      return minReserveFactorOf(response as CltResponse);
     case "ex":
       return finite((response as CltResponse).engineering_constants.ex_simple);
     case "ey":
@@ -100,7 +106,7 @@ function read(output: StudyOutput, response: unknown): number | null {
     case "gxy":
       return finite((response as CltResponse).engineering_constants.g_simple);
     case "lpf":
-      return finite((response as LastPlyFailureResponse).exceedance_factor?.reserve_factor);
+      return missing.length > 0 ? null : finite((response as LastPlyFailureResponse).exceedance_factor?.reserve_factor);
     case "buckling_factor":
       return finite((response as BucklingResponse).critical_factor);
     case "f1":
@@ -121,15 +127,29 @@ export function evaluatePoint(core: PointCore, task: PointTask): PointResult {
   if (task.invalid) return { ok: false, reason: task.invalid };
   const answers = new Map<PointCall, unknown>();
   const values: Partial<Record<StudyOutput, number | null>> = {};
+  const missing = new Set<string>();
   try {
     for (const output of task.outputs) {
       const call = OUTPUT_CALL[output];
       if (!answers.has(call)) {
         const request = task.requests[call];
         if (request === undefined) throw new Error(`no ${call} request for ${output}`);
-        answers.set(call, JSON.parse(core[ENTRY[call]](request)));
+        answers.set(call, parseReserves(core[ENTRY[call]](request)));
       }
-      values[output] = read(output, answers.get(call));
+      if (output !== "min_rf" && output !== "lpf") {
+        values[output] = read(output, answers.get(call), []);
+        continue;
+      }
+      const asked = JSON.parse(task.requests[call]!) as { laminate: LaminateDto; materials: Record<string, MaterialDto> };
+      const lacking = lackingStrengths(asked.laminate, asked.materials);
+      lacking.forEach((id) => missing.add(id));
+      if (output === "lpf") {
+        values[output] = read(output, answers.get(call), lacking);
+        continue;
+      }
+      const verdict = strengthVerdict(answers.get(call) as CltResponse, asked.materials);
+      values[output] = reserveOf(verdict);
+      if (verdict.state === "missingStrengths") verdict.materialIds.forEach((id) => missing.add(id));
     }
   } catch (error) {
     // A trap is the module failing, not the point: the instance is not to be
@@ -138,5 +158,5 @@ export function evaluatePoint(core: PointCore, task: PointTask): PointResult {
     if (error instanceof WebAssembly.RuntimeError) throw error;
     return { ok: false, reason: message(error) };
   }
-  return { ok: true, values };
+  return missing.size > 0 ? { ok: true, values, missingStrengths: [...missing] } : { ok: true, values };
 }

@@ -9,9 +9,10 @@
 // are shown as outdated, to be recomputed on request rather than behind the
 // user's back (a sweep can take minutes).
 
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage } from "jotai/utils";
+import { atomWithStorage } from "jotai/utils";
 import type { PointResult } from "../lib/study/evaluate";
 import { defaultMatrix, defaultSweep, type StudyDef } from "../lib/study/model";
 import { t } from "../i18n";
@@ -21,7 +22,7 @@ export const STUDIES_STORAGE_KEY = "elamx.studies";
 export const studiesAtom = atomWithStorage<StudyDef[]>(
   STUDIES_STORAGE_KEY,
   [],
-  createJSONStorage<StudyDef[]>(() => localStorage),
+  projectStorage<StudyDef[]>(),
   { getOnInit: true },
 );
 
@@ -30,6 +31,8 @@ export interface StudyRun {
   /** Fingerprint of the points it computed - see `StudyPlan.hash`. */
   hash: string;
   status: "running" | "done" | "cancelled" | "failed";
+  /** The plan's `keys`, to find a point's result by. */
+  keys: string[];
   /** By point index; a hole is a point not computed yet. */
   points: (PointResult | undefined)[];
   done: number;

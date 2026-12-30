@@ -11,8 +11,8 @@
 //! through the shell at points the deck places by hand, one per ply, each with
 //! its share of the thickness as its weight.
 
-use super::java_number::{java_exponential, pad_left};
-use super::{total_thickness, ExportLayer};
+use super::java_number::{java_double, java_exponential, java_fixed, pad_left};
+use super::{layer_order_comment, Stack};
 use crate::model::Material;
 use serde::{Deserialize, Serialize};
 
@@ -41,25 +41,13 @@ struct Units {
 }
 
 impl Units {
-    /// A stiffness: mass / (time^2 * length).
+    /// A stiffness or a strength: mass / (time^2 * length).
     fn stiffness(&self, value: f64) -> f64 {
         value * self.mass / (self.time * self.time * self.length)
     }
 
     fn density(&self, value: f64) -> f64 {
         value * self.mass / (self.length * self.length * self.length)
-    }
-
-    /// A strength, scaled as the original scales it: mass * length / time^2.
-    ///
-    /// Which is a FORCE, not a stress - a strength should scale exactly as a
-    /// stiffness does, and in all three writers it does not. At the default
-    /// multipliers of one the difference never shows, which is presumably why
-    /// it has survived. Transcribed rather than corrected, like every other
-    /// departure in this port: a deck that disagrees with eLamX's would be the
-    /// worse outcome. See the note in the roadmap.
-    fn strength(&self, value: f64) -> f64 {
-        value * self.mass * self.length / (self.time * self.time)
     }
 }
 
@@ -68,12 +56,18 @@ fn e(value: f64) -> String {
     pad_left(&java_exponential(value, 4), 10)
 }
 
+/// Poisson's ratio is the one number here that may be negative. The sign takes
+/// the place of a digit, or every field after it would shift by one.
+fn poisson(value: f64) -> String {
+    pad_left(&java_exponential(value, if value < 0.0 { 3 } else { 4 }), 10)
+}
+
 fn int(value: i64) -> String {
     pad_left(&value.to_string(), 10)
 }
 
 pub(super) fn export(
-    layers: &[ExportLayer],
+    stack: &Stack,
     materials: &[&Material],
     card: LsDynaCard,
     mass: f64,
@@ -91,20 +85,20 @@ pub(super) fn export(
             LsDynaCard::Mat58 => mat58(material, number, units),
         });
     }
-    out.push_str(&integration_shell(layers));
+    out.push_str(&integration_shell(stack));
     out
 }
 
 /// The shear line, which is the one place the three cards agree: all three
-/// moduli when the ply has them, and a dashed placeholder for the missing
+/// moduli - GAB, GBC, GCA, so G23 before G13 - when the ply has them, and a dashed placeholder for the missing
 /// transverse one when it does not.
 fn shear_line(material: &Material, units: Units) -> String {
     if material.g13 != 0.0 && material.g23 != 0.0 {
         format!(
             "{}{}{}\n",
             e(units.stiffness(material.g)),
-            e(units.stiffness(material.g13)),
-            e(units.stiffness(material.g23))
+            e(units.stiffness(material.g23)),
+            e(units.stiffness(material.g13))
         )
     } else {
         format!(
@@ -116,7 +110,7 @@ fn shear_line(material: &Material, units: Units) -> String {
 }
 
 fn mat22(material: &Material, number: i64, units: Units) -> String {
-    let mut out = String::from("*MAT_COMPOSITE DAMAGE\n");
+    let mut out = String::from("*MAT_COMPOSITE_DAMAGE\n");
     out.push_str("$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB\n");
     // The same Poisson's ratio three times: eLamX knows one, and the card wants
     // all three of a transversely isotropic ply.
@@ -126,9 +120,9 @@ fn mat22(material: &Material, number: i64, units: Units) -> String {
         e(units.density(material.rho)),
         e(units.stiffness(material.e_par)),
         e(units.stiffness(material.e_nor)),
-        e(material.nue21()),
-        e(material.nue21()),
-        e(material.nue21()),
+        poisson(material.nue21()),
+        poisson(material.nue21()),
+        poisson(material.nue21()),
     ));
     out.push_str("$      GAB       GBC       GCA     KFAIL      AOPT      MACF\n");
     out.push_str(&shear_line(material, units));
@@ -139,10 +133,10 @@ fn mat22(material: &Material, number: i64, units: Units) -> String {
     out.push_str("$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX\n");
     out.push_str(&format!(
         "{}{}{}{}\n",
-        e(units.strength(material.r_shear)),
-        e(units.strength(material.r_par_ten)),
-        e(units.strength(material.r_nor_ten)),
-        e(units.strength(material.r_nor_com)),
+        e(units.stiffness(material.r_shear)),
+        e(units.stiffness(material.r_par_ten)),
+        e(units.stiffness(material.r_nor_ten)),
+        e(units.stiffness(material.r_nor_com)),
     ));
     out.push_str("$\n");
     out
@@ -157,7 +151,7 @@ fn mat54_55(material: &Material, number: i64, units: Units, criterion: &str) -> 
         e(units.density(material.rho)),
         e(units.stiffness(material.e_par)),
         e(units.stiffness(material.e_nor)),
-        e(material.nue21()),
+        poisson(material.nue21()),
     ));
     out.push_str("$      GAB       GBC       GCA      (KF)      AOPT\n");
     out.push_str(&shear_line(material, units));
@@ -172,11 +166,11 @@ fn mat54_55(material: &Material, number: i64, units: Units, criterion: &str) -> 
     // matrix criterion, selected by writing 54.0 or 55.0 into a field.
     out.push_str(&format!(
         "{}{}{}{}{}{}\n",
-        e(units.strength(material.r_par_com)),
-        e(units.strength(material.r_par_ten)),
-        e(units.strength(material.r_nor_com)),
-        e(units.strength(material.r_nor_ten)),
-        e(units.strength(material.r_shear)),
+        e(units.stiffness(material.r_par_com)),
+        e(units.stiffness(material.r_par_ten)),
+        e(units.stiffness(material.r_nor_com)),
+        e(units.stiffness(material.r_nor_ten)),
+        e(units.stiffness(material.r_shear)),
         pad_left(criterion, 10),
     ));
     out.push_str("$\n");
@@ -192,7 +186,7 @@ fn mat58(material: &Material, number: i64, units: Units) -> String {
         e(units.density(material.rho)),
         e(units.stiffness(material.e_par)),
         e(units.stiffness(material.e_nor)),
-        e(material.nue21()),
+        poisson(material.nue21()),
     ));
     out.push_str("$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS\n");
     out.push_str(&shear_line(material, units));
@@ -207,11 +201,11 @@ fn mat58(material: &Material, number: i64, units: Units) -> String {
     out.push_str("$       XC        XT        YC        YT        SC\n");
     out.push_str(&format!(
         "{}{}{}{}{}\n",
-        e(units.strength(material.r_par_com)),
-        e(units.strength(material.r_par_ten)),
-        e(units.strength(material.r_nor_com)),
-        e(units.strength(material.r_nor_ten)),
-        e(units.strength(material.r_shear)),
+        e(units.stiffness(material.r_par_com)),
+        e(units.stiffness(material.r_par_ten)),
+        e(units.stiffness(material.r_nor_com)),
+        e(units.stiffness(material.r_nor_ten)),
+        e(units.stiffness(material.r_shear)),
     ));
     out.push_str("$\n");
     out
@@ -220,26 +214,46 @@ fn mat58(material: &Material, number: i64, units: Units) -> String {
 /// The layup, as an integration rule: each ply becomes an integration point at
 /// its own mid-plane, in the shell's own coordinate running from -1 to +1, with
 /// its share of the thickness as the weight.
-fn integration_shell(layers: &[ExportLayer]) -> String {
-    let total = total_thickness(layers);
-    let mut out = String::from("*INTEGRATION_SHELL\n");
+fn integration_shell(stack: &Stack) -> String {
+    let mut out = layer_order_comment("$");
+    if stack.offset != 0.0 {
+        out.push_str(&format!(
+            "$ WARNING: the offset needs *SECTION_SHELL with NLOC = {}\n",
+            java_double(-2.0 * stack.offset / stack.thickness)
+        ));
+    }
+    out.push_str("*INTEGRATION_SHELL\n");
     out.push_str("$     irID       nIP      ESOP\n");
-    out.push_str(&format!("      ----{}{}\n", int(layers.len() as i64), int(0)));
+    out.push_str(&format!("      ----{}{}\n", int(stack.layers.len() as i64), int(0)));
     out.push_str("$        S        wf       pid\n");
 
     let mut below = 0.0;
-    for layer in layers {
-        let location = 2.0 * (0.5 * layer.thickness + below) / total - 1.0;
-        let weight = layer.thickness / total;
+    for layer in &stack.layers {
+        let location = 2.0 * (0.5 * layer.thickness + below) / stack.thickness - 1.0;
+        let weight = layer.thickness / stack.thickness;
         out.push_str(&format!(
             "{}{}{}\n",
-            pad_left(&format!("{location:.7}"), 10),
+            pad_left(&java_fixed(location, 7), 10),
             e(weight),
             int(layer.material_number as i64),
         ));
         below += layer.thickness;
     }
     out.push_str("$\n");
+
+    // The rule itself has no field for the angles; they belong on the section.
+    out.push_str("$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:");
+    for (index, layer) in stack.layers.iter().enumerate() {
+        let angle = java_fixed(layer.angle_deg, 3);
+        if index % 8 == 0 {
+            let last = (index + 8).min(stack.layers.len());
+            out.push_str(&format!("\n$ B{} to B{last}\n$", index + 1));
+            out.push_str(&pad_left(&angle, 9));
+        } else {
+            out.push_str(&pad_left(&angle, 10));
+        }
+    }
+    out.push_str("\n$\n");
     out
 }
 
@@ -296,6 +310,8 @@ $     E11C      E11T      E22C      E22T       GMS
 $       XC        XT        YC        YT        SC
 3.0000e+023.0000e+023.0000e+023.0000e+021.7320e+02
 $
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
 *INTEGRATION_SHELL
 $     irID       nIP      ESOP
       ----         5         0
@@ -305,6 +321,10 @@ $        S        wf       pid
  0.00000003.3333e-01         2
  0.50000001.6667e-01         1
  0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
 $
 ";
         assert_eq!(deck(LsDynaCard::Mat58, 1.0, 1.0, 1.0), expected);
@@ -353,7 +373,7 @@ $
     #[test]
     fn mat22_writes_the_composite_damage_card() {
         let text = deck(LsDynaCard::Mat22, 1.0, 1.0, 1.0);
-        assert!(text.contains("*MAT_COMPOSITE DAMAGE\n"), "{text}");
+        assert!(text.contains("*MAT_COMPOSITE_DAMAGE\n"), "{text}");
         // Shear strength first on the MAT22 strength line, unlike the others.
         assert!(text.contains("\n9.0000e+012.0000e+036.0000e+012.0000e+02\n"), "{text}");
     }

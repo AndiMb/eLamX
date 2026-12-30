@@ -11,9 +11,12 @@ import {
   shortcutsOf,
 } from "../lib/commands";
 import { rankEntries } from "../lib/commands/fuzzy";
+import { historyStep } from "../lib/history";
+import { addAnalysisAtom, analysesOf, isAnalysisKind } from "../store/analysisAtoms";
 import { laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
-import { modulePath, modulesOfScope } from "../lib/moduleRegistry";
+import { modulePath } from "../lib/moduleRegistry";
+import { availableModules } from "../modules";
 import { useLocale, useT } from "../i18n";
 
 interface Entry {
@@ -94,12 +97,19 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
     }
     if (current && ids.includes(current)) {
       const config = store.get(laminateConfigFamily(current));
-      for (const mod of modulesOfScope("laminate")) {
+      for (const mod of availableModules("laminate")) {
         all.push({
           id: `mod:${mod.id}`,
           label: t(mod.labelKey),
           group: t("palette.group.module", { name: config.name }),
-          run: go(modulePath(mod, current)),
+          run: () => {
+            if (isAnalysisKind(mod.id) && store.get(analysesOf(mod.id, current)).length === 0) {
+              historyStep(t("calculation.add"), () =>
+                store.set(addAnalysisAtom, { kind: mod.id, ownerId: current, label: t(mod.labelKey) }),
+              );
+            }
+            navigate(modulePath(mod, current));
+          },
         });
       }
       for (const loadCase of loadCasesOf(config)) {
@@ -111,7 +121,7 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
         });
       }
     }
-    for (const mod of modulesOfScope("project")) {
+    for (const mod of availableModules("project")) {
       all.push({ id: `mod:${mod.id}`, label: t(mod.labelKey), group: t("nav.project"), run: go(modulePath(mod)) });
     }
     for (const material of store.get(materialsAtom)) {

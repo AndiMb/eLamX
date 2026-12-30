@@ -1,19 +1,44 @@
 import { useAtomValue, useSetAtom } from "jotai";
+import { TriangleAlert } from "lucide-react";
+import { materialsAtom } from "../store/materialsAtoms";
 import {
   activeLoadCaseFamily,
+  laminateConfigFamily,
   updateActiveLoadCaseAtom,
   type LoadCase,
 } from "../store/laminateAtoms";
 import { solvedLoadsFamily, solvedStrainsFamily } from "../store/derivedAtoms";
 import { DOF_NAMES, HYGROTHERMAL_FIELDS, LOAD_FIELDS, STRAIN_FIELDS } from "../lib/constants";
+import { BREAKPOINTS } from "../lib/breakpoints";
+import { Info } from "./Info";
+import { CheckLine } from "./CheckLine";
 import { MobileCollapse } from "./MobileCollapse";
+import { FieldScope } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { Quantity } from "./Quantity";
 import { AbdMatrixPanel } from "./AbdMatrixPanel";
-import { symText } from "../lib/symbols";
+import { symText, type SymbolSpec } from "../lib/symbols";
 import { Sym } from "./Sym";
-import { formatFixed, formatScientific, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
+import { formatNumber, formatScientific, isFiniteResult, matrixScale, NO_VALUE, withoutNoise } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
+
+// Where the blocks stop fitting in a row the loads alone stay open: the page
+// is loads and answer then, and what lies between them a tap away.
+const EQUATION_QUERY = BREAKPOINTS.equation.condition;
+
+/** A prescribed load or strain: a click on its symbol leads to the field. */
+function Prescribed({ symbol, value, onChange }: { symbol: SymbolSpec; value: number; onChange: (value: number) => void }) {
+  return (
+    <FieldScope>
+      {(id) => (
+        <>
+          <label className="equation-label" htmlFor={id}><Sym {...symbol} /></label>
+          <SafeNumberInput value={value} aria-label={symText(symbol)} signed onChange={onChange} />
+        </>
+      )}
+    </FieldScope>
+  );
+}
 
 // Mirrors the classic CLT equation's spatial layout, as in the Java
 // original's CalculationPanel:
@@ -36,6 +61,9 @@ import { useLocale, useT } from "../i18n";
 // that DOF's prescription - replacing the old, spatially disconnected
 // "prescribe strain" checkbox column, which had no natural place to live once
 // the loads and strains columns moved to opposite ends of the equation row.
+/** Load flows have no unit setting, so no format setting either. */
+const LOAD_FORMAT = { decimals: 3, notation: "fixed" } as const;
+
 export function EquationPanel({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
@@ -45,6 +73,8 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
   const updateLoadCase = useSetAtom(updateActiveLoadCaseAtom);
   const loads = useAtomValue(solvedLoadsFamily(laminateId));
   const strains = useAtomValue(solvedStrainsFamily(laminateId));
+
+  const strainScale = strains ? matrixScale([STRAIN_FIELDS.map((field) => strains[field])]) : 0;
 
   const setConfig = (update: (loadCase: LoadCase) => LoadCase) =>
     updateLoadCase({ laminateId, update });
@@ -59,48 +89,75 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
 
   return (
     <section className="panel">
-      <h2>{t("equation.title")}</h2>
+      <h2>
+        {t("equation.title")}
+        <Info about={t("equation.title")}>
+          <p>{t("equation.prescribe.hint")}</p>
+          <p>{t("equation.hygrothermalState.hint")}</p>
+          <p>{t("equation.hygrothermalLoads.hint")}</p>
+        </Info>
+      </h2>
 
       <div className="equation-state">
         <span className="equation-state-title">{t("equation.hygrothermalState")}</span>
         <div className="equation-state-field">
-          <span className="equation-label">&Delta;T</span>
-          <Quantity
-            category="temperatureDelta"
-            aria-label="delta T"
-            value={config.deltaT}
-            onChange={(v) => setConfig((c) => ({ ...c, deltaT: v }))}
-          />
+          <FieldScope>
+            {(id) => (
+              <>
+                <label className="equation-label" htmlFor={id}>&Delta;T</label>
+                <Quantity
+                  category="temperatureDelta"
+                  aria-label="ΔT"
+                  signed
+                  value={config.deltaT}
+                  onChange={(v) => setConfig((c) => ({ ...c, deltaT: v }))}
+                />
+              </>
+            )}
+          </FieldScope>
         </div>
         <div className="equation-state-field">
-          <span className="equation-label">&Delta;H</span>
-          <Quantity
-            category="percent"
-            aria-label="delta H"
-            value={config.deltaH}
-            onChange={(v) => setConfig((c) => ({ ...c, deltaH: v }))}
-          />
+          <FieldScope>
+            {(id) => (
+              <>
+                <label className="equation-label" htmlFor={id}>&Delta;c</label>
+                <Quantity
+                  category="percent"
+                  aria-label="Δc"
+                  signed
+                  value={config.deltaH}
+                  onChange={(v) => setConfig((c) => ({ ...c, deltaH: v }))}
+                />
+              </>
+            )}
+          </FieldScope>
         </div>
+        <NoEffect laminateId={laminateId} deltaT={config.deltaT} deltaH={config.deltaH} />
+        <CheckLine
+          label={t("strength.keep")}
+          checked={Boolean(config.keepHygrothermalConstant)}
+          onChange={(keepHygrothermalConstant) => setConfig((c) => ({ ...c, keepHygrothermalConstant }))}
+        >
+          <p>{t("strength.keep.info")}</p>
+        </CheckLine>
       </div>
-      <p className="hint equation-state-hint">{t("equation.hygrothermalState.hint")}</p>
 
       <div className="equation-row">
         <div className="equation-block">
-          <h3>{t("equation.loads")}</h3>
+          <h3 title={t("equation.loads")}>
+            {t("equation.loads")} <small>{t("equation.loads.units")}</small>
+          </h3>
           {/* Keeps the six value rows level with the ABD matrix's body rows,
               which sit one row lower because of its column-index header. */}
           <div className="equation-head-spacer" aria-hidden="true" />
+          <div className="equation-cells">
           {DOF_NAMES.map((names, i) => {
             const editable = !config.useStrain[i];
             return (
               <div className="equation-cell" key={symText(names.load)}>
-                <span className="equation-label"><Sym {...names.load} /></span>
+                {!editable && <span className="equation-label"><Sym {...names.load} /></span>}
                 {editable ? (
-                  <SafeNumberInput
-                    value={config.dofValues[i]}
-                    aria-label={symText(names.load)}
-                    onChange={(v) => updateDofValue(i, v)}
-                  />
+                  <Prescribed symbol={names.load} value={config.dofValues[i]} onChange={(v) => updateDofValue(i, v)} />
                 ) : (
                   <button
                     type="button"
@@ -109,12 +166,13 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
                     aria-label={t("equation.prescribe", { name: symText(names.load) })}
                     title={t("equation.prescribe.title", { name: symText(names.load) })}
                   >
-                    {!loads ? "…" : formatFixed(loads[LOAD_FIELDS[i]], 3, locale)}
+                    {!loads ? "…" : formatNumber(loads[LOAD_FIELDS[i]], LOAD_FORMAT, locale)}
                   </button>
                 )}
               </div>
             );
           })}
+          </div>
         </div>
 
         {/* On a phone the equation metaphor is already gone - the row stacks
@@ -122,7 +180,7 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
             is left of it there is the two things a phone is for: the load
             column and the strain column. The middle - the operators, the
             derived hygrothermal loads and the matrix - goes behind one tap. */}
-        <MobileCollapse title={t("equation.middle")}>
+        <MobileCollapse title={t("equation.middle")} below={EQUATION_QUERY}>
           <span className="equation-op">+</span>
 
           {/* Purely derived - unlike the load/strain columns there is nothing
@@ -131,6 +189,7 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
           <div className="equation-block">
           <h3>{t("equation.hygrothermalLoads")}</h3>
           <div className="equation-head-spacer" aria-hidden="true" />
+          <div className="equation-cells">
           {DOF_NAMES.map((names, i) => (
             <div className="equation-cell" key={symText(names.load)}>
               <span className="equation-label"><Sym {...names.load} /></span>
@@ -138,11 +197,12 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
                 {!loads
                   ? "…"
                   : isFiniteResult(loads[HYGROTHERMAL_FIELDS[i]])
-                    ? formatFixed(loads[HYGROTHERMAL_FIELDS[i]], 3, locale)
+                    ? formatNumber(loads[HYGROTHERMAL_FIELDS[i]], LOAD_FORMAT, locale)
                     : NO_VALUE}
               </span>
             </div>
             ))}
+          </div>
           </div>
 
           <span className="equation-op">=</span>
@@ -160,22 +220,20 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
             between a load and the verdict below. */}
         <MobileCollapse
           title={t("equation.strains")}
+          below={EQUATION_QUERY}
           disabled={config.useStrain.some(Boolean)}
         >
         <div className="equation-block">
           <h3>{t("equation.strains")}</h3>
           <div className="equation-head-spacer" aria-hidden="true" />
+          <div className="equation-cells equation-cells-last">
           {DOF_NAMES.map((names, i) => {
             const editable = config.useStrain[i];
             return (
               <div className="equation-cell" key={symText(names.strain)}>
-                <span className="equation-label"><Sym {...names.strain} /></span>
+                {!editable && <span className="equation-label"><Sym {...names.strain} /></span>}
                 {editable ? (
-                  <SafeNumberInput
-                    value={config.dofValues[i]}
-                    aria-label={symText(names.strain)}
-                    onChange={(v) => updateDofValue(i, v)}
-                  />
+                  <Prescribed symbol={names.strain} value={config.dofValues[i]} onChange={(v) => updateDofValue(i, v)} />
                 ) : (
                   <button
                     type="button"
@@ -187,17 +245,35 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
                     {!strains
                       ? "…"
                       : isFiniteResult(strains[STRAIN_FIELDS[i]])
-                        ? formatScientific(strains[STRAIN_FIELDS[i]], 4, locale)
+                        ? formatScientific(withoutNoise(strains[STRAIN_FIELDS[i]], strainScale), 4, locale)
                         : NO_VALUE}
                   </button>
                 )}
               </div>
             );
           })}
+          </div>
         </div>
         </MobileCollapse>
       </div>
-      <p className="hint equation-hygro-hint">{t("equation.hygrothermalLoads.hint")}</p>
     </section>
   );
+}
+
+/** A change of temperature on materials that do not expand gives the result of
+ *  no change at all, which looks like a result. */
+function NoEffect({ laminateId, deltaT, deltaH }: { laminateId: string; deltaT: number; deltaH: number }) {
+  const t = useT();
+  const { layers } = useAtomValue(laminateConfigFamily(laminateId));
+  const materials = useAtomValue(materialsAtom).filter((m) => layers.some((l) => l.materialId === m.id));
+  if (materials.length === 0) return null;
+  const messages = [
+    deltaT !== 0 && materials.every((m) => m.alpha_t_par === 0 && m.alpha_t_nor === 0) ? t("hygrothermal.noExpansion") : null,
+    deltaH !== 0 && materials.every((m) => m.beta_par === 0 && m.beta_nor === 0) ? t("hygrothermal.noSwelling") : null,
+  ].filter((message) => message !== null);
+  return messages.map((message) => (
+    <p key={message} className="warning" role="status">
+      <TriangleAlert size={14} aria-hidden="true" /> {message}
+    </p>
+  ));
 }

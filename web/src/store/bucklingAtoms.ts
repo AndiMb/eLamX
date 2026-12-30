@@ -5,12 +5,14 @@
 // and editing it must not invalidate the CLT chain, which knows nothing about
 // plates. The laminate itself is read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
+import { projectStorage } from "../lib/projectStorage";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
-import { withStiffeners } from "../lib/stiffeners";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
+import { withPlateDefaults } from "../lib/stiffeners";
 import type { BucklingInputDto, BucklingResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -36,26 +38,28 @@ export function defaultBucklingInput(): BucklingInputDto {
     n_xy: 0,
     bc_x: "SS",
     bc_y: "SS",
-    m: 10,
-    n: 10,
+    m: 20,
+    n: 20,
+    ansatz: "legendre",
     d_matrix: "standard",
     stiffeners: [],
+    stiffeners_carry_load: false,
   };
 }
 
 // Wrapped rather than used raw: an input persisted before stiffeners existed
 // has no list at all, and the editor reads it before the core ever sees it.
-const json = createJSONStorage<BucklingInputDto>(() => localStorage);
+const json = projectStorage<BucklingInputDto>();
 const storage = {
   ...json,
-  getItem: (key: string, initial: BucklingInputDto) => withStiffeners(json.getItem(key, initial)),
+  getItem: (key: string, initial: BucklingInputDto) => withPlateDefaults(json.getItem(key, initial)),
 };
 
 export const bucklingStorageKey = (laminateId: string) => `elamx.buckling.${laminateId}`;
 
 // Persisted per laminate, like the laminate itself: a plate geometry and its
 // edge conditions are user input, and losing them on reload is losing work.
-export const bucklingInputFamily = atomFamily((laminateId: string) =>
+export const bucklingBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<BucklingInputDto>(
     bucklingStorageKey(laminateId),
     defaultBucklingInput(),
@@ -64,17 +68,19 @@ export const bucklingInputFamily = atomFamily((laminateId: string) =>
   ),
 );
 
-// The reason the worker exists. This is an (m*n)^3 eigenvalue problem - at the
-// 20x20 maximum a 400x400 matrix - and it is measured at 15 ms for ten terms,
-// 166 for fifteen and 792 for twenty. On the main thread that made the page
-// stop responding as soon as anyone followed the convergence warning's advice.
-// The loadable shape below is what made moving it a one-line change here.
+/** The input of the open analysis - see ./analysisAtoms. */
+export const bucklingInputFamily = activeInputFamily("buckling", bucklingBaseFamily, bucklingStorageKey);
+setDefaultInput("buckling", defaultBucklingInput);
+
+// In the worker, because the time grows with (m*n)^3: 2 ms for 10 x 10 terms and
+// 35 for 20 x 20 on a desktop, four to six times that on a phone. Only the shapes
+// on offer are asked for - all of them together are more data than calculation.
 export const bucklingResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<BucklingResponse>>(async (get) => {
     const { laminate, materials } = get(laminateRequestFamily(laminateId));
     const input = get(bucklingInputFamily(laminateId));
     const json = await elamx.compute_buckling(
-      JSON.stringify({ laminate, materials, input }),
+      JSON.stringify({ laminate, materials, input, shapes: SELECTABLE_MODES }),
       laminateId,
     );
     return JSON.parse(json) as BucklingResponse;
@@ -98,6 +104,8 @@ export const bucklingSummaryFamily = atomFamily((laminateId: string) =>
   selectFromBuckling(laminateId, (r) => ({
     criticalFactor: r.critical_factor,
     nCrit: r.n_crit,
+    // The one closest to zero: what a load of the other sign would need.
+    reversed: Math.max(...r.modes.map((m) => m.eigenvalue).filter((v) => v < 0 && Number.isFinite(v))),
     symmetryWarning: r.symmetry_warning,
   })),
 );
@@ -148,6 +156,9 @@ export const bucklingSurfaceFamily = atomFamily((laminateId: string) =>
 export const loadableBucklingSurfaceFamily = atomFamily((laminateId: string) =>
   loadableWithLastValue(bucklingSurfaceFamily(laminateId)),
 );
+
+/** Whether the result shown is from before the last change. */
+export const bucklingStaleFamily = atomFamily((laminateId: string) => staleOf(loadableBucklingFamily(laminateId)));
 
 export const bucklingErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableBucklingFamily(laminateId), (state) =>

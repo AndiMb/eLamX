@@ -12,7 +12,7 @@
 //! character for character.
 
 use super::solver_tsai_wu::SolverTsaiWu;
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "abaqus_tsai_wu.f12_star";
@@ -21,62 +21,34 @@ pub const F12_STAR: &str = "abaqus_tsai_wu.f12_star";
 pub const SIG_BIAX: &str = "abaqus_tsai_wu.sig_biax";
 
 /// Abaqus's Tsai-Wu, which is [`SolverTsaiWu`] reading Abaqus's own two
-/// parameters - see that module for why it is shared and what is wrong with it.
-pub const ABAQUS_TSAI_WU: SolverTsaiWu = SolverTsaiWu {
-    f12_star_key: F12_STAR,
-    sig_biax_key: SIG_BIAX,
-};
+/// parameters.
+pub const ABAQUS_TSAI_WU: SolverTsaiWu = SolverTsaiWu { parameters: [F12_STAR, SIG_BIAX] };
 
 pub struct AbaqusAzziTsaiHill;
 
 impl Criterion for AbaqusAzziTsaiHill {
-    fn reserve_factor(
+    fn input_error(&self, material: &Material, _parameters: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| quadratic::open_tsai_hill(material, f64::abs))
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        let s = state.stress;
-
-        // Which strength enters depends on the sign of the stress it belongs
-        // to, so the envelope is assembled from four quadrants of quadric
-        // rather than being one.
-        let (f11, f12) = if s[0] > 0.0 {
-            let r = material.r_par_ten;
-            (1.0 / (r * r), -1.0 / (2.0 * r * r))
-        } else {
-            let r = material.r_par_com;
-            (1.0 / (r * r), -1.0 / (2.0 * r * r))
-        };
-        let f22 = if s[1] > 0.0 {
-            1.0 / (material.r_nor_ten * material.r_nor_ten)
-        } else {
-            1.0 / (material.r_nor_com * material.r_nor_com)
-        };
-        let f66 = 1.0 / (material.r_shear * material.r_shear);
-
+    ) -> Result<Verdict, CriterionError> {
         // `abs` on the cross term, which is Abaqus's own: the interaction
-        // weakens the ply whichever way the product of the two stresses points.
-        let q = f11 * s[0] * s[0]
-            + 2.0 * f12 * (s[0] * s[1]).abs()
-            + f22 * s[1] * s[1]
-            + f66 * s[2] * s[2];
-
-        if q == 0.0 {
-            return Ok(ReserveFactor::undamaged());
-        }
-
-        Ok(ReserveFactor {
-            failure_name: "Failure".to_string(),
-            minimal_reserve_factor: 1.0 / q.sqrt(),
-            failure_type: FailureType::FiberFailure,
-        })
+        // counts the same whichever way the product of the stresses points.
+        Ok(quadratic::tsai_hill(material, state.stress, f64::abs))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::{FailureType, ReserveFactorNote};
     use approx::assert_relative_eq;
     use std::collections::HashMap;
 
@@ -166,7 +138,7 @@ mod tests {
     /// quadratic and the answer is 1 for any `f12`.
     #[test]
     fn tsai_wu_is_one_at_the_fibre_tension_allowable() {
-        for sig_biax in [0.0, 40.0] {
+        for sig_biax in [0.0, 50.0] {
             let rf = ABAQUS_TSAI_WU
                 .reserve_factor(&material(sig_biax), None, &at([2000.0, 0.0, 0.0]))
                 .unwrap();
@@ -187,32 +159,24 @@ mod tests {
         assert_eq!(abaqus.minimal_reserve_factor, ordinary.minimal_reserve_factor);
     }
 
-    /// The transcribed bug, written down so that it is a decision and not an
-    /// accident: at the stress state the interaction term was calibrated on,
-    /// the reserve factor should be 1 and is not.
+    /// The equibiaxial strength is where the interaction term was calibrated,
+    /// so the reserve factor is 1 there.
     #[test]
-    fn the_biaxial_branch_misses_its_own_calibration_point() {
-        let sig_biax = 40.0;
-        let rf = ABAQUS_TSAI_WU
-            .reserve_factor(&material(sig_biax), None, &at([sig_biax, sig_biax, 0.0]))
-            .unwrap();
-        assert!(
-            (rf.minimal_reserve_factor - 1.0).abs() > 0.1,
-            "RF am Kalibrierpunkt: {}",
-            rf.minimal_reserve_factor
-        );
+    fn the_biaxial_strength_is_on_the_failure_surface() {
+        for sig_biax in [50.0, 50.5, 51.0] {
+            let rf = ABAQUS_TSAI_WU
+                .reserve_factor(&material(sig_biax), None, &at([sig_biax, sig_biax, 0.0]))
+                .unwrap();
+            assert_relative_eq!(rf.minimal_reserve_factor, 1.0, epsilon = 1e-12);
+        }
+    }
 
-        // What the term would have to be for it to hold, as a check that the
-        // reasoning above is right and not just an assertion about a number.
-        let m = material(0.0);
-        let f1 = 1.0 / m.r_par_ten - 1.0 / m.r_par_com;
-        let f2 = 1.0 / m.r_nor_ten - 1.0 / m.r_nor_com;
-        let f11 = 1.0 / (m.r_par_ten * m.r_par_com);
-        let f22 = 1.0 / (m.r_nor_ten * m.r_nor_com);
-        let correct = (1.0 - (f1 + f2) * sig_biax - (f11 + f22) * sig_biax * sig_biax)
-            / (2.0 * sig_biax * sig_biax);
-        let q = (f11 + 2.0 * correct + f22) * sig_biax * sig_biax;
-        let l = (f1 + f2) * sig_biax;
-        assert_relative_eq!(((l * l + 4.0 * q).sqrt() - l) / (2.0 * q), 1.0, epsilon = 1e-12);
+    /// No closed surface goes through 40 MPa here: |F12| would have to exceed
+    /// sqrt(F11 F22). That is a wrong input, not a reserve factor.
+    #[test]
+    fn an_impossible_biaxial_strength_is_reported() {
+        let rf = ABAQUS_TSAI_WU.reserve_factor(&material(40.0), None, &at([10.0, 10.0, 0.0])).unwrap();
+        assert!(rf.minimal_reserve_factor.is_nan());
+        assert_eq!(rf.note, Some(ReserveFactorNote::InvalidBiaxialStrength { value: 40.0 }));
     }
 }

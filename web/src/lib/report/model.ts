@@ -154,20 +154,40 @@ export const SECTION_KINDS = [
   "buckling",
   "vibration",
   "deformation",
+  "proofs",
+  "testEvaluation",
   "comparison",
   "studies",
 ] as const;
 
 export type SectionKind = (typeof SECTION_KINDS)[number];
 
+/** The project-wide parts are chosen, not assumed: a comparison or a study is
+ *  set up for a question, and not every report asks it. */
+const CHOSEN: readonly SectionKind[] = ["comparison", "studies"];
+
+/** What a report could have before templates said what they leave out. */
+const FIRST_KINDS: readonly SectionKind[] = [
+  "materials", "laminate", "abd", "loadCases", "layerResults", "failureSequence", "buckling", "vibration", "deformation", "comparison", "studies",
+];
+
+/** The parts a template leaves out; stored with it, so that a later part is
+ *  told from one somebody ticked off. */
+export const leftOutOf = (sections: readonly SectionKind[]): SectionKind[] => SECTION_KINDS.filter((kind) => !sections.includes(kind));
+
+/** The parts of a stored template. One it does not know yet is in: a check
+ *  must not be missing because the template is older than its part. */
+export function storedSections(sections: readonly string[], leftOut: readonly string[] = FIRST_KINDS): SectionKind[] {
+  return SECTION_KINDS.filter((kind) => sections.includes(kind) || (!leftOut.includes(kind) && !CHOSEN.includes(kind)));
+}
+
 export function defaultReportTemplate(): ReportTemplate {
   return {
     name: "",
-    // The project-wide parts are chosen, not assumed: a comparison or a
-    // study is set up for a question, and not every report asks it.
-    sections: SECTION_KINDS.filter((k) => k !== "comparison" && k !== "studies"),
+    sections: SECTION_KINDS.filter((k) => !CHOSEN.includes(k)),
     laminates: [],
-    loadCases: "active",
+    // A result that is left out is easily taken for one that does not exist.
+    loadCases: "all",
     detail: "results",
     paper: "a4",
     author: "",

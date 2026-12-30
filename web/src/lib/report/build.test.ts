@@ -8,14 +8,15 @@ import { describe, expect, test } from "vitest";
 import { importProject } from "../projectFile";
 import { elamx } from "../wasm";
 import { translate } from "../../i18n";
-import { collectResults } from "./collect";
+import { calculationsOf, collectResults } from "./collect";
 import { buildReport } from "./build";
 import { defaultFormats, type ReportContext } from "./context";
-import { SECTION_KINDS, type Block, type ReportDoc, type ReportTemplate } from "./model";
+import { defaultReportTemplate, SECTION_KINDS, type Block, type ReportDoc, type ReportTemplate } from "./model";
 import { BatchClient } from "../batchClient";
 import { planStudy } from "../study/plan";
 import { defaultMatrix, defaultSweep, defaultVariation, type StudyDef } from "../study/model";
 import type { PointResult } from "../study/evaluate";
+import { defaultCutoutInput } from "../../store/cutoutAtoms";
 import { defaultVibrationInput } from "../../store/vibrationAtoms";
 
 const REFERENCE = readFileSync(
@@ -110,8 +111,8 @@ describe("the reference project's report", () => {
       { ...FULL, sections: ["layerResults"], loadCases: "all", laminates: [FULL.laminates[0]] },
       "en",
     );
-    expect(doc.sections.map((s) => s.id)).toEqual(["laminate:00000000-0000-4000-8000-00000000000a"]);
-    const headings = doc.sections[0].blocks.filter((b) => b.t === "heading" && b.level === 2);
+    expect(doc.sections.map((s) => s.id)).toEqual(["overview", "laminate:00000000-0000-4000-8000-00000000000a"]);
+    const headings = doc.sections[1].blocks.filter((b) => b.t === "heading" && b.level === 2);
     expect(headings.map((h) => (h as { text: string }).text)).toEqual([
       "Ply results, load case GM-Krit-Zug",
       "Ply results, load case GM-Krit-Druck",
@@ -121,6 +122,35 @@ describe("the reference project's report", () => {
     ]);
   }, 120000);
 
+  test("has every calculation of a laminate, and names those ticked off", async () => {
+    const id = FULL.laminates[0];
+    const reference = await importProject(REFERENCE);
+    const project = { ...reference, cutouts: { ...reference.cutouts, [id]: defaultCutoutInput() } };
+    const bucklings = calculationsOf(project, project.laminates.find((l) => l.id === id)!, "buckling");
+    expect(bucklings.length).toBeGreaterThan(1);
+    const ctx: ReportContext = { t: (k, p) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf", detail: "results" };
+    const template = { ...defaultReportTemplate(), laminates: [id] };
+    const report = async (without: string[] = []) => {
+      const collected = await collectResults(template, project, elamx, () => undefined, { without });
+      const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
+      return doc.sections.flatMap((s) => s.blocks);
+    };
+    const headings = (blocks: Block[]) => blocks.flatMap((b) => (b.t === "heading" && b.level === 2 ? [b.text] : []));
+    const title = translate("de", "report.section.buckling");
+    const full = await report();
+    for (const { name } of bucklings) expect(headings(full)).toContain(`${title}: ${name}`);
+    // Every load case without having to ask for it.
+    expect(headings(full).filter((h) => h.startsWith("Lagenergebnisse"))).toHaveLength(5);
+    expect(headings(full)).toContain("Ausschnitt");
+    expect(full.some((b) => b.t === "paragraph" && b.text.startsWith("Nicht im Bericht"))).toBe(false);
+    // What is ticked off is out, only that, and named.
+    const rest = await report([bucklings[1].key]);
+    expect(rest.at(-1)).toEqual({ t: "paragraph", text: `Nicht im Bericht enthalten: Plattenbeulen: ${bucklings[1].name}.` });
+    const less = headings(rest);
+    expect(less).not.toContain(`${title}: ${bucklings[1].name}`);
+    expect(less).toHaveLength(headings(full).length - 1);
+  }, 120000);
+
   test("hands the canvas figures their data: mode shape, deflection and failure body", async () => {
     const project = await importProject(REFERENCE);
     // The reference has no vibration on a laminate that can vibrate; one with
@@ -128,6 +158,8 @@ describe("the reference project's report", () => {
     const symmetric = FULL.laminates[1];
     const withVibration = {
       ...project,
+      // One calculation of each kind is enough here.
+      laminates: project.laminates.map((l) => ({ ...l, carryOver: {} })),
       vibrations: { ...project.vibrations, [symmetric]: { ...defaultVibrationInput() } },
     };
     const template = { ...FULL, laminates: [symmetric], detail: "results" as const };
@@ -158,6 +190,38 @@ describe("the reference project's report", () => {
     expect(bodies[0].markers.map((m) => m.label)).toEqual(["top", "bottom"]);
   }, 120000);
 
+  test("says that a reserve cannot be determined without strengths, and draws none", async () => {
+    const reference = await importProject(REFERENCE);
+    const laminates = [FULL.laminates[0]];
+    const project = {
+      ...reference,
+      materials: reference.materials.map((m) => ({ ...m, r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0, additional_values: { ...m.additional_values, "max_strain.eps_x": 0, "max_strain.eps_y": 0, "max_strain.gamma_xy": 0 } })),
+      comparison: [{ laminateId: laminates[0], loadCaseId: reference.laminates.find((l) => l.id === laminates[0])!.loadCases[0].id }],
+    };
+    expect(project.lastPlyFailures[laminates[0]]).toBeDefined();
+    const sections: ReportTemplate["sections"] = ["layerResults", "failureSequence", "comparison"];
+    const template = { ...FULL, laminates, sections, detail: "derivation" as const };
+    const ctx: ReportContext = { t: (k, p) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf", detail: "derivation" };
+    const collected = await collectResults(template, project, elamx, () => undefined);
+    const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
+    const blocks = doc.sections.flatMap((s) => s.blocks);
+    const text = JSON.stringify(blocks.filter((b) => b.t !== "figure"));
+    expect(text).toContain("Festigkeitswerte fehlen bei");
+    expect(text).toContain("nicht bestimmbar");
+    expect(text).not.toContain("⌖");
+    expect(text).not.toContain("0,000");
+    expect(text).not.toContain("infty");
+    const kinds = blocks.flatMap((b) => (b.t === "figure" && b.request ? [b.request.kind] : []));
+    for (const kind of ["reserveFactor", "failureBody", "sequence"]) expect(kinds).not.toContain(kind);
+    const reserves = blocks.flatMap((b) =>
+      b.t === "table"
+        ? b.table.columns.flatMap((c, i) => (c.category === "reserveFactor" ? b.table.rows.map((r) => r[i]) : []))
+        : [],
+    );
+    expect(reserves.length).toBeGreaterThan(0);
+    expect(reserves.filter((v) => typeof v === "number")).toEqual([]);
+  }, 120000);
+
   test("contains the studies: a matrix as a table, a sweep as a table and a chart per output", async () => {
     const project = await importProject(REFERENCE);
     const [first, second] = project.laminates;
@@ -173,16 +237,16 @@ describe("the reference project's report", () => {
     const ctx: ReportContext = { t: (k, p) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf", detail: "results" };
     const client = new BatchClient({ createWorker: () => null });
     const template = { ...FULL, sections: ["studies" as const] };
-    const collected = await collectResults(template, { ...project, studies }, elamx, () => undefined, undefined, {
+    const collected = await collectResults(template, { ...project, studies }, elamx, () => undefined, { studies: {
       plan: (study) => planStudy(study, project, { lpfNeedsLoads: "", fractionsExceedOne: "", fractionsUndetermined: "", noLayers: "" }),
       run: async (_study, plan) => {
         const points: (PointResult | undefined)[] = [];
         await client.run({ kind: "points", points: plan.points }, { onPoint: (i, v) => (points[i] = v) }).promise;
         return points;
       },
-    });
+    } });
     const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
-    const [section] = outline(doc);
+    const section = outline(doc).at(-1)!;
     expect(section.id).toBe("studies");
     expect(section.blocks).toEqual([
       "h2 Matrix",
@@ -194,8 +258,10 @@ describe("the reference project's report", () => {
       expect.stringMatching(/^figure sweep: Winkel: /),
       expect.stringMatching(/^figure sweep: Winkel: Ex/),
     ]);
-    // Every matrix cell computed.
-    const matrix = doc.sections[0].blocks[2] as Extract<Block, { t: "table" }>;
-    expect(matrix.table.rows.flat().every((c) => c !== null)).toBe(true);
+    // Every matrix cell of the second laminate computed. The first has a ply
+    // whose biaxial strength cannot be, so there is no smallest reserve -
+    // except where its other plies fail already.
+    const matrix = doc.sections.at(-1)!.blocks[2] as Extract<Block, { t: "table" }>;
+    expect(matrix.table.rows.map(([, ...cells]) => cells.map((c) => c !== null))).toEqual([Array.from({ length: 8 }, (_, i) => i === 6), Array(8).fill(true)]);
   }, 120000);
 });

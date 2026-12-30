@@ -12,27 +12,32 @@
 // Every atom here is persisted. Each laminate gets its own storage key rather
 // than one blob for the whole project, so saving stays proportional to what
 // actually changed - editing one laminate does not rewrite the others.
+import { isStored, LAMINATE_IDS_KEY, LAMINATE_PREFIX, projectStorage } from "../lib/projectStorage";
+import type { TransverseForces } from "../lib/generated/TransverseForces";
+import type { Unknown } from "../lib/generated/Unknown";
 import { atom } from "jotai";
-import { atomWithStorage, createJSONStorage } from "jotai/utils";
+import { atomWithStorage, RESET } from "jotai/utils";
 import { atomFamily } from "jotai-family";
 import {
+  DEFAULT_CRITERION_ID,
   DEFAULT_LAMINATE_ID,
   LOAD_FIELDS,
   STRAIN_FIELDS,
   defaultLayers,
   type LayerRow,
 } from "../lib/constants";
-import { DEFAULT_MATERIAL_ID } from "./materialsAtoms";
+import { emptyLoads, type LoadsDto } from "../lib/types";
+import { DEFAULT_MATERIAL_ID, lastMaterialAtom, materialsAtom } from "./materialsAtoms";
 import { t } from "../i18n";
+import type { AnalysisEntry } from "./analyses";
 import { comparisonVariantsAtom } from "./comparisonAtoms";
 
 /** Module data an imported `.elamx` carried but this app does not model yet:
- *  further buckling / last-ply-failure analyses beyond the first, and modules
- *  with no web counterpart at all (cutouts, optimisations).
+ *  modules with no web counterpart at all - and the analyses of a kind beyond
+ *  the first, which ./analysisAtoms shows beside it.
  *
  *  Kept verbatim so that opening a desktop project here and saving it again
- *  does not quietly delete the rest of the user's work. Nothing reads these
- *  except the exporter - see lib/projectFile.ts. */
+ *  does not quietly delete the rest of the user's work. */
 export interface CarryOver {
   /** Name of the buckling analysis its buckling input came from. */
   bucklingName?: string;
@@ -48,6 +53,14 @@ export interface CarryOver {
   springInName?: string;
   /** Name of the cutout analysis its input came from. */
   cutoutName?: string;
+  /** What the file has on each of these analyses beyond their input. */
+  bucklingUnknown?: Unknown;
+  lastPlyFailureUnknown?: Unknown;
+  pressureVesselUnknown?: Unknown;
+  deformationUnknown?: Unknown;
+  vibrationUnknown?: Unknown;
+  springInUnknown?: Unknown;
+  cutoutUnknown?: Unknown;
   extraBucklings?: unknown[];
   extraLastPlyFailures?: unknown[];
   extraPressureVessels?: unknown[];
@@ -74,13 +87,22 @@ export interface LoadCase {
   useStrain: boolean[];
   deltaT: number;
   deltaH: number;
+  /** Whether the reserve factors apply to the mechanical loads only. Absent
+   *  means no, as in a file from before eLamX 3.3. */
+  keepHygrothermalConstant?: boolean;
+  /** Transverse forces in N/mm, for the shear between the plies. Absent means
+   *  none; the rest of the calculation does not use them. */
+  transverse?: TransverseForces;
+  /** What the file has on this calculation and nobody here knows. */
+  unknown?: Unknown;
 }
 
+/** Without a load: a number nobody entered would decide the verdict. */
 export function defaultLoadCase(name: string): LoadCase {
   return {
     id: crypto.randomUUID(),
     name,
-    dofValues: [1000, 0, 0, 0, 0, 0],
+    dofValues: [0, 0, 0, 0, 0, 0],
     useStrain: [false, false, false, false, false, false],
     deltaT: 0,
     deltaH: 0,
@@ -96,9 +118,11 @@ export interface LaminateConfig {
   invertZ: boolean;
   /** Reference-plane offset (z0 = tges/2 + offset), as in the file format. */
   offset: number;
-  /** Always at least one - see `loadCasesOf`. */
+  /** None in a file that has no calculation - see `loadCasesOf`. */
   loadCases: LoadCase[];
   carryOver?: CarryOver;
+  /** Analyses of the kinds kept as lists, by kind - see ./analyses. */
+  analyses?: Record<string, AnalysisEntry[]>;
 }
 
 export function defaultLaminateConfig(id: string, name: string, materialId: string): LaminateConfig {
@@ -114,16 +138,51 @@ export function defaultLaminateConfig(id: string, name: string, materialId: stri
   };
 }
 
+/** The worked example a first start opens with: a quasi-isotropic laminate
+ *  under a tension it withstands, so the first thing on screen is a finished
+ *  calculation to change rather than a form to fill in. */
+export function exampleLaminateConfig(id: string, materialId: string): LaminateConfig {
+  return {
+    ...defaultLaminateConfig(id, t("default.exampleName"), ""),
+    layers: [0, 45, -45, 90].map((angle, i) => ({
+      id: crypto.randomUUID(),
+      name: t("default.layerName", { nr: i + 1 }),
+      angle,
+      thickness: 0.125,
+      materialId,
+      criterionId: DEFAULT_CRITERION_ID,
+    })),
+    symmetric: true,
+    loadCases: [
+      { ...defaultLoadCase(t("default.loadCaseName", { nr: 1 })), dofValues: [200, 0, 0, 0, 0, 0] },
+    ],
+  };
+}
+
 /** A laminate's load cases, guaranteed non-empty.
  *
- *  Everything downstream indexes into this list, so an empty one would mean a
- *  laminate with no load at all - which the UI has no way to produce and the
- *  file format has no way to express, but a hand-edited storage entry could. */
+ *  A laminate of a file may have no calculation. It is shown with one that has
+ *  no load yet, which becomes the laminate's own with the first change -
+ *  opening and saving the file adds nothing to it. */
 export function loadCasesOf(config: LaminateConfig): LoadCase[] {
   return config.loadCases.length > 0
     ? config.loadCases
-    : [defaultLoadCase(t("default.loadCaseName", { nr: 1 }))];
+    : [{ ...defaultLoadCase(t("default.loadCaseName", { nr: 1 })), id: unsavedLoadCaseId(config.id) }];
 }
+
+/** The id of the load case shown for a laminate that has none. */
+export const unsavedLoadCaseId = (laminateId: string) => `${laminateId}:load`;
+
+/** A load case as the loads of an analysis of its own, or null where it
+ *  prescribes strains: there is then no load to take over. */
+export function loadsOf(loadCase: LoadCase): LoadsDto | null {
+  if (loadCase.useStrain.some(Boolean)) return null;
+  const loads = { ...emptyLoads(), delta_t: loadCase.deltaT, delta_h: loadCase.deltaH };
+  LOAD_FIELDS.forEach((field, i) => (loads[field] = loadCase.dofValues[i]));
+  return loads;
+}
+
+export const isLoaded = (loadCase: LoadCase) => [...loadCase.dofValues, loadCase.deltaT, loadCase.deltaH].some((v) => v !== 0);
 
 /** The stored shape before load cases existed: the four load fields sat
  *  directly on the laminate. A session saved then still has to open. */
@@ -138,13 +197,13 @@ interface LegacyLaminateConfig {
 
 function migrate(value: LaminateConfig): LaminateConfig {
   const legacy = value as LaminateConfig & LegacyLaminateConfig;
-  if (Array.isArray(legacy.loadCases) && legacy.loadCases.length > 0) return value;
+  if (Array.isArray(legacy.loadCases)) return value;
 
   const carry = legacy.carryOver;
   const first: LoadCase = {
     id: crypto.randomUUID(),
     name: carry?.calculationName ?? t("default.loadCaseName", { nr: 1 }),
-    dofValues: legacy.dofValues ?? [1000, 0, 0, 0, 0, 0],
+    dofValues: legacy.dofValues ?? [0, 0, 0, 0, 0, 0],
     useStrain: legacy.useStrain ?? [false, false, false, false, false, false],
     deltaT: legacy.deltaT ?? 0,
     deltaH: legacy.deltaH ?? 0,
@@ -179,7 +238,7 @@ function migrate(value: LaminateConfig): LaminateConfig {
   return { ...value, loadCases: [first, ...recovered], carryOver: keptCarry };
 }
 
-const jsonStorage = createJSONStorage<LaminateConfig>(() => localStorage);
+const jsonStorage = projectStorage<LaminateConfig>();
 
 // Migration on read rather than a one-off upgrade pass: a stored laminate is
 // only ever loaded through here, and a value written back is already in the
@@ -189,9 +248,31 @@ const storage = {
   getItem: (key: string, initial: LaminateConfig) => migrate(jsonStorage.getItem(key, initial)),
 };
 
-export const laminateStorageKey = (id: string) => `elamx.laminate.${id}`;
+export const laminateStorageKey = (id: string) => `${LAMINATE_PREFIX}${id}`;
 
-export const laminateIdsAtom = atomWithStorage<string[]>("elamx.laminateIds", [DEFAULT_LAMINATE_ID]);
+/** Without the ones that are listed and gone: two windows that change the list
+ *  at the same moment can leave one, which would show as a laminate without a
+ *  name or a ply. */
+const existing = (ids: string[]) => {
+  const kept = ids.filter((id) => id === DEFAULT_LAMINATE_ID || isStored(laminateStorageKey(id)));
+  return kept.length < ids.length ? kept : ids;
+};
+const jsonIds = projectStorage<string[]>();
+const idsStorage = {
+  ...jsonIds,
+  getItem: (key: string, initial: string[]) => existing(jsonIds.getItem(key, initial)),
+  subscribe: (key: string, callback: (ids: string[]) => void, initial: string[]) =>
+    jsonIds.subscribe!(key, (ids) => callback(existing(ids)), initial),
+};
+
+// Read at once: on a reload the page of a laminate must not take it for one
+// that is gone.
+export const laminateIdsAtom = atomWithStorage<string[]>(
+  LAMINATE_IDS_KEY,
+  [DEFAULT_LAMINATE_ID],
+  idsStorage,
+  { getOnInit: true },
+);
 
 export const laminateConfigFamily = atomFamily((id: string) =>
   atomWithStorage<LaminateConfig>(
@@ -285,7 +366,12 @@ export const laminateExistsFamily = atomFamily((id: string) =>
   atom((get) => get(laminateIdsAtom).includes(id)),
 );
 
-export const addLaminateAtom = atom(null, (get, set, materialId: string) => {
+/** Without a material it takes the one last looked at - which is the one just
+ *  created - or the first. */
+export const addLaminateAtom = atom(null, (get, set, chosen?: string) => {
+  const materials = get(materialsAtom);
+  const last = get(lastMaterialAtom);
+  const materialId = chosen ?? (materials.some((m) => m.id === last) ? last! : (materials[0]?.id ?? ""));
   const id = crypto.randomUUID();
   const name = t("default.laminateName", { nr: get(laminateIdsAtom).length + 1 });
   set(laminateConfigFamily(id), defaultLaminateConfig(id, name, materialId));
@@ -304,25 +390,15 @@ export const removeLaminateAtom = atom(null, (get, set, id: string) => {
       columns.filter((v) => v.laminateId !== id),
     );
   }
-  laminateConfigFamily.remove(id);
-  // atomFamily.remove only drops the in-memory atom; the stored value would
-  // otherwise outlive the laminate and reappear if the same id came back.
-  forgetStoredLaminate(id);
+  // Clears the stored value too. Not `atomFamily.remove` - see forgetLaminate
+  // in ./projectAtoms.
+  set(laminateConfigFamily(id), RESET);
 });
 
-/** Removes a laminate's persisted state. Exported because loading a project
- *  file has to clear the laminates it replaces, not just forget them. */
-export function forgetStoredLaminate(id: string) {
-  try {
-    localStorage.removeItem(laminateStorageKey(id));
-  } catch {
-    // Private mode or blocked site data: nothing to clean up, and failing to
-    // clean up must not stop the deletion the user asked for.
-  }
-}
-
 // "Laminat kopieren" like the Java original: deep copy with a "Kopie"/"copy"
-// name suffix; layers get fresh ids so later per-layer edits can't alias.
+// name suffix; layers get fresh ids so later per-layer edits can't alias. As
+// there, its analyses stay with the original: some of them used to come along
+// unseen, and went into the next saved file twice.
 export const duplicateLaminateAtom = atom(null, (get, set, sourceId: string) => {
   const source = get(laminateConfigFamily(sourceId));
   const id = crypto.randomUUID();
@@ -339,6 +415,8 @@ export const duplicateLaminateAtom = atom(null, (get, set, sourceId: string) => 
       dofValues: [...c.dofValues],
       useStrain: [...c.useStrain],
     })),
+    carryOver: undefined,
+    analyses: undefined,
   });
   set(laminateIdsAtom, (ids) => {
     const at = ids.indexOf(sourceId);

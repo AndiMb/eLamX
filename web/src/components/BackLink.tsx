@@ -1,14 +1,14 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { useIsMobile } from "../lib/useIsMobile";
+import { useIsNarrow } from "../lib/useIsMobile";
 
-// Desktop navigates via the always-visible sidebar tree, so it never needs
-// this; mobile has no persistent tree, so each detail screen needs an
-// explicit way back up one level beyond relying on the hardware/browser back
-// gesture alone.
+// The way up from a page of the touch shell, which has no tree. A laminate's
+// pages do without: their tabs and the bottom bar already lead everywhere a
+// link back would, and it would cost a row above the first input.
 export function BackLink({ to, label }: { to: string; label: string }) {
-  const isMobile = useIsMobile();
-  if (!isMobile) return null;
+  const narrow = useIsNarrow();
+  const { pathname } = useLocation();
+  if (!narrow || pathname.startsWith("/laminates/")) return null;
   return (
     <Link to={to} className="back-link">
       <ArrowLeft size={16} strokeWidth={1.75} /> {label}

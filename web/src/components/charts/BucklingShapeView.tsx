@@ -8,7 +8,7 @@ import {
 } from "../../store/bucklingAtoms";
 import { PlateView3D, type PlateViewLoad } from "./PlateView3D";
 import { PlateLegend, type PlateLegendModel } from "./PlateLegend";
-import { formatSignificant } from "../../lib/numberFormat";
+import { formatSignificantBeside } from "../../lib/numberFormat";
 import { plyGeometryOf } from "../../lib/plateScene/plyGeometry";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
 import { plateViewFamily } from "../../store/plateViewAtoms";
@@ -80,7 +80,7 @@ export function BucklingShapeView({ laminateId }: { laminateId: string }) {
               <option key={mode.index} value={i}>
                 {t("buckling.shape.modeOption", {
                   nr: i + 1,
-                  value: formatSignificant(mode.eigenvalue, 5, locale),
+                  value: formatSignificantBeside(mode.eigenvalue, 1, 5, locale),
                 })}
               </option>
             ))}

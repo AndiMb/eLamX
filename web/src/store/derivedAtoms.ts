@@ -15,12 +15,14 @@
 // guarantees editing laminate A never recomputes laminate B - each family
 // member is an independent atom graph that merely happens to also read the
 // shared materialsAtom.
+import { parseReserves } from "../lib/reserve";
 import { atom, type Getter } from "jotai";
 import { atomFamily } from "jotai-family";
 import { selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { LOAD_FIELDS, STRAIN_FIELDS } from "../lib/constants";
-import { loadableWithLastValue } from "../lib/loadable";
+import { levelsDto } from "../lib/criteriaList";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import {
   emptyLoads,
   emptyStrains,
@@ -36,6 +38,7 @@ import {
   loadCasesOf,
   type LaminateConfig,
   type LoadCase,
+  laminateIdsAtom,
 } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { snapshotsAtom } from "./comparisonAtoms";
@@ -55,6 +58,7 @@ export function laminateDtoOf(config: LaminateConfig): LaminateDto {
       material_id: l.materialId,
       criterion_id: l.criterionId,
       extra_criteria: l.extraCriteria ?? [],
+      ...levelsDto(l),
     })),
     symmetric: config.symmetric,
     with_middle_layer: config.withMiddleLayer,
@@ -151,6 +155,8 @@ export function buildCltRequest(
     loads,
     strains,
     use_strain: loadCase.useStrain as CltRequest["use_strain"],
+    ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
+    ...(loadCase.transverse ? { transverse: loadCase.transverse } : {}),
   };
 }
 
@@ -171,7 +177,19 @@ const SNAPSHOT_KEY = "snapshot";
 
 /** The key of any comparison column, a laminate's or a snapshot's. */
 export const columnKey = (variant: { laminateId: string; loadCaseId: string; snapshotId?: string }) =>
-  variant.snapshotId ? `${SNAPSHOT_KEY}|${variant.snapshotId}` : variantKey(variant.laminateId, variant.loadCaseId);
+  variant.snapshotId ? `${SNAPSHOT_KEY}|${variant.snapshotId}|${variant.loadCaseId}` : variantKey(variant.laminateId, variant.loadCaseId);
+
+/** A load case of any laminate by its id: the comparison puts one load on
+ *  several laminates. */
+export const loadCaseByIdFamily = atomFamily((loadCaseId: string) =>
+  atom((get): LoadCase | null => {
+    for (const id of get(laminateIdsAtom)) {
+      const found = loadCasesOf(get(laminateConfigFamily(id))).find((c) => c.id === loadCaseId);
+      if (found) return found;
+    }
+    return null;
+  }),
+);
 
 /** A CLT result for ANY of a laminate's load cases, not just the active one.
  *
@@ -181,17 +199,18 @@ export const columnKey = (variant: { laminateId: string; loadCaseId: string; sna
  *  switched the active case in another tab of the app. */
 export const variantResponseFamily = atomFamily((key: string) =>
   atom<Promise<CltResponse | null>>(async (get) => {
-    const [laminateId, loadCaseId] = key.split("|");
+    const [laminateId, loadCaseId, commonId] = key.split("|");
     if (laminateId === SNAPSHOT_KEY) {
       // A snapshot's column: computed from the snapshot's own copies, so it
       // answers the same after the laminate is changed or deleted.
       const snapshot = get(snapshotsAtom).find((s) => s.id === loadCaseId);
       if (!snapshot) return null;
-      const json = await elamx.compute_clt(JSON.stringify(snapshotCltRequest(snapshot)), key);
-      return JSON.parse(json) as CltResponse;
+      const common = commonId ? get(loadCaseByIdFamily(commonId)) : null;
+      const own = snapshotCltRequest(snapshot);
+      const json = await elamx.compute_clt(JSON.stringify(common ? buildCltRequest(own.laminate, own.materials, common) : own), key);
+      return parseReserves<CltResponse>(json);
     }
-    const config = get(laminateConfigFamily(laminateId));
-    const loadCase = loadCasesOf(config).find((c) => c.id === loadCaseId);
+    const loadCase = get(loadCaseByIdFamily(loadCaseId));
     if (!loadCase) return null;
 
     const { laminate, materials } = get(laminateRequestFamily(laminateId));
@@ -201,7 +220,7 @@ export const variantResponseFamily = atomFamily((key: string) =>
       JSON.stringify(buildCltRequest(laminate, materials, loadCase)),
       key,
     );
-    return JSON.parse(json) as CltResponse;
+    return parseReserves<CltResponse>(json);
   }),
 );
 
@@ -217,7 +236,7 @@ export const cltResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<CltResponse>>(async (get) => {
     const request = get(cltRequestFamily(laminateId));
     const json = await elamx.compute_clt(JSON.stringify(request), laminateId);
-    return JSON.parse(json) as CltResponse;
+    return parseReserves<CltResponse>(json);
   }),
 );
 
@@ -274,6 +293,19 @@ export const solvedStrainsFamily = atomFamily((laminateId: string) =>
 export const layerResultsFamily = atomFamily((laminateId: string) =>
   selectFromResponse(laminateId, (r) => r.layer_results),
 );
+
+/** All that decides whether the load case holds - see lib/strengthVerdict. */
+export const strengthResultFamily = atomFamily((laminateId: string) =>
+  selectFromResponse(laminateId, ({ layer_results, layer_contributions, interlaminar, interlaminar_error }) => ({
+    layer_results,
+    layer_contributions,
+    interlaminar,
+    interlaminar_error,
+  })),
+);
+
+/** Whether the result shown is from before the last change. */
+export const cltStaleFamily = atomFamily((laminateId: string) => staleOf(loadableCltResponseFamily(laminateId)));
 
 export const cltErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableCltResponseFamily(laminateId), (state) =>

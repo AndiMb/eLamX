@@ -1,0 +1,218 @@
+.property-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.property {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.property:last-child {
+  border-bottom: 0;
+}
+
+.property-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 11rem;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+
+.property-name {
+  color: var(--text-2);
+  font-size: var(--fs-md);
+  overflow-wrap: anywhere;
+}
+
+.property-symbol {
+  min-width: 2.6rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.property-row > .quantity,
+.property-row > input {
+  width: 100%;
+  min-width: 0;
+}
+
+.property-row > .input-problem {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+
+.property-row > .quantity input {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+/* A computed value stands where its field would, without the frame that
+   invites typing. */
+.property-computed {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--control-h);
+  padding: 0 var(--s-2);
+  border-radius: var(--radius-control);
+  background: var(--inset);
+}
+
+.property-text {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.property-row.text {
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 2fr);
+}
+
+.property-row.choice {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+  margin-top: 4px;
+}
+
+.property-row.choice .property-name {
+  font-size: var(--fs-sm);
+}
+
+.property-row.choice select {
+  width: 100%;
+  max-width: 100%;
+}
+
+.property-check,
+.property-summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 4px 0 0;
+  color: var(--warn);
+  font-size: var(--fs-sm);
+}
+
+.property-check svg,
+.property-summary svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.property-check.wrong,
+.property-summary.wrong {
+  color: var(--danger);
+}
+
+.property.wrong .quantity {
+  border-color: var(--danger);
+}
+
+.property.missing .quantity,
+.property.unusual .quantity {
+  border-color: var(--warn);
+}
+
+.property-summary {
+  margin: 0 0 var(--s-3);
+  font-size: var(--fs-md);
+}
+
+.property-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+}
+
+.material-origin dl,
+.catalog-source {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px var(--s-4);
+  margin: var(--s-2) 0 0;
+}
+
+.material-origin dt,
+.catalog-source dt {
+  color: var(--text-2);
+}
+
+.material-origin dd,
+.catalog-source dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.material-origin p {
+  margin: 0;
+}
+
+.property-more > summary {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+  color: var(--text-2);
+  font-size: var(--fs-md);
+}
+
+/* `display: flex` takes the marker away, so it is drawn. */
+.property-more > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s-2) 0 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.property-more[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+@media (max-width: 1023px) {
+  .property-switch,
+  .property-computed,
+  .property-more > summary,
+  .material-page .criterion-params > summary {
+    min-height: var(--touch-min);
+  }
+
+  .material-page .criterion-params > summary {
+    padding-block: 0;
+  }
+}
+
+/* A long name takes the first line, symbol and field the second. */
+@media (max-width: 640px) {
+  .property-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 12rem);
+  }
+
+  .property-row > .property-name {
+    grid-column: 1 / -1;
+  }
+
+  .property-symbol {
+    text-align: left;
+  }
+
+  .property-row.text,
+  .property-row.choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.constituent-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: var(--s-4) var(--s-5);
+}
+
+.constituent-groups h3 {
+  margin: 0 0 var(--s-1);
+  font-size: var(--fs-md);
+}

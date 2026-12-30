@@ -16,7 +16,7 @@ import { drawFailureBody } from "../canvas3d/failureBody";
 import { normalisedSurface, plateImageLegend, plateScales } from "../plateScene/assemble";
 import { canvasBlob, composePlateImage, type PlateImageStyle } from "../plateScene/exportImage";
 import { renderPlateImage } from "../plateScene/offscreen";
-import { formatSignificant } from "../numberFormat";
+import { formatEntered, formatSignificant } from "../numberFormat";
 import type { Locale } from "../../i18n";
 import type { Translate } from "../tables";
 import type { FigureRequest, PngFigure } from "./model";
@@ -87,7 +87,7 @@ async function drawPlate(
   const width = Math.round(PLATE_VIEW.width * scale);
   const height = Math.round(PLATE_VIEW.height * scale);
   const scales = plateScales(plate.surface, plate.length, plate.width, plate.thickness, plate.deflectionFraction);
-  const size = t("plate3d.export.size", { length: plate.length, width: plate.width });
+  const size = t("plate3d.export.size", { length: formatEntered(plate.length, locale), width: formatEntered(plate.width, locale) });
 
   const blob = await renderPlateImage(plate, {
     colors,

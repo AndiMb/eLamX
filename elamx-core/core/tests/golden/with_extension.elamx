@@ -1636,6 +1636,18 @@
                 <m_xy>0.0</m_xy>
                 <deltat>0.0</deltat>
                 <deltah>0.0</deltah>
+                <useStrain0>false</useStrain0>
+                <useStrain1>false</useStrain1>
+                <useStrain2>false</useStrain2>
+                <useStrain3>false</useStrain3>
+                <useStrain4>false</useStrain4>
+                <useStrain5>false</useStrain5>
+                <epsilon_x>0.0</epsilon_x>
+                <epsilon_y>0.0</epsilon_y>
+                <gamma_xy>0.0</gamma_xy>
+                <kappa_x>0.0</kappa_x>
+                <kappa_y>0.0</kappa_y>
+                <kappa_xy>0.0</kappa_xy>
             </minimalReserverFactorCalculator>
         </optimization>
         <optimization name="GM-Opt-Todoroki">
@@ -1716,6 +1728,18 @@
                 <m_xy>0.0</m_xy>
                 <deltat>0.0</deltat>
                 <deltah>0.0</deltah>
+                <useStrain0>false</useStrain0>
+                <useStrain1>false</useStrain1>
+                <useStrain2>false</useStrain2>
+                <useStrain3>false</useStrain3>
+                <useStrain4>false</useStrain4>
+                <useStrain5>false</useStrain5>
+                <epsilon_x>0.0</epsilon_x>
+                <epsilon_y>0.0</epsilon_y>
+                <gamma_xy>0.0</gamma_xy>
+                <kappa_x>0.0</kappa_x>
+                <kappa_y>0.0</kappa_y>
+                <kappa_xy>0.0</kappa_xy>
             </minimalReserverFactorCalculator>
         </optimization>
     </optimizations>

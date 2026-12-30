@@ -8,15 +8,17 @@
 
 use elamx_core::stacking_rules::RuleSettings;
 use elamx_core::clt::{
-    calculate_last_ply_failure, calculate_pressure_vessel, determine_values, get_layer_results,
+    calculate_last_ply_failure, calculate_pressure_vessel, determine_values, get_layer_results_with_middle,
     CltLaminate, CltLayer, LastPlyFailureInput, LastPlyFailureResult, LayerContribution, LayerResult, Loads,
     MassMoments, PressureVesselInput, PressureVesselResult, Strains,
 };
+use elamx_core::detail::interlaminar::{self, InterlaminarResult, TransverseForces};
+use elamx_core::detail::DetailError;
 use elamx_core::failure::{
     default_criterion_registry, failure_envelope, laminate_envelope, FailureEnvelope,
     laminate_rf_along, LaminateEnvelope, LaminateEnvelopeInput, LaminateFailureKind, DEFAULT_QUALITY,
 };
-use elamx_core::mathtools;
+use elamx_core::mathtools::{self, Vectors};
 use elamx_core::micromechanics::{self, Fibre, MatrixMaterial};
 use elamx_core::model::{Laminate, Material};
 use elamx_core::project::{read_elamx, read_elamxb, write_elamx, Project};
@@ -24,15 +26,23 @@ use elamx_core::carpet::{carpet_plot, CarpetValue};
 use elamx_core::cutout::{calculate as calculate_cutout, CutoutInput};
 use elamx_core::export::{export as export_deck, ExportOptions, ExportTarget};
 use elamx_core::optimization::{
-    exhaustive, genetic, sequential_decision, todoroki, GeneticParameters, OptimizationInput,
+    self, GeneticParameters, Method, Monitor, OptimizationInput, OptimizationProgress,
 };
 use elamx_core::spring_in::{calculate as calculate_spring_in, SpringInInput};
 use elamx_core::clt::LayerPosition;
 use elamx_core::plate::{
-    calculate_buckling, calculate_deformation, calculate_vibration, evaluate_plate_field,
-    mode_surface, vibration_mode_surface, BucklingInput, DeformationInput, DeformationResult,
+    buckling_accuracy, calculate_buckling_with_shapes, calculate_deformation,
+    calculate_vibration_with_shapes, evaluate_plate_field,
+    mode_surface, vibration_mode_surface, PlateGeometry, BucklingInput, DeformationInput, DeformationResult,
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
+#[cfg(feature = "full")]
+mod detail;
+#[cfg(feature = "full")]
+mod raw;
+#[cfg(test)]
+mod robust;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
@@ -44,7 +54,7 @@ pub fn init_panic_hook() {
     console_error_panic_hook::set_once();
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct CltRequest {
     laminate: Laminate,
@@ -54,11 +64,21 @@ struct CltRequest {
     /// Per-degree-of-freedom flag (order: eps_x, eps_y, gamma_xy, kappa_x,
     /// kappa_y, kappa_xy): `true` prescribes the strain, `false` the load.
     use_strain: [bool; 6],
+    /// Refer the reserve factors to the mechanical load alone and hold the
+    /// temperature and moisture change constant.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    keep_hygrothermal_constant: bool,
+    /// With them the answer has the shear between the plies as well.
+    #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+    transverse: TransverseForces,
 }
 
 /// All of `CltLaminate`'s engineering-constant getters, bundled for the JSON
 /// boundary. "Simple"/"fixed" = without/with Poisson restraint; "bend" =
-/// derived from bending rather than extensional stiffness.
+/// derived from bending rather than extensional stiffness. With the restraint
+/// there is no Poisson's ratio, so none is given.
 #[derive(Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct EngineeringConstantsDto {
@@ -70,8 +90,6 @@ struct EngineeringConstantsDto {
     ex_fixed: f64,
     ey_fixed: f64,
     g_fixed: f64,
-    nuxy_fixed: f64,
-    nuyx_fixed: f64,
     ex_bend_simple: f64,
     ey_bend_simple: f64,
     g_bend_simple: f64,
@@ -80,8 +98,6 @@ struct EngineeringConstantsDto {
     ex_bend_fixed: f64,
     ey_bend_fixed: f64,
     g_bend_fixed: f64,
-    nuxy_bend_fixed: f64,
-    nuyx_bend_fixed: f64,
     /// Seydel's orthotropy parameter.
     beta_d: f64,
     /// Transverse contraction parameter.
@@ -102,8 +118,6 @@ impl From<&CltLaminate> for EngineeringConstantsDto {
             ex_fixed: clt.ex_fixed(),
             ey_fixed: clt.ey_fixed(),
             g_fixed: clt.g_fixed(),
-            nuxy_fixed: clt.nuxy_fixed(),
-            nuyx_fixed: clt.nuyx_fixed(),
             ex_bend_simple: clt.ex_bend_simple(),
             ey_bend_simple: clt.ey_bend_simple(),
             g_bend_simple: clt.g_bend_simple(),
@@ -112,8 +126,6 @@ impl From<&CltLaminate> for EngineeringConstantsDto {
             ex_bend_fixed: clt.ex_bend_fixed(),
             ey_bend_fixed: clt.ey_bend_fixed(),
             g_bend_fixed: clt.g_bend_fixed(),
-            nuxy_bend_fixed: clt.nuxy_bend_fixed(),
-            nuyx_bend_fixed: clt.nuyx_bend_fixed(),
             beta_d: clt.beta_d(),
             nu_d: clt.nu_d(),
             gamma_d: clt.gamma_d(),
@@ -203,8 +215,12 @@ struct CltResponse {
     layer_contributions: Vec<LayerContributionDto>,
     /// Per-layer stresses/strains and reserve factors, evaluated with each
     /// layer's `criterion_id` (falling back to Puck if unset - see
-    /// `elamx_core::clt::get_layer_results`).
+    /// `elamx_core::clt::get_layer_results_with_middle`).
     layer_results: Vec<LayerResult>,
+    /// Shear between the plies; `null` without transverse forces and where it
+    /// could not be calculated, for which `interlaminar_error` has the reason.
+    interlaminar: Option<InterlaminarResult>,
+    interlaminar_error: Option<DetailError>,
 }
 
 /// Assembles the ABD matrix for a laminate and solves for whichever loads or
@@ -216,6 +232,10 @@ struct CltResponse {
 /// wasm-bindgen requires - `JsValue` can't be constructed outside a wasm32
 /// target, so keeping it out of the actual logic lets that logic run under
 /// plain `cargo test` on the host.
+// The one entry point a start needs. Everything else is exported only with
+// `full`, the default: without it the package is a third of the size, which
+// is what the browser loads first (web/src/lib/wasm.ts). What is not exported
+// the linker drops.
 #[wasm_bindgen]
 pub fn compute_clt(request_json: &str) -> Result<String, JsValue> {
     compute_clt_impl(request_json).map_err(|e| JsValue::from_str(&e))
@@ -232,8 +252,16 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
     determine_values(&clt, &mut loads, &mut strains, &request.use_strain);
 
     let criteria = default_criterion_registry();
-    let layer_results = get_layer_results(&clt, &loads, &strains, &request.materials, &criteria)
-        .map_err(|e| e.to_string())?;
+    let keep = request.keep_hygrothermal_constant;
+    let layer_results =
+        get_layer_results_with_middle(&clt, &loads, &strains, &request.use_strain, keep, &request.materials, &criteria)
+            .map_err(|e| e.to_string())?;
+    let shear = (!request.transverse.is_zero()).then(|| interlaminar::calculate(&clt, &request.materials, &request.transverse));
+    let (interlaminar, interlaminar_error) = match shear {
+        Some(Ok(result)) => (Some(result), None),
+        Some(Err(error)) => (None, Some(error)),
+        None => (None, None),
+    };
 
     let response = CltResponse {
         abd: clt.abd_matrix().clone(),
@@ -241,7 +269,7 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
         tges: clt.tges(),
         is_symmetric: clt.is_symmetric(),
         area_weight: clt.area_weight(),
-        mass_moments: clt.mass_moments().map(MassMomentsDto::from),
+        mass_moments: Some(clt.mass_moments().into()),
         loads,
         strains,
         engineering_constants: EngineeringConstantsDto::from(&clt),
@@ -253,12 +281,14 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
             .map(LayerContributionDto::from)
             .collect(),
         layer_results,
+        interlaminar,
+        interlaminar_error,
     };
 
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct AngleSweepRequest {
     laminate: Laminate,
@@ -291,7 +321,7 @@ struct AngleSweepResponse {
 /// coordinate system rotates from 0 to 360 degrees in `delta_angle_deg`
 /// steps - visualizes in-plane stiffness anisotropy. `request_json` only
 /// needs a `laminate` and its `materials` (no loads/strains/criteria).
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_angle_sweep(request_json: &str, delta_angle_deg: f64) -> Result<String, JsValue> {
     compute_angle_sweep_impl(request_json, delta_angle_deg).map_err(|e| JsValue::from_str(&e))
 }
@@ -331,12 +361,18 @@ fn compute_angle_sweep_impl(request_json: &str, delta_angle_deg: f64) -> Result<
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct BucklingRequest {
     laminate: Laminate,
     materials: HashMap<String, Material>,
     input: BucklingInput,
+    /// How many modes to send the shapes of, counting only those with a positive
+    /// load factor; all by default. The eigenvalues
+    /// always come all.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    shapes: Option<usize>,
 }
 
 #[derive(Serialize)]
@@ -353,7 +389,7 @@ struct BucklingModeDto {
 /// eigenvalue solve (which the UI runs on every input change) from carrying
 /// grid data for modes nobody is looking at, and lets the user switch the
 /// displayed mode without re-solving.
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct BucklingSurfaceRequest {
     input: BucklingInput,
@@ -379,7 +415,7 @@ struct BucklingResponse {
 ///
 /// Both `request_json` and the returned string are JSON, shaped by
 /// [`BucklingRequest`]/[`BucklingResponse`].
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_buckling(request_json: &str) -> Result<String, JsValue> {
     compute_buckling_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -390,7 +426,11 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
     let clt = CltLaminate::new(&request.laminate, &request.materials)
         .map_err(|e| e.to_string())?;
 
-    let result = calculate_buckling(&clt, &request.input).map_err(|e| e.to_string())?;
+    let result = calculate_buckling_with_shapes(
+        &clt,
+        &request.input,
+        request.shapes.map_or(Vectors::First(usize::MAX), Vectors::FirstPositive),
+    ).map_err(|e| e.to_string())?;
 
     let modes = result
         .modes
@@ -411,6 +451,32 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
+/// The critical load factor with better functions, to see how much it still
+/// moves. A call of its own, because it takes longer than the result itself.
+#[derive(Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+struct BucklingAccuracyRequest {
+    laminate: Laminate,
+    materials: HashMap<String, Material>,
+    input: BucklingInput,
+    /// From the response to the same input, `null` if it has none.
+    critical_factor: Option<f64>,
+}
+
+/// Returns `BucklingAccuracy` as JSON, or `null` when there is nothing to
+/// compare with.
+#[cfg_attr(feature = "full", wasm_bindgen)]
+pub fn compute_buckling_accuracy(request_json: &str) -> Result<String, JsValue> {
+    compute_buckling_accuracy_impl(request_json).map_err(|e| JsValue::from_str(&e))
+}
+
+fn compute_buckling_accuracy_impl(request_json: &str) -> Result<String, String> {
+    let request: BucklingAccuracyRequest = serde_json::from_str(request_json).map_err(|e| e.to_string())?;
+    let clt = CltLaminate::new(&request.laminate, &request.materials).map_err(|e| e.to_string())?;
+    let accuracy = buckling_accuracy(&clt, &request.input, request.critical_factor);
+    serde_json::to_string(&accuracy).map_err(|e| e.to_string())
+}
+
 /// Samples one buckling mode's displacement field w(x, y) on a square grid,
 /// normalised to a peak of 1. Rows run along y.
 ///
@@ -418,19 +484,15 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
 /// mode in [`compute_buckling`]'s response.
 /// What a mode surface request must satisfy before anything is sampled.
 ///
-/// The shape has to be the m x n the input declares, m and n have to lie
-/// within the tabulated shape functions - term 21 is an index past the end of
-/// the tables, not a finer mode - and the grid has to be a grid without being
-/// a request for gigabytes: the same ceiling the plate field keeps.
-fn check_mode_grid(shape: &[Vec<f64>], m: usize, n: usize, samples: usize) -> Result<(), String> {
+/// The shape has to be the m x n the input declares, for a plate and a number of
+/// terms there are shape functions for, and the grid has to be a grid without
+/// being a request for gigabytes: the same ceiling the plate field keeps.
+fn check_mode_grid(geometry: &PlateGeometry, shape: &[Vec<f64>], m: usize, n: usize, samples: usize) -> Result<(), String> {
     use elamx_core::plate::field::MAX_SAMPLES;
-    use elamx_core::plate::MAX_TERMS;
     if !(2..=MAX_SAMPLES).contains(&samples) {
         return Err(format!("samples must be within 2..={MAX_SAMPLES}, not {samples}"));
     }
-    if !(1..=MAX_TERMS).contains(&m) || !(1..=MAX_TERMS).contains(&n) {
-        return Err(format!("m={m}, n={n}: the terms must be within 1..={MAX_TERMS}"));
-    }
+    geometry.check(m, n).map_err(|e| e.to_string())?;
     if shape.len() != m || shape.iter().any(|row| row.len() != n) {
         return Err(format!(
             "mode shape is {}x{}, but the input declares m={m}, n={n}",
@@ -441,7 +503,7 @@ fn check_mode_grid(shape: &[Vec<f64>], m: usize, n: usize, samples: usize) -> Re
     Ok(())
 }
 
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_buckling_surface(request_json: &str) -> Result<String, JsValue> {
     compute_buckling_surface_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -450,13 +512,13 @@ fn compute_buckling_surface_impl(request_json: &str) -> Result<String, String> {
     let request: BucklingSurfaceRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
 
-    check_mode_grid(&request.shape, request.input.m, request.input.n, request.samples)?;
+    check_mode_grid(&request.input.geometry(), &request.shape, request.input.m, request.input.n, request.samples)?;
 
     let surface = mode_surface(&request.shape, &request.input, request.samples, request.samples);
     serde_json::to_string(&surface).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LastPlyFailureRequest {
     laminate: Laminate,
@@ -475,7 +537,7 @@ struct LastPlyFailureRequest {
 /// expansion coefficients, and the laminate's reference-plane offset. See
 /// `elamx_core::clt::last_ply_failure` - a UI showing these results should say
 /// so rather than let a user wonder why a changed p_spd changes nothing.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_last_ply_failure(request_json: &str) -> Result<String, JsValue> {
     compute_last_ply_failure_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -496,7 +558,7 @@ fn compute_last_ply_failure_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct DeformationRequest {
     laminate: Laminate,
@@ -511,7 +573,7 @@ struct DeformationRequest {
 /// The response is [`DeformationResult`] as JSON, including the deflection
 /// already sampled on a grid - unlike the buckling modes, there is exactly one
 /// field here, so there is nothing to choose between and no second call.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_deformation(request_json: &str) -> Result<String, JsValue> {
     compute_deformation_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -527,7 +589,7 @@ fn compute_deformation_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct DeformationFieldRequest {
     laminate: Laminate,
@@ -556,7 +618,7 @@ struct DeformationFieldRequest {
 /// Shaped by [`DeformationFieldRequest`]; the response is [`PlateFieldResult`]
 /// as JSON. Points the ply's failure criterion cannot evaluate come back as
 /// `null` in `values` rather than as a number.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_deformation_field(request_json: &str) -> Result<String, JsValue> {
     compute_deformation_field_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -603,7 +665,7 @@ fn compute_deformation_field_impl(request_json: &str) -> Result<String, String> 
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct PressureVesselRequest {
     laminate: Laminate,
@@ -618,7 +680,7 @@ struct PressureVesselRequest {
 ///
 /// Shaped by [`PressureVesselRequest`]; the response is
 /// [`PressureVesselResult`] as JSON.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_pressure_vessel(request_json: &str) -> Result<String, JsValue> {
     compute_pressure_vessel_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -636,7 +698,7 @@ fn compute_pressure_vessel_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct FailureEnvelopeRequest {
     material: Material,
@@ -658,7 +720,7 @@ fn default_envelope_quality() -> f64 {
 /// The response is [`FailureEnvelope`] as JSON. A `null` point marks a
 /// direction the criterion cannot evaluate; the surface has a hole there
 /// rather than the whole body being refused.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_failure_envelope(request_json: &str) -> Result<String, JsValue> {
     compute_failure_envelope_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -694,7 +756,7 @@ fn compute_failure_envelope_impl(request_json: &str) -> Result<String, String> {
 /// data this crate cannot calculate is preserved in the returned project and
 /// written back unchanged by [`export_elamx`], so an open/save cycle in the
 /// browser does not discard what the desktop application put there.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn import_elamx(xml: &str) -> Result<String, JsValue> {
     import_elamx_impl(xml).map_err(|e| JsValue::from_str(&e))
 }
@@ -704,15 +766,20 @@ fn import_elamx_impl(xml: &str) -> Result<String, String> {
     serde_json::to_string(&project).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct VibrationRequest {
     laminate: Laminate,
     materials: HashMap<String, Material>,
     input: VibrationInput,
+    /// How many modes to send the shapes of; all by default. The eigenvalues
+    /// always come all.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    shapes: Option<usize>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct VibrationSurfaceRequest {
     input: VibrationInput,
@@ -728,7 +795,7 @@ struct VibrationSurfaceRequest {
 /// core defines it, mode shapes and all - unlike buckling, which trims the
 /// shapes out, because a vibration mode list is the same size and the
 /// frontend wants the same thing from it.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_vibration(request_json: &str) -> Result<String, JsValue> {
     compute_vibration_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -738,13 +805,17 @@ fn compute_vibration_impl(request_json: &str) -> Result<String, String> {
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let clt = CltLaminate::new(&request.laminate, &request.materials)
         .map_err(|e| e.to_string())?;
-    let result = calculate_vibration(&clt, &request.input).map_err(|e| e.to_string())?;
+    let result = calculate_vibration_with_shapes(
+        &clt,
+        &request.input,
+        Vectors::First(request.shapes.unwrap_or(usize::MAX)),
+    ).map_err(|e| e.to_string())?;
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
 /// Samples one vibration mode's displacement field on a square grid,
 /// normalised to a peak of 1. Rows run along y.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_vibration_surface(request_json: &str) -> Result<String, JsValue> {
     compute_vibration_surface_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -753,14 +824,14 @@ fn compute_vibration_surface_impl(request_json: &str) -> Result<String, String> 
     let request: VibrationSurfaceRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
 
-    check_mode_grid(&request.shape, request.input.m, request.input.n, request.samples)?;
+    check_mode_grid(&request.input.geometry(), &request.shape, request.input.m, request.input.n, request.samples)?;
 
     let surface =
         vibration_mode_surface(&request.shape, &request.input, request.samples, request.samples);
     serde_json::to_string(&surface).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct MicroMechanicsRequest {
     /// The whole catalog, not one material: the frontend edits a fibre and
@@ -783,7 +854,7 @@ enum OptimizerKind {
     Genetic,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct OptimizationRequest {
     materials: HashMap<String, Material>,
@@ -792,52 +863,84 @@ struct OptimizationRequest {
     /// Only the genetic search reads this; the others ignore it.
     #[serde(default)]
     genetic: GeneticParameters,
-    /// The most candidates any search may evaluate.
-    ///
-    /// The exhaustive one needs it (it enumerates every order) and so does the
-    /// genetic one (it runs for a fixed number of generations, which can be
-    /// large). Passing it from the caller rather than fixing it here is the
-    /// point: a browser tab and a batch run want different numbers.
+    /// The most laminates a search may calculate. Passing it from the caller
+    /// rather than fixing it here is the point: a browser tab and a batch run
+    /// want different numbers.
     budget: usize,
+}
+
+impl OptimizationRequest {
+    fn method(&self) -> Method<'_> {
+        match self.optimizer {
+            OptimizerKind::Sequential => Method::Sequential,
+            OptimizerKind::Exhaustive => Method::BranchAndBound,
+            OptimizerKind::Todoroki => Method::Todoroki,
+            OptimizerKind::Genetic => Method::Genetic(&self.genetic),
+        }
+    }
+}
+
+#[wasm_bindgen]
+extern "C" {
+    /// A JavaScript function that takes a string.
+    #[wasm_bindgen(typescript_type = "((progress: string) => unknown) | undefined")]
+    pub type ProgressCallback;
+
+    #[wasm_bindgen(method, catch, js_name = call)]
+    fn call(this: &ProgressCallback, receiver: &JsValue, progress: &str) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(js_namespace = Date, js_name = now)]
+    fn now() -> f64;
+}
+
+/// Milliseconds between two progress reports.
+const PROGRESS_INTERVAL: f64 = 100.0;
+
+/// A monitor that hands the progress to `callback` ten times a second at most.
+/// The callback ends the calculation by throwing or by returning `false`.
+fn report_to<P: Serialize>(callback: Option<&ProgressCallback>) -> impl FnMut(&dyn Fn() -> P) -> bool + '_ {
+    let mut last = f64::NEG_INFINITY;
+    move |progress| {
+        let Some(callback) = callback else { return true };
+        let time = now();
+        // A clock set back must not silence the reports.
+        if (0.0..PROGRESS_INTERVAL).contains(&(time - last)) {
+            return true;
+        }
+        last = time;
+        let json = serde_json::to_string(&progress()).unwrap_or_default();
+        callback.call(&JsValue::UNDEFINED, &json).is_ok_and(|answer| answer != JsValue::FALSE)
+    }
 }
 
 /// Searches for a stacking sequence that meets every constraint.
 ///
 /// The response is `OptimizationResult` as the core defines it. Slow by the
 /// standards of everything else here - each candidate is a full analysis, and
-/// there are hundreds to thousands of them - so this belongs in the worker
-/// even more than the rest.
-#[wasm_bindgen]
-pub fn optimize(request_json: &str) -> Result<String, JsValue> {
-    optimize_impl(request_json).map_err(|e| JsValue::from_str(&e))
+/// there are hundreds to thousands of them - so this belongs in the batch
+/// worker. `on_progress` gets an `OptimizationProgress` as JSON, with the best
+/// stack so far, and can end the search by returning `false`.
+#[cfg_attr(feature = "full", wasm_bindgen)]
+pub fn optimize(request_json: &str, on_progress: Option<ProgressCallback>) -> Result<String, JsValue> {
+    let mut monitor = report_to::<OptimizationProgress>(on_progress.as_ref());
+    optimize_impl(request_json, &mut monitor).map_err(|e| JsValue::from_str(&e))
 }
 
-fn optimize_impl(request_json: &str) -> Result<String, String> {
+fn optimize_impl(request_json: &str, monitor: &mut Monitor) -> Result<String, String> {
     let request: OptimizationRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
-    let criteria = default_criterion_registry();
-    let result = match request.optimizer {
-        OptimizerKind::Sequential => {
-            sequential_decision(&request.input, &request.materials, &criteria)
-        }
-        OptimizerKind::Exhaustive => {
-            exhaustive(&request.input, &request.materials, &criteria, request.budget)
-        }
-        OptimizerKind::Todoroki => {
-            todoroki(&request.input, &request.materials, &criteria, request.budget)
-        }
-        OptimizerKind::Genetic => genetic(
-            &request.input,
-            &request.materials,
-            &criteria,
-            &request.genetic,
-            request.budget,
-        ),
-    };
+    let result = optimization::optimize(
+        request.method(),
+        &request.input,
+        &request.materials,
+        &default_criterion_registry(),
+        request.budget,
+        monitor,
+    );
     serde_json::to_string(&result.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct CutoutRequest {
     laminate: Laminate,
@@ -851,7 +954,7 @@ struct CutoutRequest {
 /// sampled angle, plus the two peaks. At the default 721 samples that is a
 /// list worth passing through a worker: the unsymmetric path solves a complex
 /// 4x4 system at every one of them.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_cutout(request_json: &str) -> Result<String, JsValue> {
     compute_cutout_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -863,7 +966,7 @@ fn compute_cutout_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct SpringInRequest {
     laminate: Laminate,
@@ -876,7 +979,7 @@ struct SpringInRequest {
 /// The response is `SpringInResult` as the core defines it. Cheap enough that
 /// the frontend can call it on every keystroke - it is a handful of
 /// multiplications on top of the ABD matrix.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_spring_in(request_json: &str) -> Result<String, JsValue> {
     compute_spring_in_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -893,7 +996,7 @@ fn compute_spring_in_impl(request_json: &str) -> Result<String, String> {
 ///
 /// Materials without one come back untouched, so the caller can hand over its
 /// list as it stands rather than filtering first.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn resolve_micromechanics(request_json: &str) -> Result<String, JsValue> {
     resolve_micromechanics_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -902,18 +1005,12 @@ fn resolve_micromechanics_impl(request_json: &str) -> Result<String, String> {
     let request: MicroMechanicsRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let mut materials = request.materials;
-    micromechanics::resolve(&mut materials, &request.fibres, &request.matrices).map_err(
-        |missing| {
-            format!(
-                "Material '{}': {} '{}' fehlt",
-                missing.material, missing.kind, missing.id
-            )
-        },
-    )?;
+    micromechanics::resolve(&mut materials, &request.fibres, &request.matrices)
+        .map_err(|e| e.to_string())?;
     serde_json::to_string(&materials).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LaminateEnvelopeRequest {
     laminate: Laminate,
@@ -927,7 +1024,7 @@ struct LaminateEnvelopeRequest {
 /// surface, per direction, and for final failure per degradation step on top
 /// of that. The resolution is in the request precisely so the caller can trade
 /// it off; see `LaminateEnvelopeInput`.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_laminate_envelope(request_json: &str) -> Result<String, JsValue> {
     compute_laminate_envelope_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -942,7 +1039,7 @@ fn compute_laminate_envelope_impl(request_json: &str) -> Result<String, String> 
     serde_json::to_string(&envelope).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LaminateEnvelopeRayRequest {
     laminate: Laminate,
@@ -954,7 +1051,7 @@ struct LaminateEnvelopeRayRequest {
 
 /// Where one load case meets the laminate's failure surface: the load factor
 /// and the point on the surface, for the marker in the 3D view (F2.4).
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_laminate_envelope_ray(request_json: &str) -> Result<String, JsValue> {
     compute_laminate_envelope_ray_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -976,7 +1073,7 @@ fn compute_laminate_envelope_ray_impl(request_json: &str) -> Result<String, Stri
 
 /// Serialises a project back to `.elamx` XML, in the element order and number
 /// formatting eLamX 3.x itself uses, so the file opens there unchanged.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn export_elamx(project_json: &str) -> Result<String, JsValue> {
     export_elamx_impl(project_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -986,7 +1083,7 @@ fn export_elamx_impl(project_json: &str) -> Result<String, String> {
     Ok(write_elamx(&project))
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct ExportRequest {
     laminate: Laminate,
@@ -1000,7 +1097,7 @@ struct ExportRequest {
 /// Returns the deck as one string - material cards and the layup, and nothing
 /// else. Unlike every other entry point here the answer is text rather than
 /// JSON, because text is what the solver reads.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn export_solver_deck(request_json: &str) -> Result<String, JsValue> {
     export_solver_deck_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1016,7 +1113,7 @@ fn export_solver_deck_impl(request_json: &str) -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct CarpetRequest {
     material: Material,
@@ -1027,7 +1124,7 @@ struct CarpetRequest {
 ///
 /// A material question, not a laminate one: nothing here refers to a stack,
 /// which is the point - the plot is read before there is one.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_carpet_plot(request_json: &str) -> Result<String, JsValue> {
     compute_carpet_plot_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1044,7 +1141,7 @@ fn compute_carpet_plot_impl(request_json: &str) -> Result<String, String> {
 /// original decides too: its batch mode takes a `--reducedinput` switch. Two
 /// files with the same root element and different meanings should not be told
 /// apart by guessing.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn import_elamxb(xml: &str) -> Result<String, JsValue> {
     import_elamxb_impl(xml).map_err(|e| JsValue::from_str(&e))
 }
@@ -1054,7 +1151,7 @@ fn import_elamxb_impl(xml: &str) -> Result<String, String> {
     serde_json::to_string(&project).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LayerStiffnessRequest {
     material: Material,
@@ -1081,7 +1178,7 @@ struct LayerStiffness {
 /// A ply, not a laminate: this depends on the material and the angle and on
 /// nothing else - not on the stack, not on the load - which is why it is its
 /// own entry point rather than part of the CLT response.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_layer_stiffness(request_json: &str) -> Result<String, JsValue> {
     compute_layer_stiffness_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1099,7 +1196,7 @@ fn compute_layer_stiffness_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&stiffness).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct StackingRulesRequest {
     /// The stored sequence, outside in, as the laminate keeps it.
@@ -1114,7 +1211,7 @@ struct StackingRulesRequest {
 /// share per orientation, longest run of one angle, +-45 outside.
 ///
 /// Advisory: every laminate is computed whatever this says.
-#[wasm_bindgen]
+#[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn check_stacking_rules(request_json: &str) -> Result<String, JsValue> {
     check_stacking_rules_impl(request_json).map_err(|e| JsValue::from_str(&e))
 }
@@ -1175,6 +1272,47 @@ mod tests {
         assert!(!parsed["is_symmetric"].as_bool().unwrap());
     }
 
+    /// One request has all that decides whether a load case holds.
+    #[test]
+    fn compute_clt_has_the_middles_and_the_shear() {
+        let answer = |change: &dyn Fn(&mut serde_json::Value)| -> serde_json::Value {
+            let mut request: serde_json::Value = serde_json::from_str(&sample_request(100.0, "\"max_stress\"")).unwrap();
+            change(&mut request);
+            serde_json::from_str(&compute_clt_impl(&request.to_string()).unwrap()).unwrap()
+        };
+        let plain = answer(&|_| ());
+        assert!(plain["layer_results"].as_array().unwrap().iter().all(|r| r["middle"]["rr"]["minimal_reserve_factor"].is_number()));
+        assert!(plain["interlaminar"].is_null() && plain["interlaminar_error"].is_null());
+        let sheared = answer(&|r| {
+            r["transverse"] = serde_json::json!({"q_x": 10.0, "q_y": 0.0});
+            r["materials"]["mat"]["additional_values"] = serde_json::json!({"interlaminar.r13": 80.0, "interlaminar.r23": 50.0});
+        });
+        assert!(sheared["interlaminar"]["plies"][0]["reserve_factor"].as_f64().unwrap() > 0.0);
+        assert_eq!(sheared["layer_results"], plain["layer_results"]);
+        let without = answer(&|r| r["transverse"] = serde_json::json!({"q_x": 10.0}));
+        assert_eq!(without["interlaminar"]["plies"][0]["strength_missing"], true);
+        let huge = answer(&|r| r["transverse"] = serde_json::json!({"q_x": 1.0e308, "q_y": 1.0e308}));
+        assert!(huge["interlaminar"].is_null() && huge["interlaminar_error"]["code"].is_string(), "{huge}");
+    }
+
+    #[test]
+    fn compute_clt_can_hold_the_temperature_constant() {
+        let factor = |keep: Option<bool>| {
+            let mut request: serde_json::Value =
+                serde_json::from_str(&sample_request(100.0, "\"max_stress\"")).unwrap();
+            request["loads"]["delta_t"] = serde_json::json!(-100.0);
+            request["materials"]["mat"]["alpha_t_nor"] = serde_json::json!(3.0e-5);
+            if let Some(keep) = keep {
+                request["keep_hygrothermal_constant"] = serde_json::json!(keep);
+            }
+            let response = compute_clt_impl(&request.to_string()).unwrap();
+            let parsed: serde_json::Value = serde_json::from_str(&response).unwrap();
+            parsed["layer_results"][1]["rr_lower"]["minimal_reserve_factor"].as_f64().unwrap()
+        };
+        assert_eq!(factor(None), factor(Some(false)));
+        assert!((factor(Some(true)) - factor(None)).abs() > 0.01);
+    }
+
     #[test]
     fn compute_clt_includes_layer_results_with_reserve_factors() {
         let response = compute_clt_impl(&sample_request(1000.0, "\"max_stress\""))
@@ -1207,8 +1345,8 @@ mod tests {
         assert!(contributions[0]["q_global"].is_array());
 
         assert!(parsed["area_weight"].as_f64().unwrap() > 0.0);
-        // Not symmetric, so no mass moments.
-        assert!(parsed["mass_moments"].is_null());
+        // Not symmetric, and still with a mass.
+        assert!(parsed["mass_moments"]["i0"].as_f64().unwrap() > 0.0);
     }
 
     #[test]
@@ -1678,9 +1816,8 @@ mod tests {
         assert!(compute_buckling_surface_impl(too_coarse).is_err());
     }
 
-    /// The shape functions are tabulated for 20 terms, so term 21 was an index
-    /// past the end of the tables - a panic, which in the browser is a trap
-    /// of the whole module - and the sample count had no ceiling at all.
+    /// A term too many would be an index out of bounds - a panic, which in the
+    /// browser is a trap of the whole module.
     #[test]
     fn mode_surfaces_refuse_terms_past_the_tables_and_unbounded_grids() {
         let shape = |m: usize, n: usize| serde_json::to_string(&vec![vec![0.1; n]; m]).unwrap();
@@ -1692,11 +1829,11 @@ mod tests {
                 shape(m, n)
             )
         };
-        assert!(compute_buckling_surface_impl(&request(20, 20, 11)).is_ok());
-        assert!(compute_buckling_surface_impl(&request(21, 20, 11)).is_err());
-        assert!(compute_buckling_surface_impl(&request(20, 21, 11)).is_err());
+        assert!(compute_buckling_surface_impl(&request(40, 40, 11)).is_ok());
+        assert!(compute_buckling_surface_impl(&request(41, 20, 11)).is_err());
+        assert!(compute_buckling_surface_impl(&request(20, 41, 11)).is_err());
         assert!(compute_buckling_surface_impl(&request(6, 6, 1_000_000)).is_err());
-        assert!(compute_vibration_surface_impl(&request(21, 20, 11)).is_err());
+        assert!(compute_vibration_surface_impl(&request(41, 20, 11)).is_err());
         assert!(compute_vibration_surface_impl(&request(6, 6, 1_000_000)).is_err());
     }
 
@@ -1733,7 +1870,7 @@ mod tests {
         let no_load = buckling_request("", "").replace("\"n_x\": -1.0", "\"n_x\": 0.0");
         assert!(compute_buckling_impl(&no_load).is_err());
 
-        let too_many_terms = buckling_request("", "").replace("\"m\": 6", "\"m\": 25");
+        let too_many_terms = buckling_request("", "").replace("\"m\": 6", "\"m\": 41");
         assert!(compute_buckling_impl(&too_many_terms).is_err());
 
         assert!(compute_buckling_impl("not json").is_err());
@@ -1789,7 +1926,48 @@ mod tests {
         assert!(xml.contains("<lastplyfailure name=\"LPF\">"));
         // Module data the core cannot calculate survives the browser round trip.
         assert!(xml.contains("<plugindaten name=\"Fremdmodul\">"));
-        assert_eq!(import_elamx_impl(&xml).unwrap(), json);
+        // The first file lacks the parameters of the criteria, which is said
+        // once; the written one has them.
+        let read = |json: &str| serde_json::from_str::<serde_json::Value>(json).unwrap();
+        let mut first = read(&json);
+        assert_eq!(first["import_notices"][0]["kind"], "missing_parameters");
+        first["import_notices"] = serde_json::json!([]);
+        assert_eq!(read(&import_elamx_impl(&xml).unwrap()), first);
+    }
+
+    /// The way the app takes, with an attribute and an element nobody knows on
+    /// everything the app has a shape of its own for. The core's own tests do
+    /// it for every element (`keep_unknown.rs`).
+    #[test]
+    fn unknown_fields_survive_the_json_boundary() {
+        let mut xml = include_str!("../../core/tests/golden/java/all_fields_java.elamx").to_string();
+        let tags = [
+            "elamx", "laminates", "laminate", "layer", "materials", "material", "fibres", "fibre",
+            "matrices", "matrix", "calculation", "buckling", "lastplyfailure", "pressurevessel",
+            "deformation", "vibration", "springIn", "cutout", "optimizations", "optimization",
+            "Stiffener", "minimalReserverFactorCalculator",
+        ];
+        for tag in tags {
+            for end in [" ", ">"] {
+                xml = xml.replace(&format!("<{tag}{end}"), &format!("<{tag} erfunden=\"{tag}\"{end}"));
+            }
+            xml = xml.replace(&format!("</{tag}>"), &format!("<neu_{tag}>1</neu_{tag}></{tag}>"));
+        }
+        let json = import_elamx_impl(&xml).unwrap();
+        let written = export_elamx_impl(&json).unwrap();
+        for tag in tags {
+            for text in [format!("erfunden=\"{tag}\""), format!("<neu_{tag}>1</neu_{tag}>")] {
+                let count = xml.matches(&text).count();
+                assert!(count > 0, "{text}");
+                assert_eq!(written.matches(&text).count(), count, "{text}");
+            }
+        }
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(parsed["import_notices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| n["kind"] == "kept_element"));
     }
 
     /// The export's request shape, which is the part a typo breaks silently:
@@ -1811,7 +1989,7 @@ mod tests {
             "laminate": laminate,
             "materials": materials,
             "target": { "solver": "nastran", "format": "small" },
-            "options": { "hygrothermal": false, "strength": false, "offset": "mid" },
+            "options": { "hygrothermal": false, "strength": false },
         });
         let deck = export_solver_deck_impl(&request.to_string()).expect("Nastran-Deck");
         assert!(deck.starts_with("MAT8"), "{deck}");
@@ -1821,11 +1999,11 @@ mod tests {
             "laminate": laminate,
             "materials": materials,
             "target": { "solver": "abaqus" },
-            "options": { "hygrothermal": false, "strength": true, "offset": "top" },
+            "options": { "hygrothermal": false, "strength": true },
         });
         let deck = export_solver_deck_impl(&abaqus.to_string()).expect("Abaqus-Deck");
         assert!(deck.contains("*FAIL STRESS"), "{deck}");
-        assert!(deck.contains(" OFFSET=SPOS"), "{deck}");
+        assert!(deck.contains("** Layers from bottom to top."), "{deck}");
     }
 
     #[test]
@@ -1835,10 +2013,10 @@ mod tests {
                           "with_middle_layer": false, "invert_z": false, "offset": 0.0 },
             "materials": {},
             "target": { "solver": "abaqus" },
-            "options": { "hygrothermal": false, "strength": false, "offset": "mid" },
+            "options": { "hygrothermal": false, "strength": false },
         });
-        // An empty stack is a deck with no plies, not an error.
-        assert!(export_solver_deck_impl(&request.to_string()).is_ok());
+        // An empty stack is no shell, and the offset ratio would divide by zero.
+        assert!(export_solver_deck_impl(&request.to_string()).is_err());
         assert!(export_solver_deck_impl("not json").is_err());
     }
 
@@ -1877,7 +2055,8 @@ mod tests {
     <laminate name="L" offset="0.0" symmetric="false" with_middle_layer="false" invert_z="false">
       <layer name="1"><angle>0.0</angle><material>UD</material></layer>
       <layer name="2"><angle>90.0</angle><material>UD</material></layer>
-      <loadcase name="LC"><n_x>100.0</n_x><ul_factor>1.5</ul_factor></loadcase>
+      <loadcase name="LC"><n_x>100.0</n_x><n_y>0</n_y><n_xy>0</n_xy>
+        <m_x>0</m_x><m_y>0</m_y><m_xy>0</m_xy><ul_factor>1.5</ul_factor></loadcase>
       <calculation name="C"><loadcase>LC</loadcase></calculation>
       <lastplyfailure name="LPF" degrade_all_on_fibre_failure="true">
         <loadcase>LC</loadcase><degradationFactor>1.0E-6</degradationFactor>
@@ -1897,6 +2076,8 @@ mod tests {
             laminate["last_ply_failures"][0]["input"]["degrade_all_on_fibre_failure"],
             true
         );
+        // eLamX has no default for a load, and says so.
+        assert!(import_elamxb_impl(&xml.replace("<n_y>0</n_y>", "")).is_err());
         assert!(import_elamxb_impl("<nope").is_err());
     }
 

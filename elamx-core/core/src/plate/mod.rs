@@ -14,24 +14,33 @@
 //! stiffness matrix, which is why both analyses carry a list of them and
 //! neither had to change anywhere else.
 
+mod beam_tables;
+pub mod bound;
 pub mod boundary;
+/// The integrals as the original tabulated them, kept as a reference for the
+/// quadrature.
+#[cfg(test)]
 mod boundary_tables;
 pub mod buckling;
 pub mod deformation;
 pub mod dmatrix;
 pub mod field;
+mod legendre;
+mod quadrature;
 pub mod ritz;
 pub mod stiffener;
+pub mod system;
 pub mod vibration;
 
-pub use boundary::{Boundary, BoundaryCondition};
-pub use boundary_tables::MAX_TERMS;
+pub use boundary::{Ansatz, Boundary, BoundaryCondition, MAX_TERMS};
 pub use buckling::{
-    calculate as calculate_buckling, mode_surface, BucklingError, BucklingInput, BucklingMode,
-    BucklingResult,
+    accuracy as buckling_accuracy, calculate as calculate_buckling,
+    calculate_with_shapes as calculate_buckling_with_shapes, mode_surface, BucklingAccuracy,
+    BucklingError, BucklingInput, BucklingMode, BucklingProblem, CriticalMode, BucklingResult,
 };
 pub use deformation::{
-    calculate as calculate_deformation, DeformationError, DeformationInput, DeformationResult,
+    calculate as calculate_deformation, DeformationError, DeformationInput, DeformationProblem,
+    DeformationResult,
     NamedLoad, TransverseLoad,
 };
 pub use dmatrix::DMatrixKind;
@@ -39,10 +48,9 @@ pub use field::{
     evaluate as evaluate_plate_field, PlateField, PlateFieldError, PlateFieldResult,
     PlateFieldSelection, DEFAULT_SAMPLES, MAX_SAMPLES, MIN_SAMPLES,
 };
-pub use stiffener::{
-    add_stiffener_mass, add_stiffener_stiffness, Stiffener, StiffenerDirection, StiffenerGeometry,
-};
+pub use stiffener::{Stiffener, StiffenerDirection, StiffenerGeometry};
+pub use system::{PlateError, PlateGeometry, RitzBlocks};
 pub use vibration::{
-    calculate as calculate_vibration, mode_surface as vibration_mode_surface, VibrationError,
-    VibrationInput, VibrationMode, VibrationResult,
+    calculate as calculate_vibration, calculate_with_shapes as calculate_vibration_with_shapes,
+    mode_surface as vibration_mode_surface, VibrationError, VibrationInput, VibrationMode, VibrationResult,
 };

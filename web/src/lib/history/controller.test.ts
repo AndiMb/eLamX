@@ -10,10 +10,19 @@ import {
   undoLabel,
   undoProject,
 } from "./index";
-import { emptyProject, loadProjectAtom, newProjectAtom, projectSnapshotV2Atom } from "../../store/projectAtoms";
-import { laminateConfigFamily } from "../../store/laminateAtoms";
+import {
+  emptyProject,
+  loadProjectAtom,
+  newProjectAtom,
+  projectFilePathAtom,
+  projectNameAtom,
+  projectSnapshotV2Atom,
+} from "../../store/projectAtoms";
+import { laminateConfigFamily, laminateIdsAtom } from "../../store/laminateAtoms";
 import { bucklingInputFamily, bucklingStorageKey, defaultBucklingInput } from "../../store/bucklingAtoms";
-import { DEFAULT_LAMINATE_ID } from "../constants";
+import { DEFAULT_LAMINATE_ID, defaultFibre, defaultMaterial, defaultMatrix, defaultMicroMechanics } from "../constants";
+import { materialsAtom } from "../../store/materialsAtoms";
+import { fibresAtom, matricesAtom, recomputeMicromechanicsAtom } from "../../store/micromechanicsAtoms";
 
 let clock = 0;
 let inField = false;
@@ -93,6 +102,19 @@ describe("die Historie am Store", () => {
     expect(angle(store)).toBe(0);
   });
 
+  it("hinterlässt keinen Schritt, wenn ein Feld seine Eingabe zurücknimmt", () => {
+    const store = setup();
+    inField = true;
+    setAngle(store, 1);
+    setAngle(store, 10);
+    expect(store.get(historyAtom)!.past).toHaveLength(1);
+    setAngle(store, 0);
+    expect(store.get(historyAtom)!.past).toHaveLength(0);
+    setAngle(store, 5);
+    undoProject();
+    expect(angle(store)).toBe(0);
+  });
+
   it("benennt einen Schritt mit einem Label und bündelt ihn", () => {
     const store = setup();
     historyStep("Lagen verschoben", () => {
@@ -121,17 +143,98 @@ describe("die Historie am Store", () => {
     expect(store.get(projectSnapshotV2Atom).modules[lam].buckling).toBeNull();
   });
 
-  it("leert die Historie beim Öffnen und bei einem neuen Projekt", () => {
+  it("nimmt das Öffnen und ein neues Projekt als einen Schritt zurück", () => {
+    const store = setup();
+    store.set(projectNameAtom, "Meins");
+    store.set(projectFilePathAtom, "C:/meins.elamx");
+    setAngle(store, 30);
+    // Straight away and in a field: still a step of its own.
+    inField = true;
+    const file = emptyProject();
+    file.laminates = [{ ...file.laminates[0], id: "from-file" }];
+    store.set(loadProjectAtom, file);
+    store.set(projectNameAtom, "Datei");
+    store.set(projectFilePathAtom, "C:/datei.elamx");
+    expect(store.get(historyAtom)!.past).toHaveLength(2);
+
+    expect(undoProject()).toBe(true);
+    expect(angle(store)).toBe(30);
+    // Saving now must write to the file this work came from.
+    expect(store.get(projectNameAtom)).toBe("Meins");
+    expect(store.get(projectFilePathAtom)).toBe("C:/meins.elamx");
+    expect(redoProject()).toBe(true);
+    expect(store.get(laminateIdsAtom)).toEqual(["from-file"]);
+    expect(store.get(projectFilePathAtom)).toBe("C:/datei.elamx");
+    undoProject();
+
+    store.set(newProjectAtom);
+    expect(angle(store)).toBe(0);
+    expect(store.get(projectFilePathAtom)).toBeNull();
+    undoProject();
+    expect(angle(store)).toBe(30);
+    expect(store.get(projectFilePathAtom)).toBe("C:/meins.elamx");
+    undoProject();
+    expect(angle(store)).toBe(0);
+  });
+
+  it("hat nach dem Öffnen einer Datei genau diesen Schritt", () => {
     const store = setup();
     setAngle(store, 30);
-    expect(store.get(historyAtom)!.past).toHaveLength(1);
-    store.set(loadProjectAtom, emptyProject());
-    expect(store.get(historyAtom)!.past).toHaveLength(0);
-    expect(undoProject()).toBe(false);
+    const file = emptyProject();
+    // As importProject builds it: a name the file did not have is undefined,
+    // and gone once the laminate has been through storage.
+    file.laminates = [{ ...file.laminates[0], id: "from-file", analyses: undefined, carryOver: { bucklingName: "B", cutoutName: undefined } }];
+    store.set(loadProjectAtom, file);
+    store.get(laminateConfigFamily("from-file"));
+    expect(store.get(historyAtom)?.past).toHaveLength(2);
+    expect(undoProject()).toBe(true);
+    expect(angle(store)).toBe(30);
+  });
 
-    setAngle(store, 15);
-    store.set(newProjectAtom);
-    expect(store.get(historyAtom)!.past).toHaveLength(0);
+  it("nimmt mit einem Faservolumenanteil zurück, was daraus berechnet wurde", async () => {
+    const store = setup();
+    store.set(fibresAtom, [defaultFibre("f", "Faser")]);
+    store.set(matricesAtom, [defaultMatrix("x", "Matrix")]);
+    const micro = { ...defaultMaterial(), id: "mm", micro: defaultMicroMechanics("f", "x") };
+    store.set(materialsAtom, [micro]);
+    await store.set(recomputeMicromechanicsAtom);
+    checkpointHistory();
+    const start = store.get(materialsAtom);
+    const steps = store.get(historyAtom)!.past.length;
+    const setPhi = async (phi: number) => {
+      store.set(materialsAtom, (ms) => ms.map((m) => ({ ...m, micro: { ...m.micro!, phi } })));
+      await store.set(recomputeMicromechanicsAtom);
+    };
+    inField = true;
+    await setPhi(0.4);
+    expect(store.get(materialsAtom)[0].e_par).not.toBe(start[0].e_par);
+    expect(store.get(historyAtom)!.past).toHaveLength(steps + 1);
+    undoProject();
+    await store.set(recomputeMicromechanicsAtom);
+    expect(store.get(materialsAtom)).toEqual(start);
+    expect(store.get(historyAtom)!.future).toHaveLength(1);
+    // Typed and taken back.
+    await setPhi(0.4);
+    await setPhi(start[0].micro!.phi);
+    expect(store.get(historyAtom)!.past).toHaveLength(steps);
+  });
+
+  it("macht auch das erste Tippen nach dem Öffnen zu einem Schritt", () => {
+    const store = setup();
+    const file = emptyProject();
+    file.laminates = [{ ...file.laminates[0], carryOver: { bucklingName: "B", cutoutName: undefined } }];
+    store.set(loadProjectAtom, file);
+    const opened = store.get(historyAtom)!.past.length;
+    inField = true;
+    // Through storage, as a write to it hands them back.
+    const typed = (value: number) => {
+      setAngle(store, value);
+      store.set(laminateConfigFamily(lam), JSON.parse(JSON.stringify(store.get(laminateConfigFamily(lam)))));
+    };
+    typed(4);
+    typed(45);
+    expect(store.get(historyAtom)!.past).toHaveLength(opened + 1);
+    undoProject();
     expect(angle(store)).toBe(0);
   });
 });

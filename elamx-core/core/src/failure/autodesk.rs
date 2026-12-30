@@ -5,20 +5,18 @@
 //! [`SolverTsaiWu`] with Helius's own two parameters. The Hashin is not the
 //! `hashin` in this crate: it weights the shear term of fibre tension with an
 //! alpha the user sets, and its matrix-compression mode is built on a separate
-//! transverse shear strength R23 rather than on the transverse one.
+//! transverse shear strength R23 rather than on the in-plane one.
 
+use super::solver_hashin::{self, Weighting};
 use super::solver_tsai_wu::SolverTsaiWu;
-use super::{additional_value, Criterion, CriterionError, LayerContext, ReserveFactor};
+use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "autodesk_tsai_wu.f12_star";
 pub const SIG_BIAX: &str = "autodesk_tsai_wu.sig_biax";
 
 /// Helius's Tsai-Wu: the shared implementation, Helius's parameters.
-pub const AUTODESK_TSAI_WU: SolverTsaiWu = SolverTsaiWu {
-    f12_star_key: F12_STAR,
-    sig_biax_key: SIG_BIAX,
-};
+pub const AUTODESK_TSAI_WU: SolverTsaiWu = SolverTsaiWu { parameters: [F12_STAR, SIG_BIAX] };
 
 /// How much of the shear stress counts towards fibre tensile failure. One in
 /// the property sheet, which is the classical Hashin; zero leaves fibre tension
@@ -31,19 +29,24 @@ pub const R23: &str = "autodesk_hashin.r23";
 pub struct AutodeskHashin;
 
 impl Criterion for AutodeskHashin {
-    fn reserve_factor(
+    fn parameters(&self) -> &'static [&'static str] {
+        &[ALPHA, R23]
+    }
+
+    fn input_error(&self, material: &Material, &[alpha, r23, ..]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(R23, r23, false))
+            .or_else(|| invalid_parameter(ALPHA, alpha, true))
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        &[alpha, r23, ..]: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        super::solver_hashin::reserve_factor(
-            material,
-            state.stress,
-            additional_value(material, ALPHA)?,
-            additional_value(material, R23)?,
-            "Autodesk-Hashin",
-        )
+    ) -> Result<Verdict, CriterionError> {
+        solver_hashin::evaluate(material, state.stress, Weighting { alpha, r23 }, "Autodesk-Hashin")
     }
 }
 
@@ -84,10 +87,9 @@ mod tests {
             ([2000.0, 0.0, 0.0], "FiberFailureTension"),
             ([-1200.0, 0.0, 0.0], "FiberFailureCompression"),
             ([0.0, 50.0, 0.0], "MatrixFailureTension"),
-            // Pure shear reaches 1 in BOTH modes at once here (alpha = 1), and
-            // the original only lets the matrix take over when it is strictly
-            // smaller - so a tie is reported as fibre failure.
-            ([0.0, 0.0, 70.0], "FiberFailureTension"),
+            // Pure shear reaches 1 in BOTH modes at once here (alpha = 1). It
+            // is the matrix that shear destroys.
+            ([0.0, 0.0, 70.0], "MatrixFailureTension"),
         ] {
             let rf = AutodeskHashin
                 .reserve_factor(&material(), None, &at(stress))

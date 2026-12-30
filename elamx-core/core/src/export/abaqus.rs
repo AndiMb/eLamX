@@ -2,7 +2,7 @@
 //! Reference: eLamX2/Export/src/de/elamx/export/Abaqus/AbaqusExport.java
 
 use super::java_number::java_double;
-use super::{ExportLayer, ExportOptions, Offset};
+use super::{layer_order_comment, ExportOptions, Stack};
 use crate::model::Material;
 
 /// eLamX's own warning, word for word.
@@ -21,7 +21,7 @@ const WARNING: &str = "\
 ";
 
 pub(super) fn export(
-    layers: &[ExportLayer],
+    stack: &Stack,
     materials: &[&Material],
     options: ExportOptions,
 ) -> String {
@@ -29,7 +29,7 @@ pub(super) fn export(
     for (index, material) in materials.iter().enumerate() {
         out.push_str(&material_block(material, index + 1, options));
     }
-    out.push_str(&section(layers, options));
+    out.push_str(&section(stack));
     out
 }
 
@@ -54,13 +54,15 @@ fn material_block(material: &Material, number: usize, options: ExportOptions) ->
     ));
 
     if options.strength {
+        // Abaqus wants the compressive strengths negative (Analysis User's
+        // Guide 22.2.3).
         out.push_str("*FAIL STRESS\n");
         out.push_str(&format!(
             "{}, {}, {}, {}, {}\n",
             java_double(material.r_par_ten),
-            java_double(material.r_par_com),
+            java_double(0.0 - material.r_par_com),
             java_double(material.r_nor_ten),
-            java_double(material.r_nor_com),
+            java_double(0.0 - material.r_nor_com),
             java_double(material.r_shear),
         ));
     }
@@ -77,18 +79,16 @@ fn material_block(material: &Material, number: usize, options: ExportOptions) ->
     out
 }
 
-fn section(layers: &[ExportLayer], options: ExportOptions) -> String {
-    let mut out = String::from("*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE\n");
-    // SPOS and SNEG name the surface the reference plane sits on. The original
-    // writes them on their own line, which Abaqus reads as a continuation of
-    // the keyword line above only because the line ends without a comma - a
-    // quirk of the deck this port keeps rather than tidies.
-    match options.offset {
-        Offset::Top => out.push_str(" OFFSET=SPOS\n"),
-        Offset::Bot => out.push_str(" OFFSET=SNEG\n"),
-        Offset::Mid => {}
+fn section(stack: &Stack) -> String {
+    let mut out = layer_order_comment("**");
+    out.push_str("*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE");
+    if stack.offset != 0.0 {
+        // Where the reference surface lies relative to the midsurface, as a
+        // fraction of the thickness.
+        out.push_str(&format!(", OFFSET={}", java_double(-stack.offset / stack.thickness)));
     }
-    for layer in layers {
+    out.push('\n');
+    for layer in &stack.layers {
         out.push_str(&format!(
             "{}, , {}, {}\n",
             java_double(layer.thickness),
@@ -102,7 +102,7 @@ fn section(layers: &[ExportLayer], options: ExportOptions) -> String {
 #[cfg(test)]
 mod tests {
     use super::super::tests::laminate_and_materials;
-    use super::super::{export as export_deck, ExportOptions, ExportTarget, Offset};
+    use super::super::{export as export_deck, ExportOptions, ExportTarget};
 
     fn deck(options: ExportOptions) -> String {
         let (laminate, materials) = laminate_and_materials();
@@ -132,6 +132,8 @@ mod tests {
 *DENSITY
 2.7E-9
 
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
 *SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE
 0.125, , mat1, 0.0
 0.125, , mat1, 45.0
@@ -160,17 +162,21 @@ mod tests {
     }
 
     #[test]
-    fn strength_expansion_and_offset_reach_the_deck() {
-        let text = deck(ExportOptions {
-            hygrothermal: true,
-            strength: true,
-            offset: Offset::Top,
-        });
-        assert!(text.contains("*FAIL STRESS\n2000.0, 1200.0, 60.0, 200.0, 90.0\n"), "{text}");
+    fn strength_and_expansion_reach_the_deck() {
+        let text = deck(ExportOptions { hygrothermal: true, strength: true });
+        assert!(text.contains("*FAIL STRESS\n2000.0, -1200.0, 60.0, -200.0, 90.0\n"), "{text}");
         assert!(text.contains("*EXPANSION,TYPE=ORTHO\n1.0E-6, 3.5E-5\n"), "{text}");
-        assert!(text.contains("COMPOSITE\n OFFSET=SPOS\n"), "{text}");
+    }
 
-        let bottom = deck(ExportOptions { offset: Offset::Bot, ..Default::default() });
-        assert!(bottom.contains(" OFFSET=SNEG\n"), "{bottom}");
+    /// The offset of the laminate, as a fraction of its thickness and seen
+    /// from the midsurface.
+    #[test]
+    fn the_laminates_offset_reaches_the_section() {
+        let (mut laminate, materials) = laminate_and_materials();
+        laminate.offset = 0.375;
+        let text =
+            export_deck(&laminate, &materials, ExportTarget::Abaqus, ExportOptions::default())
+                .unwrap();
+        assert!(text.contains("COMPOSITE, OFFSET=-0.5\n"), "{text}");
     }
 }

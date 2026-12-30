@@ -6,14 +6,13 @@ import type { Loads } from "./Loads";
  */
 export type LastPlyFailureInput = { 
 /**
- * The applied load, held constant over the whole analysis. Hygrothermal
- * fields are not part of it - see the module documentation.
+ * The applied load including `delta_t` and `delta_h`, held constant over
+ * the whole analysis.
  */
 loads: Loads, 
 /**
- * Factor a degraded ply's stiffness is multiplied by (`degFac`). Small
- * but non-zero: a ply that carried nothing at all would make the ABD
- * matrix singular.
+ * Factor a degraded ply's stiffness is multiplied by (`degFac`). Within
+ * 0..=1; 0 counts as 1e-9.
  */
 degradation_factor: number, 
 /**
@@ -29,4 +28,9 @@ j_a: number,
 /**
  * Whether a fibre failure also degrades the ply's matrix moduli.
  */
-degrade_all_on_fibre_failure: boolean, };
+degrade_all_on_fibre_failure: boolean, 
+/**
+ * Whether the reserve factors apply to the mechanical loads only, with
+ * the thermal and moisture loads held at their value.
+ */
+keep_hygrothermal_constant?: boolean, };

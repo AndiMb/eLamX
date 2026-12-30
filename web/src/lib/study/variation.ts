@@ -73,11 +73,16 @@ export function applyVariation(input: SweepInput, v: VariationDef, value: number
     case "load": {
       const c = input.loadCase;
       if (v.component === "factor") {
-        // Every prescribed load scaled; a prescribed strain is not a load and
-        // stays, and so do temperature and moisture.
+        // Every prescribed load scaled, the transverse forces with them; a
+        // prescribed strain is not a load and stays, and so do temperature
+        // and moisture.
         return {
           ...input,
-          loadCase: { ...c, dofValues: c.dofValues.map((d, i) => (c.useStrain[i] ? d : d * value)) },
+          loadCase: {
+            ...c,
+            dofValues: c.dofValues.map((d, i) => (c.useStrain[i] ? d : d * value)),
+            ...(c.transverse ? { transverse: { q_x: c.transverse.q_x * value, q_y: c.transverse.q_y * value } } : {}),
+          },
         };
       }
       const i = DOF_INDEX[v.component];

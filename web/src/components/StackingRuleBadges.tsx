@@ -11,7 +11,8 @@ import {
 import type { RuleResult } from "../lib/generated/RuleResult";
 import type { StackingRule } from "../lib/generated/StackingRule";
 import type { OrientationFamily } from "../lib/generated/OrientationFamily";
-import { formatFixed } from "../lib/numberFormat";
+import { formatEntered, formatFixed, formatFixedBeside } from "../lib/numberFormat";
+import { Field } from "./Field";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { historyStep } from "../lib/history";
 import { useLocale, useT, type MessageKey } from "../i18n";
@@ -34,16 +35,21 @@ const FAMILY_LABELS: Record<OrientationFamily, string> = {
   ninety: "90°",
 };
 
+/** Without the noise of the arithmetic, which would decide the side. */
+const clean = (percent: number) => Number(percent.toPrecision(12));
+
 function useRuleText() {
   const t = useT();
   const locale = useLocale();
   const settings = useAtomValue(effectiveRuleSettingsAtom);
   const angle = (a: number) => `${formatFixed(a, Number.isInteger(a) ? 0 : 1, locale)}°`;
-  const percent = (share: number) => `${formatFixed(share * 100, 0, locale)} %`;
+  // A share just below the least one is not written as that one.
+  const least = clean(settings.min_fraction * 100);
+  const percent = (share: number) => `${formatFixedBeside(clean(share * 100), least, 0, locale)} %`;
 
   const label = (rule: StackingRule) =>
     t(RULE_KEYS[rule].label, {
-      percent: percent(settings.min_fraction),
+      percent: `${formatEntered(least, locale)} %`,
       count: settings.max_consecutive,
     });
 
@@ -212,25 +218,25 @@ function StackingRulesDialog({
               <p className="rules-detail">{detail(r)}</p>
               <p className="hint">{t(RULE_KEYS[r.rule].why)}</p>
               {r.rule === "min_fraction" && (
-                <label className="rules-threshold">
-                  {t("rules.threshold.minFraction")}
+                <Field className="rules-threshold" label={t("rules.threshold.minFraction")}>
                   <SafeNumberInput
                     value={Math.round(settings.min_fraction * 1000) / 10}
-                    onChange={(v) => update({ min_fraction: Math.min(100, Math.max(0, v)) / 100 })}
-                    aria-label={t("rules.threshold.minFraction")}
+                    min={0}
+                    max={100}
+                    unit="%"
+                    onChange={(v) => update({ min_fraction: v / 100 })}
                   />
-                  %
-                </label>
+                </Field>
               )}
               {r.rule === "max_consecutive" && (
-                <label className="rules-threshold">
-                  {t("rules.threshold.maxConsecutive")}
+                <Field className="rules-threshold" label={t("rules.threshold.maxConsecutive")}>
                   <SafeNumberInput
                     value={settings.max_consecutive}
-                    onChange={(v) => update({ max_consecutive: Math.max(1, Math.round(v)) })}
-                    aria-label={t("rules.threshold.maxConsecutive")}
+                    min={1}
+                    integer
+                    onChange={(max_consecutive) => update({ max_consecutive })}
                   />
-                </label>
+                </Field>
               )}
             </li>
           ))}

@@ -1,3 +1,4 @@
+import { Symbols } from "./Symbols";
 import { Link } from "react-router-dom";
 import { springInFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
@@ -8,13 +9,18 @@ import {
   springInInputFamily,
 } from "../store/springInAtoms";
 import { SPRING_IN_MODELS, type SpringInInputDto, type SpringInModelId } from "../lib/types";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
-import { BackLink } from "./BackLink";
+import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
+import { Info } from "./Info";
+import { Panel } from "./Panel";
 import { Sym } from "./Sym";
 import { SpringInOutlineView } from "./charts/SpringInOutlineView";
 import { HowWasThisComputed } from "./HowWasThisComputed";
+import { cornerChange } from "../lib/springIn";
 import { formatSignificant } from "../lib/numberFormat";
+import { CornerSection } from "./details/CornerSection";
 import { useLocale, useT } from "../i18n";
 
 // How far a corner cured from this laminate closes when it leaves the tool.
@@ -74,205 +80,145 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
   const enhanced = input.model.model === "enhanced_radford" ? input.model : null;
 
   return (
-    <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("springIn.intro")}</p>
-
-      <div className="module-split">
-        <section className="panel module-input">
-          <h2>{t("springIn.input.title")}</h2>
-
-          <h3>{t("springIn.geometry")}</h3>
-          <div className="field-grid">
-            <label>
-              <span className="field-label">
-                <Sym base="φ" />
-              </span>
-              <Quantity
-                category="angle"
-                value={input.angle}
-                onChange={(v) => update("angle", v)}
-              />
-            </label>
-            <label>
-              <span className="field-label">
-                <Sym base="r" />
-              </span>
-              <Quantity
-                category="thickness"
-                value={input.radius}
-                onChange={(v) => update("radius", v)}
-              />
-            </label>
+    <CalculationPage>
+      <section className="panel module-input">
+        <div className="calc-fields">
+          <label className="full">
+            {t("parts.springIn.model")}
+            <select value={input.model.model} onChange={(e) => setModel(e.target.value as SpringInModelId)}>
+              {SPRING_IN_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {t(m.labelKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="calc-note">
+            {t(`springIn.model.hint.${input.model.model}`)}
+            <Info about={t("parts.springIn.model")}>
+              <p>{t("springIn.intro")}</p>
+              <p>{t("springIn.shrinkage.hint")}</p>
+            </Info>
           </div>
-          <p className="hint">{t("springIn.geometry.hint")}</p>
-
-          <h3>{t("springIn.process")}</h3>
-          <div className="field-grid">
-            <label>
-              <span className="field-label">
-                <Sym base="T" sub="Basis" />
-              </span>
-              <Quantity
-                category="temperature"
-                value={input.base_temp}
-                onChange={(v) => update("base_temp", v)}
-              />
-            </label>
-            <label>
-              <span className="field-label">
-                <Sym base="T" sub="H" />
-              </span>
-              <Quantity
-                category="temperature"
-                value={input.hardening_temp}
-                onChange={(v) => update("hardening_temp", v)}
-              />
-            </label>
-            <label className="wide">
-              <span className="field-label">
-                <Sym base="α" sub="T,d" />
-              </span>
-              <Quantity
-                category="thermalExpansion"
-                value={input.alphat_thick}
-                onChange={(v) => update("alphat_thick", v)}
-              />
-            </label>
-          </div>
-          <p className="hint">{t("springIn.alphaThick.hint")}</p>
-
-          <h3>{t("springIn.model")}</h3>
-          <div className="field-grid">
-            <label className="wide">
-              <span className="field-label">{t("springIn.model")}</span>
-              <select
-                value={input.model.model}
-                onChange={(e) => setModel(e.target.value as SpringInModelId)}
-              >
-                {SPRING_IN_MODELS.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {t(m.labelKey)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="wide">
-              <span className="field-label">{t("springIn.circumDirection")}</span>
-              <select
-                value={input.zero_deg_as_circum_dir ? "0" : "90"}
-                onChange={(e) => update("zero_deg_as_circum_dir", e.target.value === "0")}
-              >
-                <option value="0">{t("springIn.circumDirection.zero")}</option>
-                <option value="90">{t("springIn.circumDirection.ninety")}</option>
-              </select>
-            </label>
-            {enhanced && (
-              <>
-                <label>
-                  <span className="field-label">
-                    <Sym base="ε" sub="C,u" />
-                  </span>
-                  <SafeNumberInput
-                    value={enhanced.eps_circumferential}
-                    onChange={(v) => setShrinkage("eps_circumferential", v)}
-                  />
-                </label>
-                <label>
-                  <span className="field-label">
-                    <Sym base="ε" sub="C,d" />
-                  </span>
-                  <SafeNumberInput
-                    value={enhanced.eps_thickness}
-                    onChange={(v) => setShrinkage("eps_thickness", v)}
-                  />
-                </label>
-              </>
-            )}
-          </div>
-          <p className="hint">{t(`springIn.model.hint.${input.model.model}`)}</p>
-          {enhanced && <p className="hint">{t("springIn.shrinkage.hint")}</p>}
-        </section>
-
-        <div className="module-results">
-          {/* The module refuses for two reasons, and they are different kinds
-              of problem: an unsymmetric stack is a laminate this model cannot
-              describe, a radius under half the thickness is a typo. */}
-          {error &&
-            (error.includes("symmetric laminate") ? (
-              <p className="warning">
-                <TriangleAlert size={14} /> {t("springIn.needsSymmetric")}{" "}
-                <Link to={`/laminates/${laminateId}`}>{t("buckling.symmetryWarning.link")}</Link>
-              </p>
-            ) : (
-              <p className="error">{t("springIn.error", { message: error })}</p>
-            ))}
-          {state.state === "loading" && <p className="hint">{t("results.computing")}</p>}
-
-          {result && (
+          {enhanced && (
             <>
-              <section className="panel">
-                <h2>{t("springIn.result.title")}</h2>
-
-                <div className="stat-tiles">
-                  <div className="stat-tile">
-                    <span className="label">{t("springIn.deltaAngle")}</span>
-                    <span className="value">
-                      {formatSignificant(result.delta_angle, 4, locale)}
-                      <span className="quantity-unit">°</span>
-                    </span>
-                  </div>
-                  <div className="stat-tile">
-                    <span className="label">{t("springIn.finalAngle")}</span>
-                    <span className="value">
-                      {formatSignificant(result.final_angle, 5, locale)}
-                      <span className="quantity-unit">°</span>
-                    </span>
-                  </div>
-                  <div className="stat-tile">
-                    <span className="label">{t("springIn.alphaCircum")}</span>
-                    <span className="value">
-                      {formatSignificant(result.alpha_circumferential * 1e6, 4, locale)}
-                      <span className="quantity-unit"> ppm/K</span>
-                    </span>
-                  </div>
-                </div>
-
-                {enhanced && (
-                  <p className="hint">
-                    {t("springIn.split", {
-                      thermal: formatSignificant(result.thermal_angle, 4, locale),
-                      chemical: formatSignificant(result.chemical_angle, 4, locale),
-                    })}
-                  </p>
-                )}
-
-                <HowWasThisComputed
-                  {...howProps(springInFormula(result, { t, locale }))}
-                >
-                  <p className="hint">
-                    {t("springIn.how.hint", {
-                      alpha: formatSignificant(result.alpha_circumferential * 1e6, 4, locale),
-                      deltaT: formatSignificant(result.delta_t, 4, locale),
-                    })}
-                  </p>
-                </HowWasThisComputed>
-              </section>
-
-              <section className="panel">
-                <h2>{t("springIn.outline.title")}</h2>
-                <SpringInOutlineView
-                  angle={input.angle}
-                  radius={input.radius}
-                  thickness={result.thickness}
-                  deltaAngle={result.delta_angle}
+              <Field label={<><Sym base="ε" sub={t("parts.springIn.shrinkSubR")} /> [–]</>}>
+                <SafeNumberInput
+                  value={enhanced.eps_thickness}
+                  signed
+                  onChange={(v) => setShrinkage("eps_thickness", v)}
                 />
-                <p className="hint">{t("springIn.outline.hint")}</p>
-              </section>
+              </Field>
+              <Field label={<><Sym base="ε" sub={t("parts.springIn.shrinkSubU")} /> [–]</>}>
+                <SafeNumberInput
+                  value={enhanced.eps_circumferential}
+                  signed
+                  onChange={(v) => setShrinkage("eps_circumferential", v)}
+                />
+              </Field>
+              <div className="calc-note">{t("parts.springIn.shrinkNote")}</div>
             </>
           )}
+          <Field label={t("parts.springIn.angle")}>
+            <Quantity category="angle" value={input.angle} min={1} max={179} onChange={(v) => update("angle", v)} />
+            <span className="field-note">{t("parts.springIn.innerNote", { angle: formatSignificant(180 - input.angle, 5, locale) })}</span>
+          </Field>
+          <Field label={t("parts.springIn.radius")}>
+            <Quantity category="thickness" value={input.radius} onChange={(v) => update("radius", v)} />
+          </Field>
+          <Field className="full" label={<Sym base="α" sub={t("parts.springIn.thickSub")} />}>
+            <Quantity category="thermalExpansion" value={input.alphat_thick} signed onChange={(v) => update("alphat_thick", v)} />
+          </Field>
+          <Field label={<Sym base="T" sub={t("parts.springIn.baseSub")} />}>
+            <Quantity category="temperature" value={input.base_temp} signed onChange={(v) => update("base_temp", v)} />
+          </Field>
+          <Field label={<Sym base="T" sub={t("parts.springIn.cureSub")} />}>
+            <Quantity category="temperature" value={input.hardening_temp} signed onChange={(v) => update("hardening_temp", v)} />
+          </Field>
+          <label className="full">
+            {t("parts.springIn.circum")}
+            <select
+              value={input.zero_deg_as_circum_dir ? "0" : "90"}
+              onChange={(e) => update("zero_deg_as_circum_dir", e.target.value === "0")}
+            >
+              <option value="0">{t("springIn.circumDirection.zero")}</option>
+              <option value="90">{t("springIn.circumDirection.ninety")}</option>
+            </select>
+          </label>
+          <div className="calc-note">
+            {t("springIn.geometry")}
+            <Info about={t("springIn.geometry")}>
+              <p>{t("springIn.geometry.hint")}</p>
+              <p><Symbols>{t("springIn.alphaThick.hint")}</Symbols></p>
+            </Info>
+          </div>
         </div>
+      </section>
+
+      <div className="module-results">
+        {/* The module refuses for two reasons, and they are different kinds
+            of problem: an unsymmetric stack is a laminate this model cannot
+            describe, a radius under half the thickness is a typo. */}
+        {error &&
+          (error.includes("symmetric laminate") ? (
+            <p className="warning">
+              <TriangleAlert size={14} /> {t("springIn.needsSymmetric")}{" "}
+              <Link to={`/laminates/${laminateId}`}>{t("buckling.symmetryWarning.link")}</Link>
+            </p>
+          ) : (
+            <p className="error">{t("springIn.error", { message: error })}</p>
+          ))}
+        {state.state === "loading" && <p className="hint">{t("results.computing")}</p>}
+
+        {result && (
+          <Panel
+            title={
+              <>
+                {t("parts.springIn.result")}
+                <Info about={t("parts.springIn.result")}>
+                  <p>{t("springIn.outline.hint")}</p>
+                </Info>
+              </>
+            }
+          >
+            <ResultValues>
+              <ResultValue
+                label={t("parts.springIn.change")}
+                note={
+                  enhanced &&
+                  t("springIn.split", {
+                    thermal: formatSignificant(result.thermal_angle, 4, locale),
+                    chemical: formatSignificant(result.chemical_angle, 4, locale),
+                  })
+                }
+              >
+                {cornerChange(result, t, locale).change}
+              </ResultValue>
+              <ResultValue label={t("parts.springIn.inner")}>{cornerChange(result, t, locale).inner}</ResultValue>
+              <ResultValue label={t("springIn.alphaCircum")}>
+                {formatSignificant(result.alpha_circumferential * 1e6, 4, locale)} ppm/K
+              </ResultValue>
+            </ResultValues>
+
+            <SpringInOutlineView
+              angle={input.angle}
+              radius={input.radius}
+              thickness={result.thickness}
+              deltaAngle={result.delta_angle}
+            />
+
+            <HowWasThisComputed {...howProps(springInFormula(result, { t, locale }))}>
+              <p className="hint">
+                {t("springIn.how.hint", {
+                  alpha: formatSignificant(result.alpha_circumferential * 1e6, 4, locale),
+                  deltaT: formatSignificant(result.delta_t, 4, locale),
+                })}
+              </p>
+            </HowWasThisComputed>
+          </Panel>
+        )}
+        <CornerSection laminateId={laminateId} />
       </div>
-    </>
+    </CalculationPage>
   );
 }

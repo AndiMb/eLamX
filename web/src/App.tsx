@@ -1,30 +1,32 @@
-import { lazy, Suspense } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
-import { useIsMobile } from "./lib/useIsMobile";
+import { lazyPage } from "./lib/lazyPage";
+import { useIsNarrow } from "./lib/useIsMobile";
 import { useApplyTheme } from "./lib/useApplyTheme";
 import { useApplyLocale } from "./i18n/useApplyLocale";
 import { useResolvedMicromechanics } from "./store/useResolvedMicromechanics";
 import { useGlobalShortcuts } from "./lib/commands";
 import { useProjectHistory } from "./lib/history";
-import { Sidebar } from "./components/Sidebar";
+import { ProjectTree } from "./components/ProjectTree";
+import { NOTICES_ID } from "./components/ProjectActions";
 import { TopBar } from "./components/TopBar";
 import { CommandPalette } from "./components/CommandPalette";
 import { ReportLauncher } from "./components/ReportLauncher";
 import { BottomTabs } from "./components/BottomTabs";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { IndexPage } from "./routes/IndexPage";
-import { LaminatePage } from "./routes/LaminatePage";
 import { ModulePage, MaterialModulePage, ProjectModulePage } from "./routes/ModulePage";
-import { MaterialPage } from "./routes/MaterialPage";
-import { MaterialCatalogPage } from "./routes/MaterialCatalogPage";
-import { MaterialListPage } from "./routes/MaterialListPage";
-import { FibrePage, MatrixPage } from "./routes/ConstituentPage";
-import { FormatSettingsPage } from "./routes/FormatSettingsPage";
 import "./App.css";
+import "./workbench.css";
 
-// Its own chunk: studies are an occasional tool, and the page with its
-// editors and charts need not be in the bundle every start pays for.
-const StudyPage = lazy(() => import("./routes/StudyPage"));
+// Their own chunks: a start opens on a calculation, and the bundle it waits
+// for should hold that and no other page.
+const LaminatePage = lazyPage(() => import("./routes/LaminatePage").then((m) => m.LaminatePage));
+const MaterialPage = lazyPage(() => import("./routes/MaterialPage").then((m) => m.MaterialPage));
+const MaterialCatalogPage = lazyPage(() => import("./routes/MaterialCatalogPage").then((m) => m.MaterialCatalogPage));
+const FibrePage = lazyPage(() => import("./routes/ConstituentPage").then((m) => m.FibrePage));
+const MatrixPage = lazyPage(() => import("./routes/ConstituentPage").then((m) => m.MatrixPage));
+const FormatSettingsPage = lazyPage(() => import("./routes/FormatSettingsPage").then((m) => m.FormatSettingsPage));
+const StudyPage = lazyPage(() => import("./routes/StudyPage").then((m) => m.default));
 
 function AppRoutes() {
   return (
@@ -33,21 +35,13 @@ function AppRoutes() {
       <Route path="/laminates/:laminateId" element={<LaminatePage />} />
       <Route path="/laminates/:laminateId/modules/:moduleId" element={<ModulePage />} />
       <Route path="/modules/:moduleId" element={<ProjectModulePage />} />
-      <Route path="/materials" element={<MaterialListPage />} />
       <Route path="/materials/database" element={<MaterialCatalogPage />} />
       <Route path="/materials/:materialId" element={<MaterialPage />} />
       <Route path="/materials/:materialId/modules/:moduleId" element={<MaterialModulePage />} />
       <Route path="/fibres/:fibreId" element={<FibrePage />} />
       <Route path="/matrices/:matrixId" element={<MatrixPage />} />
       <Route path="/settings/format" element={<FormatSettingsPage />} />
-      <Route
-        path="/studies/:studyId"
-        element={
-          <Suspense fallback={null}>
-            <StudyPage />
-          </Suspense>
-        }
-      />
+      <Route path="/studies/:studyId" element={<StudyPage />} />
     </Routes>
   );
 }
@@ -63,26 +57,26 @@ function Pages() {
   );
 }
 
-// useIsMobile() branch at the shell (this component), not scattered checks:
-// desktop keeps the split-view (sidebar tree + content); mobile swaps the
-// tree for a fixed bottom tab bar and lets each route's own page double as a
-// full-screen stack entry. Both shells share the TopBar (UI-Konzept §4).
+// Two shells, one threshold: the project tree beside the page, or - below it -
+// the same tree as a page of its own and a bottom bar within the thumb's
+// reach. Everything else adapts by stylesheet.
 function Shell() {
-  const isMobile = useIsMobile();
+  const narrow = useIsNarrow();
   useApplyTheme();
   useApplyLocale();
   useResolvedMicromechanics();
   useGlobalShortcuts();
   useProjectHistory();
 
-  if (isMobile) {
+  if (narrow) {
     return (
       <div className="app mobile">
         <TopBar />
+        <div id={NOTICES_ID} />
         <div className="app-body">
-          <div className="content mobile-content">
+          <main className="content mobile-content">
             <Pages />
-          </div>
+          </main>
         </div>
         <BottomTabs />
         <ReportLauncher />
@@ -93,13 +87,16 @@ function Shell() {
   return (
     <div className="app">
       <TopBar />
+      <div id={NOTICES_ID} />
       <CommandPalette />
       <ReportLauncher />
       <div className="app-body">
-        <Sidebar />
-        <div className="content">
+        <aside className="sidebar">
+          <ProjectTree />
+        </aside>
+        <main className="content">
           <Pages />
-        </div>
+        </main>
       </div>
     </div>
   );

@@ -16,6 +16,10 @@ dist-ssr
 # wasm-pack build --target web --out-dir ../../web/src/wasm-pkg)
 src/wasm-pkg/
 
+# The same for draping and sandwich panels, from elamx-core/wasm-modules/ with:
+# wasm-pack build --target web --profile modules --out-dir ../../web/src/modules-pkg
+src/modules-pkg/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

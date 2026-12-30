@@ -3,30 +3,24 @@
 // Same shape as bucklingAtoms: module-specific input in its own persisted
 // family, the laminate itself read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
-//
-// Note that the analysis ignores three parts of that shared state on purpose,
-// because eLamX does (see elamx-core's clt::last_ply_failure): the materials'
-// criterion parameters, their expansion coefficients, and the laminate's
-// reference-plane offset. The module page says so - a user who changes p_spd
-// and sees nothing move deserves an explanation rather than a puzzle.
+import { projectStorage } from "../lib/projectStorage";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
+import { parseLastPlyFailure } from "../lib/lpfVerdict";
 import { emptyLoads, type LastPlyFailureInputDto, type LastPlyFailureResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
+import { activeLoadCaseFamily, loadsOf } from "./laminateAtoms";
 
 // The degradation parameters mirror elamx-core's LastPlyFailureInput::default,
-// which in turn mirrors the Java LastPlyFailureInput field initialisers. The
-// load does not: Java starts at zero, which here would open the page on an
-// analysis where nothing fails and nothing is degraded. 1000 N/mm is what the
-// layer-by-layer module starts with too (see defaultLaminateConfig), so the two
-// modules open on the same load case.
+// which in turn mirrors the Java LastPlyFailureInput field initialisers.
 export function defaultLastPlyFailureInput(): LastPlyFailureInputDto {
   return {
-    loads: { ...emptyLoads(), n_x: 1000 },
+    loads: emptyLoads(),
     degradation_factor: 0.000001,
     epsilon_crit: 0.003,
     j_a: 1.0,
@@ -34,11 +28,11 @@ export function defaultLastPlyFailureInput(): LastPlyFailureInputDto {
   };
 }
 
-const storage = createJSONStorage<LastPlyFailureInputDto>(() => localStorage);
+const storage = projectStorage<LastPlyFailureInputDto>();
 
 export const lastPlyFailureStorageKey = (laminateId: string) => `elamx.lpf.${laminateId}`;
 
-export const lastPlyFailureInputFamily = atomFamily((laminateId: string) =>
+export const lastPlyFailureBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<LastPlyFailureInputDto>(
     lastPlyFailureStorageKey(laminateId),
     defaultLastPlyFailureInput(),
@@ -46,6 +40,18 @@ export const lastPlyFailureInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const lastPlyFailureInputFamily = activeInputFamily("lastPlyFailure", lastPlyFailureBaseFamily, lastPlyFailureStorageKey);
+/** A new one starts from the load the laminate is looked at with. */
+setDefaultInput("lastPlyFailure", (get, laminateId) => {
+  const loadCase = get(activeLoadCaseFamily(laminateId));
+  return {
+    ...defaultLastPlyFailureInput(),
+    loads: loadsOf(loadCase) ?? emptyLoads(),
+    ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
+  };
+});
 
 // Async for the same reason as the other calculation families: only the first
 // wasm load actually awaits anything. The analysis itself is a loop of up to
@@ -58,7 +64,7 @@ export const lastPlyFailureResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return JSON.parse(json) as LastPlyFailureResponse;
+    return parseLastPlyFailure(json);
   }),
 );
 
@@ -104,6 +110,16 @@ export const lastPlyFailurePathFamily = atomFamily((laminateId: string) =>
       plyCount: iteration.matrix_failed.length,
     })),
   ),
+);
+
+/** The plies of every iteration, computed with the stiffnesses it starts with. */
+export const lastPlyFailurePliesFamily = atomFamily((laminateId: string) =>
+  selectFromResult(laminateId, (r) => r.iterations.map((iteration) => iteration.layer_results)),
+);
+
+/** Whether the result shown is from before the last change. */
+export const lastPlyFailureStaleFamily = atomFamily((laminateId: string) =>
+  staleOf(loadableLastPlyFailureFamily(laminateId)),
 );
 
 export const lastPlyFailureErrorFamily = atomFamily((laminateId: string) =>

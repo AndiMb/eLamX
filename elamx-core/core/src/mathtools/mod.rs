@@ -1,11 +1,8 @@
 //! Matrix solvers (Cholesky, LU, Gauss-elimination-based pivot exchange).
 //! Reference: eLamX2/MathTools/src/de/elamx/mathtools/MatrixTools.java
 //!
-//! The Jacobi eigenvalue solver (`getEigenValues` in the Java original) lives in
-//! `eigen`, matching where the Java keeps it. An earlier note here planned to put
-//! it with the plate module on the grounds that buckling would be its only caller;
-//! that no longer holds - plate vibration solves the same generalised symmetric
-//! problem against the mass matrix, so it belongs with the other shared solvers.
+//! The eigenvalue solvers of the plate modules live in `eigen`, on the flat
+//! matrices of `dense`.
 
 // These solvers read and write several matrix indices per loop body (e.g. `l[i][j]`
 // alongside `l[j][...]`), so index-based loops stay closer to the underlying linear
@@ -13,11 +10,16 @@
 #![allow(clippy::needless_range_loop)]
 
 pub mod complex;
+pub mod dense;
 pub mod eigen;
 pub mod polynom;
 
 pub use complex::Complex;
-pub use eigen::{generalized_symmetric_eigen, EigenError, EigenSolution};
+pub use dense::SquareMatrix;
+pub use eigen::{
+    generalized_symmetric_eigen, no_eigenvalue_up_to, smallest_positive_mode, solve_positive_definite, symmetric_eigen,
+    EigenError, EigenSolution, Vectors,
+};
 pub use polynom::{roots, RootError};
 
 /// A dense row-major matrix, mirroring the Java `double[][]` used throughout the original code.
@@ -29,15 +31,21 @@ pub type Matrix = Vec<Vec<f64>>;
 /// strain-based failure criteria - in the Java original this 8-line formula
 /// was duplicated in both `CLT_Layer` and `MaxStrain` rather than shared.
 pub fn strain_transform_glo_to_loc(angle_rad: f64) -> Matrix {
+    strain_transform(angle_rad).iter().map(|row| row.to_vec()).collect()
+}
+
+/// [`strain_transform_glo_to_loc`] without the heap, for the loops that need
+/// one per ply and state.
+pub fn strain_transform(angle_rad: f64) -> [[f64; 3]; 3] {
     let c = angle_rad.cos();
     let c2 = c * c;
     let s = angle_rad.sin();
     let s2 = s * s;
 
-    vec![
-        vec![c2, s2, s * c],
-        vec![s2, c2, -s * c],
-        vec![-2.0 * c * s, 2.0 * c * s, c2 - s2],
+    [
+        [c2, s2, s * c],
+        [s2, c2, -s * c],
+        [-2.0 * c * s, 2.0 * c * s, c2 - s2],
     ]
 }
 

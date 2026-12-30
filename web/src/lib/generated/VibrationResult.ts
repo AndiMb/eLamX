@@ -3,7 +3,8 @@ import type { VibrationMode } from "./VibrationMode";
 
 export type VibrationResult = { 
 /**
- * Lowest natural frequency, in Hz.
+ * Lowest natural frequency, in Hz. Zero for a plate that can move as a
+ * whole.
  */
 fundamental_frequency: number, 
 /**

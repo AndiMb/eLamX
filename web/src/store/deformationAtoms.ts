@@ -5,29 +5,31 @@
 // field at the grid it actually draws on, because the body and the values
 // painted on it have to share one grid. What stays here is the solve and the
 // headline numbers that come straight out of it.
+import { projectStorage } from "../lib/projectStorage";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
-import { withStiffeners } from "../lib/stiffeners";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
+import { withPlateDefaults } from "../lib/stiffeners";
 import type { DeformationInputDto, DeformationResponse, NamedLoadDto } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
 
 // Mirrors elamx-core's DeformationInput::default, which mirrors the Java one -
-// with a surface load already in place, so the module has something to show
-// the moment it is opened.
+// with a surface load in place whose size is left to enter.
 export function defaultDeformationInput(): DeformationInputDto {
   return {
     length: 500,
     width: 500,
     bc_x: "SS",
     bc_y: "SS",
-    m: 10,
-    n: 10,
+    m: 20,
+    n: 20,
+    ansatz: "legendre",
     d_matrix: "standard",
-    loads: [{ kind: "Surface", name: "q", force: 0.01 }],
+    loads: [{ kind: "Surface", name: "q", force: 0 }],
     stiffeners: [],
     max_displacement_z: 0,
   };
@@ -35,16 +37,16 @@ export function defaultDeformationInput(): DeformationInputDto {
 
 // Wrapped for the same reason as the buckling input: anything persisted before
 // stiffeners existed has no list, and the editor reads it before the core does.
-const json = createJSONStorage<DeformationInputDto>(() => localStorage);
+const json = projectStorage<DeformationInputDto>();
 const storage = {
   ...json,
   getItem: (key: string, initial: DeformationInputDto) =>
-    withStiffeners(json.getItem(key, initial)),
+    withPlateDefaults(json.getItem(key, initial)),
 };
 
 export const deformationStorageKey = (laminateId: string) => `elamx.deformation.${laminateId}`;
 
-export const deformationInputFamily = atomFamily((laminateId: string) =>
+export const deformationBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<DeformationInputDto>(
     deformationStorageKey(laminateId),
     defaultDeformationInput(),
@@ -52,6 +54,10 @@ export const deformationInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const deformationInputFamily = activeInputFamily("deformation", deformationBaseFamily, deformationStorageKey);
+setDefaultInput("deformation", defaultDeformationInput);
 
 export const deformationResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<DeformationResponse>>(async (get) => {
@@ -87,6 +93,9 @@ export const deformationSummaryFamily = atomFamily((laminateId: string) =>
   })),
 );
 
+/** Whether the result shown is from before the last change. */
+export const deformationStaleFamily = atomFamily((laminateId: string) => staleOf(loadableDeformationFamily(laminateId)));
+
 export const deformationErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableDeformationFamily(laminateId), (state) =>
     state.state === "hasError" ? String(state.error) : null,
@@ -101,8 +110,8 @@ export const addDeformationLoadAtom = atom(
     const nr = input.loads.length + 1;
     const load: NamedLoadDto =
       kind === "Surface"
-        ? { kind: "Surface", name: `q${nr}`, force: 0.01 }
-        : { kind: "Point", name: `F${nr}`, x: 0, y: 0, force: 100 };
+        ? { kind: "Surface", name: `q${nr}`, force: 0 }
+        : { kind: "Point", name: `F${nr}`, x: 0, y: 0, force: 0 };
     set(deformationInputFamily(laminateId), { ...input, loads: [...input.loads, load] });
   },
 );

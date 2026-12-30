@@ -11,18 +11,23 @@ import type { Snapshot } from "../generated/Snapshot";
 import type { CltRequest, CltResponse, MaterialDto } from "../types";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
-import { minReserveFactorOf } from "../study/evaluate";
+import { reserveOf, strengthVerdict } from "../strengthVerdict";
 
 export type { Snapshot };
+export { withoutUnknownReserve } from "./knownFigures";
 
 /** The figures a snapshot records, by name. */
-export function keyFiguresOf(clt: CltResponse | null, modules: Record<string, number | null> = {}): Record<string, number> {
+export function keyFiguresOf(
+  clt: CltResponse | null,
+  materials: MaterialDto[],
+  modules: Record<string, number | null> = {},
+): Record<string, number> {
   const figures: Record<string, number> = {};
   const put = (key: string, value: number | null | undefined) => {
     if (value !== null && value !== undefined && Number.isFinite(value)) figures[key] = value;
   };
   if (clt) {
-    put("min_rf", minReserveFactorOf(clt));
+    put("min_rf", reserveOf(strengthVerdict(clt, Object.fromEntries(materials.map((m) => [m.id, m])))));
     put("ex", clt.engineering_constants.ex_simple);
     put("ey", clt.engineering_constants.ey_simple);
     put("gxy", clt.engineering_constants.g_simple);
@@ -55,6 +60,8 @@ export function takeSnapshot(
       use_strain: [...loadCase.useStrain],
       delta_t: loadCase.deltaT,
       delta_h: loadCase.deltaH,
+      ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
+      ...(loadCase.transverse ? { transverse: { ...loadCase.transverse } } : {}),
     },
     key_figures: keyFigures,
   };
@@ -70,6 +77,8 @@ export function snapshotLoadCase(snapshot: Snapshot): LoadCase {
     useStrain: [...c.use_strain],
     deltaT: c.delta_t,
     deltaH: c.delta_h,
+    ...(c.keep_hygrothermal_constant ? { keepHygrothermalConstant: true } : {}),
+    ...(c.transverse ? { transverse: { ...c.transverse } } : {}),
   };
 }
 

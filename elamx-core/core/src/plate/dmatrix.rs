@@ -42,6 +42,30 @@ impl DMatrixKind {
         }
     }
 
+    /// Whether a stiffer ply can only make this matrix larger, which the bound
+    /// of the optimisation relies on. Zeroing D16 and D26 can do the opposite.
+    pub fn grows_with_layer_stiffness(&self) -> bool {
+        *self != DMatrixKind::SpecialOrthotropic
+    }
+
+    /// The matrix M with which the plate's curvatures strain its mid-plane,
+    /// `eps0 = M kappa`. D-tilde stands for a plate whose edges can move
+    /// freely in its plane: without in-plane forces `eps0 = -A^-1 B kappa`. The
+    /// other two hold the mid-plane unstrained.
+    pub fn midplane_strain_matrix(&self, laminate: &CltLaminate) -> [[f64; 3]; 3] {
+        let mut out = [[0.0f64; 3]; 3];
+        if *self == DMatrixKind::DTilde {
+            let product =
+                mathtools::mat_mult(&mathtools::get_inverse(laminate.a_matrix()), laminate.b_matrix());
+            for (row, values) in out.iter_mut().zip(&product) {
+                for (value, v) in row.iter_mut().zip(values) {
+                    *value = -v;
+                }
+            }
+        }
+        out
+    }
+
     pub fn code(&self) -> &'static str {
         match self {
             DMatrixKind::Standard => "standard",

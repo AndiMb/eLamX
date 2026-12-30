@@ -4,4 +4,8 @@ import type { ReserveFactor } from "./ReserveFactor";
 /**
  * One criterion's reserve factors at both surfaces of a ply.
  */
-export type CriterionRf = { id: string, rr_lower: ReserveFactor, rr_upper: ReserveFactor, };
+export type CriterionRf = { id: string, rr_lower: ReserveFactor, rr_upper: ReserveFactor, 
+/**
+ * Load level of the criterion; the reserve factors already contain it.
+ */
+level?: number, };

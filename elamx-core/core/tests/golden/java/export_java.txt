@@ -1,0 +1,1882 @@
+=== abaqus false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+** WARNING:
+** No material properties for the transverse shear stiffnesses are specified in eLamX.
+** Therefore, the inplane-shear stiffness is multiplied by a factor of 5/6 to obtain the transverse shear stiffnesses.
+** The resulting values should not be used in FE-analyses
+
+*MATERIAL, NAME=mat1
+*ELASTIC, TYPE=LAMINA
+141000.0, 9340.0, 0.35, 4500.0, 4400.0, 3100.0
+*DENSITY
+1.7E-9
+
+*MATERIAL, NAME=mat2
+*ELASTIC, TYPE=LAMINA
+54000.0, 53000.0, 0.045, 3500.0, 2916.666666666667, 2916.666666666667
+*DENSITY
+1.5E-9
+
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
+*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE
+0.125, , mat1, 0.0
+0.25, , mat2, 45.0
+0.125, , mat1, -45.0
+0.25, , mat2, 45.0
+0.125, , mat1, 0.0
+
+=== ansys_section false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, DENS,1,1.7E-9
+MP, EX,2,54000.0
+MP, EY,2,53000.0
+MP, PRXY,2,0.045
+MP, GXY,2,3500.0
+MP, DENS,2,1.5E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+SECTYPE, 1 , SHELL
+SECDATA, 0.125 , 1, 0.0
+SECDATA, 0.25 , 2, 45.0
+SECDATA, 0.125 , 1, -45.0
+SECDATA, 0.25 , 2, 45.0
+SECDATA, 0.125 , 1, 0.0
+
+=== ansys_real false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, DENS,1,1.7E-9
+MP, EX,2,54000.0
+MP, EY,2,53000.0
+MP, PRXY,2,0.045
+MP, GXY,2,3500.0
+MP, DENS,2,1.5E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+R,1,5
+RMODIF,1,13,1,0.0,0.125
+RMODIF,1,16,2,45.0,0.25
+RMODIF,1,19,1,-45.0,0.125
+RMODIF,1,22,2,45.0,0.25
+RMODIF,1,25,1,0.0,0.125
+
+=== nastran_small false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MAT8           1141000.0  9340.0    0.35  4500.0  4400.0  3100.0  1.7E-9
+MAT8           2 54000.0 53000.0   0.045  3500.0                  1.5E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP          1                                                        +
++              1   0.125     0.0               2    0.25    45.0        +
++              1   0.125   -45.0               2    0.25    45.0        +
++              1   0.125     0.0
+
+=== nastran_large false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MAT8*                  1        141000.0          9340.0            0.35*
+*                 4500.0          4400.0          3100.0          1.7E-9
+MAT8*                  2         54000.0         53000.0           0.045*
+*                 3500.0                                          1.5E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP*                 1                                                *
+*                                                                       *
+*                      1           0.125             0.0                *
+*                      2            0.25            45.0                *
+*                      1           0.125           -45.0                *
+*                      2            0.25            45.0                *
+*                      1           0.125             0.0                *
+*       
+
+=== nastran_free false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MAT8,1,141000.0,9340.0,0.35,4500.0,4400.0,3100.0,1.7E-9
+MAT8,2,54000.0,53000.0,0.045,3500.0,,,1.5E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP,1
++,1,0.125,0.0,,2,0.25,45.0
++,1,0.125,-45.0,,2,0.25,45.0
++,1,0.125,0.0
+
+=== lsdyna_22 false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         11.7000e-091.4100e+059.3400e+03          2.3184e-022.3184e-022.3184e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+4.5000e+033.1000e+034.4000e+03
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         21.5000e-095.4000e+045.3000e+04          4.4167e-024.4167e-024.4167e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+3.5000e+03      ----0.0000e+00
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== lsdyna_54 false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+093.1000e+094.4000e+09
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         21.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+09      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== lsdyna_55 false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e-091.4100e+059.3400e+03          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+033.1000e+034.4000e+03
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         21.5000e-095.4000e+045.3000e+04          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+03      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== lsdyna_58 false | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+4.5000e+093.1000e+094.4000e+09
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         21.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+3.5000e+09      ----0.0000e+00
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== abaqus true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+** WARNING:
+** No material properties for the transverse shear stiffnesses are specified in eLamX.
+** Therefore, the inplane-shear stiffness is multiplied by a factor of 5/6 to obtain the transverse shear stiffnesses.
+** The resulting values should not be used in FE-analyses
+
+*MATERIAL, NAME=mat1
+*ELASTIC, TYPE=LAMINA
+141000.0, 9340.0, 0.35, 4500.0, 4400.0, 3100.0
+*FAIL STRESS
+1500.5, -900.25, 41.5, -186.0, 83.0
+*EXPANSION,TYPE=ORTHO
+1.2E-7, 3.1E-5
+*DENSITY
+1.7E-9
+
+*MATERIAL, NAME=mat2
+*ELASTIC, TYPE=LAMINA
+54000.0, 53000.0, 0.045, 3500.0, 2916.666666666667, 2916.666666666667
+*FAIL STRESS
+1500.5, -900.25, 41.5, -186.0, 83.0
+*EXPANSION,TYPE=ORTHO
+1.2E-7, 3.1E-5
+*DENSITY
+1.5E-9
+
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
+*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE
+0.125, , mat1, 0.0
+0.25, , mat2, 45.0
+0.125, , mat1, -45.0
+0.25, , mat2, 45.0
+0.125, , mat1, 0.0
+
+=== ansys_section true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration
+! or multiply them by 100/density to get length^3/mass.
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, BETX,1,0.0
+MP, BETY,1,0.3
+MP, CTEX,1,1.2E-7
+MP, CTEY,1,3.1E-5
+MP, DENS,1,1.7E-9
+FC, 1, S, XTEN,  1500.5
+FC, 1, S, XCMP, -900.25
+FC, 1, S, YTEN,  41.5
+FC, 1, S, YCMP, -186.0
+FC, 1, S, XY, 83.0
+MP, EX,2,54000.0
+MP, EY,2,53000.0
+MP, PRXY,2,0.045
+MP, GXY,2,3500.0
+MP, BETX,2,0.0
+MP, BETY,2,0.3
+MP, CTEX,2,1.2E-7
+MP, CTEY,2,3.1E-5
+MP, DENS,2,1.5E-9
+FC, 2, S, XTEN,  1500.5
+FC, 2, S, XCMP, -900.25
+FC, 2, S, YTEN,  41.5
+FC, 2, S, YCMP, -186.0
+FC, 2, S, XY, 83.0
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+SECTYPE, 1 , SHELL
+SECDATA, 0.125 , 1, 0.0
+SECDATA, 0.25 , 2, 45.0
+SECDATA, 0.125 , 1, -45.0
+SECDATA, 0.25 , 2, 45.0
+SECDATA, 0.125 , 1, 0.0
+
+=== ansys_real true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration
+! or multiply them by 100/density to get length^3/mass.
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, BETX,1,0.0
+MP, BETY,1,0.3
+MP, CTEX,1,1.2E-7
+MP, CTEY,1,3.1E-5
+MP, DENS,1,1.7E-9
+FC, 1, S, XTEN,  1500.5
+FC, 1, S, XCMP, -900.25
+FC, 1, S, YTEN,  41.5
+FC, 1, S, YCMP, -186.0
+FC, 1, S, XY, 83.0
+MP, EX,2,54000.0
+MP, EY,2,53000.0
+MP, PRXY,2,0.045
+MP, GXY,2,3500.0
+MP, BETX,2,0.0
+MP, BETY,2,0.3
+MP, CTEX,2,1.2E-7
+MP, CTEY,2,3.1E-5
+MP, DENS,2,1.5E-9
+FC, 2, S, XTEN,  1500.5
+FC, 2, S, XCMP, -900.25
+FC, 2, S, YTEN,  41.5
+FC, 2, S, YCMP, -186.0
+FC, 2, S, XY, 83.0
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+R,1,5
+RMODIF,1,13,1,0.0,0.125
+RMODIF,1,16,2,45.0,0.25
+RMODIF,1,19,1,-45.0,0.125
+RMODIF,1,22,2,45.0,0.25
+RMODIF,1,25,1,0.0,0.125
+
+=== nastran_small true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MAT8           1141000.0  9340.0    0.35  4500.0  4400.0  3100.0  1.7E-9+
++         1.2E-7  3.1E-5          1500.5  900.25    41.5   186.0    83.0
+MAT8           2 54000.0 53000.0   0.045  3500.0                  1.5E-9+
++         1.2E-7  3.1E-5          1500.5  900.25    41.5   186.0    83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP          1                                                        +
++              1   0.125     0.0               2    0.25    45.0        +
++              1   0.125   -45.0               2    0.25    45.0        +
++              1   0.125     0.0
+
+=== nastran_large true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MAT8*                  1        141000.0          9340.0            0.35*
+*                 4500.0          4400.0          3100.0          1.7E-9*
+*                 1.2E-7          3.1E-5                          1500.5*
+*                 900.25            41.5           186.0            83.0
+MAT8*                  2         54000.0         53000.0           0.045*
+*                 3500.0                                          1.5E-9*
+*                 1.2E-7          3.1E-5                          1500.5*
+*                 900.25            41.5           186.0            83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP*                 1                                                *
+*                                                                       *
+*                      1           0.125             0.0                *
+*                      2            0.25            45.0                *
+*                      1           0.125           -45.0                *
+*                      2            0.25            45.0                *
+*                      1           0.125             0.0                *
+*       
+
+=== nastran_free true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+MAT8,1,141000.0,9340.0,0.35,4500.0,4400.0,3100.0,1.7E-9
++,1.2E-7,3.1E-5,,1500.5,900.25,41.5,186.0,83.0
+MAT8,2,54000.0,53000.0,0.045,3500.0,,,1.5E-9
++,1.2E-7,3.1E-5,,1500.5,900.25,41.5,186.0,83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP,1
++,1,0.125,0.0,,2,0.25,45.0
++,1,0.125,-45.0,,2,0.25,45.0
++,1,0.125,0.0
+
+=== lsdyna_22 true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         11.7000e-091.4100e+059.3400e+03          2.3184e-022.3184e-022.3184e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+4.5000e+033.1000e+034.4000e+03
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         21.5000e-095.4000e+045.3000e+04          4.4167e-024.4167e-024.4167e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+3.5000e+03      ----0.0000e+00
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== lsdyna_54 true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+093.1000e+094.4000e+09
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         21.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+09      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== lsdyna_55 true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e-091.4100e+059.3400e+03          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+033.1000e+034.4000e+03
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         21.5000e-095.4000e+045.3000e+04          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+03      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== lsdyna_58 true | true true false 0.0 0:0.0:0.125 1:45.0:0.25 0:-45.0:0.125
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+4.5000e+093.1000e+094.4000e+09
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         21.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+3.5000e+09      ----0.0000e+00
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         5         0
+$        S        wf       pid
+-0.85714291.4286e-01         1
+-0.42857142.8571e-01         2
+ 0.00000001.4286e-01         1
+ 0.42857142.8571e-01         2
+ 0.85714291.4286e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B5
+$    0.000    45.000   -45.000    45.000     0.000
+$
+
+=== abaqus false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+** WARNING:
+** No material properties for the transverse shear stiffnesses are specified in eLamX.
+** Therefore, the inplane-shear stiffness is multiplied by a factor of 5/6 to obtain the transverse shear stiffnesses.
+** The resulting values should not be used in FE-analyses
+
+*MATERIAL, NAME=mat1
+*ELASTIC, TYPE=LAMINA
+141000.0, 9340.0, 0.35, 4500.0, 4400.0, 3100.0
+*DENSITY
+1.7E-9
+
+*MATERIAL, NAME=mat2
+*ELASTIC, TYPE=LAMINA
+70000.0, 70000.0, 0.3, 26923.076923076922, 22435.897435897437, 22435.897435897437
+*DENSITY
+2.7E-9
+
+*MATERIAL, NAME=mat3
+*ELASTIC, TYPE=LAMINA
+54000.0, 53000.0, 0.045, 3500.0, 2916.666666666667, 2916.666666666667
+*DENSITY
+1.5E-9
+
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
+*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE, OFFSET=-0.5333333333333333
+0.125, , mat1, -60.0
+0.2, , mat3, 17.5
+0.3, , mat2, 45.0
+0.125, , mat1, 0.0
+
+=== ansys_section false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, DENS,1,1.7E-9
+MP, EX,2,70000.0
+MP, PRXY,2,0.3
+MP, DENS,2,2.7E-9
+MP, EX,3,54000.0
+MP, EY,3,53000.0
+MP, PRXY,3,0.045
+MP, GXY,3,3500.0
+MP, DENS,3,1.5E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+SECTYPE, 1 , SHELL
+SECDATA, 0.125 , 1, -60.0
+SECDATA, 0.2 , 3, 17.5
+SECDATA, 0.3 , 2, 45.0
+SECDATA, 0.125 , 1, 0.0
+SECOFFSET, USER, -0.4
+
+=== ansys_real false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, DENS,1,1.7E-9
+MP, EX,2,70000.0
+MP, PRXY,2,0.3
+MP, DENS,2,2.7E-9
+MP, EX,3,54000.0
+MP, EY,3,53000.0
+MP, PRXY,3,0.045
+MP, GXY,3,3500.0
+MP, DENS,3,1.5E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+R,1,4
+RMODIF,1,13,1,-60.0,0.125
+RMODIF,1,16,3,17.5,0.2
+RMODIF,1,19,2,45.0,0.3
+RMODIF,1,22,1,0.0,0.125
+! WARNING: real constants cannot hold the offset 0.4 of the laminate midplane.
+
+=== nastran_small false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MAT8           1141000.0  9340.0    0.35  4500.0  4400.0  3100.0  1.7E-9
+MAT1           2 70000.0             0.3  2.7E-9
+MAT8           3 54000.0 53000.0   0.045  3500.0                  1.5E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP          1.0250000                                                +
++              1   0.125   -60.0               3     0.2    17.5        +
++              2     0.3    45.0               1   0.125     0.0
+
+=== nastran_large false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MAT8*                  1        141000.0          9340.0            0.35*
+*                 4500.0          4400.0          3100.0          1.7E-9
+MAT1*                  2         70000.0                             0.3*
+*                 2.7E-9
+MAT8*                  3         54000.0         53000.0           0.045*
+*                 3500.0                                          1.5E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP*                 1.025000000000000                                *
+*                                                                       *
+*                      1           0.125           -60.0                *
+*                      3             0.2            17.5                *
+*                      2             0.3            45.0                *
+*                      1           0.125             0.0
+
+=== nastran_free false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MAT8,1,141000.0,9340.0,0.35,4500.0,4400.0,3100.0,1.7E-9
+MAT1,2,70000.0,,0.3,2.7E-9
+MAT8,3,54000.0,53000.0,0.045,3500.0,,,1.5E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP,1,.0250000
++,1,0.125,-60.0,,3,0.2,17.5
++,2,0.3,45.0,,1,0.125,0.0
+
+=== lsdyna_22 false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         11.7000e-091.4100e+059.3400e+03          2.3184e-022.3184e-022.3184e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+4.5000e+033.1000e+034.4000e+03
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         22.7000e-097.0000e+047.0000e+04          3.0000e-013.0000e-013.0000e-01
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+2.6923e+04      ----0.0000e+00
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         31.5000e-095.4000e+045.3000e+04          4.4167e-024.4167e-024.4167e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+3.5000e+03      ----0.0000e+00
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== lsdyna_54 false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+093.1000e+094.4000e+09
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         22.7000e+037.0000e+107.0000e+10          3.0000e-01
+$      GAB       GBC       GCA      (KF)      AOPT
+2.6923e+10      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         31.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+09      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== lsdyna_55 false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e-091.4100e+059.3400e+03          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+033.1000e+034.4000e+03
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         22.7000e-097.0000e+047.0000e+04          3.0000e-01
+$      GAB       GBC       GCA      (KF)      AOPT
+2.6923e+04      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         31.5000e-095.4000e+045.3000e+04          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+03      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== lsdyna_58 false | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+4.5000e+093.1000e+094.4000e+09
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         22.7000e+037.0000e+107.0000e+10          3.0000e-01
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+2.6923e+10      ----0.0000e+00
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         31.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+3.5000e+09      ----0.0000e+00
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== abaqus true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+** WARNING:
+** No material properties for the transverse shear stiffnesses are specified in eLamX.
+** Therefore, the inplane-shear stiffness is multiplied by a factor of 5/6 to obtain the transverse shear stiffnesses.
+** The resulting values should not be used in FE-analyses
+
+*MATERIAL, NAME=mat1
+*ELASTIC, TYPE=LAMINA
+141000.0, 9340.0, 0.35, 4500.0, 4400.0, 3100.0
+*FAIL STRESS
+1500.5, -900.25, 41.5, -186.0, 83.0
+*EXPANSION,TYPE=ORTHO
+1.2E-7, 3.1E-5
+*DENSITY
+1.7E-9
+
+*MATERIAL, NAME=mat2
+*ELASTIC, TYPE=LAMINA
+70000.0, 70000.0, 0.3, 26923.076923076922, 22435.897435897437, 22435.897435897437
+*FAIL STRESS
+1500.5, -900.25, 41.5, -186.0, 83.0
+*EXPANSION,TYPE=ORTHO
+2.3E-5, 2.3E-5
+*DENSITY
+2.7E-9
+
+*MATERIAL, NAME=mat3
+*ELASTIC, TYPE=LAMINA
+54000.0, 53000.0, 0.045, 3500.0, 2916.666666666667, 2916.666666666667
+*FAIL STRESS
+1500.5, -900.25, 41.5, -186.0, 83.0
+*EXPANSION,TYPE=ORTHO
+1.2E-7, 3.1E-5
+*DENSITY
+1.5E-9
+
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
+*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE, OFFSET=-0.5333333333333333
+0.125, , mat1, -60.0
+0.2, , mat3, 17.5
+0.3, , mat2, 45.0
+0.125, , mat1, 0.0
+
+=== ansys_section true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration
+! or multiply them by 100/density to get length^3/mass.
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, BETX,1,0.0
+MP, BETY,1,0.3
+MP, CTEX,1,1.2E-7
+MP, CTEY,1,3.1E-5
+MP, DENS,1,1.7E-9
+FC, 1, S, XTEN,  1500.5
+FC, 1, S, XCMP, -900.25
+FC, 1, S, YTEN,  41.5
+FC, 1, S, YCMP, -186.0
+FC, 1, S, XY, 83.0
+MP, EX,2,70000.0
+MP, PRXY,2,0.3
+MP, BETX,2,0.0
+MP, CTEX,2,2.3E-5
+MP, DENS,2,2.7E-9
+FC, 2, S, XTEN,  1500.5
+FC, 2, S, XCMP, -900.25
+FC, 2, S, YTEN,  41.5
+FC, 2, S, YCMP, -186.0
+FC, 2, S, XY, 83.0
+MP, EX,3,54000.0
+MP, EY,3,53000.0
+MP, PRXY,3,0.045
+MP, GXY,3,3500.0
+MP, BETX,3,0.0
+MP, BETY,3,0.3
+MP, CTEX,3,1.2E-7
+MP, CTEY,3,3.1E-5
+MP, DENS,3,1.5E-9
+FC, 3, S, XTEN,  1500.5
+FC, 3, S, XCMP, -900.25
+FC, 3, S, YTEN,  41.5
+FC, 3, S, YCMP, -186.0
+FC, 3, S, XY, 83.0
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+SECTYPE, 1 , SHELL
+SECDATA, 0.125 , 1, -60.0
+SECDATA, 0.2 , 3, 17.5
+SECDATA, 0.3 , 2, 45.0
+SECDATA, 0.125 , 1, 0.0
+SECOFFSET, USER, -0.4
+
+=== ansys_real true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration
+! or multiply them by 100/density to get length^3/mass.
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, BETX,1,0.0
+MP, BETY,1,0.3
+MP, CTEX,1,1.2E-7
+MP, CTEY,1,3.1E-5
+MP, DENS,1,1.7E-9
+FC, 1, S, XTEN,  1500.5
+FC, 1, S, XCMP, -900.25
+FC, 1, S, YTEN,  41.5
+FC, 1, S, YCMP, -186.0
+FC, 1, S, XY, 83.0
+MP, EX,2,70000.0
+MP, PRXY,2,0.3
+MP, BETX,2,0.0
+MP, CTEX,2,2.3E-5
+MP, DENS,2,2.7E-9
+FC, 2, S, XTEN,  1500.5
+FC, 2, S, XCMP, -900.25
+FC, 2, S, YTEN,  41.5
+FC, 2, S, YCMP, -186.0
+FC, 2, S, XY, 83.0
+MP, EX,3,54000.0
+MP, EY,3,53000.0
+MP, PRXY,3,0.045
+MP, GXY,3,3500.0
+MP, BETX,3,0.0
+MP, BETY,3,0.3
+MP, CTEX,3,1.2E-7
+MP, CTEY,3,3.1E-5
+MP, DENS,3,1.5E-9
+FC, 3, S, XTEN,  1500.5
+FC, 3, S, XCMP, -900.25
+FC, 3, S, YTEN,  41.5
+FC, 3, S, YCMP, -186.0
+FC, 3, S, XY, 83.0
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+R,1,4
+RMODIF,1,13,1,-60.0,0.125
+RMODIF,1,16,3,17.5,0.2
+RMODIF,1,19,2,45.0,0.3
+RMODIF,1,22,1,0.0,0.125
+! WARNING: real constants cannot hold the offset 0.4 of the laminate midplane.
+
+=== nastran_small true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MAT8           1141000.0  9340.0    0.35  4500.0  4400.0  3100.0  1.7E-9+
++         1.2E-7  3.1E-5          1500.5  900.25    41.5   186.0    83.0
+MAT1           2 70000.0             0.3  2.7E-9  2.3E-5                +
++         1500.5  900.25    83.0
+MAT8           3 54000.0 53000.0   0.045  3500.0                  1.5E-9+
++         1.2E-7  3.1E-5          1500.5  900.25    41.5   186.0    83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP          1.0250000                                                +
++              1   0.125   -60.0               3     0.2    17.5        +
++              2     0.3    45.0               1   0.125     0.0
+
+=== nastran_large true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MAT8*                  1        141000.0          9340.0            0.35*
+*                 4500.0          4400.0          3100.0          1.7E-9*
+*                 1.2E-7          3.1E-5                          1500.5*
+*                 900.25            41.5           186.0            83.0
+MAT1*                  2         70000.0                             0.3*
+*                 2.7E-9          2.3E-5                                *
+*                 1500.5          900.25            83.0                *
+*       
+MAT8*                  3         54000.0         53000.0           0.045*
+*                 3500.0                                          1.5E-9*
+*                 1.2E-7          3.1E-5                          1500.5*
+*                 900.25            41.5           186.0            83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP*                 1.025000000000000                                *
+*                                                                       *
+*                      1           0.125           -60.0                *
+*                      3             0.2            17.5                *
+*                      2             0.3            45.0                *
+*                      1           0.125             0.0
+
+=== nastran_free true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+MAT8,1,141000.0,9340.0,0.35,4500.0,4400.0,3100.0,1.7E-9
++,1.2E-7,3.1E-5,,1500.5,900.25,41.5,186.0,83.0
+MAT1,2,70000.0,,0.3,2.7E-9,2.3E-5
++,1500.5,900.25,83.0
+MAT8,3,54000.0,53000.0,0.045,3500.0,,,1.5E-9
++,1.2E-7,3.1E-5,,1500.5,900.25,41.5,186.0,83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP,1,.0250000
++,1,0.125,-60.0,,3,0.2,17.5
++,2,0.3,45.0,,1,0.125,0.0
+
+=== lsdyna_22 true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         11.7000e-091.4100e+059.3400e+03          2.3184e-022.3184e-022.3184e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+4.5000e+033.1000e+034.4000e+03
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         22.7000e-097.0000e+047.0000e+04          3.0000e-013.0000e-013.0000e-01
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+2.6923e+04      ----0.0000e+00
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         31.5000e-095.4000e+045.3000e+04          4.4167e-024.4167e-024.4167e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+3.5000e+03      ----0.0000e+00
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== lsdyna_54 true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+093.1000e+094.4000e+09
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         22.7000e+037.0000e+107.0000e+10          3.0000e-01
+$      GAB       GBC       GCA      (KF)      AOPT
+2.6923e+10      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         31.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+09      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== lsdyna_55 true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e-091.4100e+059.3400e+03          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+033.1000e+034.4000e+03
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         22.7000e-097.0000e+047.0000e+04          3.0000e-01
+$      GAB       GBC       GCA      (KF)      AOPT
+2.6923e+04      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         31.5000e-095.4000e+045.3000e+04          4.4167e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+3.5000e+03      ----0.0000e+00
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== lsdyna_58 true | false false false 0.4 0:0.0:0.125 2:45.0:0.3 1:17.5:0.2 0:-60.0:0.125
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+4.5000e+093.1000e+094.4000e+09
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         22.7000e+037.0000e+107.0000e+10          3.0000e-01
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+2.6923e+10      ----0.0000e+00
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         31.5000e+035.4000e+105.3000e+10          4.4167e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+3.5000e+09      ----0.0000e+00
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = -1.0666666666666667
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.83333331.6667e-01         1
+-0.40000002.6667e-01         3
+ 0.26666674.0000e-01         2
+ 0.83333331.6667e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$  -60.000    17.500    45.000     0.000
+$
+
+=== abaqus false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+** WARNING:
+** No material properties for the transverse shear stiffnesses are specified in eLamX.
+** Therefore, the inplane-shear stiffness is multiplied by a factor of 5/6 to obtain the transverse shear stiffnesses.
+** The resulting values should not be used in FE-analyses
+
+*MATERIAL, NAME=mat1
+*ELASTIC, TYPE=LAMINA
+141000.0, 9340.0, 0.35, 4500.0, 4400.0, 3100.0
+*DENSITY
+1.7E-9
+
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
+*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE, OFFSET=0.3846153846153846
+0.125, , mat1, 30.0
+0.2, , mat1, 90.0
+0.2, , mat1, 90.0
+0.125, , mat1, 30.0
+
+=== ansys_section false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, DENS,1,1.7E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+SECTYPE, 1 , SHELL
+SECDATA, 0.125 , 1, 30.0
+SECDATA, 0.2 , 1, 90.0
+SECDATA, 0.2 , 1, 90.0
+SECDATA, 0.125 , 1, 30.0
+SECOFFSET, USER, 0.25
+
+=== ansys_real false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, DENS,1,1.7E-9
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+R,1,4
+RMODIF,1,13,1,30.0,0.125
+RMODIF,1,16,1,90.0,0.2
+RMODIF,1,19,1,90.0,0.2
+RMODIF,1,22,1,30.0,0.125
+! WARNING: real constants cannot hold the offset -0.25 of the laminate midplane.
+
+=== nastran_small false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MAT8           1141000.0  9340.0    0.35  4500.0  4400.0  3100.0  1.7E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP          1  -0.575                                                +
++              1   0.125    30.0               1     0.2    90.0        +
++              1     0.2    90.0               1   0.125    30.0
+
+=== nastran_large false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MAT8*                  1        141000.0          9340.0            0.35*
+*                 4500.0          4400.0          3100.0          1.7E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP*                 1          -0.575                                *
+*                                                                       *
+*                      1           0.125            30.0                *
+*                      1             0.2            90.0                *
+*                      1             0.2            90.0                *
+*                      1           0.125            30.0
+
+=== nastran_free false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MAT8,1,141000.0,9340.0,0.35,4500.0,4400.0,3100.0,1.7E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP,1,-0.575
++,1,0.125,30.0,,1,0.2,90.0
++,1,0.2,90.0,,1,0.125,30.0
+
+=== lsdyna_22 false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         11.7000e-091.4100e+059.3400e+03          2.3184e-022.3184e-022.3184e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+4.5000e+033.1000e+034.4000e+03
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== lsdyna_54 false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+093.1000e+094.4000e+09
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== lsdyna_55 false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e-091.4100e+059.3400e+03          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+033.1000e+034.4000e+03
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== lsdyna_58 false | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+4.5000e+093.1000e+094.4000e+09
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== abaqus true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+** WARNING:
+** No material properties for the transverse shear stiffnesses are specified in eLamX.
+** Therefore, the inplane-shear stiffness is multiplied by a factor of 5/6 to obtain the transverse shear stiffnesses.
+** The resulting values should not be used in FE-analyses
+
+*MATERIAL, NAME=mat1
+*ELASTIC, TYPE=LAMINA
+141000.0, 9340.0, 0.35, 4500.0, 4400.0, 3100.0
+*FAIL STRESS
+1500.5, -900.25, 41.5, -186.0, 83.0
+*EXPANSION,TYPE=ORTHO
+1.2E-7, 3.1E-5
+*DENSITY
+1.7E-9
+
+** Layers from bottom to top. The element normal must point along the z axis of eLamX,
+** whose first layer is the top one.
+*SHELL GENERAL SECTION, ELSET=SET1, COMPOSITE, OFFSET=0.3846153846153846
+0.125, , mat1, 30.0
+0.2, , mat1, 90.0
+0.2, , mat1, 90.0
+0.125, , mat1, 30.0
+
+=== ansys_section true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration
+! or multiply them by 100/density to get length^3/mass.
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, BETX,1,0.0
+MP, BETY,1,0.3
+MP, CTEX,1,1.2E-7
+MP, CTEY,1,3.1E-5
+MP, DENS,1,1.7E-9
+FC, 1, S, XTEN,  1500.5
+FC, 1, S, XCMP, -900.25
+FC, 1, S, YTEN,  41.5
+FC, 1, S, YCMP, -186.0
+FC, 1, S, XY, 83.0
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+SECTYPE, 1 , SHELL
+SECDATA, 0.125 , 1, 30.0
+SECDATA, 0.2 , 1, 90.0
+SECDATA, 0.2 , 1, 90.0
+SECDATA, 0.125 , 1, 30.0
+SECOFFSET, USER, 0.25
+
+=== ansys_real true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+! WARNING: BETX and BETY are the strain per percent of moisture. Use the moisture in percent as concentration
+! or multiply them by 100/density to get length^3/mass.
+MP, EX,1,141000.0
+MP, EY,1,9340.0
+MP, PRXY,1,0.35
+MP, GXY,1,4500.0
+MP, GXZ,1,4400.0
+MP, GYZ,1,3100.0
+MP, BETX,1,0.0
+MP, BETY,1,0.3
+MP, CTEX,1,1.2E-7
+MP, CTEY,1,3.1E-5
+MP, DENS,1,1.7E-9
+FC, 1, S, XTEN,  1500.5
+FC, 1, S, XCMP, -900.25
+FC, 1, S, YTEN,  41.5
+FC, 1, S, YCMP, -186.0
+FC, 1, S, XY, 83.0
+! Layers from bottom to top. The element normal must point along the z axis of eLamX,
+! whose first layer is the top one.
+R,1,4
+RMODIF,1,13,1,30.0,0.125
+RMODIF,1,16,1,90.0,0.2
+RMODIF,1,19,1,90.0,0.2
+RMODIF,1,22,1,30.0,0.125
+! WARNING: real constants cannot hold the offset -0.25 of the laminate midplane.
+
+=== nastran_small true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MAT8           1141000.0  9340.0    0.35  4500.0  4400.0  3100.0  1.7E-9+
++         1.2E-7  3.1E-5          1500.5  900.25    41.5   186.0    83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP          1  -0.575                                                +
++              1   0.125    30.0               1     0.2    90.0        +
++              1     0.2    90.0               1   0.125    30.0
+
+=== nastran_large true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MAT8*                  1        141000.0          9340.0            0.35*
+*                 4500.0          4400.0          3100.0          1.7E-9*
+*                 1.2E-7          3.1E-5                          1500.5*
+*                 900.25            41.5           186.0            83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP*                 1          -0.575                                *
+*                                                                       *
+*                      1           0.125            30.0                *
+*                      1             0.2            90.0                *
+*                      1             0.2            90.0                *
+*                      1           0.125            30.0
+
+=== nastran_free true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+MAT8,1,141000.0,9340.0,0.35,4500.0,4400.0,3100.0,1.7E-9
++,1.2E-7,3.1E-5,,1500.5,900.25,41.5,186.0,83.0
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+PCOMP,1,-0.575
++,1,0.125,30.0,,1,0.2,90.0
++,1,0.2,90.0,,1,0.125,30.0
+
+=== lsdyna_22 true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB        EC      PRBA      PRCA      PRCB
+         11.7000e-091.4100e+059.3400e+03          2.3184e-022.3184e-022.3184e-02
+$      GAB       GBC       GCA     KFAIL      AOPT      MACF
+4.5000e+033.1000e+034.4000e+03
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$       SC        XT        YT        YC      ALPH        SN       SYZ       SZX
+8.3000e+011.5005e+034.1500e+011.8600e+02
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== lsdyna_54 true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+093.1000e+094.4000e+09
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07      54.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== lsdyna_55 true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_ENHANCED_COMPOSITE_DAMAGE
+$      MID        RO        EA        EB      (EC)      PRBA    (PRCA)    (PRCB)
+         11.7000e-091.4100e+059.3400e+03          2.3184e-02
+$      GAB       GBC       GCA      (KF)      AOPT
+4.5000e+033.1000e+034.4000e+03
+$                                     A1        A2        A3    MANGLE
+
+$       V1        V2        V3        D1        D2        D3   DFFAILM    DFAILS
+
+$    TFAIL      ALPH      SOFT      FBRT     YCFAC    DFAILT    DFAILC       EFS
+
+$       XC        XT        YC        YT        SC      CRIT      BETA
+9.0025e+021.5005e+031.8600e+024.1500e+018.3000e+01      55.0
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+
+=== lsdyna_58 true | true false true -0.25 0:30.0:0.125 0:90.0:0.2
+*MAT_LAMINATED_COMPOSITE_FABRIC
+$      mid        ro        EA        EB      (EC)      PRBA      TAU1    GAMMA1
+         11.7000e+031.4100e+119.3400e+09          2.3184e-02
+$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS
+4.5000e+093.1000e+094.4000e+09
+$     AOPT     TSIZE     ERODS      SOFT        FS
+
+$       XP        YP        ZP        A1        A2        A3
+
+$       V1        V2        V3        D1        D2        D3      BETA
+
+$     E11C      E11T      E22C      E22T       GMS
+
+$       XC        XT        YC        YT        SC
+9.0025e+081.5005e+091.8600e+084.1500e+078.3000e+07
+$
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
+$ WARNING: the offset needs *SECTION_SHELL with NLOC = 0.7692307692307692
+*INTEGRATION_SHELL
+$     irID       nIP      ESOP
+      ----         4         0
+$        S        wf       pid
+-0.80769231.9231e-01         1
+-0.30769233.0769e-01         1
+ 0.30769233.0769e-01         1
+ 0.80769231.9231e-01         1
+$
+$ WARNING: the ply angles need *SECTION_SHELL with ICOMP = 1 and these cards:
+$ B1 to B4
+$   30.000    90.000    90.000    30.000
+$
+

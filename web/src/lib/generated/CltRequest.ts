@@ -3,10 +3,20 @@ import type { Laminate } from "./Laminate";
 import type { Loads } from "./Loads";
 import type { Material } from "./Material";
 import type { Strains } from "./Strains";
+import type { TransverseForces } from "./TransverseForces";
 
 export type CltRequest = { laminate: Laminate, materials: { [key in string]: Material }, loads: Loads, strains: Strains, 
 /**
  * Per-degree-of-freedom flag (order: eps_x, eps_y, gamma_xy, kappa_x,
  * kappa_y, kappa_xy): `true` prescribes the strain, `false` the load.
  */
-use_strain: [boolean, boolean, boolean, boolean, boolean, boolean], };
+use_strain: [boolean, boolean, boolean, boolean, boolean, boolean], 
+/**
+ * Refer the reserve factors to the mechanical load alone and hold the
+ * temperature and moisture change constant.
+ */
+keep_hygrothermal_constant?: boolean, 
+/**
+ * With them the answer has the shear between the plies as well.
+ */
+transverse?: TransverseForces, };

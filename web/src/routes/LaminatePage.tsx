@@ -1,16 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { useParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCopy, ClipboardPaste, Copy, Layers, ListChecks, Plus, RotateCw, Trash2 } from "lucide-react";
+import { Navigate, useParams } from "react-router-dom";
+import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCopy, ClipboardPaste, Copy, Layers, ListChecks, MoreVertical, RotateCw, Trash2 } from "lucide-react";
 import { laminateConfigFamily, laminateExistsFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
+import { Field } from "../components/Field";
 import { Quantity } from "../components/Quantity";
 import { SafeNumberInput } from "../components/SafeNumberInput";
-import { BackLink } from "../components/BackLink";
-import { ModuleList } from "../components/ModuleList";
+import { AllPlies } from "../components/AllPlies";
+import { Info } from "../components/Info";
+import { LaminateHeader } from "../components/LaminateHeader";
+import { LayupNotation } from "../components/LayupNotation";
+import { Menu } from "../components/Menu";
+import { MobileCollapse } from "../components/MobileCollapse";
+import { StartBanner } from "../components/StartBanner";
 import { StackViz } from "../components/StackViz";
 import { ResponsiveTable, type ResponsiveTableColumn } from "../components/ResponsiveTable";
-import { normalizeLayerAngle, parseAngleStack } from "../lib/angleStack";
+import { normalizeLayerAngle } from "../lib/angleStack";
 import { QuantityDisplay } from "../components/QuantityDisplay";
 import { DEFAULT_CRITERION_ID, type LayerRow } from "../lib/constants";
 import { layerSelectionFamily } from "../store/uiAtoms";
@@ -38,19 +44,19 @@ import { registerCommand } from "../lib/commands";
 import { t as translate, useLocale } from "../i18n";
 import { DragHandle, SortableLayers, SortableRowShell } from "../components/SortableLayers";
 import { LayerTableContext, type LayerTableState } from "../components/layerTableContext";
-import { CRITERIA, criterionName, type CriterionId, type MaterialDto } from "../lib/types";
+import { checkName, CRITERIA, type CriterionId, type MaterialDto } from "../lib/types";
 import { CriteriaPopover } from "../components/CriteriaPopover";
 import { StackingRuleBadges } from "../components/StackingRuleBadges";
-import { criteriaOf, withCriteria, withPrimary } from "../lib/criteriaList";
+import { checksOf, withChecks, withPrimary, type CriterionCheck } from "../lib/criteriaList";
 import { useT } from "../i18n";
 
 export function LaminatePage() {
-  const t = useT();
   const { laminateId } = useParams<{ laminateId: string }>();
   const exists = useAtomValue(laminateExistsFamily(laminateId ?? ""));
 
   if (!laminateId || !exists) {
-    return <p className="empty-note">{t("laminate.notFound")}</p>;
+    // Undone, deleted, or of a project that was closed: on to what is there.
+    return <Navigate to="/" replace />;
   }
   return <LaminateEditor id={laminateId} />;
 }
@@ -67,7 +73,6 @@ function LaminateEditor({ id }: { id: string }) {
   // The paste dialog: closed (null), or open with what the clipboard held -
   // `parsed: null` when it was opened to type or paste into.
   const [pasteDraft, setPasteDraft] = useState<{ parsed: ParsedLayup | null } | null>(null);
-  const [angleStackText, setAngleStackText] = useState("");
   const [rotateDelta, setRotateDelta] = useState(0);
   const [selectedIds, setSelectedIds] = useAtom(layerSelectionFamily(id));
   // The row a Shift+click extends from: the last one clicked without Shift.
@@ -88,39 +93,6 @@ function LaminateEditor({ id }: { id: string }) {
       ...c,
       layers: c.layers.map((l) => (l.id === layerId ? { ...l, [key]: normalized } : l)),
     }));
-  };
-
-  // Multi-angle add (Java LaminateStringParser counterpart): "0/45/-45/90"
-  // appends 4 layers; name/thickness/material/criterion come from the last
-  // existing layer (template), matching the existing thickness/material
-  // inheritance behavior.
-  const addLayers = () => {
-    const angles = parseAngleStack(angleStackText || "0");
-    if (!angles) return;
-    historyStep(t("history.label.added"), () => setConfig((c) => {
-      const template = c.layers.at(-1);
-      const thickness = template?.thickness ?? 0.2;
-      const materialId = template?.materialId ?? materials[0]?.id ?? "";
-      const criterionId = template?.criterionId ?? DEFAULT_CRITERION_ID;
-      const extra = template?.extraCriteria ? { extraCriteria: template.extraCriteria } : {};
-      const startNr = c.layers.length + 1;
-      return {
-        ...c,
-        layers: [
-          ...c.layers,
-          ...angles.map((angle, i) => ({
-            id: crypto.randomUUID(),
-            name: t("default.layerName", { nr: startNr + i }),
-            angle: normalizeLayerAngle(angle),
-            thickness,
-            materialId,
-            criterionId,
-            ...extra,
-          })),
-        ],
-      };
-    }));
-    setAngleStackText("");
   };
 
   const removeLayer = (layerId: string) => {
@@ -288,12 +260,12 @@ function LaminateEditor({ id }: { id: string }) {
   };
 
   // The whole list, for one ply or for every selected one: one undo step.
-  const applyCriteria = (layerIds: readonly string[], list: CriterionId[]) => {
+  const applyCriteria = (layerIds: readonly string[], list: CriterionCheck[]) => {
     const targets = new Set(layerIds);
     historyStep(t("history.label.criteria"), () =>
       setConfig((c) => ({
         ...c,
-        layers: c.layers.map((l) => (targets.has(l.id) ? withCriteria(l, list) : l)),
+        layers: c.layers.map((l) => (targets.has(l.id) ? withChecks(l, list) : l)),
       })),
     );
     setCriteriaEdit(null);
@@ -404,6 +376,7 @@ function LaminateEditor({ id }: { id: string }) {
         const parsed = parseClipboard({
           html: e.clipboardData.getData("text/html"),
           text: e.clipboardData.getData("text/plain"),
+          locale,
         });
         if (!parsed) return;
         e.preventDefault();
@@ -463,7 +436,7 @@ function LaminateEditor({ id }: { id: string }) {
             if (item.types.includes("text/html")) html = await (await item.getType("text/html")).text();
             if (item.types.includes("text/plain")) text = await (await item.getType("text/plain")).text();
           }
-          return parseClipboard({ html, text });
+          return parseClipboard({ html, text, locale });
         };
         read()
           .then((parsed) => setPasteDraft({ parsed }))
@@ -516,7 +489,8 @@ function LaminateEditor({ id }: { id: string }) {
   };
 
   const tableState: LayerTableState = { selected: selectedIds, dragging, onRowClick };
-  const withExtraCount = config.layers.filter((l) => (l.extraCriteria ?? []).length > 0).length;
+  // What older versions of eLamX do not evaluate.
+  const beyondFirst = config.layers.some((l) => (l.extraCriteria ?? []).length > 0 || l.criterionLevel !== undefined);
 
   // Editor info line (Java "Informationen" panel): totals across the
   // EXPANDED stack, mirroring the core's symmetric/middle-layer expansion.
@@ -535,6 +509,8 @@ function LaminateEditor({ id }: { id: string }) {
   const fieldLabel = (field: string, index: number) =>
     `${field}, ${t("layers.aria.ply", { nr: index + 1 })}`;
 
+  const editedChecks = checksOf(config.layers.find((l) => l.id === criteriaEdit?.layerIds[0]) ?? { criterionId: DEFAULT_CRITERION_ID });
+
   const columns: ResponsiveTableColumn<LayerRow & { index: number }>[] = [
     {
       key: "handle",
@@ -547,12 +523,14 @@ function LaminateEditor({ id }: { id: string }) {
       key: "select",
       label: "",
       render: (l) => (
-        <input
-          type="checkbox"
-          checked={selectedIds.has(l.id)}
-          onChange={() => toggleSelected(l.id)}
-          aria-label={t("layers.select", { name: l.name })}
-        />
+        <label className="check-only">
+          <input
+            type="checkbox"
+            checked={selectedIds.has(l.id)}
+            onChange={() => toggleSelected(l.id)}
+            aria-label={t("layers.select", { name: l.name })}
+          />
+        </label>
       ),
     },
     { key: "nr", label: t("layers.column.nr"), render: (l) => l.index + 1 },
@@ -574,6 +552,8 @@ function LaminateEditor({ id }: { id: string }) {
       render: (l) => (
         <Quantity
           category="angle"
+          min={-360}
+          max={360}
           value={l.angle}
           aria-label={fieldLabel(t("layers.column.angle"), l.index)}
           onChange={(v) => updateLayerField(l.id, "angle", v)}
@@ -614,7 +594,9 @@ function LaminateEditor({ id }: { id: string }) {
       label: t("layers.column.criterion"),
       render: (l) => {
         const extra = l.extraCriteria ?? [];
-        const names = criteriaOf(l).map((id) => criterionName(id, t)).join(", ");
+        const checks = checksOf(l);
+        const names = checks.map((c) => checkName(c.id, c.level, t, locale)).join(", ");
+        const level = checks.some((c) => c.level !== 1);
         return (
           <span className="criterion-cell">
             <select
@@ -637,12 +619,12 @@ function LaminateEditor({ id }: { id: string }) {
             </select>
             <button
               type="button"
-              className={extra.length > 0 ? "criteria-count has-extra" : "criteria-count"}
+              className={extra.length > 0 || level ? "criteria-count has-extra" : "criteria-count"}
               onClick={() => plyCriteriaEdit(l)}
               aria-label={t("criteria.open", { nr: l.index + 1, list: names })}
-              title={extra.length > 0 ? names : t("criteria.addTitle")}
+              title={extra.length > 0 || level ? names : t("criteria.addTitle")}
             >
-              {extra.length > 0 ? `+${extra.length}` : <ListChecks size={14} aria-hidden="true" />}
+              {extra.length > 0 ? `+${extra.length}` : level ? "j" : <ListChecks size={14} aria-hidden="true" />}
             </button>
           </span>
         );
@@ -652,76 +634,43 @@ function LaminateEditor({ id }: { id: string }) {
       key: "actions",
       label: "",
       render: (l) => (
-        <span className="row-actions">
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => moveLayer(l.id, -1)}
-            disabled={l.index === 0}
-            aria-label={t("layers.moveUp")}
-            title={t("layers.moveUp")}
-          >
-            <ArrowUp size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => moveLayer(l.id, 1)}
-            disabled={l.index === config.layers.length - 1}
-            aria-label={t("layers.moveDown")}
-            title={t("layers.moveDown")}
-          >
-            <ArrowDown size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            onClick={() => duplicateLayer(l.id)}
-            aria-label={t("layers.duplicate")}
-            title={t("layers.duplicate")}
-          >
-            <Copy size={14} />
-          </button>
-          <button
-            type="button"
-            className="icon-button danger"
-            onClick={() => removeLayer(l.id)}
-            aria-label={t("layers.delete")}
-            title={t("layers.delete")}
-          >
-            <Trash2 size={14} />
-          </button>
-        </span>
+        <Menu
+          className="icon-button"
+          label={t("tree.actions", { name: l.name })}
+          trigger={<MoreVertical size={16} aria-hidden="true" />}
+          items={[
+            { id: "up", label: t("layers.moveUp"), icon: ArrowUp, disabled: l.index === 0, onSelect: () => moveLayer(l.id, -1) },
+            {
+              id: "down",
+              label: t("layers.moveDown"),
+              icon: ArrowDown,
+              disabled: l.index === config.layers.length - 1,
+              onSelect: () => moveLayer(l.id, 1),
+            },
+            { id: "copy", label: t("layers.duplicate"), icon: Copy, onSelect: () => duplicateLayer(l.id) },
+            { id: "delete", label: t("layers.delete"), icon: Trash2, danger: true, onSelect: () => removeLayer(l.id) },
+          ]}
+        />
       ),
     },
   ];
 
   return (
     <>
-      <BackLink to="/" label={t("nav.laminates")} />
       {/* The visible hierarchy starts at the editor panel's h2; this is the
           page's level-one heading for anyone navigating by them. */}
       <h1 className="visually-hidden">{config.name}</h1>
+      <LaminateHeader laminateId={id} moduleId={null} />
+      <StartBanner />
       <div className="editor-layout">
-        {/* Both cards stacked in one column, sized to their own content - the
-            module list sits directly under the table (rather than as a
-            separate full-width section) so this column's total height keeps
-            pace with the sidebar's, instead of leaving a tall dead zone
-            beneath a short table. */}
         <div className="editor-main-column">
           <section className="editor-main">
             <h2>
               <Layers size={16} strokeWidth={1.75} />
               {t("layers.title")}
             </h2>
-            <label className="material-name compact">
-              {t("common.name")}
-              <input
-                type="text"
-                value={config.name}
-                onChange={(e) => setConfig((c) => ({ ...c, name: e.target.value }))}
-              />
-            </label>
+            <LayupNotation laminateId={id} />
+            <AllPlies laminateId={id} />
 
             {config.layers.length === 0 ? (
               <div className="empty-state">
@@ -748,6 +697,8 @@ function LaminateEditor({ id }: { id: string }) {
                       <span className="bulk-angle">
                         <Quantity
                           category="angle"
+                          min={-360}
+                          max={360}
                           value={bulkAngle}
                           onChange={bulkSetAngle}
                           aria-label={t("layers.bulk.setAngle")}
@@ -834,19 +785,6 @@ function LaminateEditor({ id }: { id: string }) {
                     </>
                   )}
                 </div>
-                {/* The whole stack in one picture, above the list rather than
-                    below it. The right rail holds the same drawing on a wide
-                    screen; on a narrow one the rail sits after 16 ply cards,
-                    which is where it helps least. */}
-                <div className="layer-strip">
-                  <StackViz
-                    layers={config.layers}
-                    symmetric={config.symmetric}
-                    withMiddleLayer={config.withMiddleLayer}
-                    compact
-                  />
-                </div>
-                <StackingRuleBadges laminateId={id} />
                 <LayerTableContext.Provider value={tableState}>
                   <SortableLayers
                     ids={config.layers.map((l) => l.id)}
@@ -877,92 +815,23 @@ function LaminateEditor({ id }: { id: string }) {
                     />
                   </SortableLayers>
                 </LayerTableContext.Provider>
+                <StackingRuleBadges laminateId={id} />
                 {config.symmetric && <p className="hint layer-symmetric-hint">{t("layers.symmetricHint")}</p>}
-                {withExtraCount > 0 && (
+                {beyondFirst && (
                   <p className="hint criteria-java-hint">
                     <ListChecks size={14} aria-hidden="true" />
-                    {t(withExtraCount === 1 ? "criteria.javaHint.one" : "criteria.javaHint.other", {
-                      count: withExtraCount,
-                    })}
+                    {t("strength.criteria.older")}
                   </p>
                 )}
               </>
             )}
           </section>
 
-          <ModuleList scope="laminate" ownerId={id} />
         </div>
 
-        {/* Sticky (desktop only, see App.css breakpoint): with many layers the
-            table can grow far taller than the viewport, so the tools -
-            above all "add layer", the most-used action - must stay
-            reachable without scrolling back up to them every time. */}
+        {/* Stays in view on a wide screen, where the ply table can grow far
+            taller than the window. */}
         <aside className="editor-side">
-          <div className="tool-group">
-            <div className="tool-group-title">{t("layers.add.title")}</div>
-            <div className="add-layer-row">
-              <input
-                type="text"
-                inputMode="decimal"
-                placeholder={t("layers.add.placeholder")}
-                value={angleStackText}
-                onChange={(e) => setAngleStackText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") addLayers();
-                }}
-                aria-label={t("layers.add.aria")}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={addLayers}
-              disabled={angleStackText !== "" && !parseAngleStack(angleStackText)}
-            >
-              <Plus size={16} /> {t("layers.add.button")}
-            </button>
-            <button type="button" onClick={() => setPasteDraft({ parsed: null })}>
-              <ClipboardPaste size={16} /> {t("paste.open")}
-            </button>
-            <p className="hint">{t("layers.add.hint")}</p>
-          </div>
-
-          <div className="tool-group">
-            <div className="tool-group-title">{t("layers.preview")}</div>
-            <StackViz
-              layers={config.layers}
-              symmetric={config.symmetric}
-              withMiddleLayer={config.withMiddleLayer}
-              controls
-            />
-            <p className="stack-info">
-              {t("layers.totalThickness")}: <QuantityDisplay category="thickness" value={totalThickness} /> ·{" "}
-              {totalLayers} {t(totalLayers === 1 ? "layers.count.one" : "layers.count.other")}
-              {config.symmetric ? t("layers.mirrorNote") : ""}
-            </p>
-          </div>
-
-          <div className="tool-group">
-            <div className="tool-group-title">{t("layers.editStack")}</div>
-            <button type="button" onClick={invertStack} disabled={config.layers.length < 2}>
-              <ArrowUpDown size={16} /> {t("layers.invert")}
-            </button>
-            <div className="stack-ops">
-              <button type="button" onClick={rotateStack} disabled={config.layers.length === 0 || rotateDelta === 0}>
-                <RotateCw size={16} /> {t("layers.rotateBy")}
-              </button>
-              <span className="rotate-field">
-                <SafeNumberInput
-                  value={rotateDelta}
-                  aria-label={t("layers.rotateBy")}
-                  onChange={setRotateDelta}
-                />
-              </span>
-              <span className="hint" style={{ margin: 0 }}>
-                °
-              </span>
-            </div>
-          </div>
-
           <div className="tool-group">
             <div className="tool-group-title">{t("layers.symmetryGroup")}</div>
             <div className="flags vertical">
@@ -989,6 +858,17 @@ function LaminateEditor({ id }: { id: string }) {
                 />
                 {t("layers.withMiddleLayer")}
               </label>
+              <Field className="offset-field" label={t("layers.offset")}>
+                <Quantity
+                  category="thickness"
+                  signed
+                  value={config.offset}
+                  onChange={(offset) => setConfig((c) => ({ ...c, offset }))}
+                />
+                <Info about={t("layers.offset")}>
+                  <p>{t("layers.offset.hint")}</p>
+                </Info>
+              </Field>
               <label>
                 <input
                   type="checkbox"
@@ -999,17 +879,55 @@ function LaminateEditor({ id }: { id: string }) {
               </label>
             </div>
           </div>
+
+          <MobileCollapse title={t("layers.editStack")}>
+          <div className="tool-group">
+            <div className="tool-group-title">{t("layers.editStack")}</div>
+            <button type="button" onClick={() => setPasteDraft({ parsed: null })}>
+              <ClipboardPaste size={16} /> {t("paste.open")}
+            </button>
+            <button type="button" onClick={invertStack} disabled={config.layers.length < 2}>
+              <ArrowUpDown size={16} /> {t("layers.invert")}
+            </button>
+            <div className="stack-ops">
+              <button type="button" onClick={rotateStack} disabled={config.layers.length === 0 || rotateDelta === 0}>
+                <RotateCw size={16} /> {t("layers.rotateBy")}
+              </button>
+              <span className="rotate-field">
+                <SafeNumberInput
+                  value={rotateDelta}
+                  signed
+                  unit="°"
+                  aria-label={t("layers.rotateBy")}
+                  onChange={setRotateDelta}
+                />
+              </span>
+            </div>
+          </div>
+          </MobileCollapse>
+
+          <div className="tool-group">
+            <div className="tool-group-title">{t("layers.preview")}</div>
+            <StackViz
+              layers={config.layers}
+              symmetric={config.symmetric}
+              withMiddleLayer={config.withMiddleLayer}
+              controls
+            />
+            <p className="stack-info">
+              {t("layers.totalThickness")}: <QuantityDisplay category="thickness" value={totalThickness} /> ·{" "}
+              {totalLayers} {t(totalLayers === 1 ? "layers.count.one" : "layers.count.other")}
+              {config.symmetric ? t("layers.mirrorNote") : ""}
+            </p>
+          </div>
         </aside>
       </div>
       {criteriaEdit && (
         <CriteriaPopover
           title={criteriaEdit.title}
-          initial={criteriaOf(
-            config.layers.find((l) => l.id === criteriaEdit.layerIds[0]) ?? {
-              criterionId: DEFAULT_CRITERION_ID,
-            },
-          )}
-          onApply={(list) => applyCriteria(criteriaEdit.layerIds, list)}
+          initial={editedChecks.map((c) => c.id)}
+          initialLevels={editedChecks.map((c) => c.level)}
+          onApply={(ids, levels) => applyCriteria(criteriaEdit.layerIds, ids.map((id, i) => ({ id, level: levels[i] })))}
           onClose={() => setCriteriaEdit(null)}
         />
       )}

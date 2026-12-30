@@ -1,0 +1,259 @@
+/* The calculation pages that share the layout of the buckling page: fields of
+   the input, the values above the picture, and - in the touch shell - every
+   control at least a finger high. */
+
+.calc-fields {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.calc-fields + .calc-fields,
+.calc-fields + .hint {
+  margin-top: var(--s-4);
+}
+
+.calc-fields > :is(label, .field) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: end;
+  grid-column: span 3;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.calc-fields > .third {
+  grid-column: span 2;
+}
+
+.calc-fields > .full {
+  grid-column: 1 / -1;
+}
+
+.calc-fields input:not([type="checkbox"], [type="radio"]),
+.calc-fields select {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+}
+
+.calc-fields .quantity {
+  min-width: 0;
+  gap: 2px;
+}
+
+.calc-fields > h3 {
+  grid-column: 1 / -1;
+  margin: var(--s-1) 0 calc(var(--s-1) * -1);
+}
+
+.calc-note {
+  grid-column: 1 / -1;
+  margin: calc(var(--s-2) * -1) 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.calc-fields > label.calc-check {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  gap: var(--s-2);
+  font-size: var(--fs-md);
+  color: var(--text);
+}
+
+.calc-check input {
+  flex: 0 0 auto;
+}
+
+/* Inputs a first calculation does without. */
+.calc-expert {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+}
+
+.calc-expert > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 36px;
+  cursor: pointer;
+  font-size: var(--fs-md);
+  color: var(--text-2);
+}
+
+.calc-expert > summary svg {
+  transition: transform 120ms;
+}
+
+.calc-expert[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.calc-load {
+  grid-column: 1 / -1;
+  padding: var(--s-1) var(--s-2) var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--inset);
+}
+
+.calc-load-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.calc-choice {
+  min-width: 0;
+  margin: 0 0 var(--s-3);
+  padding: 0;
+  border: none;
+}
+
+.calc-choice legend {
+  padding: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.calc-choice .calc-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 30px;
+}
+
+.calc-buttons {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+.calc-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-5);
+  margin: 0 0 var(--s-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.calc-values > div {
+  min-width: 0;
+}
+
+.calc-values dt {
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.calc-values dd {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+}
+
+.calc-values dd small {
+  margin-left: var(--s-2);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.calc .calc-stage-field {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+/* A table as long as its laminate scrolls in its card, not the page with it. */
+.calc-scroll {
+  max-height: 60vh;
+  overflow: auto;
+}
+
+/* The table is wider than a phone: it scrolls, the page does not. */
+.calc-wide {
+  overflow-x: auto;
+}
+
+.calc-wide th small,
+.calc-plies th small {
+  display: block;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.calc tr.selectable {
+  cursor: pointer;
+}
+
+.calc-stage-field + .calc-values {
+  margin-top: var(--s-3);
+}
+
+.calc-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+  margin-bottom: var(--s-2);
+}
+
+.calc-steps {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--s-1);
+  min-width: 0;
+}
+
+.calc-steps select {
+  flex: 0 1 240px;
+  min-width: 0;
+}
+
+.calc .calc-stage-field select {
+  max-width: 100%;
+  min-width: 0;
+  width: auto;
+}
+
+.calc .deck-preview {
+  max-height: 65vh;
+}
+
+@media (max-width: 1023px) {
+  .calc summary {
+    display: flex;
+    align-items: center;
+  }
+
+  .calc-scroll {
+    max-height: none;
+    overflow-y: visible;
+  }
+}
+
+.calc .plate-field-controls > :is(label, .field) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* Three loads side by side are too narrow on a phone for the sign's key and
+   the number. */
+@media (max-width: 640px) {
+  .calc-fields > .third {
+    grid-column: span 3;
+  }
+}

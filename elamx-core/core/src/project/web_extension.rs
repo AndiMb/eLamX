@@ -15,7 +15,11 @@
 //! the reader reports what it could not use as an [`ImportNotice`] rather than
 //! quietly dropping it.
 
+use crate::clt::Loads;
+use crate::detail::interlaminar::TransverseForces;
+use crate::optimization::Constraint;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// The `schema` this build writes and the only one it interprets.
 ///
@@ -62,6 +66,16 @@ pub struct WebExtension {
     /// defaults, so this never makes a whole extension unreadable.
     #[serde(default)]
     pub stacking_rule_settings: Option<crate::stacking_rules::RuleSettings>,
+    /// Drapings, which eLamX 3.x does not store at all.
+    #[serde(default)]
+    pub drapings: Vec<SavedDraping>,
+    /// Transverse forces of the optimisations' load cases. eLamX reads them in
+    /// a `<calculation>` only and would delete them from an `<optimization>`.
+    ///
+    /// Only the file's view, like [`layer_criteria`](Self::layer_criteria).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<OptimizationShearEntry>>"))]
+    pub optimization_shear: Vec<OptimizationShearEntry>,
 }
 
 impl WebExtension {
@@ -84,7 +98,24 @@ impl WebExtension {
             && self.report_templates.is_empty()
             && self.comparison.is_none()
             && self.stacking_rule_settings.is_none()
+            && self.drapings.is_empty()
+            && self.optimization_shear.is_empty()
     }
+}
+
+/// The transverse forces of one load case an optimisation has to carry.
+///
+/// Optimisations have no id in the file. The name and the loads find the load
+/// case; where several are alike, `number` says which of the `alike` it is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct OptimizationShearEntry {
+    pub optimization: String,
+    pub number: usize,
+    pub alike: usize,
+    /// N_x, N_y, N_xy, M_x, M_y, M_xy, ΔT and Δc beside the forces.
+    pub loads: [f64; 8],
+    pub transverse: TransverseForces,
 }
 
 /// The extra criteria of one layer.
@@ -99,8 +130,14 @@ pub struct LayerCriteriaEntry {
     /// A fingerprint: if the file now says something else, the layer was
     /// edited in eLamX 3.x and the extra criteria no longer belong to it.
     pub primary: String,
-    /// Criteria 2..n, in the order the user put them.
+    /// The criteria after those in the layer itself, in the order the user put
+    /// them: from the third on, or from the second in files from before eLamX
+    /// had `<criterion2>`.
     pub extra: Vec<String>,
+    /// Load levels of `extra`; 1 where the list ends.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<f64>>"))]
+    pub levels: Vec<f64>,
 }
 
 /// A report configuration the user saved under a name: what a report of this
@@ -117,8 +154,14 @@ pub struct ReportTemplate {
     pub name: String,
     /// Section kinds in report order: `materials`, `laminate`, `abd`,
     /// `loadCases`, `layerResults`, `failureSequence`, `buckling`,
-    /// `vibration`, `deformation`, `comparison`.
+    /// `vibration`, `deformation`, `proofs`, `testEvaluation`, `comparison`,
+    /// `studies`.
     pub sections: Vec<String>,
+    /// Those ticked off. A kind in neither list is newer than the template,
+    /// and `None` a template from before there was this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub left_out: Option<Vec<String>>,
     /// Laminate uuids; empty for every laminate.
     pub laminates: Vec<String>,
     /// `active` (each laminate's active load case) or `all`.
@@ -140,12 +183,89 @@ impl Default for ReportTemplate {
         ReportTemplate {
             name: String::new(),
             sections: Vec::new(),
+            left_out: None,
             laminates: Vec::new(),
             load_cases: "active".into(),
             detail: "results".into(),
             paper: "a4".into(),
             author: String::new(),
             signature: false,
+        }
+    }
+}
+
+/// A draping: one or two plies to compare, each on a body of its own.
+///
+/// Flat, with plain strings and defaults, for the reason [`ReportTemplate`]
+/// gives. The names are those of `DrapingInput`, which is made from a
+/// variant; one this build does not know is refused when it is calculated.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(default)]
+pub struct SavedDraping {
+    pub name: String,
+    pub input: SavedDrapingInput,
+}
+
+/// The plies and how they are shown.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(default)]
+pub struct SavedDrapingInput {
+    /// A and B; B is kept while it is not shown.
+    pub variants: Vec<SavedDrapingVariant>,
+    /// Whether B is shown beside A.
+    pub compare: bool,
+    /// Further ones whose figures stand in the table.
+    pub kept: Vec<SavedDrapingVariant>,
+    /// Shear angle from which wrinkles are to be expected, degrees.
+    pub locking_angle: f64,
+    /// `shear`, `warp` or `weft`: what the colours show.
+    pub quantity: String,
+}
+
+impl Default for SavedDrapingInput {
+    fn default() -> Self {
+        SavedDrapingInput {
+            variants: Vec::new(),
+            compare: false,
+            kept: Vec::new(),
+            locking_angle: 40.0,
+            quantity: "shear".into(),
+        }
+    }
+}
+
+/// How one ply lies on its body.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(default)]
+pub struct SavedDrapingVariant {
+    pub body: String,
+    /// In the order of the body's parameters, mm and degrees.
+    pub dimensions: Vec<f64>,
+    pub start_u: f64,
+    pub start_v: f64,
+    pub warp_angle: f64,
+    pub weave_angle: f64,
+    /// Mesh size in mm; 0 for the usual one.
+    pub spacing: f64,
+    pub fabric: String,
+    pub start_line: String,
+}
+
+impl Default for SavedDrapingVariant {
+    fn default() -> Self {
+        SavedDrapingVariant {
+            body: "hemisphere".into(),
+            dimensions: Vec::new(),
+            start_u: 0.0,
+            start_v: 0.0,
+            warp_angle: 0.0,
+            weave_angle: 90.0,
+            spacing: 0.0,
+            fabric: "woven".into(),
+            start_line: "geodesic".into(),
         }
     }
 }
@@ -365,6 +485,13 @@ pub struct SnapshotLoadCase {
     pub delta_t: f64,
     #[serde(default)]
     pub delta_h: f64,
+    /// Whether the reserve factors apply to the mechanical loads only.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
+    pub keep_hygrothermal_constant: bool,
+    #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+    pub transverse: TransverseForces,
 }
 
 /// Something about the file the reader could not use, for the UI to tell the
@@ -391,9 +518,44 @@ pub enum ImportNotice {
         /// The criteria that were dropped.
         extra: Vec<String>,
     },
+    /// The transverse forces of an optimisation's load case were dropped: the
+    /// file was changed in eLamX since, and no load case has these loads now.
+    StaleOptimizationShear { optimization: String, q_x: f64, q_y: f64 },
     /// An extra criterion this build does not know - written by a newer one.
     /// Dropped from the layer; the layer's other criteria stay.
     UnknownLayerCriterion { laminate: String, layer: String, criterion: String },
+    /// An element (`name`) or attribute (`@name`) this build does not know,
+    /// inside something it reads. Saving keeps it, no calculation uses it.
+    KeptElement {
+        /// The tag it stands in, e.g. `buckling`.
+        parent: String,
+        element: String,
+    },
+    /// The same where there is nothing to keep it in: the reduced input is
+    /// never written back, and of two web extensions only one counts.
+    IgnoredElement {
+        /// The tag it stands in, e.g. `buckling`.
+        parent: String,
+        element: String,
+    },
+    /// A material of a class this build does not know, read as an ordinary one.
+    UnknownMaterialClass { material: String, class: String },
+    /// Materials without all the parameters of the criteria, as eLamX wrote them
+    /// before it had these criteria. They got eLamX's defaults, as they do there.
+    MissingParameters {
+        /// The names of the materials that lack the same ones.
+        materials: Vec<String>,
+        /// The criteria the parameters belong to.
+        criteria: Vec<String>,
+    },
+    /// A laminate whose id another one has already; it got a new one.
+    DuplicateLaminateId { laminate: String },
+    /// A sandwich that cannot be read. Kept verbatim and written back.
+    UnreadableSandwich {
+        name: String,
+        /// The element that is wrong or missing.
+        field: String,
+    },
 }
 
 /// Why a layer's extra criteria were dropped.
@@ -431,9 +593,19 @@ pub(super) fn apply_layer_criteria(
     entries: Vec<LayerCriteriaEntry>,
     notices: &mut Vec<ImportNotice>,
 ) {
+    // Found through maps: a project with extra criteria on every layer would
+    // otherwise be searched from the start for each of them.
+    let mut laminate_of: HashMap<String, usize> = HashMap::new();
+    let mut layer_of: HashMap<(usize, String), usize> = HashMap::new();
+    for (l, entry) in laminates.iter().enumerate() {
+        laminate_of.entry(entry.laminate.id.clone()).or_insert(l);
+        for (i, layer) in entry.laminate.layers.iter().enumerate() {
+            layer_of.entry((l, layer.id.clone())).or_insert(i);
+        }
+    }
     for entry in entries {
-        let laminate = laminates.iter_mut().find(|l| l.laminate.id == entry.laminate_uuid);
-        let Some(laminate) = laminate else {
+        let index = laminate_of.get(&entry.laminate_uuid).copied();
+        let Some(index) = index else {
             notices.push(ImportNotice::StaleLayerCriteria {
                 laminate: entry.laminate_uuid,
                 layer: None,
@@ -442,9 +614,10 @@ pub(super) fn apply_layer_criteria(
             });
             continue;
         };
+        let laminate = &mut laminates[index];
         let laminate_name = laminate.laminate.name.clone();
-        let Some(layer) = laminate.laminate.layers.iter_mut().find(|l| l.id == entry.layer_uuid)
-        else {
+        let position = layer_of.get(&(index, entry.layer_uuid.clone())).copied();
+        let Some(layer) = position.map(|i| &mut laminate.laminate.layers[i]) else {
             notices.push(ImportNotice::StaleLayerCriteria {
                 laminate: laminate_name,
                 layer: None,
@@ -462,10 +635,14 @@ pub(super) fn apply_layer_criteria(
             });
             continue;
         }
-        let mut extra = Vec::with_capacity(entry.extra.len());
-        for criterion in entry.extra {
+        for (i, criterion) in entry.extra.into_iter().enumerate() {
             if super::naming::criterion_to_java(&criterion).is_some() {
-                extra.push(criterion);
+                let level = entry.levels.get(i).copied().filter(|level| crate::model::is_level(*level)).unwrap_or(1.0);
+                layer.extra_criteria.push(criterion);
+                if level != 1.0 {
+                    layer.extra_levels.resize(layer.extra_criteria.len() - 1, 1.0);
+                    layer.extra_levels.push(level);
+                }
             } else {
                 notices.push(ImportNotice::UnknownLayerCriterion {
                     laminate: laminate_name.clone(),
@@ -474,27 +651,100 @@ pub(super) fn apply_layer_criteria(
                 });
             }
         }
-        layer.extra_criteria = extra;
     }
 }
 
-/// The reverse: one entry per layer that has extra criteria, fingerprinted
+/// The reverse: one entry per layer that has more criteria than its element can
+/// hold, fingerprinted
 /// with the criterion its `<criterion>` element is written with.
 pub(super) fn collect_layer_criteria(laminates: &[super::ProjectLaminate]) -> Vec<LayerCriteriaEntry> {
     laminates
         .iter()
         .flat_map(|entry| {
             let laminate = &entry.laminate;
-            laminate.layers.iter().filter(|l| !l.extra_criteria.is_empty()).map(|layer| {
-                LayerCriteriaEntry {
+            laminate.layers.iter().filter_map(|layer| {
+                let first = usize::from(super::write::second_criterion(layer).is_some());
+                let extra = layer.extra_criteria.get(first..).filter(|extra| !extra.is_empty())?;
+                let levels = layer.extra_levels.get(first..).unwrap_or_default();
+                Some(LayerCriteriaEntry {
                     laminate_uuid: laminate.id.clone(),
                     layer_uuid: layer.id.clone(),
                     primary: written_criterion(layer).to_string(),
-                    extra: layer.extra_criteria.clone(),
-                }
+                    extra: extra.to_vec(),
+                    levels: if levels.iter().any(|level| *level != 1.0) { levels.to_vec() } else { Vec::new() },
+                })
             })
         })
         .collect()
+}
+
+fn load_values(loads: &Loads) -> [f64; 8] {
+    [loads.n_x, loads.n_y, loads.n_xy, loads.m_x, loads.m_y, loads.m_xy, loads.delta_t, loads.delta_h]
+}
+
+/// Where the load cases with these loads are in the optimisations of that name.
+fn alike(optimizations: &[super::NamedOptimization], name: &str, values: &[f64; 8]) -> Vec<(usize, usize)> {
+    // JSON may give a number back one unit in the last place off.
+    let same = |loads: &Loads| {
+        load_values(loads).iter().zip(values).all(|(a, b)| (a - b).abs() <= 1e-12 * a.abs().max(b.abs()))
+    };
+    let mut found = Vec::new();
+    for (i, optimization) in optimizations.iter().enumerate().filter(|(_, o)| o.name == name) {
+        for (k, constraint) in optimization.input.constraints.iter().enumerate() {
+            if matches!(constraint, Constraint::Clt { loads, .. } if same(loads)) {
+                found.push((i, k));
+            }
+        }
+    }
+    found
+}
+
+/// Moves the transverse forces of `entries` onto the load cases they belong
+/// to. Those whose load case is gone or has other loads are reported, and so
+/// are those that could belong to another one now: of several alike load cases
+/// one was added or deleted.
+pub(super) fn apply_optimization_shear(
+    optimizations: &mut [super::NamedOptimization],
+    entries: Vec<OptimizationShearEntry>,
+    notices: &mut Vec<ImportNotice>,
+) {
+    for entry in entries {
+        let found = alike(optimizations, &entry.optimization, &entry.loads);
+        let place = found.get(entry.number).filter(|_| found.len() == entry.alike);
+        let Some(&(i, k)) = place else {
+            let TransverseForces { q_x, q_y } = entry.transverse;
+            notices.push(ImportNotice::StaleOptimizationShear { optimization: entry.optimization, q_x, q_y });
+            continue;
+        };
+        if let Constraint::Clt { transverse, .. } = &mut optimizations[i].input.constraints[k] {
+            *transverse = entry.transverse;
+        }
+    }
+}
+
+/// The reverse: one entry per load case with transverse forces.
+pub(super) fn collect_optimization_shear(optimizations: &[super::NamedOptimization]) -> Vec<OptimizationShearEntry> {
+    let mut entries = Vec::new();
+    for (i, optimization) in optimizations.iter().enumerate() {
+        for (k, constraint) in optimization.input.constraints.iter().enumerate() {
+            let Constraint::Clt { loads, transverse, .. } = constraint else { continue };
+            if transverse.is_zero() {
+                continue;
+            }
+            let loads = load_values(loads);
+            let found = alike(optimizations, &optimization.name, &loads);
+            // Not finite, and so equal to nothing: such loads are no load case.
+            let Some(number) = found.iter().position(|place| *place == (i, k)) else { continue };
+            entries.push(OptimizationShearEntry {
+                optimization: optimization.name.clone(),
+                number,
+                alike: found.len(),
+                loads,
+                transverse: *transverse,
+            });
+        }
+    }
+    entries
 }
 
 /// The element's body: the JSON, as a CDATA section.

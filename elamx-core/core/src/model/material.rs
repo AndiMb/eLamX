@@ -2,8 +2,15 @@
 
 use crate::micromechanics::MicroMechanics;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
+
+/// Strengths between the plies, keys of `Material::additional_values` in MPa:
+/// shear 1-3 and 2-3, tension across the plies. They belong to no criterion;
+/// 0 or absent means not given.
+pub const R13: &str = "interlaminar.r13";
+pub const R23: &str = "interlaminar.r23";
+pub const R33T: &str = "interlaminar.r33t";
 
 /// Ply material properties, corresponding to the Java `DefaultMaterial` (the only
 /// concrete `Material` implementation in the original application).
@@ -73,9 +80,59 @@ pub struct Material {
     /// not on every read.
     #[serde(default)]
     pub micro: Option<MicroMechanics>,
+
+    /// What a data sheet says about the ply in words, by its tag in the file:
+    /// `source`, `basis` (`mean`, `A`, `B` or free text) and `condition` in
+    /// the first place, then `fibreName`, `matrixName` and whatever else a
+    /// catalogue file describes. Nothing computes with it; it is kept so that
+    /// a value can be traced after the ply has left the catalogue.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<BTreeMap<String, String>>"))]
+    pub notes: BTreeMap<String, String>,
+
+    /// Where strengths taken over from tests come from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<StrengthOrigin>>"))]
+    pub origins: Vec<StrengthOrigin>,
+}
+
+/// Where a strength comes from. Attributes `source` and `basis` of a material
+/// in the file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct StrengthOrigin {
+    /// `r_par_ten`, …, `r_shear`, `r13`, `r23` or `r33t`; empty for a text that
+    /// names no strength.
+    pub strength: String,
+    /// The strength this holds for: once it is changed, it does not any more.
+    pub value: f64,
+    /// Series, value and knock-down, or only the statistical basis.
+    pub source: String,
+    pub basis: String,
 }
 
 impl Material {
+    /// The strength by the name [`StrengthOrigin`] uses.
+    pub fn strength(&self, name: &str) -> Option<f64> {
+        let additional = |key: &str| self.additional_values.get(key).copied();
+        match name {
+            "r_par_ten" => Some(self.r_par_ten),
+            "r_par_com" => Some(self.r_par_com),
+            "r_nor_ten" => Some(self.r_nor_ten),
+            "r_nor_com" => Some(self.r_nor_com),
+            "r_shear" => Some(self.r_shear),
+            "r13" => additional(R13),
+            "r23" => additional(R23),
+            "r33t" => additional(R33T),
+            _ => None,
+        }
+    }
+
+    /// The origins that still hold.
+    pub fn valid_origins(&self) -> impl Iterator<Item = &StrengthOrigin> {
+        self.origins.iter().filter(|origin| origin.strength.is_empty() || self.strength(&origin.strength) == Some(origin.value))
+    }
+
     /// Creates a material with the properties that were required by the Java
     /// constructor; all other properties default to 0.0.
     pub fn new(
@@ -108,6 +165,8 @@ impl Material {
             r_shear: 0.0,
             additional_values: HashMap::new(),
             micro: None,
+            notes: BTreeMap::new(),
+            origins: Vec::new(),
         }
     }
 

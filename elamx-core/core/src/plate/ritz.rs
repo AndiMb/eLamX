@@ -1,52 +1,84 @@
-//! The Ritz machinery every rectangular-plate analysis shares: the stiffness
-//! matrix built from the plate's bending stiffness, and the evaluation of a
+//! The Ritz machinery every rectangular-plate analysis shares: the matrices
+//! built from integrals of the shape functions, and the evaluation of a
 //! coefficient grid back into a displacement field.
 //!
-//! Buckling and deformation differ only in what they put beside this - a
-//! geometric stiffness matrix and an eigenvalue problem in one case, a load
-//! vector and a linear solve in the other. Vibration will add a mass matrix
-//! and take the same road.
+//! Every matrix of these analyses - stiffness, geometric stiffness, mass, of
+//! the plate and of the stiffeners - is a sum of products of one matrix in x
+//! and one in y. So there is one assembly, [`assemble`], and each analysis only
+//! lists its products.
 
-use super::boundary::Boundary;
+use super::boundary::{Boundary, Product};
+use crate::mathtools::SquareMatrix;
 
-/// Assembles the Ritz stiffness matrix from the plate's bending stiffness.
-///
-/// Port of Mechanical/Plate.java `addStiffness`. The index pair (pp, qq) walks
-/// the variation and (ii, jj) the displacement; both flatten to `row * n + col`.
-pub fn add_plate_stiffness(
-    k: &mut [Vec<f64>],
-    d: &[[f64; 3]; 3],
-    m: usize,
-    n: usize,
-    bx: &Boundary,
-    by: &Boundary,
-) {
-    let mut row = 0;
-    for pp in 0..m {
-        for qq in 0..n {
-            let mut col = 0;
-            for ii in 0..m {
-                for jj in 0..n {
-                    k[row][col] += d[0][0] * (bx.idx2dx2(ii, pp) * by.ixx(jj, qq))
-                        + d[0][1]
-                            * (bx.ixdx2(ii, pp) * by.ixdx2(qq, jj)
-                                + bx.ixdx2(pp, ii) * by.ixdx2(jj, qq))
-                        + 2.0
-                            * d[0][2]
-                            * (bx.idxdx2(ii, pp) * by.ixdx(qq, jj)
-                                + bx.idxdx2(pp, ii) * by.ixdx(jj, qq))
-                        + d[1][1] * (bx.ixx(ii, pp) * by.idx2dx2(jj, qq))
-                        + 2.0
-                            * d[1][2]
-                            * (bx.ixdx(pp, ii) * by.idxdx2(jj, qq)
-                                + bx.ixdx(ii, pp) * by.idxdx2(qq, jj))
-                        + 4.0 * d[2][2] * (bx.idxdx(ii, pp) * by.idxdx(jj, qq));
-                    col += 1;
+/// `coefficient * x[p][i] * y[q][j]` at row `p n + q`, column `i n + j`.
+/// (p, q) is the variation, (i, j) the displacement.
+pub struct Term {
+    pub coefficient: f64,
+    pub x: Vec<f64>,
+    pub y: Vec<f64>,
+}
+
+/// Sums up symmetric products. Only the sum has to be symmetric, not each
+/// product: [`plate_stiffness`] lists the mixed ones with their mirror image.
+pub fn assemble(terms: &[Term], m: usize, n: usize) -> SquareMatrix {
+    let mut matrix = SquareMatrix::zeros(m * n);
+    let terms: Vec<&Term> = terms.iter().filter(|term| term.coefficient != 0.0).collect();
+    let mut factors: Vec<(f64, &[f64])> = Vec::with_capacity(terms.len());
+    for p in 0..m {
+        for i in 0..=p {
+            factors.clear();
+            factors.extend(
+                terms
+                    .iter()
+                    .map(|term| (term.coefficient * term.x[p * m + i], &term.y[..]))
+                    .filter(|(factor, _)| *factor != 0.0),
+            );
+            for q in 0..n {
+                let row = &mut matrix.row_mut(p * n + q)[i * n..(i + 1) * n];
+                for (factor, y) in &factors {
+                    for (value, y) in row.iter_mut().zip(&y[q * n..(q + 1) * n]) {
+                        *value += factor * y;
+                    }
                 }
             }
-            row += 1;
         }
     }
+    for row in 0..m * n {
+        for column in 0..row {
+            let value = matrix[(row, column)];
+            matrix[(column, row)] = value;
+        }
+    }
+    matrix
+}
+
+pub fn transposed(matrix: &[f64], n: usize) -> Vec<f64> {
+    (0..n * n).map(|at| matrix[(at % n) * n + at / n]).collect()
+}
+
+/// The products of the plate's bending energy. Port of Mechanical/Plate.java
+/// `addStiffness`.
+pub fn plate_stiffness(d: &[[f64; 3]; 3], bx: &Boundary, by: &Boundary) -> Vec<Term> {
+    let (m, n) = (bx.terms(), by.terms());
+    let x = |product| bx.integrals(product);
+    let y = |product| by.integrals(product);
+    let term = |coefficient, x, y| Term { coefficient, x, y };
+    let mut terms = vec![
+        term(d[0][0], x(Product::Dx2Dx2), y(Product::XX)),
+        term(d[0][1], transposed(&x(Product::XDx2), m), y(Product::XDx2)),
+        term(d[0][1], x(Product::XDx2), transposed(&y(Product::XDx2), n)),
+        term(d[1][1], x(Product::XX), y(Product::Dx2Dx2)),
+        term(4.0 * d[2][2], x(Product::DxDx), y(Product::DxDx)),
+    ];
+    if d[0][2] != 0.0 {
+        terms.push(term(2.0 * d[0][2], transposed(&x(Product::DxDx2), m), y(Product::XDx)));
+        terms.push(term(2.0 * d[0][2], x(Product::DxDx2), transposed(&y(Product::XDx), n)));
+    }
+    if d[1][2] != 0.0 {
+        terms.push(term(2.0 * d[1][2], x(Product::XDx), transposed(&y(Product::DxDx2), n)));
+        terms.push(term(2.0 * d[1][2], transposed(&x(Product::XDx), m), y(Product::DxDx2)));
+    }
+    terms
 }
 
 /// How a sampled displacement field is scaled.
@@ -92,16 +124,15 @@ pub fn surface(
         Derivative::Value,
     );
 
-    if scale == SurfaceScale::Normalised {
-        let peak = field
-            .iter()
-            .flat_map(|r| r.iter())
-            .fold(0.0f64, |acc, v| acc.max(v.abs()));
-        if peak > 0.0 {
-            for row in field.iter_mut() {
-                for v in row.iter_mut() {
-                    *v /= peak;
-                }
+    let peak = field.iter().flatten().fold(0.0f64, |acc, v| acc.max(v.abs()));
+    if peak > 0.0 {
+        for v in field.iter_mut().flatten() {
+            // On a held edge only the rounding of the terms is left.
+            if v.abs() < 1.0e-13 * peak {
+                *v = 0.0;
+            }
+            if scale == SurfaceScale::Normalised {
+                *v /= peak;
             }
         }
     }
@@ -122,7 +153,7 @@ pub enum Derivative {
 /// `(First, First)` is w_xy.
 ///
 /// One function for all of them because the expensive part - evaluating every
-/// shape function at every station, so the sinh/cosh calls happen `m + n`
+/// shape function at every station, so the calls happen `m + n`
 /// times per grid line instead of `m * n` times per point - is the same
 /// whichever derivative is wanted, and three copies of that loop is three
 /// places for a transposed index to hide.
@@ -146,18 +177,14 @@ pub fn derivative_field(
     let xs = shape_stations(bx, m, length, nx_samples, dx);
     let ys = shape_stations(by, n, width, ny_samples, dy);
 
+    // First along y, then along x: the sum over all m n terms per point would
+    // cost ten times as much.
     let mut field = vec![vec![0.0f64; nx_samples]; ny_samples];
-    for (i, xrow) in xs.iter().enumerate() {
-        for (j, yrow) in ys.iter().enumerate() {
-            let a = coefficients[i][j];
-            if a == 0.0 {
-                continue;
-            }
-            for (sy, &yv) in yrow.iter().enumerate() {
-                let ay = a * yv;
-                for (sx, &xv) in xrow.iter().enumerate() {
-                    field[sy][sx] += ay * xv;
-                }
+    for (sy, line) in field.iter_mut().enumerate() {
+        for (xrow, a) in xs.iter().zip(coefficients) {
+            let factor: f64 = a.iter().zip(&ys).map(|(a, yrow)| a * yrow[sy]).sum();
+            for (value, xv) in line.iter_mut().zip(xrow) {
+                *value += factor * xv;
             }
         }
     }

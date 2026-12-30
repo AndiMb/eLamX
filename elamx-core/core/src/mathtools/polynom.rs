@@ -8,34 +8,26 @@
 //! which one is called `s1` and which `s2`, and a different solver would be
 //! free to disagree.
 //!
-//! Two things are not ported.
-//!
-//! The original's iteration runs `while |b1| > EPS || |b2| > EPS` with no upper
-//! bound at all - its `maxIterations` constant is commented out - so on a
-//! polynomial Bairstow does not converge for, eLamX hangs. Here the loop is
-//! capped and says so.
-//!
-//! And the coefficients are SCALED before the iteration starts. `EPS` is
-//! absolute, so what it means depends entirely on how big the coefficients
-//! are; the membrane characteristic quartic is built from compliances, around
-//! 1e-5, and 1e-6 of that is most of the coefficient. The roots then carry
-//! about three digits, which costs half a percent on a stress concentration
-//! factor. Scaling changes no root - it is the same polynomial - and buys
-//! seven digits. The original does the same thing on its unsymmetric cutout
-//! path, with the comment "damit Koeffizienten des Polynoms nicht zu gross",
-//! and not on its symmetric one. See
-//! `cutout::tests::scaling_the_characteristic_polynomial_is_what_makes_kirsch_exact`.
+//! The coefficients are divided by the largest of them first, so that the
+//! convergence bounds do not depend on the units, and every root is improved
+//! with Newton's method on the undivided polynomial afterwards: deflation hands
+//! the error of one factor on to the next. A polynomial Bairstow's method does
+//! not converge for is an error rather than a hang.
 
 use super::complex::Complex;
 
-/// Convergence threshold on the deflation remainder, as in the original.
+/// The largest deflation remainder still accepted after [`MAX_ITERATIONS`],
+/// and the nudge for a starting value of zero.
 const EPS: f64 = 1.0e-6;
+
+/// The deflation remainder aimed at, relative to the largest coefficient.
+const TOLERANCE: f64 = 1.0e-12;
 
 /// How many Bairstow steps one quadratic factor may take.
 ///
 /// Generous: the quartics this is used on settle in well under twenty. The cap
 /// exists to turn a non-converging input into an error rather than a hang.
-const MAX_ITERATIONS: usize = 500;
+const MAX_ITERATIONS: usize = 1000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RootError {
@@ -70,9 +62,15 @@ impl std::error::Error for RootError {}
 /// upper-half-plane one.
 pub fn roots(coefficients: &[f64]) -> Result<Vec<Complex>, RootError> {
     let degree = coefficients.len().checked_sub(1).ok_or(RootError::NotAPolynomial)?;
-    if degree < 1 || coefficients[degree] == 0.0 {
+    let scale = coefficients.iter().fold(0.0f64, |m, c| m.max(c.abs()));
+    if degree < 1
+        || coefficients[degree] == 0.0
+        || !scale.is_finite()
+        || coefficients.iter().any(|c| c.is_nan())
+    {
         return Err(RootError::NotAPolynomial);
     }
+    let coefficients: Vec<f64> = coefficients.iter().map(|c| c / scale).collect();
 
     let mut out = Vec::with_capacity(degree);
     match degree {
@@ -80,7 +78,10 @@ pub fn roots(coefficients: &[f64]) -> Result<Vec<Complex>, RootError> {
             out.push(Complex::real(-coefficients[0] / coefficients[1]));
         }
         2 => quadratic(coefficients[1] / coefficients[2], coefficients[0] / coefficients[2], &mut out),
-        _ => bairstow(coefficients, &mut out)?,
+        _ => {
+            bairstow(&coefficients, &mut out)?;
+            polish(&coefficients, &mut out);
+        }
     }
     Ok(out)
 }
@@ -90,10 +91,7 @@ pub fn roots(coefficients: &[f64]) -> Result<Vec<Complex>, RootError> {
 /// Transcribed from the Java, including the `+= EPS` nudge that keeps a zero
 /// starting guess from stalling the iteration on its first step.
 fn bairstow(coefficients: &[f64], out: &mut Vec<Complex>) -> Result<(), RootError> {
-    // See the module note: absolute convergence on unscaled coefficients is
-    // what costs the original its last four digits.
-    let scale = coefficients.iter().fold(0.0f64, |m, c| m.max(c.abs()));
-    let mut a: Vec<f64> = coefficients.iter().map(|c| c / scale).collect();
+    let mut a: Vec<f64> = coefficients.to_vec();
     let mut dim = a.len() - 1;
 
     while dim > 2 {
@@ -138,11 +136,15 @@ fn bairstow(coefficients: &[f64], out: &mut Vec<Complex>) -> Result<(), RootErro
             da1 = (q1 * b2 - q2 * b1) / denominator;
             da0 = ((-a0 * q1 - a1 * q2) * b1 - q2 * b2) / denominator;
 
-            if b1.abs() <= EPS && b2.abs() <= EPS {
+            steps += 1;
+            if b1.abs() <= TOLERANCE && b2.abs() <= TOLERANCE {
                 break;
             }
-            steps += 1;
-            if steps > MAX_ITERATIONS || !da1.is_finite() || !da0.is_finite() {
+            let stuck = steps == MAX_ITERATIONS || !da1.is_finite() || !da0.is_finite();
+            if stuck && b1.abs() <= EPS && b2.abs() <= EPS {
+                break;
+            }
+            if stuck {
                 return Err(RootError::DidNotConverge);
             }
         }
@@ -162,6 +164,42 @@ fn bairstow(coefficients: &[f64], out: &mut Vec<Complex>) -> Result<(), RootErro
     }
 
     Ok(())
+}
+
+/// Improves the roots with Newton's method on the original polynomial, for as
+/// long as the value there gets smaller.
+fn polish(coefficients: &[f64], found: &mut [Complex]) {
+    for i in 0..found.len() {
+        if i > 0 && found[i].im < 0.0 {
+            found[i] = found[i - 1].conj();
+            continue;
+        }
+        let mut x = found[i];
+        let (mut f, mut df) = evaluate(coefficients, x);
+        for _ in 0..MAX_ITERATIONS {
+            if !(df.abs() > 0.0) {
+                break;
+            }
+            let next = x - f / df;
+            let (f_next, df_next) = evaluate(coefficients, next);
+            if !(f_next.abs() < f.abs()) {
+                break;
+            }
+            (x, f, df) = (next, f_next, df_next);
+        }
+        found[i] = x;
+    }
+}
+
+/// Value and derivative by Horner's scheme.
+fn evaluate(coefficients: &[f64], x: Complex) -> (Complex, Complex) {
+    let mut f = Complex::ZERO;
+    let mut df = Complex::ZERO;
+    for c in coefficients.iter().rev() {
+        df = df * x + f;
+        f = f * x + *c;
+    }
+    (f, df)
 }
 
 /// The two roots of `x^2 + p x + q`, appended in order.
@@ -189,7 +227,7 @@ mod tests {
     /// Evaluates the polynomial at a complex point - the only honest way to
     /// check a root finder, since "the roots" of a quartic have no canonical
     /// order to compare against.
-    fn evaluate(coefficients: &[f64], z: Complex) -> Complex {
+    fn value_at(coefficients: &[f64], z: Complex) -> Complex {
         let mut acc = Complex::ZERO;
         for (i, c) in coefficients.iter().enumerate() {
             acc = acc + z.powi(i as i32) * *c;
@@ -201,7 +239,7 @@ mod tests {
         let found = roots(coefficients).expect("Nullstellen");
         assert_eq!(found.len(), coefficients.len() - 1, "Anzahl der Nullstellen");
         for r in &found {
-            let value = evaluate(coefficients, *r);
+            let value = value_at(coefficients, *r);
             assert!(value.abs() < tolerance, "p({r:?}) = {value:?}");
         }
         found
@@ -258,5 +296,7 @@ mod tests {
         assert_eq!(roots(&[]), Err(RootError::NotAPolynomial));
         assert_eq!(roots(&[1.0]), Err(RootError::NotAPolynomial));
         assert_eq!(roots(&[1.0, 0.0]), Err(RootError::NotAPolynomial));
+        assert_eq!(roots(&[1.0, f64::NAN, 1.0]), Err(RootError::NotAPolynomial));
+        assert_eq!(roots(&[1.0, f64::INFINITY, 1.0]), Err(RootError::NotAPolynomial));
     }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { compareValues, comparable, directionOf } from "./direction";
-import { keyFiguresOf, snapshotCltRequest, takeSnapshot } from "./snapshot";
+import { keyFiguresOf, snapshotCltRequest, takeSnapshot, withoutUnknownReserve } from "./snapshot";
 import { defaultMaterial } from "../constants";
 import { buildCltRequest, columnKey, laminateDtoOf, variantResponseFamily } from "../../store/derivedAtoms";
 import {
@@ -16,6 +16,7 @@ import {
   addSnapshotAtom,
   comparisonVariantsAtom,
   removeSnapshotAtom,
+  SNAPSHOTS_STORAGE_KEY,
   snapshotsAtom,
   snapshotVariant,
 } from "../../store/comparisonAtoms";
@@ -55,11 +56,11 @@ describe("a snapshot", () => {
     store.set(materialsAtom, [material, { ...defaultMaterial(), id: "unused", name: "unused" }]);
     const id = store.set(addLaminateAtom, "cfk");
     const config = store.get(laminateConfigFamily(id));
-    const loadCase = config.loadCases[0];
+    const loadCase = { ...config.loadCases[0], dofValues: [1000, 0, 0, 0, 0, 0] };
     const before = JSON.parse(
       await elamx.compute_clt(JSON.stringify(buildCltRequest(laminateDtoOf(config), { cfk: material }, loadCase))),
     ) as CltResponse;
-    const snapshot = takeSnapshot("Stand 1", config, loadCase, store.get(materialsAtom), keyFiguresOf(before));
+    const snapshot = takeSnapshot("Stand 1", config, loadCase, store.get(materialsAtom), keyFiguresOf(before, [material]));
     // Only the materials the stack uses are copied.
     expect(snapshot.materials.map((m) => m.id)).toEqual(["cfk"]);
     expect(snapshot.key_figures.min_rf).toBeGreaterThan(0);
@@ -75,6 +76,36 @@ describe("a snapshot", () => {
     const now = await store.get(variantResponseFamily(columnKey(snapshotVariant(snapshot.id))));
     expect(now?.layer_results).toEqual(before.layer_results);
     expect(now?.engineering_constants).toEqual(before.engineering_constants);
+  });
+
+  it("records no reserve factor without strengths, also where an older one has 0", async () => {
+    const bare = { ...material, r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0 };
+    const config = defaultLaminateConfig("l", "L", "cfk");
+    const request = buildCltRequest(laminateDtoOf(config), { cfk: bare }, config.loadCases[0]);
+    const clt = JSON.parse(await elamx.compute_clt(JSON.stringify(request))) as CltResponse;
+    // What the core before 3.3 answered.
+    for (const layer of clt.layer_results) layer.rr_lower.minimal_reserve_factor = 0;
+    expect(keyFiguresOf(clt, [bare])).not.toHaveProperty("min_rf");
+    expect(keyFiguresOf(clt, [bare]).ex).toBeGreaterThan(0);
+
+    const old = takeSnapshot("S", config, config.loadCases[0], [bare], { min_rf: 0, ex: 1 });
+    expect(withoutUnknownReserve(old).key_figures).toEqual({ ex: 1 });
+    // A ply that fails under the temperature alone does have a reserve of 0.
+    const strong = takeSnapshot("S", config, config.loadCases[0], [material], { min_rf: 0 });
+    expect(withoutUnknownReserve(strong)).toBe(strong);
+    const store = createStore();
+    localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify([old]));
+    store.sub(snapshotsAtom, () => {});
+    expect(store.get(snapshotsAtom)[0].key_figures).toEqual({ ex: 1 });
+    const project = await importProject(readFileSync(fileURLToPath(new URL("../../../../elamx-core/core/tests/golden/reference.elamx", import.meta.url)), "utf8"));
+    const reopened = await importProject(await exportProject({ ...project, snapshots: [old] }));
+    expect(reopened.snapshots![0].key_figures).toEqual({ ex: 1 });
+  });
+
+  it("keeps whether temperature and moisture stay constant", () => {
+    const config = defaultLaminateConfig("l", "L", "cfk");
+    const snapshot = takeSnapshot("S", config, { ...config.loadCases[0], deltaT: -100, keepHygrothermalConstant: true }, [material], {});
+    expect(snapshotCltRequest(snapshot)).toMatchObject({ loads: { delta_t: -100 }, keep_hygrothermal_constant: true });
   });
 
   it("takes its columns with it when deleted", () => {

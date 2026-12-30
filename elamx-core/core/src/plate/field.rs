@@ -28,16 +28,16 @@
 //! whole reason it is written as a load case rather than as an assertion about
 //! a minus sign.
 //!
-//! This is therefore a deliberate divergence from the original, of the same
-//! kind as the three in the last-ply-failure port: the picture the original
-//! draws puts the tension on the wrong face.
+//! eLamX has the same sign since 3.1, and since then also the strain of the
+//! mid-plane that belongs to D-tilde - see
+//! [`super::dmatrix::DMatrixKind::midplane_strain_matrix`].
 
 use std::collections::HashMap;
 
 use super::boundary::Boundary;
-use super::boundary_tables::MAX_TERMS;
 use super::deformation::DeformationInput;
 use super::ritz::{self, Derivative, SurfaceScale};
+use super::system::PlateError;
 use crate::clt::{CltLaminate, LayerPosition};
 use crate::failure::{CriterionRegistry, FailureType, LayerContext};
 use crate::model::Material;
@@ -120,8 +120,9 @@ pub struct PlateFieldResult {
 pub enum PlateFieldError {
     LayerOutOfRange { layer: usize, layers: usize },
     SampleCountOutOfRange { samples: usize },
-    /// m or n outside 1..=MAX_TERMS, or coefficients of another shape.
-    TermCountOutOfRange { m: usize, n: usize, max: usize },
+    /// The coefficients are not a full grid of numbers.
+    BadCoefficients,
+    Plate(PlateError),
     MissingMaterial(String),
     MissingCriterion(String),
 }
@@ -136,10 +137,10 @@ impl std::fmt::Display for PlateFieldError {
                 f,
                 "grid resolution {samples} must be within {MIN_SAMPLES}..={MAX_SAMPLES}"
             ),
-            PlateFieldError::TermCountOutOfRange { m, n, max } => write!(
-                f,
-                "coefficients for {m}x{n} terms, but the shape functions are tabulated for 1..={max}"
-            ),
+            PlateFieldError::BadCoefficients => {
+                write!(f, "the coefficients of the deflection are incomplete or not finite")
+            }
+            PlateFieldError::Plate(e) => write!(f, "{e}"),
             PlateFieldError::MissingMaterial(id) => write!(f, "material '{id}' not found"),
             PlateFieldError::MissingCriterion(id) => {
                 write!(f, "failure criterion '{id}' not found in the registry")
@@ -174,19 +175,12 @@ pub fn evaluate(
     if !(MIN_SAMPLES..=MAX_SAMPLES).contains(&samples) {
         return Err(PlateFieldError::SampleCountOutOfRange { samples });
     }
-    // The shape functions come from tables of MAX_TERMS entries, so a term
-    // beyond them is an index out of bounds, not a finer answer.
     let m = coefficients.len();
     let n = coefficients.first().map_or(0, Vec::len);
-    if !(1..=MAX_TERMS).contains(&m)
-        || !(1..=MAX_TERMS).contains(&n)
-        || coefficients.iter().any(|row| row.len() != n)
-    {
-        return Err(PlateFieldError::TermCountOutOfRange { m, n, max: MAX_TERMS });
+    if coefficients.iter().any(|row| row.len() != n || !row.iter().all(|v| v.is_finite())) {
+        return Err(PlateFieldError::BadCoefficients);
     }
-
-    let bx = Boundary::new(input.bc_x, input.length);
-    let by = Boundary::new(input.bc_y, input.width);
+    let (bx, by) = input.boundaries(m, n).map_err(PlateFieldError::Plate)?;
 
     if selection.field == PlateField::Deflection {
         let field = ritz::surface(
@@ -224,23 +218,21 @@ pub fn evaluate(
     let ply_criteria = if wants_failure {
         let primary = layer.criterion_id().unwrap_or(crate::failure::PUCK_ID);
         layer
-            .criterion_ids(primary)
+            .checks(primary)
             .into_iter()
-            .map(|id| {
+            .map(|(id, level)| {
                 criteria
                     .get(id)
-                    .map(|c| c.as_ref())
+                    .map(|c| (c.as_ref(), level))
                     .ok_or_else(|| PlateFieldError::MissingCriterion(id.to_string()))
             })
-            .collect::<Result<Vec<&dyn crate::failure::Criterion>, _>>()?
+            .collect::<Result<Vec<(&dyn crate::failure::Criterion, f64)>, _>>()?
     } else {
         Vec::new()
     };
-    let context = LayerContext {
-        angle_deg: layer.angle_deg,
-        embedded: layer.embedded,
-    };
+    let context = layer.context();
 
+    let midplane = input.d_matrix.midplane_strain_matrix(laminate);
     let mut values = vec![vec![0.0f64; samples]; samples];
     let mut failure: Option<Vec<Vec<Option<FailureType>>>> =
         wants_failure.then(|| vec![vec![None; samples]; samples]);
@@ -248,17 +240,9 @@ pub fn evaluate(
 
     for row in 0..samples {
         for col in 0..samples {
-            // Bending only: the Ritz formulation carries no membrane strain,
-            // so the mid-plane strain of every point is zero and the whole
-            // state comes from the curvatures.
-            let epskappa = [
-                0.0,
-                0.0,
-                0.0,
-                curvature.xx[row][col],
-                curvature.yy[row][col],
-                curvature.xy[row][col],
-            ];
+            let kappa = [curvature.xx[row][col], curvature.yy[row][col], curvature.xy[row][col]];
+            let strain = midplane.map(|m| m[0] * kappa[0] + m[1] * kappa[1] + m[2] * kappa[2]);
+            let epskappa = [strain[0], strain[1], strain[2], kappa[0], kappa[1], kappa[2]];
             let (local, _) = layer.stress_state(&epskappa, 0.0, 0.0, selection.position, false);
 
             values[row][col] = match selection.field {
@@ -297,14 +281,14 @@ pub fn evaluate(
 /// The smallest reserve factor over a ply's criteria. Any criterion that
 /// cannot answer makes the point a hole, as a single failing criterion did.
 fn governing_rf(
-    ply_criteria: &[&dyn crate::failure::Criterion],
+    ply_criteria: &[(&dyn crate::failure::Criterion, f64)],
     material: &Material,
     context: &LayerContext,
     state: &crate::model::StressStrainState,
 ) -> Result<crate::failure::ReserveFactor, crate::failure::CriterionError> {
     let rfs = ply_criteria
         .iter()
-        .map(|c| c.reserve_factor(material, Some(context), state))
+        .map(|(c, level)| Ok(c.reserve_factor(material, Some(context), state)?.at_level(*level)))
         .collect::<Result<Vec<_>, _>>()?;
     let index = crate::failure::governing_index(rfs.iter().map(|rf| rf.minimal_reserve_factor))
         .expect("a ply always has at least one criterion");
@@ -420,7 +404,7 @@ mod tests {
     use crate::clt::LayerPosition;
     use crate::model::{Laminate, Layer, Material};
     use crate::plate::deformation::{self, NamedLoad};
-    use crate::plate::{BoundaryCondition, DMatrixKind};
+    use crate::plate::{Ansatz, BoundaryCondition, DMatrixKind};
 
     /// A single unidirectional ply: no bending-extension coupling, no
     /// bend-twist coupling, so the Navier case is clean and the sign of the
@@ -453,6 +437,7 @@ mod tests {
             m: 12,
             n: 12,
             d_matrix: DMatrixKind::Standard,
+            ansatz: Ansatz::Legendre,
             loads: vec![NamedLoad::surface("q", force)],
             stiffeners: Vec::new(),
             max_displacement_z: 0.0,

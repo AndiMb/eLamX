@@ -30,7 +30,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::mathtools::Complex;
 
-/// Which hole, and how big.
+/// Which hole, and how big: `a` and `b` are its full extents in x and y, as in
+/// eLamX. Only their ratio reaches the stresses.
 ///
 /// In the Java these are four Lookup services with reflected property sheets.
 /// Here they are one enum, as with the stiffener profiles and the spring-in
@@ -39,13 +40,13 @@ use crate::mathtools::Complex;
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 #[serde(tag = "shape", rename_all = "snake_case")]
 pub enum CutoutGeometry {
-    /// `a` is the radius.
+    /// `a` is the diameter.
     Circular { a: f64 },
-    /// `a` and `b` are the two semi-axes.
+    /// `a` and `b` are the two full axes.
     Elliptical { a: f64, b: f64 },
-    /// `a` is the half-side; `terms` is how far the corner series runs.
+    /// `a` is the length of a side; `terms` is how far the corner series runs.
     Square { a: f64, terms: usize },
-    /// `a` and `b` are the half-sides.
+    /// `a` and `b` are the lengths of the sides.
     Rectangular { a: f64, b: f64, terms: usize },
 }
 
@@ -71,8 +72,7 @@ impl CutoutGeometry {
         }
     }
 
-    /// The first semi-axis: a circle's radius, an ellipse's or a rectangle's
-    /// half-length.
+    /// The full extent in x.
     pub fn a(&self) -> f64 {
         match *self {
             CutoutGeometry::Circular { a }
@@ -82,7 +82,7 @@ impl CutoutGeometry {
         }
     }
 
-    /// The second semi-axis. Equal to `a` for the shapes that have only one.
+    /// The full extent in y. Equal to `a` for the shapes that have only one.
     pub fn b(&self) -> f64 {
         match *self {
             CutoutGeometry::Circular { a } | CutoutGeometry::Square { a, .. } => a,

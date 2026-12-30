@@ -2,15 +2,14 @@
 // the clipboard (TSV and HTML for Excel), a CSV file, later the PDF report.
 //
 // The screen formats numbers for reading - rounded to the chosen decimals,
-// with thousands separators - and none of that belongs in a file someone
+// in the language of the interface - and none of that belongs in a file someone
 // will compute with. So a table here holds the CANONICAL numbers, the same
 // ones the core returned, and each serializer decides how to write them:
 // converted into the unit the user picked (a column says which quantity it
-// is), at full precision unless asked for the display's rounding, and
-// without grouping, which a spreadsheet would read as a decimal separator.
+// is), at full precision unless asked for the display's rounding.
 
 import { createQuantityFormatter } from "../quantityFormat";
-import { formatFixed, formatSignificant, NO_VALUE } from "../numberFormat";
+import { digitsBeside, formatEntered, formatFixed, formatFixedBeside, formatSignificant, formatSignificantBeside, NO_VALUE, reserveDecimals } from "../numberFormat";
 import type { QuantityCategory } from "../units";
 import type { FormatConfig } from "../../store/formatAtoms";
 import type { Locale } from "../../i18n";
@@ -32,6 +31,15 @@ export interface Column {
    *  none, an angle one. Without it the screen shows four significant
    *  digits. Only the display uses it; a file gets every digit. */
   decimals?: number;
+  /** What the numbers of a column without a category are read against, 1 for
+   *  a load factor: none is rounded onto it or past it. */
+  limit?: number;
+  /** Numbers somebody entered: shown with more digits than the setting has
+   *  where it would show another number. Only for the display. */
+  entered?: true;
+  /** The label and the texts of the column are the program's own, with an
+   *  index written as in `K_t`; the report sets them. */
+  notation?: true;
 }
 
 /** A number in the core's canonical unit, a text, or nothing. */
@@ -74,16 +82,18 @@ function prepare(table: TableModel, options: SerializeOptions): PreparedColumn[]
     const convert = formatter ? formatter.convert : (v: number) => v;
     const round = (v: number): string => {
       if (options.precision === "display" && !config && column.decimals !== undefined) {
-        return v.toFixed(column.decimals);
+        const { decimals, limit } = column;
+        return v.toFixed(limit === undefined ? decimals : digitsBeside(v, limit, decimals, (d) => v.toFixed(d)));
       }
       if (options.precision === "full" || !config) {
         // The shortest text that reads back as the same double - 17
         // significant digits where it needs them, and not "0.1000000000000000055".
         return String(v);
       }
-      return config.notation === "scientific"
-        ? v.toExponential(config.decimals)
-        : v.toFixed(config.decimals);
+      const decimals = column.category === "reserveFactor" ? reserveDecimals(v, config) : config.decimals;
+      return config.notation === "scientific" || (Math.abs(v) >= 1e-10 && Number(v.toFixed(decimals)) === 0)
+        ? v.toExponential(decimals)
+        : v.toFixed(decimals);
     };
     return {
       header: formatter?.unit ? `${column.label} [${formatter.unit}]` : column.label,
@@ -187,7 +197,7 @@ export interface DisplayTable {
 /**
  * The table formatted for reading rather than for computing with - the
  * report's version of it. Numbers are converted into the user's unit and
- * rounded and grouped as the screen does, in the report's language; a
+ * rounded as the screen does, in the report's language; a
  * missing value is the dash the screen shows.
  */
 export function toDisplayTable(
@@ -200,7 +210,17 @@ export function toDisplayTable(
       const formatter = createQuantityFormatter(column.category, config, options.locale);
       return {
         header: formatter.unit ? `${column.label} [${formatter.unit}]` : column.label,
-        number: formatter.text,
+        number: column.entered ? formatter.entered : formatter.text,
+      };
+    }
+    const { limit } = column;
+    if (limit !== undefined) {
+      return {
+        header: column.label,
+        number: (v: number) =>
+          column.decimals !== undefined
+            ? formatFixedBeside(v, limit, column.decimals, options.locale)
+            : formatSignificantBeside(v, limit, 4, options.locale),
       };
     }
     return {
@@ -208,7 +228,9 @@ export function toDisplayTable(
       number: (v: number) =>
         column.decimals !== undefined
           ? formatFixed(v, column.decimals, options.locale)
-          : formatSignificant(v, 4, options.locale),
+          : column.entered
+            ? formatEntered(v, options.locale)
+            : formatSignificant(v, 4, options.locale),
     };
   });
   return {

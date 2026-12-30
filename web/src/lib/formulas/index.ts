@@ -9,8 +9,10 @@
 // AMS).
 
 import type { Locale, MessageKey, MessageParams } from "../../i18n";
-import { isFiniteResult, NO_VALUE, formatFixed, formatScientific, formatSignificant } from "../numberFormat";
+import { formatFixed, formatReserve, formatScientific, formatSignificant, formatSignificantBeside, isFiniteResult, NO_VALUE } from "../numberFormat";
 import type { EngineeringConstantsDto, LayerResultDto, MaterialDto } from "../types";
+import { governingSurface } from "../failureMetric";
+import { matrixCheck, matrixReserve } from "../tables";
 import { localQMatrix } from "../cltFormulas";
 
 export interface FormulaContext {
@@ -30,8 +32,7 @@ export interface Formula {
 /**
  * A formatted number made safe for TeX: a comma in math mode is punctuation
  * and gets a space after it, which turns "0,25" into "0, 25" - in braces it is
- * an ordinary symbol, whether it is a German decimal comma or an English
- * thousands separator.
+ * an ordinary symbol.
  */
 export function num(text: string): string {
   return text.replace(/,/g, "{,}");
@@ -46,7 +47,7 @@ export function num(text: string): string {
 export function texNumber(locale: Locale): (value: number, decimals?: number) => string {
   return (value, decimals = 2) =>
     isFiniteResult(value)
-      ? num(value.toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }))
+      ? num(formatFixed(value, decimals, locale))
       : `\\text{${NO_VALUE}}`;
 }
 
@@ -54,12 +55,12 @@ export function texNumber(locale: Locale): (value: number, decimals?: number) =>
 export function texExp(value: number, locale: Locale, decimals = 3): string {
   if (!isFiniteResult(value)) return `\\text{${NO_VALUE}}`;
   const [mantissa, exponent] = value.toExponential(decimals).split("e");
-  const localizedMantissa = Number(mantissa).toLocaleString(locale, {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
+  const localizedMantissa = formatFixed(Number(mantissa), decimals, locale);
   return `${num(localizedMantissa)}\\times 10^{${Number(exponent)}}`;
 }
+
+/** How a reserve factor is written inside a formula. */
+const RESERVE = { decimals: 3, notation: "fixed" } as const;
 
 // --- CLT --------------------------------------------------------------------
 
@@ -160,17 +161,20 @@ export function nuxyFormula(abdInv: number[][], ec: EngineeringConstantsDto, { t
 export function criterionMatrixFormula(layers: readonly LayerResultDto[], { t, locale }: FormulaContext): Formula | null {
   if (!layers.some((l) => l.by_criterion.length > 0)) return null;
   const example = layers.reduce((a, b) => (b.by_criterion.length > a.by_criterion.length ? b : a));
-  const values = example.by_criterion.map((b) => {
-    const value = Math.min(b.rr_lower.minimal_reserve_factor, b.rr_upper.minimal_reserve_factor);
-    return Number.isFinite(value) ? num(formatFixed(value, 3, locale)) : "\\infty";
-  });
-  const governing = Math.min(example.rr_lower.minimal_reserve_factor, example.rr_upper.minimal_reserve_factor);
+  const shown = (value: number) =>
+    Number.isNaN(value)
+      ? `\\text{${t("strength.undetermined")}}`
+      : Number.isFinite(value)
+        ? num(formatReserve(value, RESERVE, locale))
+        : "\\infty";
+  // As in the table, where the middle is part of it once it governs.
+  const values = example.by_criterion.map((b) => shown(matrixReserve(example, matrixCheck(b.id, b.level).key) ?? NaN));
+  const governing = governingSurface(example);
+  const places = ["criterionMatrix.word.bottom", ...(governing.position === "middle" ? (["strength.middle.side"] as const) : []), "criterionMatrix.word.top"] as const;
   return {
     title: t("criterionMatrix.howTitle"),
-    tex: `RF_{\\text{${t("criterionMatrix.word.layer")}}} = \\min_{k\\,\\in\\,\\text{${t("criterionMatrix.word.criteria")}}} \\min\\left(RF_k^{\\text{${t("criterionMatrix.word.bottom")}}},\\; RF_k^{\\text{${t("criterionMatrix.word.top")}}}\\right)`,
-    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${
-      Number.isFinite(governing) ? num(formatFixed(governing, 3, locale)) : "\\infty"
-    }`,
+    tex: `RF_{\\text{${t("criterionMatrix.word.layer")}}} = \\min_{k\\,\\in\\,\\text{${t("criterionMatrix.word.criteria")}}} \\min\\left(${places.map((place) => `RF_k^{\\text{${t(place)}}}`).join(",\\; ")}\\right)`,
+    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${shown(governing.rf.minimal_reserve_factor)}`,
     note: t("criterionMatrix.howHint"),
   };
 }
@@ -192,18 +196,21 @@ export function sheetFormula(
 
 /** Where the load ray meets the laminate's failure surface. */
 export function envelopeRayFormula(
-  ray: { rf: number; failure_load: readonly number[] },
+  ray: { rf: number; failure_load: readonly number[] | null },
   load: readonly number[],
   { t, locale }: FormulaContext,
 ): Formula {
   const fmt = (v: number) => num(formatSignificant(v, 4, locale));
   const [nx, ny, nxy] = load;
-  const [fx, fy, fxy] = ray.failure_load;
   return {
     title: t("laminateFailure.ray.howTitle"),
     tex: `\\vec n_{\\text{${t("laminateFailure.ray.surfaceWord")}}} = RF \\cdot \\vec n, \\qquad \\vec n = (n_x;\\, n_y;\\, n_{xy})`,
     // Semicolons between the components: a German number has a comma.
-    substituted: `(${fmt(fx)};\\; ${fmt(fy)};\\; ${fmt(fxy)}) = ${fmt(ray.rf)} \\cdot (${fmt(nx)};\\; ${fmt(ny)};\\; ${fmt(nxy)})`,
+    // Without a point the surface is open in this direction.
+    substituted:
+      ray.failure_load === null
+        ? "RF = \\infty"
+        : `(${ray.failure_load.map(fmt).join(";\\; ")}) = ${fmt(ray.rf)} \\cdot (${fmt(nx)};\\; ${fmt(ny)};\\; ${fmt(nxy)})`,
     note: t("laminateFailure.ray.howHint"),
   };
 }
@@ -218,7 +225,7 @@ export function bucklingFormula(
   return {
     title: t("buckling.how.title"),
     tex: "\\left(\\mathbf{K} + \\lambda\\,\\mathbf{K}_g\\right)\\mathbf{a} = \\mathbf{0}",
-    substituted: `\\lambda_{crit} = ${num(formatSignificant(criticalFactor, 6, locale))}`,
+    substituted: `\\lambda_{\\text{${t("buckling.crit")}}} = ${num(formatSignificantBeside(criticalFactor, 1, 6, locale))}`,
     note: t("buckling.how.hint", terms),
   };
 }

@@ -24,12 +24,14 @@ mod fmc;
 mod hashin;
 mod hoffman;
 mod laminate_envelope;
+mod load_factor_search;
 mod ls_dyna;
 mod max_strain;
 mod max_stress;
 mod mayes;
 mod metal;
 mod puck;
+mod quadratic;
 mod reserve_factor;
 mod rotem;
 mod solver_hashin;
@@ -43,7 +45,7 @@ pub use abaqus::{
     AbaqusAzziTsaiHill, ABAQUS_TSAI_WU, F12_STAR as ABAQUS_F12_STAR, SIG_BIAX as ABAQUS_SIG_BIAX,
 };
 pub use ansys::{
-    AnsysHashin, LARC03_ALPHA_0 as ANSYS_LARC03_ALPHA_0, LARC03_G1C as ANSYS_LARC03_G1C,
+    AnsysHashin, AnsysLarc03, LARC03_ALPHA_0 as ANSYS_LARC03_ALPHA_0, LARC03_G1C as ANSYS_LARC03_G1C,
     LARC03_G2C as ANSYS_LARC03_G2C,
 };
 pub use autodesk::{
@@ -58,7 +60,8 @@ pub use fmc::{Fmc, M as FMC_M, MUE_SP as FMC_MUE_SP};
 pub use hashin::Hashin;
 pub use hoffman::Hoffman;
 pub use laminate_envelope::{
-    laminate_envelope, laminate_rf_along, LaminateEnvelope, LaminateEnvelopeError,
+    assemble_laminate_envelope, laminate_envelope, laminate_envelope_row_count, laminate_envelope_rows,
+    laminate_rf_along, LaminateEnvelope, LaminateEnvelopeError,
     LaminateEnvelopeInput, LaminateEnvelopePoint, LaminateEnvelopeRay, LaminateFailureKind,
 };
 pub use ls_dyna::{
@@ -72,8 +75,8 @@ pub use max_stress::MaxStress;
 pub use mayes::Mayes;
 pub use metal::{is_isotropic, Tresca, VonMises};
 pub use puck::{Puck, A0, LAMBDA_MIN, PSPD, PSPZ};
-pub use reserve_factor::{FailureType, ReserveFactor};
-pub use rotem::Rotem;
+pub use reserve_factor::{FailureType, ReserveFactor, ReserveFactorNote, Strength, Verdict};
+pub use rotem::{Rotem, EM as ROTEM_EM, RMC as ROTEM_RMC, RMT as ROTEM_RMT};
 pub use sun::Sun;
 pub use tsai_hill::TsaiHill;
 pub use tsai_wu::{TsaiWu, F12_STAR};
@@ -83,29 +86,216 @@ use crate::model::{Material, StressStrainState};
 use std::collections::HashMap;
 
 /// Minimal per-layer context a failure criterion may need beyond the material
-/// and stress/strain state: the ply angle (used by `MaxStrain`'s global/local
-/// strain option) and whether the ply is sandwiched between others rather than
-/// sitting at a free surface (used by `Sun` to raise the in-situ transverse
-/// tensile/shear strength). Kept as an explicit, minimal struct rather than a
+/// and stress/strain state. Kept as an explicit, minimal struct rather than a
 /// full `model::Layer` reference so this module doesn't need to depend on the
-/// whole layer type - and because `embedded` is a computed property of a
-/// laminate's stacking order in this codebase, not a field stored on `Layer`.
+/// whole layer type - and because the embedding is a computed property of a
+/// laminate's stacking order, not a field stored on `Layer`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LayerContext {
+    /// Used by `MaxStrain`'s global/local strain option.
     pub angle_deg: f64,
+    /// Whether the ply is sandwiched between others rather than sitting at a
+    /// free surface. Used by `Sun` to raise the transverse tensile and the
+    /// shear strength.
     pub embedded: bool,
+    /// Thickness of the block of equal neighbouring plies this ply belongs to,
+    /// 0 if the block reaches a free surface. Used by `AnsysLarc03` for its
+    /// in-situ strengths.
+    pub embedded_thickness: f64,
 }
 
-/// A ply failure criterion: given a material, optional layer context (angle/
-/// embedded-ness - only used by criteria that need it), and a local stress/
-/// strain state, returns the governing reserve factor.
+/// A criterion's material parameters, in the order of
+/// [`Criterion::parameters`]; unused places are 0.
+pub type Parameters = [f64; 4];
+
+/// Up to this share of the ply's largest stress, a stress can be a rounding
+/// error.
+const ROUNDING: f64 = 1.0e-9;
+
+/// A ply failure criterion.
+///
+/// Implementations provide [`evaluate`](Criterion::evaluate), the bare
+/// formula. Callers use [`reserve_factor`](Criterion::reserve_factor), which
+/// looks up the parameters and checks the material first - or, in a loop over
+/// many states of one ply, do both once and then call
+/// [`evaluate_stable`](Criterion::evaluate_stable).
 pub trait Criterion {
+    /// Keys of the additional material values the criterion reads.
+    fn parameters(&self) -> &[&'static str] {
+        &[]
+    }
+
+    /// The strengths the criterion reads. Without them there is no reserve
+    /// factor.
+    fn required_strengths(&self) -> &'static [Strength] {
+        Strength::ALL
+    }
+
+    /// Why the criterion cannot answer for this material, if it cannot.
+    fn input_error(&self, material: &Material, _parameters: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+    }
+
+    /// What a reader has to know about the criterion's answers for this
+    /// material although it can give them.
+    fn remark(&self, _material: &Material) -> Option<ReserveFactorNote> {
+        None
+    }
+
+    /// The criterion's formula, for a material without
+    /// [`input_error`](Criterion::input_error).
+    fn evaluate(
+        &self,
+        material: &Material,
+        parameters: &Parameters,
+        context: Option<&LayerContext>,
+        state: &StressStrainState,
+    ) -> Result<Verdict, CriterionError>;
+
+    /// Like [`evaluate`](Criterion::evaluate), but free of rounding noise. Many
+    /// criteria have formulas of their own for tension and compression that do
+    /// not meet at 0: where a normal stress is 0 or only a rounding error, both
+    /// count and the smaller factor governs. Shear of that size is 0. As in
+    /// eLamX's `Criterion.getStableReserveFactor`.
+    fn evaluate_stable(
+        &self,
+        material: &Material,
+        parameters: &Parameters,
+        context: Option<&LayerContext>,
+        state: &StressStrainState,
+    ) -> Result<Verdict, CriterionError> {
+        let at = |stress| self.evaluate(material, parameters, context, &StressStrainState { stress, strain: state.strain });
+        let [parallel, normal, mut shear] = state.stress;
+        let limit = ROUNDING * parallel.abs().max(normal.abs()).max(shear.abs());
+        if shear.abs() <= limit {
+            shear = 0.0;
+        }
+        let mut result = at([parallel, normal, shear])?;
+        let (no_parallel, no_normal) = (parallel.abs() <= limit, normal.abs() <= limit);
+        if !(limit > 0.0) || !(no_parallel || no_normal) {
+            return Ok(result);
+        }
+        let below = |factor: f64, other: f64| factor >= 0.0 && factor < (1.0 - 1.0e-6) * other;
+        for (sign_parallel, sign_normal) in [(1.0, 1.0), (-1.0, 1.0), (1.0, -1.0), (-1.0, -1.0)] {
+            if (!no_parallel && sign_parallel < 0.0) || (!no_normal && sign_normal < 0.0) {
+                continue;
+            }
+            let side = |small: f64| {
+                at([
+                    if no_parallel { sign_parallel * small } else { parallel },
+                    if no_normal { sign_normal * small } else { normal },
+                    shear,
+                ])
+            };
+            let first = side(limit)?;
+            if !below(first.factor, result.factor) {
+                continue;
+            }
+            // Only the second value shows that it is the formula, and not the
+            // size of the small stress.
+            let second = side(1.0e-3 * limit)?;
+            if below(second.factor, result.factor) && second.factor < 1.01 * first.factor {
+                result = second;
+            }
+        }
+        Ok(result)
+    }
+
+    /// Looks up the parameters in the material.
+    fn resolve(&self, material: &Material) -> Result<Parameters, CriterionError> {
+        let mut values = [0.0; 4];
+        for (value, key) in values.iter_mut().zip(self.parameters()) {
+            *value = additional_value(material, key)?;
+        }
+        Ok(values)
+    }
+
+    /// The governing reserve factor of a local stress/strain state. Where the
+    /// material or the state does not allow one, the factor is NaN and the note
+    /// says why.
     fn reserve_factor(
         &self,
         material: &Material,
         context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError>;
+    ) -> Result<ReserveFactor, CriterionError> {
+        checked(self, material, &[state], |parameters| {
+            self.evaluate_stable(material, parameters, context, state)
+        })
+    }
+
+    /// Like [`reserve_factor`](Criterion::reserve_factor), but the factor
+    /// refers to the variable part only: the smallest `lambda >= 0` at which
+    /// `constant + lambda * variable` fails. 0 if the constant part fails by
+    /// itself, infinite if no factor leads to failure.
+    fn load_factor(
+        &self,
+        material: &Material,
+        context: Option<&LayerContext>,
+        constant: &StressStrainState,
+        variable: &StressStrainState,
+    ) -> Result<ReserveFactor, CriterionError> {
+        checked(self, material, &[constant, variable], |parameters| {
+            load_factor_search::LoadFactorSearch::new(self, material, parameters, context, constant, variable)
+                .find()
+        })
+    }
+}
+
+fn checked<C: Criterion + ?Sized>(
+    criterion: &C,
+    material: &Material,
+    states: &[&StressStrainState],
+    evaluate: impl FnOnce(&Parameters) -> Result<Verdict, CriterionError>,
+) -> Result<ReserveFactor, CriterionError> {
+    let parameters = criterion.resolve(material)?;
+    if let Some(note) = criterion.input_error(material, &parameters) {
+        return Ok(ReserveFactor::unknown(note));
+    }
+    if !states.iter().all(|state| is_finite(state)) {
+        return Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined));
+    }
+    match evaluate(&parameters) {
+        Ok(verdict) if verdict.factor >= 0.0 => {
+            Ok(ReserveFactor { note: criterion.remark(material), ..verdict.into() })
+        }
+        // NaN, a root of a negative number, or a negative factor: no load
+        // factor is negative, whatever the formula says.
+        _ => Ok(ReserveFactor::unknown(ReserveFactorNote::Undefined)),
+    }
+}
+
+/// Whether a state is one at all. The laminate analysis has no stresses to
+/// offer where the stiffness matrix is singular.
+pub(crate) fn is_finite(state: &StressStrainState) -> bool {
+    state.stress.iter().chain(&state.strain).all(|v| v.is_finite())
+}
+
+fn missing_strengths(required: &[Strength], material: &Material) -> Option<ReserveFactorNote> {
+    // `!(x > 0)` rather than `x <= 0`, so that NaN counts as missing.
+    let is_missing = |s: &Strength| !(s.of(material) > 0.0);
+    // Asked first without collecting: it is the rule that nothing is missing.
+    required.iter().any(is_missing).then(|| ReserveFactorNote::MissingStrengths {
+        strengths: required.iter().copied().filter(is_missing).collect(),
+    })
+}
+
+/// Whether the parameter a criterion calculates with is positive, or at least
+/// not negative. NaN is neither.
+fn invalid_parameter(key: &str, value: f64, zero_allowed: bool) -> Option<ReserveFactorNote> {
+    let valid = value > 0.0 || (zero_allowed && value == 0.0);
+    (!valid).then(|| ReserveFactorNote::InvalidParameter { key: key.to_string(), value, zero_allowed })
+}
+
+/// Decides between fibre and matrix failure where the shear stress enters both
+/// conditions: under pure shear the factors are equal, and it is the matrix
+/// that shear destroys.
+fn fibre_or_matrix(fibre: Verdict, matrix: Verdict, shear: f64) -> Verdict {
+    if matrix.factor < fibre.factor || (matrix.factor == fibre.factor && shear != 0.0) {
+        matrix
+    } else {
+        fibre
+    }
 }
 
 /// A named set of available failure criteria, replacing the Java original's
@@ -134,18 +324,23 @@ pub fn criterion_ids<'a>(primary: &'a str, extras: &'a [String]) -> Vec<&'a str>
 /// one-criterion list reproduce the single criterion bit for bit, and it
 /// keeps the primary criterion - the one eLamX 3.x sees - governing whenever
 /// an extra criterion merely agrees with it. `None` for an empty list.
+///
+/// NaN - a reserve factor that could not be determined - counts as smaller
+/// than any number: it must not disappear behind a criterion that did answer.
 pub fn governing_index(values: impl IntoIterator<Item = f64>) -> Option<usize> {
     let mut governing: Option<(usize, f64)> = None;
     for (index, value) in values.into_iter().enumerate() {
-        let takes_over = match governing {
-            None => true,
-            Some((_, best)) => value < best,
-        };
-        if takes_over {
+        if governing.is_none_or(|(_, best)| is_more_critical(value, best)) {
             governing = Some((index, value));
         }
     }
     governing.map(|(index, _)| index)
+}
+
+/// Whether a reserve factor takes over from `best`: strictly smaller, or the
+/// first NaN.
+pub fn is_more_critical(value: f64, best: f64) -> bool {
+    value < best || (value.is_nan() && !best.is_nan())
 }
 
 /// Canonical id for [`Puck`] - the default criterion new layers fall back to
@@ -218,10 +413,10 @@ pub fn default_criterion_registry() -> CriterionRegistry {
 /// (`elamx/additionalMaterialValues`), and `Material`'s constructor seeds every
 /// freshly created material with them. This crate has no such registry - a
 /// missing value is an error, so that a criterion never silently evaluates
-/// against a parameter nobody chose (see [`additional_value`]). The defaults
-/// are still needed in one place: the last-ply-failure analysis rebuilds its
-/// plies on fresh materials and the original therefore evaluates them with
-/// exactly these values (see `clt::last_ply_failure`).
+/// against a parameter nobody chose (see [`additional_value`]).
+///
+/// The only such table: `web/src/lib/generated/defaultAdditionalValues.ts` is
+/// written from it with the other bindings.
 ///
 /// Reference: eLamX2/Laminate/src/de/elamx/laminate/layer.xml,
 /// eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/layer.xml
@@ -257,9 +452,12 @@ pub const DEFAULT_ADDITIONAL_VALUES: &[(&str, f64)] = &[
     (LS_DYNA_CAMANHO_G1C, 0.28),
     (LS_DYNA_CAMANHO_G2C, 0.79),
     (LS_DYNA_PINHO_ALPHA_0, 53.0),
-    // Read by no criterion here - see the note in `ansys` - but every eLamX
-    // material carries them, so a material built from these defaults has to
-    // come out of a save the way eLamX's would.
+    (ROTEM_EM, 4500.0),
+    (ROTEM_RMC, 50.0),
+    (ROTEM_RMT, 50.0),
+    // Read by no registered criterion - see the note in `ansys` - but every
+    // eLamX material carries them, so a material built from these defaults has
+    // to come out of a save the way eLamX's would.
     (ANSYS_LARC03_G1C, 0.28),
     (ANSYS_LARC03_G2C, 0.79),
     (ANSYS_LARC03_ALPHA_0, 53.0),
@@ -288,13 +486,24 @@ impl std::fmt::Display for CriterionError {
 
 impl std::error::Error for CriterionError {}
 
+/// Parameters that eLamX introduced after projects had been saved without
+/// them. A file that lacks one gets the default, as in eLamX, instead of an
+/// error.
+const ADDED_LATER: &[&str] = &[ROTEM_EM, ROTEM_RMC, ROTEM_RMT];
+
 fn additional_value(material: &Material, key: &str) -> Result<f64, CriterionError> {
-    material.additional_values.get(key).copied().ok_or_else(|| {
-        CriterionError(format!(
-            "material '{}' is missing the additional value '{key}'",
-            material.id
-        ))
-    })
+    if let Some(value) = material.additional_values.get(key) {
+        return Ok(*value);
+    }
+    if ADDED_LATER.contains(&key) {
+        if let Some((_, value)) = DEFAULT_ADDITIONAL_VALUES.iter().find(|(name, _)| *name == key) {
+            return Ok(*value);
+        }
+    }
+    Err(CriterionError(format!(
+        "material '{}' is missing the additional value '{key}'",
+        material.id
+    )))
 }
 
 fn non_negative(value: f64, context: &str) -> Result<(), CriterionError> {
@@ -310,6 +519,40 @@ fn non_negative(value: f64, context: &str) -> Result<(), CriterionError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The values are eLamX's, taken from its `layer.xml` files.
+    #[test]
+    fn the_defaults_are_those_of_elamx() {
+        let java: HashMap<String, f64> = include_str!("../../tests/golden/java/additional_values.txt")
+            .lines()
+            .filter(|line| !line.starts_with('#'))
+            .map(|line| {
+                let (name, value) = line.split_once(' ').unwrap();
+                let key = crate::project::naming::additional_value_from_java(name).unwrap_or_else(|| panic!("{name}"));
+                (key.to_string(), value.parse().unwrap())
+            })
+            .collect();
+        assert_eq!(java.len(), 29);
+        assert_eq!(default_additional_values(), java);
+        assert_eq!(DEFAULT_ADDITIONAL_VALUES.len(), java.len(), "a key is listed twice");
+    }
+
+    /// Writes the table for the web app, beside the types ts-rs writes.
+    #[cfg(feature = "ts")]
+    #[test]
+    fn export_default_additional_values() {
+        let mut text = String::from(
+            "// Written by `cargo test --features ts` from DEFAULT_ADDITIONAL_VALUES in\n\
+             // elamx-core/core/src/failure/mod.rs. Do not edit this file manually.\n\n\
+             /** What eLamX starts every parameter of a criterion at. */\n\
+             export const DEFAULT_ADDITIONAL_VALUES: Record<string, number> = {\n",
+        );
+        for (key, value) in DEFAULT_ADDITIONAL_VALUES {
+            text += &format!("  {key:?}: {value},\n");
+        }
+        text += "};\n";
+        std::fs::write(concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/src/lib/generated/defaultAdditionalValues.ts"), text).unwrap();
+    }
 
     /// The point of the defaults is that a material carrying them can be
     /// evaluated by any criterion. Asserting the numbers themselves would only
@@ -332,6 +575,7 @@ mod tests {
         let context = LayerContext {
             angle_deg: 30.0,
             embedded: true,
+            embedded_thickness: 0.0,
         };
 
         for (id, criterion) in default_criterion_registry() {

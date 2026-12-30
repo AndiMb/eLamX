@@ -43,9 +43,7 @@ pub enum SpringInModel {
     SimpleRadford,
     /// Thermal contraction plus isothermal cure shrinkage.
     ///
-    /// **The two fields are named for what the formula does with them, not for
-    /// what eLamX's property sheet calls them** - see the note on
-    /// [`SpringInModel::chemical_term`].
+    /// On the file's names for the two see [`SpringInModel::chemical_term`].
     EnhancedRadford {
         /// Cure shrinkage strain around the bend. Stored as `eps_cu`.
         eps_circumferential: f64,
@@ -84,13 +82,9 @@ impl SpringInModel {
     /// and `cu` as chemical-circumferential ("Umfang"), and radial IS the
     /// thickness direction at a bend.
     ///
-    /// eLamX's property sheet labels them the other way round - `eps_cr` is
-    /// shown as the circumferential one, in both languages. That is a bug in
-    /// the labels rather than in the formula: taken at face value the term
-    /// would come out with the wrong sign, and cure shrinkage would RELIEVE
-    /// spring-in, which is neither what it does nor what Radford writes. The
-    /// file's tag names are kept (`eps_cr`, `eps_cu`) so a project round trip
-    /// is exact; the names here and in the UI are the formula's.
+    /// eLamX up to 3.2 labelled them the other way round in its property
+    /// sheet, which 3.3 corrected (91ef433); the formula was right all along.
+    /// The file's tag names are kept, so files from both read the same.
     pub fn chemical_term(&self) -> f64 {
         match *self {
             SpringInModel::SimpleRadford => 0.0,
@@ -147,6 +141,15 @@ pub struct SpringInInput {
     /// Whether the laminate's 0 degree direction runs around the bend. If not,
     /// the 90 degree direction does.
     pub zero_deg_as_circum_dir: bool,
+    /// Moment per width in N that opens the corner, for the stress across the
+    /// plies (`detail::corner`); 0 if that is not asked for.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub opening_moment: f64,
+}
+
+fn is_zero(value: &f64) -> bool {
+    *value == 0.0
 }
 
 fn default_model_name() -> String {
@@ -166,6 +169,7 @@ impl Default for SpringInInput {
             hardening_temp: 180.0,
             use_auto_calc_alphat_thick: false,
             zero_deg_as_circum_dir: true,
+            opening_moment: 0.0,
         }
     }
 }
@@ -218,20 +222,26 @@ pub enum SpringInError {
     /// Half the laminate is thicker than the bend radius, so the inner surface
     /// would have to curve the wrong way.
     RadiusTooSmall { radius: f64, half_thickness: f64 },
-    /// `1 + alpha_thick * delta_t` came out zero.
+    /// `1 + alpha_thick * delta_t` came out zero or less: the thickness would
+    /// have shrunk to nothing.
     ///
-    /// Only reachable with a through-thickness coefficient some thousand times
-    /// the physical one, but the Java divides by it unguarded and would report
-    /// an infinite angle.
+    /// Only reachable with a through-thickness coefficient some hundred times
+    /// the physical one. eLamX before 3.3 divided by it and reported an
+    /// infinite angle, or one of the wrong sign.
     DegenerateThermalTerm { alphat_thick: f64, delta_t: f64 },
-    /// `1 + eps_thickness` came out zero, for the same reason.
+    /// `1 + eps_thickness` came out zero or less, likewise.
     DegenerateChemicalTerm { eps_thickness: f64 },
+    /// An input is not a finite number, or the result is not.
+    NotFinite,
 }
 
 impl std::fmt::Display for SpringInError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             SpringInError::EmptyLaminate => write!(f, "the laminate has no layers"),
+            SpringInError::NotFinite => {
+                write!(f, "the input or the result is not a finite number")
+            }
             SpringInError::UnsymmetricLaminate => write!(
                 f,
                 "spring-in needs a symmetric laminate: an unsymmetric one warps as it cools instead of only shrinking, and a single expansion coefficient no longer describes the corner"
@@ -242,11 +252,11 @@ impl std::fmt::Display for SpringInError {
             ),
             SpringInError::DegenerateThermalTerm { alphat_thick, delta_t } => write!(
                 f,
-                "1 + alpha_thick * delta_T is zero (alpha_thick = {alphat_thick} 1/K, delta_T = {delta_t} K), so the model has no finite answer"
+                "1 + alpha_thick * delta_T is not positive: the thickness would shrink to nothing (alpha_thick = {alphat_thick} 1/K, delta_T = {delta_t} K), so the model has no finite answer"
             ),
             SpringInError::DegenerateChemicalTerm { eps_thickness } => write!(
                 f,
-                "1 + the through-thickness cure shrinkage is zero (eps = {eps_thickness}), so the model has no finite answer"
+                "1 + the through-thickness cure shrinkage is not positive: the thickness would shrink to nothing (eps = {eps_thickness}), so the model has no finite answer"
             ),
         }
     }
@@ -270,6 +280,9 @@ pub fn calculate(
     }
 
     let thickness = laminate.tges();
+    if !(input.radius.is_finite() && thickness.is_finite()) {
+        return Err(SpringInError::NotFinite);
+    }
     if thickness / 2.0 > input.radius {
         return Err(SpringInError::RadiusTooSmall {
             radius: input.radius,
@@ -283,7 +296,7 @@ pub fn calculate(
     let delta_t = input.base_temp - input.hardening_temp;
 
     let denominator = 1.0 + input.alphat_thick * delta_t;
-    if denominator == 0.0 {
+    if denominator <= 0.0 {
         return Err(SpringInError::DegenerateThermalTerm {
             alphat_thick: input.alphat_thick,
             delta_t,
@@ -292,7 +305,7 @@ pub fn calculate(
     let thermal = (alpha_circumferential - input.alphat_thick) * delta_t / denominator;
 
     if let SpringInModel::EnhancedRadford { eps_thickness, .. } = input.model {
-        if 1.0 + eps_thickness == 0.0 {
+        if 1.0 + eps_thickness <= 0.0 {
             return Err(SpringInError::DegenerateChemicalTerm { eps_thickness });
         }
     }
@@ -307,6 +320,10 @@ pub fn calculate(
     let thermal_angle = (thermal * scale).to_degrees();
     let chemical_angle = (chemical * scale).to_degrees();
     let delta_angle = thermal_angle + chemical_angle;
+
+    if !(input.angle + delta_angle).is_finite() {
+        return Err(SpringInError::NotFinite);
+    }
 
     Ok(SpringInResult {
         delta_angle,

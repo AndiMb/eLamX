@@ -9,7 +9,7 @@ use super::laminate::CltLaminate;
 use super::loads::Loads;
 use super::strains::Strains;
 use crate::failure::{
-    governing_index, Criterion, CriterionError, CriterionRegistry, LayerContext, ReserveFactor,
+    governing_index, Criterion, CriterionError, CriterionRegistry, ReserveFactor,
 };
 use crate::mathtools;
 use crate::model::{Material, StressStrainState};
@@ -128,6 +128,74 @@ pub fn determine_values(
     loads.set_hygrothermal_forces_vector(t_force);
 }
 
+/// Mid-plane strains and curvatures, split into the part from temperature and
+/// moisture and the part from the prescribed loads and strains.
+///
+/// It is what a reserve factor needs that is to refer to the mechanical load
+/// alone, while `delta_t` and `delta_h` stay as they are.
+#[derive(Debug, Clone, Copy)]
+pub struct StrainParts {
+    constant: [f64; 6],
+    variable: [f64; 6],
+    delta_t: f64,
+    delta_h: f64,
+}
+
+impl StrainParts {
+    /// The split for loads and strains as [`determine_values`] took them or
+    /// left them. `None` without temperature and moisture change: there is no
+    /// constant part then, and the ordinary reserve factor is the answer.
+    pub fn of(lam: &CltLaminate, loads: &Loads, strains: &Strains, use_strain: &[bool; 6]) -> Option<Self> {
+        if loads.delta_t == 0.0 && loads.delta_h == 0.0 {
+            return None;
+        }
+        let solve = |mut loads: Loads, mut strains: Strains| {
+            determine_values(lam, &mut loads, &mut strains, use_strain);
+            strains.epsilon_kappa_vector()
+        };
+        let hygrothermal =
+            Loads { delta_t: loads.delta_t, delta_h: loads.delta_h, ..Default::default() };
+        let mechanical = Loads { delta_t: 0.0, delta_h: 0.0, ..*loads };
+        Some(StrainParts {
+            constant: solve(hygrothermal, Strains::default()),
+            variable: solve(mechanical, *strains),
+            delta_t: loads.delta_t,
+            delta_h: loads.delta_h,
+        })
+    }
+
+    /// The constant and the variable part of strains and curvatures.
+    pub fn mid_plane(&self) -> ([f64; 6], [f64; 6]) {
+        (self.constant, self.variable)
+    }
+
+    fn states(&self, layer: &super::CltLayer, position: super::LayerPosition) -> [StressStrainState; 2] {
+        [
+            layer.stress_state(&self.constant, self.delta_t, self.delta_h, position, false).0,
+            layer.stress_state(&self.variable, 0.0, 0.0, position, false).0,
+        ]
+    }
+
+    /// Smallest factor on the variable load at which a fibre strain reaches
+    /// the magnitude `limit`; 0 if the constant part reaches it by itself.
+    pub fn strain_reserve_factor(&self, lam: &CltLaminate, limit: f64) -> f64 {
+        let mut min = f64::INFINITY;
+        for layer in lam.layers() {
+            for position in [super::LayerPosition::Lower, super::LayerPosition::Upper] {
+                let [constant, variable] = self.states(layer, position);
+                let (c, v) = (constant.strain[0], variable.strain[0]);
+                if c.abs() >= limit {
+                    return 0.0;
+                }
+                if v != 0.0 {
+                    min = min.min((limit - v.signum() * c) / v.abs());
+                }
+            }
+        }
+        min
+    }
+}
+
 /// Laminate thermal expansion coefficients (alpha_x, alpha_y, alpha_xy),
 /// derived from a unit temperature change.
 pub fn alpha_global(lam: &CltLaminate) -> [f64; 3] {
@@ -182,7 +250,9 @@ pub struct LayerResult {
     /// criterion that produced it.
     pub rr_lower: ReserveFactor,
     pub rr_upper: ReserveFactor,
-    /// `true` if either surface's reserve factor is below 1.0.
+    /// `true` if either surface's reserve factor is below 1.0. A surface whose
+    /// factor could not be determined (see `ReserveFactor::note`) does not count
+    /// as failed - nor as safe.
     pub failed: bool,
     /// Id of the criterion that governs `rr_lower` - the ply's primary
     /// criterion (Puck when none is assigned) unless an extra criterion is
@@ -193,6 +263,37 @@ pub struct LayerResult {
     /// the ply has extra criteria; with one criterion it would just repeat
     /// `rr_lower`/`rr_upper`.
     pub by_criterion: Vec<CriterionRf>,
+    /// Load level of `governing_lower`; the reserve factors already contain it.
+    #[serde(skip_serializing_if = "is_full_load")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub level_lower: f64,
+    #[serde(skip_serializing_if = "is_full_load")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub level_upper: f64,
+    /// The middle of the ply, if asked for. It can be the worst place of the
+    /// ply: a criterion whose failure surface is not convex, LaRC03 or Hashin
+    /// for instance, may have a smaller reserve factor there than at both
+    /// surfaces.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub middle: Option<MidPly>,
+}
+
+fn is_full_load(level: &f64) -> bool {
+    *level == 1.0
+}
+
+/// What a [`LayerResult`] has of the surfaces, in the middle of the ply.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct MidPly {
+    pub sss: StressStrainState,
+    pub sss_global: StressStrainState,
+    pub rr: ReserveFactor,
+    pub governing: String,
+    #[serde(skip_serializing_if = "is_full_load")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub level: f64,
 }
 
 /// One criterion's reserve factors at both surfaces of a ply.
@@ -202,6 +303,10 @@ pub struct CriterionRf {
     pub id: String,
     pub rr_lower: ReserveFactor,
     pub rr_upper: ReserveFactor,
+    /// Load level of the criterion; the reserve factors already contain it.
+    #[serde(skip_serializing_if = "is_full_load")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub level: f64,
 }
 
 /// A layer could not be evaluated: its material or failure criterion isn't in
@@ -244,10 +349,60 @@ pub fn get_layer_results(
     materials: &HashMap<String, Material>,
     criteria: &CriterionRegistry,
 ) -> Result<Vec<LayerResult>, LayerResultError> {
-    layer_results_with(lam, load, strain, materials, criteria, |cl, epskappa, dt, dh| {
-        cl.stress_state(epskappa, dt, dh, super::LayerPosition::Lower, true)
-    }, |cl, epskappa, dt, dh| {
-        cl.stress_state(epskappa, dt, dh, super::LayerPosition::Upper, true)
+    layer_results_of_parts(lam, load, strain, None, materials, criteria)
+}
+
+/// Both functions around this one, with the middle of the plies as well: their
+/// reserve factors refer to the prescribed loads only with
+/// `keep_hygrothermal`.
+#[allow(clippy::too_many_arguments)]
+pub fn get_layer_results_with_middle(
+    lam: &CltLaminate,
+    load: &Loads,
+    strain: &Strains,
+    use_strain: &[bool; 6],
+    keep_hygrothermal: bool,
+    materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
+) -> Result<Vec<LayerResult>, LayerResultError> {
+    let parts = if keep_hygrothermal { StrainParts::of(lam, load, strain, use_strain) } else { None };
+    let epskappa = strain.epsilon_kappa_vector();
+    layer_results_with(lam, materials, criteria, parts.as_ref(), true, |cl, position| {
+        cl.stress_state(&epskappa, load.delta_t, load.delta_h, position, true)
+    })
+}
+
+/// Like [`get_layer_results`], but the reserve factors refer to the prescribed
+/// loads and strains only, while `delta_t` and `delta_h` stay constant.
+/// `use_strain` as in [`determine_values`]. Reference: the
+/// `keepHygrothermalConstant` variant of `CLT_Calculator.getLayerResults`.
+///
+/// A ply that fails under temperature and moisture alone has a reserve factor
+/// of 0. Without either, the result is that of [`get_layer_results`].
+pub fn get_layer_results_keeping_hygrothermal(
+    lam: &CltLaminate,
+    load: &Loads,
+    strain: &Strains,
+    use_strain: &[bool; 6],
+    materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
+) -> Result<Vec<LayerResult>, LayerResultError> {
+    let parts = StrainParts::of(lam, load, strain, use_strain);
+    layer_results_of_parts(lam, load, strain, parts.as_ref(), materials, criteria)
+}
+
+/// The two functions above in one, for a caller that needs the split itself.
+pub(super) fn layer_results_of_parts(
+    lam: &CltLaminate,
+    load: &Loads,
+    strain: &Strains,
+    parts: Option<&StrainParts>,
+    materials: &HashMap<String, Material>,
+    criteria: &CriterionRegistry,
+) -> Result<Vec<LayerResult>, LayerResultError> {
+    let epskappa = strain.epsilon_kappa_vector();
+    layer_results_with(lam, materials, criteria, parts, false, |cl, position| {
+        cl.stress_state(&epskappa, load.delta_t, load.delta_h, position, true)
     })
 }
 
@@ -262,43 +417,24 @@ pub fn get_layer_results_radial(
     materials: &HashMap<String, Material>,
     criteria: &CriterionRegistry,
 ) -> Result<Vec<LayerResult>, LayerResultError> {
-    layer_results_with(
-        lam,
-        load,
-        strain,
-        materials,
-        criteria,
-        move |cl, epskappa, dt, dh| {
-            cl.stress_state_radial(epskappa, dt, dh, super::LayerPosition::Lower, mean_radius, true)
-        },
-        move |cl, epskappa, dt, dh| {
-            cl.stress_state_radial(epskappa, dt, dh, super::LayerPosition::Upper, mean_radius, true)
-        },
-    )
+    let epskappa = strain.epsilon_kappa_vector();
+    layer_results_with(lam, materials, criteria, None, false, |cl, position| {
+        cl.stress_state_radial(&epskappa, load.delta_t, load.delta_h, position, mean_radius, true)
+    })
 }
 
 fn layer_results_with(
     lam: &CltLaminate,
-    load: &Loads,
-    strain: &Strains,
     materials: &HashMap<String, Material>,
     criteria: &CriterionRegistry,
-    lower: impl Fn(
+    parts: Option<&StrainParts>,
+    with_middle: bool,
+    state_at: impl Fn(
         &super::CltLayer,
-        &[f64; 6],
-        f64,
-        f64,
-    ) -> (StressStrainState, Option<StressStrainState>),
-    upper: impl Fn(
-        &super::CltLayer,
-        &[f64; 6],
-        f64,
-        f64,
+        super::LayerPosition,
     ) -> (StressStrainState, Option<StressStrainState>),
 ) -> Result<Vec<LayerResult>, LayerResultError> {
-    let epskappa = strain.epsilon_kappa_vector();
-    let delta_temp = load.delta_t;
-    let delta_hygro = load.delta_h;
+    use super::LayerPosition::{Lower, Middle, Upper};
 
     lam.layers()
         .iter()
@@ -308,36 +444,56 @@ fn layer_results_with(
                 .ok_or_else(|| LayerResultError::MissingMaterial(cl.material_id().to_string()))?;
             let primary = cl.criterion_id().unwrap_or(crate::failure::PUCK_ID);
             let resolved = cl
-                .criterion_ids(primary)
+                .checks(primary)
                 .into_iter()
-                .map(|id| {
+                .map(|(id, level)| {
                     criteria
                         .get(id)
-                        .map(|c| (id, c.as_ref()))
+                        .map(|c| Check { id, level, criterion: c.as_ref() })
                         .ok_or_else(|| LayerResultError::MissingCriterion(id.to_string()))
                 })
-                .collect::<Result<Vec<(&str, &dyn Criterion)>, _>>()?;
+                .collect::<Result<Vec<Check>, _>>()?;
 
-            let layer_context = LayerContext {
-                angle_deg: cl.angle_deg,
-                embedded: cl.embedded,
-            };
+            let context = cl.context();
+            let (sss_lower, sss_lower_global) = state_at(cl, Lower);
+            let (sss_upper, sss_upper_global) = state_at(cl, Upper);
 
-            let (sss_lower, sss_lower_global) = lower(cl, &epskappa, delta_temp, delta_hygro);
-            let (sss_upper, sss_upper_global) = upper(cl, &epskappa, delta_temp, delta_hygro);
-
-            let evaluate = |state: &StressStrainState| {
+            let evaluate = |state: &StressStrainState, position| {
+                let split = parts.map(|p| p.states(cl, position));
                 resolved
                     .iter()
-                    .map(|(_, c)| c.reserve_factor(material, Some(&layer_context), state))
+                    .map(|c| {
+                        let full = match &split {
+                            Some([constant, variable]) => {
+                                c.criterion.load_factor(material, Some(&context), constant, variable)
+                            }
+                            None => c.criterion.reserve_factor(material, Some(&context), state),
+                        };
+                        Ok(full?.at_level(c.level))
+                    })
                     .collect::<Result<Vec<ReserveFactor>, CriterionError>>()
             };
-            let lower_rfs = evaluate(&sss_lower)?;
-            let upper_rfs = evaluate(&sss_upper)?;
+            let lower_rfs = evaluate(&sss_lower, Lower)?;
+            let upper_rfs = evaluate(&sss_upper, Upper)?;
+            let middle = with_middle
+                .then(|| {
+                    let (sss, sss_global) = state_at(cl, Middle);
+                    let rfs = evaluate(&sss, Middle)?;
+                    let index = governing(&rfs);
+                    Ok::<_, CriterionError>(MidPly {
+                        sss,
+                        sss_global: sss_global.expect("calc_global was requested"),
+                        governing: resolved[index].id.to_string(),
+                        level: resolved[index].level,
+                        rr: rfs.into_iter().nth(index).expect("index from the same list"),
+                    })
+                })
+                .transpose()?;
             let governing = GoverningPair::new(&resolved, lower_rfs, upper_rfs);
 
             let failed = governing.rr_lower.minimal_reserve_factor < 1.0
-                || governing.rr_upper.minimal_reserve_factor < 1.0;
+                || governing.rr_upper.minimal_reserve_factor < 1.0
+                || middle.as_ref().is_some_and(|m| m.rr.minimal_reserve_factor < 1.0);
 
             Ok(LayerResult {
                 layer_number: cl.number,
@@ -351,9 +507,23 @@ fn layer_results_with(
                 governing_lower: governing.governing_lower,
                 governing_upper: governing.governing_upper,
                 by_criterion: governing.by_criterion,
+                level_lower: governing.level_lower,
+                level_upper: governing.level_upper,
+                middle,
             })
         })
         .collect()
+}
+
+/// A criterion of a ply with the load level at which it has to hold.
+struct Check<'a> {
+    id: &'a str,
+    level: f64,
+    criterion: &'a dyn Criterion,
+}
+
+fn governing(factors: &[ReserveFactor]) -> usize {
+    governing_index(factors.iter().map(|rf| rf.minimal_reserve_factor)).expect("a ply always has at least one criterion")
 }
 
 /// The minimum over a ply's criteria at both surfaces, picked independently
@@ -364,27 +534,26 @@ struct GoverningPair {
     rr_upper: ReserveFactor,
     governing_lower: String,
     governing_upper: String,
+    level_lower: f64,
+    level_upper: f64,
     by_criterion: Vec<CriterionRf>,
 }
 
 impl GoverningPair {
     fn new(
-        resolved: &[(&str, &dyn Criterion)],
+        resolved: &[Check],
         lower: Vec<ReserveFactor>,
         upper: Vec<ReserveFactor>,
     ) -> Self {
-        let pick = |rfs: &[ReserveFactor]| {
-            governing_index(rfs.iter().map(|rf| rf.minimal_reserve_factor))
-                .expect("a ply always has at least one criterion")
-        };
-        let lower_index = pick(&lower);
-        let upper_index = pick(&upper);
+        let lower_index = governing(&lower);
+        let upper_index = governing(&upper);
         let by_criterion = if resolved.len() > 1 {
             resolved
                 .iter()
                 .zip(lower.iter().zip(&upper))
-                .map(|((id, _), (l, u))| CriterionRf {
-                    id: id.to_string(),
+                .map(|(check, (l, u))| CriterionRf {
+                    id: check.id.to_string(),
+                    level: check.level,
                     rr_lower: l.clone(),
                     rr_upper: u.clone(),
                 })
@@ -395,8 +564,10 @@ impl GoverningPair {
         GoverningPair {
             rr_lower: lower.into_iter().nth(lower_index).expect("index from the same list"),
             rr_upper: upper.into_iter().nth(upper_index).expect("index from the same list"),
-            governing_lower: resolved[lower_index].0.to_string(),
-            governing_upper: resolved[upper_index].0.to_string(),
+            governing_lower: resolved[lower_index].id.to_string(),
+            governing_upper: resolved[upper_index].id.to_string(),
+            level_lower: resolved[lower_index].level,
+            level_upper: resolved[upper_index].level,
             by_criterion,
         }
     }

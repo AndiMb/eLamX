@@ -1,0 +1,22 @@
+.criteria-level {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.criteria-level input {
+  width: 64px;
+}
+
+/* The name, its level and three buttons do not fit side by side on a phone. */
+@media (max-width: 640px) {
+  .criteria-item:has(.criteria-level) {
+    flex-wrap: wrap;
+  }
+
+  .criteria-item:has(.criteria-level) .criteria-name {
+    flex-basis: calc(100% - 40px);
+  }
+}

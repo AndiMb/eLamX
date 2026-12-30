@@ -1,22 +1,22 @@
 //! Christensen failure criterion (separate fiber and matrix quadratics).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Christensen.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{quadratic, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Christensen;
 
 impl Criterion for Christensen {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
         let f1 = 1.0 / material.r_par_ten - 1.0 / material.r_par_com;
@@ -25,40 +25,26 @@ impl Criterion for Christensen {
         let f22 = 1.0 / (material.r_nor_ten * material.r_nor_com);
         let f66 = 1.0 / (material.r_shear * material.r_shear);
 
-        // Fiber failure. `f64::MAX` (not infinity) mirrors the Java original's
-        // sentinel exactly: it's only ever used in the comparison below, and
-        // any finite matrix reserve factor is guaranteed to beat it.
-        let (mut rf_value, mut name, mut ftype) = if s[0] == 0.0 {
-            (f64::MAX, String::new(), FailureType::Undamaged)
+        let fibre = if s[0] == 0.0 {
+            Verdict::UNDAMAGED
         } else {
-            let q_f = f11 * s[0] * s[0];
-            let l_f = f1 * s[0];
-            let resfac_f = ((l_f * l_f + 4.0 * q_f).sqrt() - l_f) / (2.0 * q_f);
-            (resfac_f, "FiberFailure".to_string(), FailureType::FiberFailure)
+            let q = f11 * s[0] * s[0];
+            let l = f1 * s[0];
+            Verdict::fibre(quadratic::smaller_root(q, l), "FiberFailure")
         };
 
-        // Matrix failure (inter-fiber fracture).
-        let q_m = f22 * s[1] * s[1] + f66 * s[2] * s[2];
-        let l_m = f2 * s[1];
-        let resfac_m = ((l_m * l_m + 4.0 * q_m).sqrt() - l_m) / (2.0 * q_m);
-
-        if resfac_m < rf_value {
-            rf_value = resfac_m;
-            name = "MatrixFailure".to_string();
-            ftype = FailureType::MatrixFailure;
-        }
-
-        Ok(ReserveFactor {
-            failure_name: name,
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+        // Matrix failure (inter-fiber fracture). 0/0 without matrix stresses,
+        // which the comparison leaves to the fibre.
+        let q = f22 * s[1] * s[1] + f66 * s[2] * s[2];
+        let l = f2 * s[1];
+        Ok(fibre.or_smaller(Verdict::matrix(quadratic::smaller_root(q, l), "MatrixFailure")))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

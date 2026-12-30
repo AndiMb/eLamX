@@ -41,6 +41,12 @@ export const laminateEnvelopeKey = (
   resolution: EnvelopeResolutionId,
 ): string => `${laminateId}|${kind}|${resolution}`;
 
+/** Which envelope a laminate's page shows. Here rather than in the page, so
+ *  that the raw data is that of the picture beside it. */
+export const envelopeChoiceFamily = atomFamily((_laminateId: string) =>
+  atom<{ kind: LaminateFailureKindId; resolution: EnvelopeResolutionId }>({ kind: "first_ply", resolution: "coarse" }),
+);
+
 export const laminateEnvelopeFamily = atomFamily((key: string) =>
   atom<Promise<LaminateEnvelopeResponse>>(async (get) => {
     const [laminateId, kind, resolution] = key.split("|") as [

@@ -1,0 +1,38 @@
+/* On the line of the link back, which every page without a laminate starts
+   with. */
+.raw-data-bar {
+  float: right;
+  margin-left: var(--s-3);
+}
+
+/* What follows stands beside the button and not under it. */
+.raw-data-bar + .panel {
+  display: flow-root;
+}
+
+@media (max-width: 640px) {
+  .raw-data-bar + .panel {
+    clear: both;
+  }
+
+  .raw-data-bar {
+    margin-bottom: var(--s-3);
+  }
+}
+
+.raw-data-about {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1) var(--s-4);
+  margin-bottom: var(--s-4);
+}
+
+.raw-data-about > * {
+  margin: 0;
+}
+
+.raw-data-notes {
+  flex-basis: 100%;
+  padding-left: var(--s-4);
+}

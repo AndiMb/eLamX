@@ -1,13 +1,14 @@
 import { memo, useMemo, useState, useRef, type Ref } from "react";
 import { useAtomValue } from "jotai";
-import { layerResultsFamily } from "../../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../../store/knownReservesAtoms";
 import { failureMetricAtom } from "../../store/settingsAtoms";
-import { criticalLayerIndex, metricLimit, METRIC_LABEL_KEYS, toMetric, type FailureMetric } from "../../lib/failureMetric";
+import { markedLayerIndex, metricLimit, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../../lib/failureMetric";
 import type { FailureType, LayerResultDto } from "../../lib/types";
+import { plyPlaces } from "../../lib/rawData";
 import type { Translate } from "../../lib/tables";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
-import { formatFixed } from "../../lib/numberFormat";
+import { formatFixed, formatReserve } from "../../lib/numberFormat";
 import { failureModeLabel, useLocale, useT, type Locale } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
@@ -58,7 +59,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
   const PLOT_W = WIDTH - MARGIN.left - MARGIN.right;
   const [hover, setHover] = useState<{
     layerNumber: number;
-    position: "lower" | "upper";
+    position: keyof typeof PLACE_KEYS;
     value: number;
     failureType: FailureType;
     failureName: string;
@@ -73,7 +74,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
   const scale = useMemo(() => {
     if (!layerResults || layerResults.length === 0) return null;
     const values = layerResults
-      .flatMap((l) => [l.rr_lower.minimal_reserve_factor, l.rr_upper.minimal_reserve_factor])
+      .flatMap((l) => plyPlaces(l).map(({ rf }) => rf.minimal_reserve_factor))
       .map((rf) => toMetric(rf, metric))
       .filter(Number.isFinite);
     const limit = metricLimit(metric);
@@ -85,15 +86,17 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
 
   if (!layerResults || layerResults.length === 0 || !scale) return null;
   const { vMax, vMin, limit, yScale } = scale;
-  const critical = criticalLayerIndex(layerResults);
+  const critical = markedLayerIndex(layerResults);
   const metricName = t(METRIC_LABEL_KEYS[metric]);
 
+  // A reserve that is not known gets no bar - at zero it would say "fails".
+  const isKnown = (rf: LayerResultDto["rr_lower"]) => !Number.isNaN(rf.minimal_reserve_factor);
   const usedTypes = Array.from(
-    new Set(layerResults.flatMap((l) => [l.rr_lower.failure_type, l.rr_upper.failure_type])),
+    new Set(layerResults.flatMap((l) => plyPlaces(l).map(({ rf }) => rf)).filter(isKnown).map((rf) => rf.failure_type)),
   );
 
   const groupW = PLOT_W / layerResults.length;
-  const barW = Math.min(BAR_MAX_W, groupW / 2 - 4);
+  const barW = Math.min(BAR_MAX_W, groupW / (layerResults.some((l) => l.middle) ? 3 : 2) - 4);
 
   return (
     <div className="chart viz">
@@ -124,10 +127,8 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
             ))}
             {layerResults.map((l, i) => {
               const groupX = i * groupW + groupW / 2;
-              const bars: { position: "lower" | "upper"; rf: typeof l.rr_lower; x: number }[] = [
-                { position: "lower", rf: l.rr_lower, x: groupX - barW - 2 },
-                { position: "upper", rf: l.rr_upper, x: groupX + 2 },
-              ];
+              const places = [...plyPlaces(l)].reverse();
+              const bars = places.map((place, n) => ({ ...place, x: groupX + (n - places.length / 2) * (barW + 4) + 2 }));
               return (
                 <g key={l.layer_number}>
                   <text
@@ -140,13 +141,13 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
                         not only a colour (N7). */}
                     {i === critical ? `⌖ ${l.layer_number}` : l.layer_number}
                   </text>
-                  {bars.map((b) => {
+                  {bars.filter((b) => isKnown(b.rf)).map((b) => {
                     const shown = toMetric(b.rf.minimal_reserve_factor, metric);
                     const top = Math.min(yScale(shown), yScale(0));
                     const height = Math.max(1, Math.abs(yScale(0) - yScale(shown)));
                     return (
                     <rect
-                      key={b.position}
+                      key={b.side}
                       x={b.x}
                       y={top}
                       width={barW}
@@ -157,7 +158,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
                         const rect = e.currentTarget.ownerSVGElement!.getBoundingClientRect();
                         setHover({
                           layerNumber: l.layer_number,
-                          position: b.position,
+                          position: b.side,
                           value: shown,
                           failureType: b.rf.failure_type,
                           failureName: b.rf.failure_name,
@@ -165,7 +166,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
                           y: e.clientY - rect.top + 12,
                         });
                       }}
-                      onPointerLeave={() => setHover((h) => (h?.layerNumber === l.layer_number && h?.position === b.position ? null : h))}
+                      onPointerLeave={() => setHover((h) => (h?.layerNumber === l.layer_number && h?.position === b.side ? null : h))}
                     />
                     );
                   })}
@@ -178,11 +179,11 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
           <ChartTooltip x={hover.x} y={hover.y}>
             <div>
               <strong>
-                {t("chart.layer", { nr: hover.layerNumber })} ({t(hover.position === "lower" ? "common.bottom" : "common.top")})
+                {t("chart.layer", { nr: hover.layerNumber })} ({t(PLACE_KEYS[hover.position])})
               </strong>
             </div>
             <div>
-              {metricName}: {formatFixed(hover.value, 3, locale)}
+              {metricName}: {formatReserve(hover.value, { decimals: 3, notation: "fixed" }, locale)}
             </div>
             <div>
               {t(FAILURE_LABEL_KEYS[hover.failureType])}
@@ -200,12 +201,19 @@ export const ReserveFactorChart = memo(function ReserveFactorChart({ laminateId 
   const t = useT();
   const svgRef = useRef<SVGSVGElement>(null);
   const locale = useLocale();
-  const layerResults = useAtomValue(layerResultsFamily(laminateId));
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const layerResults = known?.layers;
   const metric = useAtomValue(failureMetricAtom);
-  if (!layerResults || layerResults.length === 0) return null;
+  if (!known || !layerResults || layerResults.length === 0) return null;
   return (
     <>
       <ReserveFactorChartView layerResults={layerResults} metric={metric} locale={locale} t={t} svgRef={svgRef} />
+      {known.missing.length > 0 && (
+        <p className="hint">
+          {t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}
+        </p>
+      )}
       <div className="chart-actions">
         <ChartSnapshotButton
           target={svgRef}

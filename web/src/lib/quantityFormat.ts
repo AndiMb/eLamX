@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useAtomValue } from "jotai";
 import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "./units";
 import { formatConfigFamily, type FormatConfig } from "../store/formatAtoms";
-import { formatNumber, formatScientific } from "./numberFormat";
+import { digitsBeside, formatEntered, formatNumber, formatReserve, formatScientific } from "./numberFormat";
 import { translate, useLocale, type Locale } from "../i18n";
 
 export interface QuantityFormat {
@@ -19,6 +19,9 @@ export interface QuantityFormat {
   convert: (value: number) => number;
   /** A canonical value, converted and formatted for display. */
   text: (value: number) => string;
+  /** The same for a number somebody entered: with more digits where the
+   *  setting would show another one, 0.1 for a pressure of 0.05. */
+  entered: (value: number) => string;
   /**
    * The same, but falling back to scientific notation outside the band where
    * a fixed-decimal setting still says anything.
@@ -27,8 +30,11 @@ export interface QuantityFormat {
    * decimal setting prints as "0,00", and a reserve factor at an unloaded edge
    * prints as seventeen digits of noise; both are the format setting being
    * applied outside the range it was chosen for.
+   *
+   * With a `limit`, in the canonical unit too, the text is on the same side of
+   * it as the value.
    */
-  compact: (value: number) => string;
+  compact: (value: number, limit?: number) => string;
 }
 
 /** Outside this band a fixed-decimal setting stops carrying information. */
@@ -49,16 +55,31 @@ export function createQuantityFormatter(
   const definition = CATEGORY_DEFINITIONS[category];
   const unit = definition.units?.find((u) => u.id === format.unitId) ?? null;
   const convert = (value: number) => (unit ? unit.fromCanonical(value) : value);
+  const loses = (shown: number) => {
+    const read = Number(format.notation === "scientific" ? shown.toExponential(format.decimals) : shown.toFixed(format.decimals));
+    return Math.abs(read - shown) > 1e-9 * Math.abs(shown);
+  };
+  const write = category === "reserveFactor" ? formatReserve : formatNumber;
   return {
     unit: unit ? unitLabel(unit, (key) => translate(locale, key)) : null,
     convert,
-    text: (value: number) => formatNumber(convert(value), format, locale),
-    compact: (value: number) => {
+    text: (value: number) => write(convert(value), format, locale),
+    entered: (value: number) => {
+      const shown = convert(value);
+      return Number.isFinite(shown) && loses(shown) ? formatEntered(shown, locale) : write(shown, format, locale);
+    },
+    compact: (value: number, limit?: number) => {
       const shown = convert(value);
       const magnitude = Math.abs(shown);
+      if (limit !== undefined && Number.isFinite(shown)) {
+        const scientific = format.notation === "scientific";
+        const round = (digits: number) => (scientific ? shown.toExponential(digits) : shown.toFixed(digits));
+        const decimals = digitsBeside(shown, convert(limit), format.decimals, round);
+        if (decimals > format.decimals) return write(shown, { ...format, decimals }, locale);
+      }
       return magnitude !== 0 && (magnitude >= COMPACT_MAX || magnitude < COMPACT_MIN)
         ? formatScientific(shown, 2, locale)
-        : formatNumber(shown, format, locale);
+        : write(shown, format, locale);
     },
   };
 }

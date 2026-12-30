@@ -11,6 +11,7 @@
 // every analysis in the app able to ignore micromechanics entirely. What it
 // costs is this module's second job: whenever a fibre, a matrix or a model
 // choice changes, the materials that depend on it have to be recomputed.
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import equal from "fast-deep-equal";
@@ -18,8 +19,13 @@ import { elamx } from "../lib/wasm";
 import { materialsAtom } from "./materialsAtoms";
 import type { FibreDto, MatrixMaterialDto, MaterialDto } from "../lib/types";
 
-export const fibresAtom = atomWithStorage<FibreDto[]>("elamx.fibres", []);
-export const matricesAtom = atomWithStorage<MatrixMaterialDto[]>("elamx.matrices", []);
+export const fibresAtom = atomWithStorage<FibreDto[]>("elamx.fibres", [], projectStorage<FibreDto[]>());
+export const matricesAtom = atomWithStorage<MatrixMaterialDto[]>("elamx.matrices", [], projectStorage<MatrixMaterialDto[]>());
+
+/** Whether what is being written follows from an edit and is none itself. As a
+ *  step of its own in the history an undo would take back only that, and it
+ *  would be calculated again at once. */
+export const derivedWrite = { active: false };
 
 /**
  * Recomputes every micromechanic material and writes the result back, or does
@@ -56,8 +62,30 @@ export const recomputeMicromechanicsAtom = atom(null, async (get, set) => {
     return;
   }
 
+  // Edited in the meantime: this answer would take the edit back, and the edit
+  // has already asked for the next one.
+  if (get(materialsAtom) !== materials) return;
   if (!equal(resolved, materials)) {
-    set(materialsAtom, resolved);
+    derivedWrite.active = true;
+    try {
+      set(materialsAtom, resolved);
+    } finally {
+      derivedWrite.active = false;
+    }
+  }
+});
+
+/**
+ * Waits until the materials fit their fibres and matrices, for whoever writes
+ * the project down: right after an edit they still have the properties from
+ * before it. An answer overtaken by another edit is asked for again.
+ */
+export const settleMicromechanicsAtom = atom(null, async (get, set) => {
+  const inputs = () => [get(materialsAtom), get(fibresAtom), get(matricesAtom)];
+  for (let round = 0; round < 10; round++) {
+    const before = inputs();
+    await set(recomputeMicromechanicsAtom);
+    if (inputs().every((value, i) => value === before[i])) return;
   }
 });
 

@@ -10,7 +10,9 @@
 // vocabulary: a `Dto` suffix for a payload, an `Id` suffix for a string union.
 // Renaming or removing a Rust type now breaks this file, which is the point.
 
-import type { MessageKey } from "../i18n";
+import type { MessageKey, MessageParams } from "../i18n";
+import { formatSignificant } from "./numberFormat";
+import type { Ansatz } from "./generated/Ansatz";
 import type { AngleSweepResponse as GenAngleSweepResponse } from "./generated/AngleSweepResponse";
 import type { BoundaryCondition as GenBoundaryCondition } from "./generated/BoundaryCondition";
 import type { BucklingInput as GenBucklingInput } from "./generated/BucklingInput";
@@ -51,7 +53,6 @@ import type { OptimizationResult as GenOptimizationResult } from "./generated/Op
 import type { OptimizerKind as GenOptimizerKind } from "./generated/OptimizerKind";
 import type { ExportOptions as GenExportOptions } from "./generated/ExportOptions";
 import type { ExportTarget as GenExportTarget } from "./generated/ExportTarget";
-import type { Offset as GenOffset } from "./generated/Offset";
 import type { CarpetPlot as GenCarpetPlot } from "./generated/CarpetPlot";
 import type { CarpetCurve as GenCarpetCurve } from "./generated/CarpetCurve";
 import type { CarpetValue as GenCarpetValue } from "./generated/CarpetValue";
@@ -115,12 +116,12 @@ export type GeneticParametersDto = GenGeneticParameters;
 export type NamedLoadDto = GenNamedLoad;
 export type OptimizationInputDto = GenOptimizationInput;
 export type OptimizationResponse = GenOptimizationResult;
+export type { OptimizationProgress } from "./generated/OptimizationProgress";
 export type OptimizerKindId = GenOptimizerKind;
 export type ExportOptionsDto = GenExportOptions;
 export type ExportTargetDto = GenExportTarget;
 /** Which solver a deck is for. The tag of `ExportTargetDto`, on its own. */
 export type SolverId = GenExportTarget["solver"];
-export type OffsetId = GenOffset;
 export type CarpetPlotDto = GenCarpetPlot;
 export type CarpetCurveDto = GenCarpetCurve;
 export type CarpetValueId = GenCarpetValue;
@@ -192,6 +193,13 @@ export function criterionName(id: string, t: (key: MessageKey) => string): strin
   return entry ? t(entry.labelKey) : id;
 }
 
+/** A criterion that has to hold at another load than the full one says so: its
+ *  reserve factor contains the level. */
+export function checkName(id: string, level: number | undefined, t: (key: MessageKey, params?: MessageParams) => string, locale: string): string {
+  const name = criterionName(id, t);
+  return level === undefined || level === 1 ? name : t("strength.atLevel", { name, level: formatSignificant(level, 3, locale) });
+}
+
 /** The criteria that assume an isotropic ply - a metal foil, a doubler. */
 export const ISOTROPIC_CRITERIA: readonly CriterionId[] = ["von_mises", "tresca"];
 
@@ -240,6 +248,13 @@ export const PUCK_KEYS = {
   pSpz: "puck.p_spz",
   a0: "puck.a0",
   lambdaMin: "puck.lambda_min",
+} as const;
+
+/** The matrix by itself: its modulus and its two strengths. */
+export const ROTEM_KEYS = {
+  em: "rotem.em",
+  rmc: "rotem.rmc",
+  rmt: "rotem.rmt",
 } as const;
 
 export const FMC_KEYS = {
@@ -293,39 +308,9 @@ export const ABAQUS_TSAI_WU_KEYS = {
   sigBiax: "abaqus_tsai_wu.sig_biax",
 } as const;
 
-// Sensible starting values for every criterion's additional parameters, so a
-// newly created material works with any criterion the user picks without
-// first hitting a "missing additional value" error - the Rust core requires
-// each key to be explicitly present (it never assumes a default), and 0 would
-// be a *wrong* default for some of these (e.g. Puck's p_spd is a divisor).
-export const DEFAULT_ADDITIONAL_VALUES: Record<string, number> = {
-  [MAX_STRAIN_KEYS.epsX]: 0.01,
-  [MAX_STRAIN_KEYS.epsY]: 0.01,
-  [MAX_STRAIN_KEYS.gammaXy]: 0.02,
-  [MAX_STRAIN_KEYS.globalLocal]: 0,
-  [TSAI_WU_KEYS.f12Star]: -0.5,
-  [PUCK_KEYS.pSpd]: 0.3,
-  [PUCK_KEYS.pSpz]: 0.35,
-  [PUCK_KEYS.a0]: 0.5,
-  [PUCK_KEYS.lambdaMin]: 0.5,
-  [FMC_KEYS.mueSp]: 0.3,
-  [FMC_KEYS.m]: 1.5,
-  [ZTL_KEYS.f12Star]: -0.5,
-  [ABAQUS_TSAI_WU_KEYS.f12Star]: -0.5,
-  [ABAQUS_TSAI_WU_KEYS.sigBiax]: 0,
-  [AUTODESK_TSAI_WU_KEYS.f12Star]: -0.5,
-  [AUTODESK_TSAI_WU_KEYS.sigBiax]: 0,
-  [AUTODESK_HASHIN_KEYS.alpha]: 1,
-  [AUTODESK_HASHIN_KEYS.r23]: 150,
-  [LS_DYNA_KEYS.changChangBeta]: 0,
-  [LS_DYNA_KEYS.tsaiWuBeta]: 0,
-  [LS_DYNA_KEYS.camanhoG1c]: 0.28,
-  [LS_DYNA_KEYS.camanhoG2c]: 0.79,
-  [LS_DYNA_KEYS.pinhoAlpha0]: 53,
-  [ANSYS_LARC03_KEYS.g1c]: 0.28,
-  [ANSYS_LARC03_KEYS.g2c]: 0.79,
-  [ANSYS_LARC03_KEYS.alpha0]: 53,
-};
+// The starting values of every criterion's parameters, so that a new material
+// works with any criterion. They are the core's, and with that eLamX's.
+export { DEFAULT_ADDITIONAL_VALUES } from "./generated/defaultAdditionalValues";
 
 export const emptyLoads = (): LoadsDto => ({
   n_x: 0,
@@ -437,6 +422,7 @@ export const CONSTRAINT_KINDS = [
   { id: "buckling", labelKey: "constraint.buckling" },
   { id: "deformation", labelKey: "constraint.deformation" },
   { id: "pressure_vessel", labelKey: "constraint.pressureVessel" },
+  { id: "tube", labelKey: "constraint.tube" },
 ] as const satisfies readonly { id: ConstraintKindId; labelKey: MessageKey }[];
 
 export const CUTOUT_SHAPES = [
@@ -489,7 +475,20 @@ export const STIFFENER_PROFILES = [
 export type StiffenerProfileId = (typeof STIFFENER_PROFILES)[number]["id"];
 
 /** eLamX2 caps the Ritz term counts here, and so do the ported integral tables. */
-export const MAX_RITZ_TERMS = 20;
+/** Terms an input field offers: elamx-core's `Ansatz::max_input_terms`. */
+export const MAX_RITZ_TERMS: Record<Ansatz, number> = { legendre: 30, beam: 20 };
+
+export function clampTerms(value: number, ansatz: Ansatz): number {
+  if (!Number.isFinite(value)) return 1;
+  return Math.min(MAX_RITZ_TERMS[ansatz], Math.max(1, Math.round(value)));
+}
+
+/** The other shape functions, with as many terms as they can have. */
+export const withAnsatz = (ansatz: Ansatz, { m, n }: { m: number; n: number }) => ({
+  ansatz,
+  m: clampTerms(m, ansatz),
+  n: clampTerms(n, ansatz),
+});
 
 export const RADIUS_TYPES = [
   { id: "Inner", labelKey: "vessel.radius.inner" },

@@ -3,12 +3,18 @@ import { useAtom, useAtomValue, useStore } from "jotai";
 import { FileText, Save, Trash2 } from "lucide-react";
 import { SECTION_KINDS, type ReportTemplate, type SectionKind } from "../lib/report/model";
 import { reportDraftAtom, reportTemplatesAtom } from "../store/reportAtoms";
+import { settleMicromechanicsAtom } from "../store/micromechanicsAtoms";
 import { projectNameAtom, projectSnapshotAtom } from "../store/projectAtoms";
-import { activeLoadCaseFamily } from "../store/laminateAtoms";
+import { plyMiddleFamily } from "../store/knownReservesAtoms";
+import { comparisonLoadAtom } from "../store/comparisonColumns";
+import { MODULE_REGISTRY } from "../lib/moduleRegistry";
+import { loadCaseKey, reportedCalculations } from "../lib/report/collect";
+import { activeLoadCaseFamily, loadCasesOf, type LaminateConfig } from "../store/laminateAtoms";
 import { studyResultsFamily } from "../store/studyAtoms";
 import { formatConfigFamily } from "../store/formatAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { saveFile } from "../lib/saveFile";
+import { InvalidInputNote } from "./InvalidInputNote";
 import { useLocale, useT, type MessageKey } from "../i18n";
 import type { ReportStage } from "../lib/report/generate";
 
@@ -31,6 +37,8 @@ const SECTION_KEYS: Record<SectionKind, MessageKey> = {
   buckling: "report.section.buckling",
   vibration: "report.section.vibration",
   deformation: "report.section.deformation",
+  proofs: "report.section.proofs",
+  testEvaluation: "testEvaluation.label",
   comparison: "compare.title",
   studies: "report.section.studies",
 };
@@ -46,6 +54,24 @@ function fileName(project: string): string {
   return `${base}-report.pdf`;
 }
 
+/** The load cases and calculations of a laminate, to tick off. */
+function ReportItems({ items, without, onToggle }: { items: { key: string; label: string }[]; without: string[]; onToggle: (key: string) => void }) {
+  const t = useT();
+  if (items.length < 2) return null;
+  const count = items.filter((item) => !without.includes(item.key)).length;
+  return (
+    <details>
+      <summary>{t("report.dialog.calculations", { count, total: items.length })}</summary>
+      {items.map(({ key, label }) => (
+        <label key={key} className="inline-check">
+          <input type="checkbox" checked={!without.includes(key)} onChange={() => onToggle(key)} />
+          {label}
+        </label>
+      ))}
+    </details>
+  );
+}
+
 export function ReportDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
   const locale = useLocale();
@@ -54,7 +80,19 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
   const [draft, setDraft] = useAtom(reportDraftAtom);
   const [templates, setTemplates] = useAtom(reportTemplatesAtom);
   const projectName = useAtomValue(projectNameAtom);
-  const laminates = useAtomValue(projectSnapshotAtom).laminates;
+  const project = useAtomValue(projectSnapshotAtom);
+  const laminates = project.laminates;
+  // Ticked off for this report only: remembered, it would leave a result out
+  // of a later one without anyone having said so.
+  const [without, setWithout] = useState<string[]>([]);
+  const toggleItem = (key: string) => setWithout((keys) => (keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key]));
+  /** What the laminate has that the chosen parts show. */
+  const itemsOf = (l: LaminateConfig) => [
+    ...(draft.loadCases === "all" && (draft.sections.includes("loadCases") || draft.sections.includes("layerResults"))
+      ? loadCasesOf(l).map((c) => ({ key: loadCaseKey(l.id, c.id), label: c.name }))
+      : []),
+    ...reportedCalculations(project, l, draft.sections).map(({ kind, key, name }) => ({ key, label: name || t(MODULE_REGISTRY[kind].labelKey) })),
+  ];
   const [progress, setProgress] = useState<{ stage: ReportStage; done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [templateName, setTemplateName] = useState("");
@@ -90,11 +128,15 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
     setProgress({ stage: "compute", done: 0, total: 1 });
     try {
       const { generateReport } = await import("../lib/report/generate");
+      await store.set(settleMicromechanicsAtom);
       const project = store.get(projectSnapshotAtom);
       const template = { ...draft, laminates: selectedLaminates };
       const blob = await generateReport({
         template,
         project,
+        without,
+        comparisonLoad: store.get(comparisonLoadAtom),
+        middles: (id) => store.get(plyMiddleFamily(id)),
         activeLoadCase: (id) => store.get(activeLoadCaseFamily(id)).id,
         cachedStudy: (id, hash) => {
           const run = store.get(studyResultsFamily(id));
@@ -205,10 +247,13 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
           <legend>{t("report.dialog.scope")}</legend>
           <div className="report-checks">
             {laminates.map((l) => (
-              <label key={l.id} className="inline-check">
-                <input type="checkbox" checked={isLaminateOn(l.id)} onChange={() => toggleLaminate(l.id)} />
-                {l.name}
-              </label>
+              <div key={l.id} className="report-laminate">
+                <label className="inline-check">
+                  <input type="checkbox" checked={isLaminateOn(l.id)} onChange={() => toggleLaminate(l.id)} />
+                  {l.name}
+                </label>
+                {isLaminateOn(l.id) && <ReportItems items={itemsOf(l)} without={without} onToggle={toggleItem} />}
+              </div>
             ))}
           </div>
           <div className="segmented" role="radiogroup" aria-label={t("report.header.loadCases")}>
@@ -289,6 +334,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
         )}
         {error && <p className="error">{t("report.dialog.error", { message: error })}</p>}
 
+        <InvalidInputNote />
         <div className="dialog-actions">
           <button type="button" onClick={onClose} disabled={busy}>
             {t("paste.cancel")}

@@ -2,7 +2,15 @@ import { defaultSweep, defaultVariation, type StudyDef } from "./study/model";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { exportProject, importProject } from "./projectFile";
+import { createStore } from "jotai";
+import { translate } from "../i18n";
+import { exportProject, importProject, isNewerFile, needsNewerElamx } from "./projectFile";
+import { projectAnalysesAtom } from "../store/analysisAtoms";
+import { drapingKind, drapingVariant } from "../store/analyses/draping";
+import type { NamedSandwich } from "./generated/NamedSandwich";
+import {
+  loadProjectAtom, newProjectAtom, projectSnapshotAtom, projectSnapshotV2Atom, restoreProjectAtom,
+} from "../store/projectAtoms";
 
 // The golden reference file, read through this app and written back out.
 //
@@ -14,6 +22,14 @@ import { exportProject, importProject } from "./projectFile";
 // not read it back, so a mistake there would not show up anywhere else.
 const REFERENCE = readFileSync(
   fileURLToPath(new URL("../../../elamx-core/core/tests/golden/reference.elamx", import.meta.url)),
+  "utf8",
+);
+
+/** Written by eLamX 3.3.0: every module and every optional field. */
+const ALL_FIELDS = readFileSync(
+  fileURLToPath(
+    new URL("../../../elamx-core/core/tests/golden/java/all_fields_java.elamx", import.meta.url),
+  ),
   "utf8",
 );
 
@@ -40,6 +56,30 @@ describe("ein Projekt durch die App und zurück", () => {
 
     const written = await exportProject(snapshot);
     expect(section(written, "optimizations")).toBe(section(REFERENCE, "optimizations"));
+  });
+
+  /// Attributes and elements the core does not know travel through the app's
+  /// own shape, in which the analyses are taken apart field by field.
+  it("behält unbekannte Angaben in allem, was es auseinandernimmt", async () => {
+    const tags = [
+      "elamx", "laminates", "laminate", "layer", "material", "fibre", "matrix", "calculation",
+      "buckling", "lastplyfailure", "pressurevessel", "deformation", "vibration", "springIn",
+      "cutout", "optimization", "Stiffener", "minimalReserverFactorCalculator",
+    ];
+    let source = ALL_FIELDS;
+    for (const tag of tags) {
+      source = source
+        .replace(new RegExp(`<${tag}(?=[ >])`, "g"), `<${tag} erfunden="${tag}"`)
+        .replace(new RegExp(`</${tag}>`, "g"), `<neu_${tag}>1</neu_${tag}></${tag}>`);
+    }
+    const written = await exportProject(await importProject(source));
+    for (const tag of tags) {
+      const count = (xml: string, text: string) => xml.split(text).length;
+      for (const text of [`erfunden="${tag}"`, `<neu_${tag}>1</neu_${tag}>`]) {
+        expect(count(source, text), text).toBeGreaterThan(1);
+        expect(count(written, text), text).toBe(count(source, text));
+      }
+    }
   });
 
   /// A `.elamxb` opens as an ordinary project, which is the whole claim: the
@@ -76,8 +116,19 @@ describe("die Web-Erweiterung der Projektdatei", () => {
   it("schreibt keine Erweiterung, solange nichts drinsteht", async () => {
     const snapshot = await importProject(REFERENCE);
     expect(snapshot.comparison).toEqual([]);
-    expect(snapshot.importNotices).toEqual([]);
-    expect(await exportProject(snapshot)).not.toContain("webExtension");
+    const written = await exportProject(snapshot);
+    expect(written).not.toContain("webExtension");
+  });
+
+  it("ergänzt fehlende Kriterienwerte wie eLamX und sagt es einmal", async () => {
+    const opened = await importProject(REFERENCE);
+    expect(opened.materials[0].additional_values["rotem.em"]).toBe(4500);
+    expect(opened.importNotices![0]).toEqual({
+      kind: "missing_parameters",
+      materials: ["GM-CFK-UD", "GM-GFK-UD", "GM-Alu"],
+      criteria: ["rotem"],
+    });
+    expect((await importProject(await exportProject(opened))).importNotices).toEqual([]);
   });
 
   it("nimmt den Vergleich in die Datei mit und bringt ihn zurück", async () => {
@@ -198,6 +249,40 @@ describe("die Web-Erweiterung der Projektdatei", () => {
     expect(await exportProject(reopened)).toBe(xml);
   });
 
+  /// eLamX's own file: what it wrote has to come through the app's state, also
+  /// the item nobody here can read.
+  it("trägt Sandwiches und Drapierungen durch die App und zurück", async () => {
+    const java = readFileSync(
+      fileURLToPath(new URL("../../../elamx-core/core/tests/golden/modules/sandwich.elamx", import.meta.url)),
+      "utf8",
+    );
+    const later = '<sandwich name="später"><structure>SHELL</structure></sandwich>';
+    const opened = await importProject(java.replace("</sandwich>", "<glue>0.2</glue></sandwich>").replace("</sandwiches>", `${later}</sandwiches>`));
+    const read = opened.analyses!.sandwich as NamedSandwich[];
+    expect(read.map((s) => s.name)).toEqual(['Prüfkörper <1> & "2"', "leer"]);
+    expect(read[0].input.values.structure).toBe("bending");
+    expect(read[0].unknown?.elements).toHaveLength(1);
+    expect(opened.importNotices).toContainEqual({ kind: "unreadable_sandwich", name: "später", field: "structure" });
+
+    const store = createStore();
+    store.set(loadProjectAtom, opened);
+    const before = store.get(projectSnapshotV2Atom);
+    store.set(projectAnalysesAtom, {});
+    const input = { ...drapingKind.defaultInput!(), compare: true, kept: [drapingVariant("dome", [100, 25, 70, 40])], locking_angle: 35 };
+    const draping = [{ name: "Kuppel", input }];
+    store.set(restoreProjectAtom, { ...before, analyses: { ...before.analyses, draping } });
+
+    const xml = await exportProject(store.get(projectSnapshotAtom));
+    expect(xml).toContain(later);
+    expect(xml).toMatch(/<glue>0\.2<\/glue>/);
+    const again = await importProject(xml);
+    expect(again.analyses).toEqual({ sandwich: read, draping });
+    // The next project starts without them
+    store.set(newProjectAtom);
+    const empty = store.get(projectSnapshotAtom);
+    expect([empty.analyses, empty.unsupportedSandwiches]).toEqual([{}, []]);
+  });
+
   /// A study of a later version - a kind this build does not know - is kept
   /// as it was read and written back unchanged.
   it("trägt eine Studie unbekannter Art unverändert weiter", async () => {
@@ -259,7 +344,7 @@ describe("die Web-Erweiterung der Projektdatei", () => {
       '    <webExtension schema="9"><![CDATA[{"schema":9}]]></webExtension>\n</elamx>',
     );
     const opened = await importProject(newer);
-    expect(opened.importNotices).toEqual([{ kind: "unknown_web_extension_schema", schema: "9" }]);
+    expect(opened.importNotices).toContainEqual({ kind: "unknown_web_extension_schema", schema: "9" });
     // Kept as it came.
     expect(await exportProject(opened)).toContain('<webExtension schema="9">');
   });
@@ -299,7 +384,8 @@ describe("Zusatzkriterien je Lage in der Datei", () => {
   });
 
   /// A change of the layer's criterion in eLamX 3.x leaves the extension in
-  /// place but no longer true, so the extras go and the user is told.
+  /// place but no longer true, so its extras go and the user is told. The first
+  /// extra criterion is eLamX's own second one and stays.
   it("werden verworfen, wenn eLamX 3.x das Kriterium geändert hat", async () => {
     const opened = await importProject(REFERENCE);
     const laminate = opened.laminates[0];
@@ -307,7 +393,7 @@ describe("Zusatzkriterien je Lage in der Datei", () => {
     const written = await exportProject({
       ...opened,
       laminates: [
-        { ...laminate, layers: [{ ...first, extraCriteria: ["puck"] }, ...laminate.layers.slice(1)] },
+        { ...laminate, layers: [{ ...first, extraCriteria: ["tsai_wu", "puck"] }, ...laminate.layers.slice(1)] },
         ...opened.laminates.slice(1),
       ],
     });
@@ -316,7 +402,7 @@ describe("Zusatzkriterien je Lage in der Datei", () => {
       "<criterion>de.elamx.laminate.addFailureCriteria.Hoffman</criterion>",
     );
     const reopened = await importProject(javaEdited);
-    expect(reopened.laminates[0].layers[0].extraCriteria).toBeUndefined();
+    expect(reopened.laminates[0].layers[0].extraCriteria).toEqual(["tsai_wu"]);
     expect(reopened.laminates[0].layers[0].criterionId).toBe("hoffman");
     expect(reopened.importNotices).toEqual([
       {
@@ -339,5 +425,60 @@ describe("Schwellwerte der Aufbauregeln in der Datei", () => {
     const settings = { min_fraction: 0.125, max_consecutive: 3 };
     const reopened = await importProject(await exportProject({ ...opened, stackingRuleSettings: settings }));
     expect(reopened.stackingRuleSettings).toEqual(settings);
+  });
+});
+
+describe("the names of calculations", () => {
+  it("are the same after saving and opening, given or not", async () => {
+    const opened = await importProject(REFERENCE);
+    const [laminate] = opened.laminates;
+    const input = Object.values(opened.deformations)[0];
+    const saved = (deformationName?: string) =>
+      exportProject({
+        ...opened,
+        laminates: [{ ...laminate, carryOver: { deformationName } }],
+        deformations: { [laminate.id]: input },
+      });
+    const reopened = await importProject(await saved());
+    // eLamX gets the name it uses itself; here the module's own stands in again.
+    expect(await saved()).toContain("Plattenverformung");
+    expect(reopened.laminates[0].carryOver?.deformationName).toBeUndefined();
+    expect((await importProject(await saved("Eigene"))).laminates[0].carryOver?.deformationName).toBe("Eigene");
+  });
+});
+
+describe("transverse forces of an optimisation", () => {
+  it("come back from a file eLamX saved, and are not where it would delete them", async () => {
+    const saved = readFileSync(new URL("../../../elamx-core/core/tests/golden/java/optimization_shear_3_4.elamx", import.meta.url), "utf8");
+    const opened = await importProject(saved);
+    expect(opened.importNotices?.filter((n) => n.kind === "stale_optimization_shear")).toEqual([]);
+    const forces = opened.optimization?.input.constraints.map((c) => (c.kind === "clt" ? c.transverse : null));
+    expect(forces).toEqual([undefined, { q_x: 12.5, q_y: 0 }]);
+    const written = await exportProject(opened);
+    expect(written).not.toContain("<q_x>");
+    expect((await importProject(written)).optimization).toEqual(opened.optimization);
+  });
+});
+
+describe("the version of the file", () => {
+  it("is 2 only while the project holds what older versions of eLamX get wrong", async () => {
+    const snapshot = await importProject(REFERENCE);
+    expect(needsNewerElamx(await exportProject(snapshot))).toBe(false);
+    const [layer] = snapshot.laminates[0].layers;
+    layer.criterionLevel = 0.667;
+    const newer = await exportProject(snapshot);
+    expect(needsNewerElamx(newer)).toBe(true);
+    const back = await importProject(newer);
+    back.laminates[0].layers[0].criterionLevel = 1;
+    expect(needsNewerElamx(await exportProject(back))).toBe(false);
+  });
+
+  it.each([
+    ["de", "Die Datei wurde mit einer neueren Version von eLamX erstellt (Dateiformat 3). Bitte aktualisieren Sie eLamX Web."],
+    ["en", "The file was created with a newer version of eLamX (file format 3). Please update eLamX Web."],
+  ] as const)("says it in words where it is too new (%s)", async (locale, text) => {
+    const message = await importProject(REFERENCE.replace('<elamx version="1"', '<elamx version="3"')).catch((e: unknown) => (e instanceof Error ? e.message : String(e)));
+    expect(isNewerFile(message)).toBe(true);
+    expect(translate(locale, "coreError.plain", { message: String(message) })).toBe(text);
   });
 });

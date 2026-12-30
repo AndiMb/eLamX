@@ -12,9 +12,10 @@
 // which ply, which face of it, and which layers of annotation are switched on.
 // Coming back to a module and finding it showing what it showed last time is
 // the difference between a viewer and a toy.
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import { loadableWithLastValue } from "../lib/loadable";
 import type { LayerPositionId, PlateFieldId, PlateFieldResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -42,7 +43,7 @@ export function defaultPlateViewState(): PlateViewState {
   };
 }
 
-const storage = createJSONStorage<PlateViewState>(() => localStorage);
+const storage = projectStorage<PlateViewState>();
 
 export const plateViewStorageKey = (laminateId: string) => `elamx.plateview.${laminateId}`;
 

@@ -2,22 +2,22 @@
 //! smallest applicable reserve factor governs).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Edge.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Edge;
 
 impl Criterion for Edge {
-    fn reserve_factor(
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
         let r_pz = material.r_par_ten;
@@ -26,89 +26,43 @@ impl Criterion for Edge {
         let r_sd = material.r_nor_com;
         let r_sp = material.r_shear;
 
-        // 0.0 doubles as "nothing set yet" (matching the Java original's use
-        // of the default `ReserveFactor()` state for that purpose) - safe
-        // since none of these formulas legitimately produce exactly 0.0.
-        let mut rf_value = 0.0_f64;
-        let mut name = String::new();
-        let mut ftype = FailureType::Undamaged;
-
-        // 1. RF1 * sigma2 = R_sz
+        // In the original's order, a later check needing a strictly smaller
+        // factor to take over.
+        let mut governing = Verdict::UNDAMAGED;
         if s[1] > 0.0 {
-            rf_value = r_sz / s[1];
-            name = "MatrixFailureTension".to_string();
-            ftype = FailureType::MatrixFailure;
+            // 1. RF1 * sigma2 = R_sz
+            governing = governing.or_smaller(Verdict::matrix(r_sz / s[1], "MatrixFailureTension"));
+            // 2. RF2^2*(sigma2/R_sz)^2 + RF2^2*(tau12/R_sp)^2 = 1
+            let rf2 = (1.0 / ((s[1] / r_sz) * (s[1] / r_sz) + (s[2] / r_sp) * (s[2] / r_sp))).sqrt();
+            governing = governing.or_smaller(Verdict::matrix(rf2, "MatrixShearFailure"));
         }
-
-        // 2. RF2^2*(sigma2/R_sz)^2 + RF2^2*(tau12/R_sp)^2 = 1
-        if s[1] > 0.0 {
-            let rf2 = (1.0 / ((s[1] / r_sz).powi(2) + (s[2] / r_sp).powi(2))).sqrt();
-            if rf2 < rf_value || rf_value == 0.0 {
-                rf_value = rf2;
-                name = "MatrixShearFailure".to_string();
-                ftype = FailureType::MatrixFailure;
-            }
-        }
-
-        // 3. RF3 * sigma2 = -R_sd
         if s[1] < 0.0 {
-            let rf3 = -r_sd / s[1];
-            if rf3 < rf_value || rf_value == 0.0 {
-                rf_value = rf3;
-                name = "MatrixFailureCompression".to_string();
-                ftype = FailureType::MatrixFailure;
-            }
+            // 3. RF3 * sigma2 = -R_sd
+            governing = governing.or_smaller(Verdict::matrix(-r_sd / s[1], "MatrixFailureCompression"));
         }
-
-        // 4. RF4 * sigma1 = R_pz
         if s[0] > 0.0 {
-            let rf4 = r_pz / s[0];
-            if rf4 < rf_value || rf_value == 0.0 {
-                rf_value = rf4;
-                name = "FibreFailureTension".to_string();
-                ftype = FailureType::FiberFailure;
-            }
+            // 4. RF4 * sigma1 = R_pz
+            governing = governing.or_smaller(Verdict::fibre(r_pz / s[0], "FibreFailureTension"));
         }
-
-        // 5. RF5 * sigma1 = -R_pd
         if s[0] < 0.0 {
-            let rf5 = -r_pd / s[0];
-            if rf5 < rf_value || rf_value == 0.0 {
-                rf_value = rf5;
-                name = "FibreFailureCompression".to_string();
-                ftype = FailureType::FiberFailure;
-            }
+            // 5. RF5 * sigma1 = -R_pd
+            governing = governing.or_smaller(Verdict::fibre(-r_pd / s[0], "FibreFailureCompression"));
         }
-
-        // 6. RF6 * |tau12| = R_sp (always evaluated, unconditionally).
-        let rf6 = r_sp / s[2].abs();
-        if rf6 < rf_value || rf_value == 0.0 {
-            rf_value = rf6;
-            name = "ShearFailure".to_string();
-            ftype = FailureType::MatrixFailure;
-        }
-
-        // 7. Combined fibre-compression/shear interaction.
+        // 6. RF6 * |tau12| = R_sp
+        governing = governing.or_smaller(Verdict::matrix(r_sp / s[2].abs(), "ShearFailure"));
         if s[0] < 0.0 && s[2] != 0.0 {
+            // 7. Fibre compression and shear together.
             let rf7 = 1.0 / ((-s[0] / r_pd) + (s[2].abs() / r_sp));
-            if rf7 < rf_value || rf_value == 0.0 {
-                rf_value = rf7;
-                name = "FibreShearFailure".to_string();
-                ftype = FailureType::FiberFailure;
-            }
+            governing = governing.or_smaller(Verdict::fibre(rf7, "FibreShearFailure"));
         }
-
-        Ok(ReserveFactor {
-            failure_name: name,
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+        Ok(governing)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

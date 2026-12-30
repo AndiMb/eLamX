@@ -1,13 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { FilePlus, FileText, FolderOpen, Save } from "lucide-react";
-import { downloadProject, exportProject, importProject } from "../lib/projectFile";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
+import { startedAtom } from "../store/workspaceAtoms";
+import { FolderOpen, Save, Undo2 } from "lucide-react";
+import { downloadProject, exportProject, importProject, isNewerFile, needsNewerElamx } from "../lib/projectFile";
 import type { ProjectFormat } from "../lib/projectFile";
+import { decodeXml, EncodingError } from "../lib/decodeXml";
 import { desktop, type DesktopProject } from "../lib/desktop";
-import { registerCommand, runCommand } from "../lib/commands";
+import { registerCommand } from "../lib/commands";
+import { historyAtom, historyStep, undoProject } from "../lib/history";
+import { isQuotaError } from "../lib/offline/storage";
 import type { ImportNotice } from "../lib/webExtension";
+import { forcesText } from "../lib/strengthText";
 import { criterionName } from "../lib/types";
 import {
+  foreignProjectAtom,
   importNoticesAtom,
   loadProjectAtom,
   newProjectAtom,
@@ -15,7 +23,17 @@ import {
   projectNameAtom,
   projectSnapshotAtom,
 } from "../store/projectAtoms";
-import { useLocale, useT } from "../i18n";
+import { hasInvalidInputAtom } from "../store/inputAtoms";
+import { settleMicromechanicsAtom } from "../store/micromechanicsAtoms";
+import { useLocale, useT, type Locale } from "../i18n";
+
+/** Where the notices stand: in the page, between the bar and the work, so that
+ *  they push it down instead of covering a result. */
+export const NOTICES_ID = "project-notices";
+const notice = (content: ReactNode) => {
+  const place = document.getElementById(NOTICES_ID);
+  return place && createPortal(content, place);
+};
 
 // Opening and saving `.elamx` files, in the top bar's reserved file slot.
 //
@@ -31,7 +49,7 @@ function formatOf(name: string): ProjectFormat {
 }
 
 /** One notice as a sentence. */
-function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
+function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>, locale: Locale): string {
   switch (notice.kind) {
     case "unknown_web_extension_schema":
       return t("project.notice.unknownWebExtensionSchema", { schema: notice.schema });
@@ -54,12 +72,35 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
           })
         : t("project.notice.staleLayerCriteria.missing", { laminate: notice.laminate, criteria });
     }
+    case "stale_optimization_shear":
+      return t("project.notice.staleOptimizationShear", {
+        optimization: notice.optimization,
+        forces: forcesText(notice, locale),
+      });
     case "unknown_layer_criterion":
       return t("project.notice.unknownLayerCriterion", {
         laminate: notice.laminate,
         layer: notice.layer,
         criterion: notice.criterion,
       });
+    case "kept_element":
+      return t("project.notice.keptElement", { element: notice.element, parent: notice.parent });
+    case "ignored_element":
+      return t("project.notice.ignoredElement", { element: notice.element, parent: notice.parent });
+    case "unknown_material_class":
+      return t("project.notice.unknownMaterialClass", {
+        material: notice.material,
+        class: notice.class,
+      });
+    case "missing_parameters":
+      return t("project.notice.missingParameters", {
+        materials: notice.materials.join(", "),
+        criteria: notice.criteria.map((id) => criterionName(id, t)).join(", "),
+      });
+    case "duplicate_laminate_id":
+      return t("project.notice.duplicateLaminateId", { laminate: notice.laminate });
+    case "unreadable_sandwich":
+      return t("project.notice.unreadableSandwich", { name: notice.name, field: notice.field });
   }
 }
 //
@@ -82,14 +123,33 @@ export function ProjectActions() {
   // than once is harmless but pointless, and the main process would have to
   // keep guarding against a second delivery.
   const announced = useRef(false);
-  const snapshot = useAtomValue(projectSnapshotAtom);
   const loadProject = useSetAtom(loadProjectAtom);
   const newProject = useSetAtom(newProjectAtom);
+  const setStarted = useSetAtom(startedAtom);
+  const store = useStore();
+  const navigate = useNavigate();
   const [projectName, setProjectName] = useAtom(projectNameAtom);
   const [filePath, setFilePath] = useAtom(projectFilePathAtom);
   const [error, setError] = useState<string | null>(null);
   const [notices, setNotices] = useAtom(importNoticesAtom);
+  const [foreign, setForeign] = useAtom(foreignProjectAtom);
+  // What was just opened, for as long as that is the last step taken: the work
+  // it replaced is one press away.
+  const history = useAtomValue(historyAtom);
+  const [openedAt, setOpenedAt] = useState<{ text: string; depth: number } | null>(null);
+  const setOpened = useCallback((text: string) => setOpenedAt({ text, depth: store.get(historyAtom)?.past.length ?? 0 }), [store]);
+  useEffect(() => {
+    if (!openedAt) return;
+    const timer = setTimeout(() => setOpenedAt(null), 12_000);
+    return () => clearTimeout(timer);
+  }, [openedAt]);
+  const opened = openedAt && history && openedAt.depth > 0 && history.past.length === openedAt.depth ? openedAt.text : null;
+  // Said at the first save that makes the file one older versions do not open.
+  const toldNewer = useRef(false);
+  const [savedNewer, setSavedNewer] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Saved while a field held a text it could not use.
+  const [savedBefore, setSavedBefore] = useState(false);
   const shell = desktop();
 
   const report = (e: unknown) => {
@@ -99,24 +159,50 @@ export function ProjectActions() {
   };
 
   const load = useCallback(
-    async (project: DesktopProject | { xml: string; name: string; filePath?: string }) => {
+    async (project: DesktopProject | { xml: string; name: string; filePath?: string }, file = project.filePath ?? "") => {
       setBusy(true);
       setError(null);
       try {
-        loadProject(await importProject(project.xml, formatOf(project.name)));
+        const read = await importProject(project.xml, formatOf(file));
+        historyStep(t("history.label.opened"), () => loadProject(read));
+        toldNewer.current = false;
+        setSavedNewer(false);
+        setOpened(t("project.opened", { name: project.name }));
         setProjectName(project.name);
         setFilePath(project.filePath ?? null);
+        // The page may be about a laminate of the project just closed.
+        setStarted(true);
+        navigate("/");
       } catch (e) {
-        report(e);
+        setError(
+          isQuotaError(e)
+            ? t("project.tooLarge", { name: project.name })
+            : isNewerFile(e)
+              ? t("coreError.plain", { message: e instanceof Error ? e.message : String(e) })
+              : t("project.broken", { name: project.name, message: e instanceof Error ? e.message : String(e) }),
+        );
       } finally {
         setBusy(false);
       }
     },
-    [loadProject, setProjectName, setFilePath],
+    [loadProject, setOpened, setProjectName, setFilePath, setStarted, navigate, t],
   );
 
-  const openFromBrowser = async (file: File) =>
-    load({ xml: await file.text(), name: file.name.replace(/\.elamxb?$/i, "") });
+  const openFromBrowser = async (file: File) => {
+    const name = file.name.replace(/\.elamxb?$/i, "");
+    let xml: string;
+    try {
+      xml = decodeXml(new Uint8Array(await file.arrayBuffer()));
+    } catch (e) {
+      setError(
+        e instanceof EncodingError
+          ? t("project.encoding", { name, encoding: e.encoding })
+          : t("project.broken", { name, message: e instanceof Error ? e.message : String(e) }),
+      );
+      return;
+    }
+    await load({ xml, name }, file.name);
+  };
 
   const open = useCallback(async () => {
     if (!shell) {
@@ -135,10 +221,21 @@ export function ProjectActions() {
     async (askWhere: boolean) => {
       setBusy(true);
       setError(null);
+      const unfinished = store.get(hasInvalidInputAtom);
+      setSavedBefore(false);
       try {
+        await store.set(settleMicromechanicsAtom);
+        const snapshot = store.get(projectSnapshotAtom);
         const xml = await exportProject(snapshot);
+        const tell = () => {
+          if (toldNewer.current || snapshot.version === "2" || !needsNewerElamx(xml)) return;
+          toldNewer.current = true;
+          setSavedNewer(true);
+        };
         if (!shell) {
           downloadProject(xml, projectName || "eLamX");
+          setSavedBefore(unfinished);
+          tell();
           return;
         }
         const saved = await shell.saveProject(
@@ -149,6 +246,8 @@ export function ProjectActions() {
         if (saved) {
           setFilePath(saved.filePath);
           setProjectName(saved.name);
+          setSavedBefore(unfinished);
+          tell();
         }
       } catch (e) {
         report(e);
@@ -156,16 +255,18 @@ export function ProjectActions() {
         setBusy(false);
       }
     },
-    [shell, snapshot, projectName, filePath, setFilePath, setProjectName],
+    [shell, projectName, filePath, setFilePath, setProjectName, store],
   );
 
   const startNew = useCallback(() => {
-    // Asked, because it is the one change undo cannot take back: a new
-    // project starts a new history.
-    if (!window.confirm(t("command.newProject.confirm"))) return;
     setError(null);
-    newProject();
-  }, [newProject, t]);
+    toldNewer.current = false;
+    setSavedNewer(false);
+    historyStep(t("command.newProject"), () => newProject());
+    setOpened(t("project.started"));
+    setStarted(true);
+    navigate("/");
+  }, [newProject, setOpened, setStarted, navigate, t]);
 
   // The file actions as commands, so a shortcut, the native menu and the
   // buttons all run the same code. In the shell the menu has the accelerators
@@ -246,57 +347,59 @@ export function ProjectActions() {
         />
         <button
           type="button"
-          className="icon-button topbar-new"
-          onClick={() => runCommand("file.new")}
-          disabled={busy}
-          title={t("command.newProject")}
-          aria-label={t("command.newProject")}
-        >
-          <FilePlus size={18} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
+          className="topbar-file"
           onClick={() => void open()}
           disabled={busy}
           title={t("topbar.open.hint")}
           aria-label={t("topbar.open")}
         >
-          <FolderOpen size={18} strokeWidth={1.75} />
+          <FolderOpen size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("topbar.open")}</span>
         </button>
         <button
           type="button"
-          className="icon-button"
+          className="topbar-file"
           onClick={() => void save(false)}
           disabled={busy}
           title={filePath ? t("topbar.save.toFile", { file: filePath }) : t("topbar.save.hint")}
           aria-label={t("topbar.save")}
         >
-          <Save size={18} strokeWidth={1.75} />
-        </button>
-        <button
-          type="button"
-          className="icon-button"
-          onClick={() => runCommand("report.create")}
-          disabled={busy}
-          title={t("command.report")}
-          aria-label={t("command.report")}
-        >
-          <FileText size={18} strokeWidth={1.75} />
+          <Save size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span>{t("topbar.save")}</span>
         </button>
       </div>
-      {notices.length > 0 && !error && (
-        // What was read but could not be used. Not an error - the project is
-        // open - but nothing the user should find out about by its absence.
-        <div className="project-error project-notice" role="status">
-          <strong>{t("project.notices.title")}</strong>
-          {notices.map((notice, i) => (
-            <span key={i}>{noticeText(notice, t)}</span>
-          ))}
-          <button type="button" onClick={() => setNotices([])}>
+      {(notices.length > 0 || opened || foreign || savedNewer || savedBefore) && !error && notice(
+        // What was read but could not be used, or who opened it. Not an error -
+        // the project is open - but nothing to find out about by its absence.
+        <div className="project-notice" role="status">
+          <div>
+            {opened && (
+              <p>
+                {opened}{" "}
+                <button type="button" onClick={() => undoProject()}>
+                  <Undo2 size={16} aria-hidden="true" /> {t("command.undo")}
+                </button>
+              </p>
+            )}
+            {savedBefore && <p>{t("input.saved")}</p>}
+            {savedNewer && <p>{t("project.savedNewer")}</p>}
+            {foreign && <p>{t("project.foreign", { name: projectName })}</p>}
+            {notices.length === 1 && <p>{noticeText(notices[0], t, locale)}</p>}
+            {notices.length > 1 && (
+              <details>
+                <summary>{t("project.notices.title", { count: notices.length })}</summary>
+                <ul>
+                  {notices.map((item, i) => (
+                    <li key={i}>{noticeText(item, t, locale)}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null), setForeign(false), setSavedNewer(false), setSavedBefore(false))}>
             {t("project.dismiss")}
           </button>
-        </div>
+        </div>,
       )}
       {error && (
         <div className="project-error" role="alert">

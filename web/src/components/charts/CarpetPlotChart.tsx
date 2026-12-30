@@ -6,6 +6,8 @@ import { useLocale, useT } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { carpetTable } from "../../lib/tables/charts";
 import { useChartWidth } from "../../lib/useChartWidth";
+import { gapPath, isNumber } from "../../lib/chartPath";
+import { NoNumbers } from "../NoNumbers";
 
 // The carpet, drawn as the carpet it is named after.
 //
@@ -31,7 +33,7 @@ export const CarpetPlotChart = memo(function CarpetPlotChart({ plot }: { plot: C
   const PLOT_H = HEIGHT - MARGIN.top - MARGIN.bottom;
 
   const { paths, low, high, y, x } = useMemo(() => {
-    const values = plot.curves.flatMap((c) => c.values);
+    const values = plot.curves.flatMap((c) => c.values).filter(isNumber);
     let low = Math.min(...values);
     let high = Math.max(...values);
     if (high - low < 1e-12) {
@@ -47,9 +49,9 @@ export const CarpetPlotChart = memo(function CarpetPlotChart({ plot }: { plot: C
 
     const paths = plot.curves.map((curve) => ({
       curve,
-      d: curve.fraction_45
-        .map((f, i) => `${i === 0 ? "M" : "L"}${x(f).toFixed(2)},${y(curve.values[i]).toFixed(2)}`)
-        .join(" "),
+      d: gapPath(curve.values.length, (i) =>
+        isNumber(curve.values[i]) ? [x(curve.fraction_45[i]), y(curve.values[i])] : null,
+      ),
     }));
     return { paths, low, high, y, x };
   }, [plot, PLOT_W, PLOT_H]);
@@ -62,6 +64,9 @@ export const CarpetPlotChart = memo(function CarpetPlotChart({ plot }: { plot: C
   // would stack eleven numbers on one point, so - as in the original, which
   // switches its annotations off for exactly this case - none are drawn.
   const labelled = plot.value !== "g_xy";
+
+  if (!plot.curves.some((c) => c.values.some(isNumber))) return <NoNumbers />;
+  const boundEnd = plot.curves[plot.curves.length - 1].values[plot.curves[0].values.length - 1];
 
   return (
     <div className="chart" ref={boxRef}>
@@ -123,7 +128,7 @@ export const CarpetPlotChart = memo(function CarpetPlotChart({ plot }: { plot: C
               strokeDasharray={curve.without_90 ? "5 4" : undefined}
               opacity={curve.without_90 ? 1 : 0.85}
             />
-            {labelled && !curve.without_90 && (
+            {labelled && !curve.without_90 && isNumber(curve.values[0]) && (
               // The curve's own name, on the curve: the share of 0 degree plies.
               <text
                 x={x(curve.fraction_45[0]) + 4}
@@ -137,10 +142,10 @@ export const CarpetPlotChart = memo(function CarpetPlotChart({ plot }: { plot: C
         ))}
 
         {/* The end of the dashed bound, labelled where it leaves the frame. */}
-        {labelled && (
+        {labelled && isNumber(boundEnd) && (
         <text
           x={MARGIN.left + PLOT_W + 6}
-          y={y(plot.curves[plot.curves.length - 1].values[plot.curves[0].values.length - 1]) + 4}
+          y={y(boundEnd) + 4}
           className="chart-inline-label"
         >
           {t("carpet.bound.short")}

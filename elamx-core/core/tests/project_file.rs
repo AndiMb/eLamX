@@ -12,8 +12,9 @@ use elamx_core::plate::Stiffener;
 use elamx_core::project::{
     read_elamx, write_elamx, ComparisonState, ComparisonVariant, ImportNotice, LayerCriteriaEntry, LoadCaseRef, MatrixSpec, ReportTemplate,
     Project, ReadError, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec, Variation,
-    WebExtension, WEB_EXTENSION_TAG,
+    NamedSandwich, SandwichPanel, SavedDraping, SavedDrapingInput, SavedDrapingVariant, WebExtension, WEB_EXTENSION_TAG,
 };
+use elamx_core::sandwich::{EdgeSupport, SandwichInput, SandwichMesh, SandwichStructure, SANDWICH_VALUES};
 use elamx_core::cutout::CutoutInput;
 use elamx_core::optimization::Constraint;
 use elamx_core::plate::DeformationInput;
@@ -341,7 +342,9 @@ fn reads_the_reference_file_as_the_generator_wrote_it() {
 /// otherwise a save silently degrades the project.
 #[test]
 fn write_then_read_is_lossless() {
-    let first = read_elamx(&reference_xml()).unwrap();
+    // The parameters the file lacks are in the written one, so only the first
+    // reading has something to say about them.
+    let first = Project { import_notices: Vec::new(), ..read_elamx(&reference_xml()).unwrap() };
     let xml = write_elamx(&first);
     let second = read_elamx(&xml).expect("selbst geschriebenes .elamx muss lesbar sein");
 
@@ -416,6 +419,7 @@ fn reads_the_optimizations_section() {
             Constraint::Buckling { .. } => "buckling",
             Constraint::Deformation { .. } => "deformation",
             Constraint::PressureVessel { .. } => "pressure_vessel",
+            Constraint::Tube { .. } => "tube",
         })
         .map(str::to_string)
         .collect();
@@ -1008,12 +1012,15 @@ fn full_extension() -> WebExtension {
                 use_strain: vec![false, false, false, false, false, true],
                 delta_t: -80.0,
                 delta_h: 0.0,
+                keep_hygrothermal_constant: true,
+                transverse: elamx_core::detail::interlaminar::TransverseForces { q_x: 12.5, q_y: 0.0 },
             },
             key_figures: [("min_rf".to_string(), 1.25), ("ex".to_string(), 51234.5)].into_iter().collect(),
         }],
         report_templates: vec![ReportTemplate {
             name: "Prüfbericht ]]> <laminate>".into(),
             sections: vec!["abd".into(), "layerResults".into()],
+            left_out: Some(vec!["proofs".into()]),
             laminates: vec!["lam-1".into()],
             load_cases: "all".into(),
             detail: "derivation".into(),
@@ -1038,6 +1045,26 @@ fn full_extension() -> WebExtension {
             ],
         }),
         stacking_rule_settings: Some(elamx_core::stacking_rules::RuleSettings { min_fraction: 0.125, max_consecutive: 3 }),
+        drapings: vec![SavedDraping {
+            name: "Kuppel".into(),
+            input: SavedDrapingInput {
+                variants: vec![
+                    SavedDrapingVariant {
+                        body: "dome".into(),
+                        dimensions: vec![125.0, 25.0, 70.0],
+                        start_u: 0.25,
+                        spacing: 5.5,
+                        fabric: "unidirectional".into(),
+                        ..Default::default()
+                    };
+                    2
+                ],
+                compare: true,
+                kept: vec![SavedDrapingVariant::default()],
+                locking_angle: 45.0,
+                quantity: "warp".into(),
+            },
+        }],
         ..WebExtension::new()
     }
 }
@@ -1192,8 +1219,9 @@ fn the_java_checked_fixture_is_the_reference_file_plus_an_extension() {
     // like, so the reader drops it and says so (the fixture predates the
     // fingerprint check and stays as the Java batch saw it).
     assert!(extension.layer_criteria.is_empty());
+    let own: Vec<_> = with.import_notices.iter().filter(|n| !plain.import_notices.contains(n)).cloned().collect();
     assert_eq!(
-        with.import_notices,
+        own,
         [ImportNotice::StaleLayerCriteria {
             laminate: "GM-Kriterien".into(),
             layer: Some("Lage 1".into()),
@@ -1201,7 +1229,7 @@ fn the_java_checked_fixture_is_the_reference_file_plus_an_extension() {
             extra: vec!["tsai_wu".into(), "max_stress".into()],
         }]
     );
-    let with = Project { import_notices: Vec::new(), ..with };
+    let with = Project { import_notices: plain.import_notices.clone(), ..with };
     // The name that would end a CDATA section and looks like eLamX's tags.
     assert_eq!(extension.studies[0].name, "<laminate><layer><material> ]]> & Co");
     assert_eq!(
@@ -1229,6 +1257,7 @@ fn with_layer_criteria() -> Project {
             layer.extra_criteria = vec!["tsai_wu".into(), "hashin".into()];
         } else if layer.id == THIRD_LAYER {
             layer.extra_criteria = vec!["puck".into()];
+            layer.extra_levels = vec![0.75];
         }
     }
     project
@@ -1245,15 +1274,18 @@ fn extras_of(project: &Project, layer: &str) -> Vec<String> {
 }
 
 /// Web -> file -> web: the criteria come back on the layers they were on, in
-/// their order; the file carries them with the primary criterion as it stands
-/// in the layer's own `<criterion>`; and a second save is the same file.
+/// their order; the second one stands in the layer, where eLamX 3.3 reads it,
+/// the others in the extension with the primary criterion as it stands in the
+/// layer's own `<criterion>`; and a second save is the same file.
 #[test]
 fn extra_criteria_round_trip_through_the_web_extension() {
     let xml = write_elamx(&with_layer_criteria());
     assert!(xml.contains(&format!(
-        r#"{{"laminate_uuid":"{LAMINATE}","layer_uuid":"{FIRST_LAYER}","primary":"max_stress","extra":["tsai_wu","hashin"]}}"#
+        r#"{{"laminate_uuid":"{LAMINATE}","layer_uuid":"{FIRST_LAYER}","primary":"max_stress","extra":["hashin"]}}"#
     )));
-    assert!(xml.contains(r#""primary":"tsai_hill","extra":["puck"]"#));
+    assert!(xml.contains(r#"<criterion2 level="1.0">de.elamx.laminate.addFailureCriteria.TsaiWu</criterion2>"#));
+    assert!(xml.contains(r#"<criterion2 level="0.75">de.elamx.laminate.failure.Puck</criterion2>"#));
+    assert!(!xml.contains(r#""primary":"tsai_hill""#));
 
     let back = read_elamx(&xml).unwrap();
     assert!(back.import_notices.is_empty(), "{:?}", back.import_notices);
@@ -1281,6 +1313,7 @@ fn the_writer_takes_the_layer_criteria_from_the_layers() {
             layer_uuid: "weg".into(),
             primary: "puck".into(),
             extra: vec!["hashin".into()],
+            levels: Vec::new(),
         }],
         ..WebExtension::new()
     };
@@ -1306,7 +1339,7 @@ fn extra_criteria_are_dropped_when_the_criterion_was_changed_in_java() {
     );
     assert_ne!(edited, xml);
     let back = read_elamx(&edited).unwrap();
-    assert!(extras_of(&back, FIRST_LAYER).is_empty());
+    assert_eq!(extras_of(&back, FIRST_LAYER), ["tsai_wu"], "eLamX knows this one and shows it");
     assert_eq!(extras_of(&back, THIRD_LAYER), ["puck"], "the untouched layer keeps its own");
     assert_eq!(
         back.import_notices,
@@ -1314,7 +1347,7 @@ fn extra_criteria_are_dropped_when_the_criterion_was_changed_in_java() {
             laminate: "GM-Kriterien".into(),
             layer: Some("Lage 1".into()),
             reason: StaleLayerCriteriaReason::CriterionChanged,
-            extra: vec!["tsai_wu".into(), "hashin".into()],
+            extra: vec!["hashin".into()],
         }]
     );
     // Saved again, the dropped entry is gone for good.
@@ -1326,7 +1359,10 @@ fn extra_criteria_are_dropped_when_the_criterion_was_changed_in_java() {
 /// A layer deleted in eLamX 3.x takes its extra criteria with it.
 #[test]
 fn extra_criteria_are_dropped_when_the_layer_was_deleted() {
-    let xml = write_elamx(&with_layer_criteria());
+    let mut project = with_layer_criteria();
+    let layers = &mut project.laminates[0].laminate.layers;
+    layers.iter_mut().find(|l| l.id == THIRD_LAYER).unwrap().extra_criteria.push("hashin".into());
+    let xml = write_elamx(&project);
     let start = xml.find(&format!(r#"<layer name="Lage 3" uuid="{THIRD_LAYER}">"#)).unwrap();
     let end = start + xml[start..].find("</layer>").unwrap() + "</layer>".len();
     let edited = format!("{}{}", &xml[..start], &xml[end..]);
@@ -1338,23 +1374,201 @@ fn extra_criteria_are_dropped_when_the_layer_was_deleted() {
             laminate: "GM-Kriterien".into(),
             layer: None,
             reason: StaleLayerCriteriaReason::LayerMissing,
-            extra: vec!["puck".into()],
+            extra: vec!["hashin".into()],
         }]
     );
+}
+
+/// Files of web versions from before eLamX had a second criterion list all
+/// extra criteria in the extension.
+#[test]
+fn extra_criteria_of_older_web_versions_are_read() {
+    let xml = write_elamx(&with_layer_criteria());
+    let old = xml.replace(r#""extra":["hashin"]"#, r#""extra":["tsai_wu","hashin"]"#);
+    assert_ne!(old, xml);
+    let second = r#"<criterion2 level="1.0">de.elamx.laminate.addFailureCriteria.TsaiWu</criterion2>"#;
+    let back = read_elamx(&old.replace(second, "")).unwrap();
+    assert_eq!(extras_of(&back, FIRST_LAYER), ["tsai_wu", "hashin"]);
+    assert_eq!(back.import_notices, []);
+    assert_eq!(write_elamx(&back), xml);
+}
+
+/// The levels of all criteria come back, and a file with one that eLamX
+/// refuses is refused.
+#[test]
+fn load_levels_round_trip() {
+    let mut project = with_layer_criteria();
+    let layer = project.laminates[0].laminate.layers.iter_mut().find(|l| l.id == FIRST_LAYER).unwrap();
+    layer.criterion_level = 0.6;
+    layer.extra_levels = vec![1.5, 2.0 / 3.0];
+    let expected = layer.clone();
+    let xml = write_elamx(&project);
+    assert!(xml.contains("<criterion_level>0.6</criterion_level>"));
+    let back = read_elamx(&xml).unwrap();
+    assert_eq!(*back.laminates[0].laminate.layers.iter().find(|l| l.id == FIRST_LAYER).unwrap(), expected);
+    assert_eq!(write_elamx(&back), xml);
+    for wrong in ["0.0", "-1.0", "10.1", "NaN", "viel"] {
+        for (old, new) in [("<criterion_level>0.6", format!("<criterion_level>{wrong}")), (r#"level="1.5""#, format!(r#"level="{wrong}""#))] {
+            let error = read_elamx(&xml.replace(old, &new)).unwrap_err();
+            assert!(matches!(error, elamx_core::project::ReadError::NotAllowed { .. }), "{error}");
+        }
+    }
+}
+
+/// What the shear between the plies and the unfolding of corners need stands
+/// in the file only where it is given.
+#[test]
+fn transverse_forces_and_opening_moments_round_trip() {
+    let mut project = read_elamx(&reference_xml()).unwrap();
+    let plain = write_elamx(&project);
+    for tag in ["q_x", "q_y", "opening_moment", "Interlaminar", "criterion_level", "criterion2"] {
+        assert!(!plain.contains(tag), "{tag}");
+    }
+    let calculation = project.laminates.iter_mut().flat_map(|l| &mut l.calculations).next().unwrap();
+    calculation.transverse.q_y = -3.5;
+    let values = &mut project.materials[0].additional_values;
+    values.insert(elamx_core::model::R13.into(), 90.0);
+    values.insert(elamx_core::model::R23.into(), 0.0);
+    let xml = write_elamx(&project);
+    assert!(!xml.contains("q_x") && xml.contains("<q_y>-3.5</q_y>"));
+    assert!(xml.contains("<de.elamx.laminate.Interlaminar.r13>90.0<") && !xml.contains("Interlaminar.r23"));
+    let back = read_elamx(&xml).unwrap();
+    let calculation = back.laminates.iter().flat_map(|l| &l.calculations).next().unwrap();
+    assert_eq!((calculation.transverse.q_x, calculation.transverse.q_y), (0.0, -3.5));
+    assert_eq!(back.materials[0].additional_values[elamx_core::model::R13], 90.0);
+    // A zero in a file is the same as nothing, not something unknown.
+    let zero = plain.replacen("</calculation>", "<q_x>0.0</q_x></calculation>", 1);
+    assert_eq!(write_elamx(&read_elamx(&zero).unwrap()), plain);
+}
+
+/// Two optimisations of the same name with transverse forces in some of their
+/// load cases. The numbers have more digits than JSON always gives back.
+fn with_optimization_shear() -> Project {
+    use elamx_core::clt::Loads;
+    use elamx_core::detail::interlaminar::TransverseForces;
+    let clt = |n_x: f64, q_x: f64, q_y: f64| Constraint::Clt {
+        loads: Loads { n_x, m_xy: -10.0 / 3.0, delta_t: -80.1, ..Default::default() },
+        strains: Default::default(),
+        use_strain: Default::default(),
+        keep_hygrothermal_constant: false,
+        transverse: TransverseForces { q_x, q_y },
+    };
+    let mut project = read_elamx(&reference_xml()).unwrap();
+    let optimization = |constraints| elamx_core::project::NamedOptimization {
+        name: "Optimierung ]]> 1".into(),
+        optimizer: "sequential".into(),
+        angle_type: 0,
+        input: elamx_core::optimization::OptimizationInput {
+            angles: vec![0.0, 45.0, -45.0, 90.0],
+            thickness: 0.125,
+            material_id: project.materials[0].id.clone(),
+            criterion_id: "puck".into(),
+            constraints,
+            symmetric: true,
+            ..Default::default()
+        },
+        unknown: Default::default(),
+    };
+    let deformation = Constraint::Deformation { input: DeformationInput::default() };
+    project.optimizations = vec![
+        optimization(vec![clt(100.0 / 3.0, 0.0, 0.0), clt(100.0 / 3.0, 12.5, 0.0)]),
+        optimization(vec![deformation, clt(100.0 / 3.0, -2.5, 3.5), clt(200.0, 7.0, 0.0)]),
+    ];
+    project
+}
+
+fn optimization_shear(project: &Project) -> Vec<Vec<[f64; 2]>> {
+    let forces = |c: &Constraint| match c {
+        Constraint::Clt { transverse, .. } => Some([transverse.q_x, transverse.q_y]),
+        _ => None,
+    };
+    project.optimizations.iter().map(|o| o.input.constraints.iter().filter_map(forces).collect()).collect()
+}
+
+fn stale_shear(project: &Project) -> Vec<ImportNotice> {
+    let stale = |n: &&ImportNotice| matches!(n, ImportNotice::StaleOptimizationShear { .. });
+    project.import_notices.iter().filter(stale).cloned().collect()
+}
+
+/// eLamX does not know transverse forces in an optimisation and deletes them
+/// there, so they stand in the web extension, which it gives back.
+#[test]
+fn the_transverse_forces_of_an_optimisation_survive_elamx() {
+    let project = with_optimization_shear();
+    let expected = vec![vec![[0.0, 0.0], [12.5, 0.0]], vec![[-2.5, 3.5], [7.0, 0.0]]];
+    assert_eq!(optimization_shear(&project), expected);
+    let xml = write_elamx(&project);
+    assert!(!xml.contains("<q_x>") && xml.contains("<elamx version=\"1\""));
+    // What eLamX 3.4 and 3.2 made of this very file.
+    for (version, saved) in [
+        ("3.4", include_str!("golden/java/optimization_shear_3_4.elamx")),
+        ("3.2", include_str!("golden/java/optimization_shear_3_2.elamx")),
+        ("web", &xml),
+    ] {
+        let back = read_elamx(saved).unwrap();
+        assert_eq!(optimization_shear(&back), expected, "{version}");
+        assert_eq!(stale_shear(&back), [], "{version}");
+        // One place while the project is open, and the same file again.
+        assert!(back.web_extension.as_ref().unwrap().optimization_shear.is_empty());
+        assert_eq!(optimization_shear(&read_elamx(&write_elamx(&back)).unwrap()), expected, "{version}");
+    }
+}
+
+/// Writes the project for eLamX to open and save, see golden/README.md.
+#[test]
+#[ignore]
+fn write_optimization_shear_for_java() {
+    std::fs::write(std::env::var("ELAMX_WRITE_TO").unwrap(), write_elamx(&with_optimization_shear())).unwrap();
+}
+
+/// Files that have the forces in the optimisation itself are read; a file with
+/// a newer web extension, which stays as it is, keeps them there.
+#[test]
+fn transverse_forces_inside_an_optimisation_are_read() {
+    let mut project = with_optimization_shear();
+    let expected = optimization_shear(&project);
+    project.unsupported_sections.push(elamx_core::project::RawElement {
+        tag: WEB_EXTENSION_TAG.into(),
+        xml: format!("<{WEB_EXTENSION_TAG} schema=\"99\"/>"),
+    });
+    let xml = write_elamx(&project);
+    assert_eq!(xml.matches("<q_x>").count(), 3);
+    assert_eq!(optimization_shear(&read_elamx(&xml).unwrap()), expected);
+}
+
+/// Loads changed or an optimisation deleted in eLamX: the forces do not move
+/// to a load case they were not given for.
+#[test]
+fn transverse_forces_of_changed_load_cases_are_dropped_with_a_notice() {
+    let xml = write_elamx(&with_optimization_shear());
+    let at = xml.find("<optimizations>").unwrap();
+    let edited = xml[at..].replacen("<n_x>200.0</n_x>", "<n_x>201.0</n_x>", 1);
+    let changed = read_elamx(&format!("{}{edited}", &xml[..at])).unwrap();
+    assert_eq!(optimization_shear(&changed)[1], [[-2.5, 3.5], [0.0, 0.0]]);
+    let notice = ImportNotice::StaleOptimizationShear { optimization: "Optimierung ]]> 1".into(), q_x: 7.0, q_y: 0.0 };
+    assert_eq!(stale_shear(&changed), [notice]);
+
+    // The first one deleted: only the load case with loads of its own is
+    // certain to be the one the forces were given for.
+    let start = xml.find("<optimization ").unwrap();
+    let end = xml.find("</optimization>").unwrap() + "</optimization>".len();
+    let deleted = read_elamx(&format!("{}{}", &xml[..start], &xml[end..])).unwrap();
+    assert_eq!(stale_shear(&deleted).len(), 2);
+    assert_eq!(optimization_shear(&deleted), [[[0.0, 0.0], [7.0, 0.0]]]);
 }
 
 /// A criterion id a newer build wrote is dropped on its own; the layer keeps
 /// the criteria this build knows.
 #[test]
 fn an_unknown_extra_criterion_is_dropped_and_reported() {
-    let xml = write_elamx(&with_layer_criteria()).replacen(r#""extra":["puck"]"#, r#""extra":["puck","larc05"]"#, 1);
+    let xml = write_elamx(&with_layer_criteria()).replacen(r#""extra":["hashin"]"#, r#""extra":["hashin","larc05"]"#, 1);
     let back = read_elamx(&xml).unwrap();
-    assert_eq!(extras_of(&back, THIRD_LAYER), ["puck"]);
+    assert_eq!(extras_of(&back, FIRST_LAYER), ["tsai_wu", "hashin"]);
     assert_eq!(
         back.import_notices,
         [ImportNotice::UnknownLayerCriterion {
             laminate: "GM-Kriterien".into(),
-            layer: "Lage 3".into(),
+            layer: "Lage 1".into(),
             criterion: "larc05".into(),
         }]
     );
@@ -1432,3 +1646,186 @@ fn studies_and_snapshots_survive_a_second_round_trip() {
     assert_eq!(twice.web_extension.unwrap().snapshots[0].laminate.layers.len(), once.laminates[0].laminate.layers.len());
 }
 
+
+// ---------------------------------------------------------------------------
+// Sandwich
+// ---------------------------------------------------------------------------
+
+/// Written by eLamX: golden/modules/ModulesGolden.java calls its own hook.
+const JAVA_SANDWICH: &str = include_str!("golden/modules/sandwich.elamx");
+
+/// What the generator set.
+fn java_sandwiches() -> Vec<NamedSandwich> {
+    let mut input = SandwichInput {
+        structure: SandwichStructure::Bending,
+        mesh: SandwichMesh::Fine,
+        edges: [EdgeSupport::Free, EdgeSupport::Simple, EdgeSupport::Clamped, EdgeSupport::Free],
+        ..Default::default()
+    };
+    // Every number different, so that none can be mistaken for another
+    for (i, value) in SANDWICH_VALUES.iter().enumerate() {
+        (value.set)(&mut input, 1.5 + i as f64);
+    }
+    input.nx = -1.25e-10;
+    let first = NamedSandwich {
+        name: "Prüfkörper <1> & \"2\"".into(),
+        input: SandwichPanel {
+            upper_laminate: Some("lam-1".into()),
+            lower_laminate: Some("lam-2".into()),
+            mirrored: false,
+            values: input,
+        },
+        unknown: Default::default(),
+    };
+    let empty = SandwichPanel { upper_laminate: None, lower_laminate: None, mirrored: true, values: Default::default() };
+    let second = NamedSandwich { name: "leer".into(), input: empty, unknown: Default::default() };
+    vec![first, second]
+}
+
+#[test]
+fn reads_the_sandwiches_elamx_wrote() {
+    let project = read_elamx(JAVA_SANDWICH).unwrap();
+    assert_eq!(project.sandwiches, java_sandwiches());
+    assert!(project.import_notices.is_empty() && project.unsupported_sections.is_empty());
+}
+
+/// The same elements in the same order with the same content as in eLamX's file.
+#[test]
+fn writes_sandwiches_as_elamx_does() {
+    let content = |xml: &str| -> Vec<(String, String)> {
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let list = doc.descendants().find(|n| n.has_tag_name("sandwiches")).unwrap();
+        list.descendants()
+            .filter(|n| n.is_element())
+            .map(|n| {
+                let text = n.text().unwrap_or_default().trim();
+                // 1.0E-10 and 0.0000000001 are the same number
+                let text = text.parse::<f64>().map_or(text.to_string(), |v| v.to_string());
+                (n.tag_name().name().to_string() + n.attribute("name").unwrap_or_default(), text)
+            })
+            .collect()
+    };
+    let written = write_elamx(&Project { sandwiches: java_sandwiches(), ..read_elamx(&reference_xml()).unwrap() });
+    assert_eq!(content(&written), content(JAVA_SANDWICH));
+    assert_eq!(read_elamx(&written).unwrap().sandwiches, java_sandwiches());
+}
+
+#[test]
+fn a_project_without_a_sandwich_has_no_such_section() {
+    assert!(!write_elamx(&read_elamx(&reference_xml()).unwrap()).contains("sandwich"));
+}
+
+/// What is missing takes its default; what is wrong stays in the file and is
+/// reported, and costs only itself.
+#[test]
+fn unreadable_sandwiches_stay_in_the_file() {
+    let item = |name: &str, structure: &str, edges: &str, more: &str| {
+        format!("<sandwich name=\"{name}\"><structure>{structure}</structure><mesh>FINE</mesh><edges>{edges}</edges>{more}</sandwich>")
+    };
+    let good = "SIMPLE SIMPLE SIMPLE SIMPLE";
+    let items = [
+        item("good", "PLATE", good, "<length>400</length><unknown>1</unknown>"),
+        item("shape", "SHELL", good, ""),
+        item("three", "PLATE", "FREE FREE FREE", ""),
+        item("negative", "PLATE", good, "<length>-1.0</length>"),
+        item("infinite", "PLATE", good, "<nx>Infinity</nx>"),
+        item("text", "PLATE", good, "<nx>viel</nx>"),
+        "<sandwich name=\"empty\"/>".to_string(),
+        "<panel name=\"later\"/>".to_string(),
+    ];
+    let xml = format!("<elamx version=\"1\"><laminates/><materials/><sandwiches>{}</sandwiches></elamx>", items.concat());
+    let project = read_elamx(&xml).unwrap();
+    let expected = SandwichInput { length: 400.0, mesh: SandwichMesh::Fine, ..Default::default() };
+    assert_eq!(project.sandwiches.len(), 1);
+    assert_eq!(project.sandwiches[0].input.values, expected);
+    assert!(project.sandwiches[0].input.mirrored);
+    let notice = |name: &str, field: &str| ImportNotice::UnreadableSandwich { name: name.into(), field: field.into() };
+    assert_eq!(
+        project.import_notices,
+        [
+            notice("shape", "structure"),
+            notice("three", "edges"),
+            notice("negative", "length"),
+            notice("infinite", "nx"),
+            notice("text", "nx"),
+            notice("empty", "structure"),
+            notice("later", "panel"),
+            ImportNotice::KeptElement { parent: "sandwich".into(), element: "unknown".into() },
+        ]
+    );
+    let written = write_elamx(&project);
+    let again = read_elamx(&written).unwrap();
+    assert_eq!((&again.sandwiches, &again.import_notices), (&project.sandwiches, &project.import_notices));
+    assert_eq!(write_elamx(&again), written);
+}
+
+// ---- the version of the file ----
+
+/// The version a file is written with.
+fn version_of(xml: &str) -> &str {
+    xml.split("<elamx version=\"").nth(1).unwrap().split('"').next().unwrap()
+}
+
+fn with_criterion(xml: &str) -> String {
+    xml.replace("CRITERION", "de.elamx.laminate.failure.Puck").replace("<materials>", "<materials>\n")
+}
+
+/// A file eLamX 3.3 would misread or damage is a 2, and it refuses that; every
+/// other one stays readable there. Decided at each save, not by what was read.
+#[test]
+fn only_what_older_versions_get_wrong_is_version_2() {
+    let layer = |extra: &str| MINIMAL.replace("</layer>", &format!("{extra}</layer>"));
+    let module = |extra: &str| MINIMAL.replace("</laminate>", &format!("{extra}</laminate>"));
+    let project = |extra: &str| MINIMAL.replace("</materials>", &format!("</materials>{extra}"));
+    let two = [
+        layer("<criterion_level>0.6667</criterion_level>"),
+        layer("<criterion2 level=\"1.0\">de.elamx.laminate.failure.Puck</criterion2>"),
+        // Not understood here either, but it would be lost there all the same.
+        module("<tube name=\"T\"><tube_pressure>1.0</tube_pressure><tube_radius>50.0</tube_radius><tube_radiustype>2</tube_radiustype><axial_force>10.0</axial_force></tube>"),
+        module("<fremd><laminate><profile/></laminate></fremd>"),
+    ];
+    for xml in two {
+        let read = read_elamx(&with_criterion(&xml)).unwrap();
+        assert_eq!(read.version, "1");
+        assert_eq!(version_of(&write_elamx(&read)), "2", "{xml}");
+    }
+    let one = [
+        MINIMAL.to_string(),
+        layer("<criterion_level>1.0</criterion_level>"),
+        module("<fremd><profile/><q_x>1.0</q_x></fremd>"),
+        project("<coupontests><coupontest name=\"T\" unit=\"MPa\" modifiedcv=\"false\">1 2 3</coupontest></coupontests>"),
+        MINIMAL.replace("name=\"M\"", "name=\"&lt;laminate>&lt;tube>\""),
+        with_criterion(MINIMAL).replace("<elamx version=\"1\">", "<elamx version=\"2\">"),
+    ];
+    for xml in one {
+        assert_eq!(version_of(&write_elamx(&read_elamx(&with_criterion(&xml)).unwrap())), "1", "{xml}");
+    }
+}
+
+/// What only the web version has is in its own element, which eLamX 3.3 hands
+/// back as it came: a third criterion is no reason, the second is.
+#[test]
+fn the_web_extension_does_not_make_a_file_version_2() {
+    let mut project = read_elamx(include_str!("golden/with_extension.elamx")).unwrap();
+    for layer in project.laminates.iter_mut().flat_map(|l| &mut l.laminate.layers) {
+        layer.extra_criteria.clear();
+    }
+    let xml = write_elamx(&project);
+    assert!(xml.contains("<webExtension"));
+    assert_eq!(version_of(&xml), "1");
+    project.laminates[0].laminate.layers[0].extra_criteria = vec!["hashin".into()];
+    assert_eq!(version_of(&write_elamx(&project)), "2");
+}
+
+#[test]
+fn the_version_of_a_file_is_read_as_elamx_does() {
+    let with = |version: &str| read_elamx(&with_criterion(MINIMAL).replace(" version=\"1\"", version));
+    for (attribute, version) in [("", "1"), (" version=\"\"", "1"), (" version=\"1\"", "1"), (" version=\"2\"", "2"), (" version=\"2.0\"", "2")] {
+        assert_eq!(with(attribute).unwrap().version, version, "{attribute}");
+    }
+    for (attribute, newer) in [("3", "3"), ("3.0", "3"), ("2.5", "2.5"), ("17", "17")] {
+        let refused = with(&format!(" version=\"{attribute}\"")).unwrap_err();
+        assert_eq!(refused, ReadError::NewerVersion { version: newer.into() });
+    }
+    assert!(matches!(with(" version=\"zwei\""), Err(ReadError::NotANumber { .. })));
+}

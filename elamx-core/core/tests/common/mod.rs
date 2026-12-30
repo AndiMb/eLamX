@@ -68,6 +68,9 @@ pub struct ExpectedBuckling {
     pub m: usize,
     pub n: usize,
     pub n_crit: [f64; 3],
+    /// Terms, whether by polynomials instead of the input's beam modes, and by
+    /// how many per cent the load is lower.
+    pub accuracy: Option<(usize, usize, bool, f64)>,
     pub eigenvalues: Vec<f64>,
 }
 
@@ -220,7 +223,8 @@ impl Report {
         // two infinities can agree, since their difference is NaN. Free edges
         // legitimately produce infinite buckling factors (rigid-body modes),
         // and both implementations report them.
-        if actual == expected {
+        // Likewise a reserve factor neither side can give.
+        if actual == expected || (actual.is_nan() && expected.is_nan()) {
             return;
         }
         let diff = (actual - expected).abs();
@@ -515,6 +519,10 @@ pub fn parse_reference(text: &str) -> Parsed {
                     buck.n_crit[1] = value_after_eq(l);
                 } else if t.starts_with("nxy_crit") {
                     buck.n_crit[2] = value_after_eq(l);
+                } else if let Some((terms, lower)) = t.split_once(": critical load ") {
+                    let numbers: Vec<usize> = terms.split_whitespace().filter_map(|w| w.parse().ok()).collect();
+                    let lower = lower.split_whitespace().next().unwrap().parse().unwrap();
+                    buck.accuracy = Some((numbers[0], numbers[1], terms.contains("Legendre"), lower));
                 } else if t.starts_with("Eigenv") && l.contains('=') {
                     // "Eigenvalues 1 to 100" heads the list and shares the prefix.
                     buck.eigenvalues.push(value_after_eq(l));
@@ -666,8 +674,7 @@ pub fn failure_type_short(t: FailureType) -> &'static str {
         FailureType::FiberFailure => "FF",
         FailureType::MatrixFailure => "IFF",
         FailureType::GeneralMaterialFailure => "GMF",
-        // The handler has no entry for it, so Java prints the map's null.
-        FailureType::Undamaged => "null",
+        FailureType::Undamaged => "-",
     }
 }
 

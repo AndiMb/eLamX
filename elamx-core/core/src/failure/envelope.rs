@@ -27,8 +27,8 @@ use serde::Serialize;
 /// angle i and azimuth j, in the local system `[sigma_par, sigma_nor, tau]`.
 ///
 /// `None` marks a direction the criterion could not evaluate (its equations
-/// produced an undefined result there). The original throws in that case and
-/// loses the whole body; keeping the hole lets the rest still be drawn.
+/// produced an undefined result there) or in which it sees no failure. The
+/// original draws the rest around such a hole, too.
 #[derive(Debug, Clone, Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct FailureEnvelope {
@@ -67,6 +67,10 @@ pub fn failure_envelope(
     let scale_nor = (material.r_nor_ten + material.r_nor_com + material.r_shear) / 3.0;
 
     let compliance = local_compliance(material);
+    let parameters = criterion.resolve(material)?;
+    if let Some(note) = criterion.input_error(material, &parameters) {
+        return Err(CriterionError(format!("no failure body: {note}")));
+    }
 
     let delta_theta = std::f64::consts::PI / (polar_samples - 1) as f64;
     let delta_phi = 2.0 * std::f64::consts::PI / (azimuth_samples - 1) as f64;
@@ -100,9 +104,9 @@ pub fn failure_envelope(
             // No layer context: the body belongs to the material and its
             // criterion, not to a ply at an angle. That matches the original,
             // which passes null here.
-            row.push(match criterion.reserve_factor(material, None, &state) {
-                Ok(rf) => {
-                    let factor = rf.minimal_reserve_factor;
+            row.push(match criterion.evaluate_stable(material, &parameters, None, &state) {
+                Ok(verdict) => {
+                    let factor = verdict.factor;
                     if factor.is_finite() {
                         evaluated += 1;
                         Some([x * factor, y * factor, z * factor])
@@ -239,20 +243,17 @@ mod tests {
     fn an_unevaluable_direction_becomes_a_hole() {
         struct Refuses;
         impl Criterion for Refuses {
-            fn reserve_factor(
+            fn evaluate(
                 &self,
                 _material: &Material,
+                _parameters: &super::super::Parameters,
                 _context: Option<&super::super::LayerContext>,
                 state: &StressStrainState,
-            ) -> Result<super::super::ReserveFactor, CriterionError> {
+            ) -> Result<super::super::Verdict, CriterionError> {
                 if state.stress[0] > 0.0 {
                     return Err(CriterionError("nope".into()));
                 }
-                Ok(super::super::ReserveFactor {
-                    failure_name: "x".into(),
-                    minimal_reserve_factor: 1.0,
-                    failure_type: super::super::FailureType::FiberFailure,
-                })
+                Ok(super::super::Verdict::fibre(1.0, "x"))
             }
         }
 

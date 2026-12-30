@@ -11,32 +11,40 @@
 //! Two failure definitions, as in the original:
 //!
 //! - `FirstPly` stops at the first ply to fail, in any mode. Conservative, and
-//!   the surface a certification case is usually argued against.
+//!   the surface a certification case is usually argued against. The criteria
+//!   count with their load levels, as in the plies' reserve factors.
 //! - `Final` keeps going: a ply that fails between the fibres has its
 //!   transverse and shear stiffness set to zero, the laminate is reassembled
-//!   without it, and the load is pushed further. It stops at the first FIBRE
-//!   failure, or when every ply has failed between the fibres. The reported
-//!   load is the largest the laminate carried anywhere along that path.
+//!   without it, and the load is pushed further. It stops at the first failure
+//!   that is not between the fibres, when every ply has failed between them,
+//!   or when what is left has no stiffness to speak of. The reported load is
+//!   the largest the laminate carried anywhere along that path. Damage comes
+//!   about under the actual load, so there are no load levels here.
 //!
 //! The degradation is a hard zero here, not the small factor
 //! `clt::last_ply_failure` uses - two modules of the original, two conventions,
 //! and this one follows its own.
 //!
-//! One thing this module does NOT reproduce: the last-ply-failure module's
-//! quirk of evaluating criteria with their registered defaults instead of the
-//! material's own parameters (see `clt::last_ply_failure`). That is a bug in
-//! *that* Java file, `CLT_Calculator.getAsDefaultMaterial`; the copy here
-//! reads the source material, so a material's own Puck parameters do reach the
-//! criterion.
+//! The surface may be open: a direction in which no ply ever fails has no
+//! point, see [`LaminateEnvelopePoint`].
+//!
+//! ## In parts
+//!
+//! The directions are independent of each other. [`laminate_envelope_rows`]
+//! computes any range of rows by itself, so several workers can share a
+//! surface or one can show it growing, and [`assemble_laminate_envelope`]
+//! makes the whole out of the rows. The numbers are those of
+//! [`laminate_envelope`] in one go.
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use serde::{Deserialize, Serialize};
 
-use crate::clt::{CltLaminate, LayerPosition};
-use crate::failure::{Criterion, FailureType, LayerContext};
-use crate::mathtools::Matrix;
-use crate::model::{Laminate, Layer, Material};
+use crate::clt::{CltLaminate, CltLayer, LaminateError};
+use crate::failure::{Criterion, FailureType, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use crate::mathtools;
+use crate::model::{Laminate, Material, StressStrainState};
 
 /// Which failure the surface is drawn for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,6 +65,8 @@ pub struct LaminateEnvelopeInput {
     /// 40 401 directions and, for a sixteen-ply stack, over a million
     /// criterion evaluations - fine for a desktop thread, not for a browser
     /// that recomputes on a keystroke. The caller picks.
+    ///
+    /// Rounded up to a multiple of four, so that the axes lie on the grid.
     pub alpha_steps: usize,
     pub beta_steps: usize,
 }
@@ -75,10 +85,11 @@ impl Default for LaminateEnvelopeInput {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct LaminateEnvelopePoint {
-    /// The load flows the laminate fails at: [n_x, n_y, n_xy] in N/mm.
-    pub load: [f64; 3],
-    /// Stacking-order index of the ply that governed, or `None` where the
-    /// direction could not be evaluated at all.
+    /// The load flows the laminate fails at: [n_x, n_y, n_xy] in N/mm. `None`
+    /// where the surface has no point: no load in this direction leads to
+    /// failure.
+    pub load: Option<[f64; 3]>,
+    /// Stacking-order index of the ply that governed, `None` without a point.
     pub layer: Option<usize>,
 }
 
@@ -93,19 +104,27 @@ pub struct LaminateEnvelope {
     pub peak: f64,
     /// Where the surface crosses each axis: n_x max/min, n_y max/min,
     /// n_xy max/min. The six numbers a reader wants without rotating anything.
-    pub axis_intersections: [f64; 6],
+    /// `None` where it is open.
+    pub axis_intersections: [Option<f64>; 6],
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum LaminateEnvelopeError {
     NoLayers,
-    MissingMaterial(String),
+    /// The intact laminate has no stiffness matrix to calculate with.
+    Laminate(LaminateError),
     MissingCriterion(String),
     /// Fewer than two steps in a direction leaves no surface to draw.
     ResolutionTooLow { alpha_steps: usize, beta_steps: usize },
     /// More than [`MAX_STEPS`] in a direction: each grid point is a
     /// degradation sequence of its own, so the cost grows with the product.
     ResolutionTooHigh { alpha_steps: usize, beta_steps: usize },
+    /// The rows asked for are not in the grid, or not all of it is there.
+    RowsOutOfRange { rows: usize },
+    /// A criterion cannot answer for this ply (stacking-order index).
+    NoReserveFactor { layer: usize, note: ReserveFactorNote },
+    /// A criterion refused: a parameter is missing or out of range.
+    Criterion(String),
     /// A ray was asked for through the origin, which has no direction.
     ZeroLoad,
 }
@@ -114,7 +133,7 @@ impl std::fmt::Display for LaminateEnvelopeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LaminateEnvelopeError::NoLayers => write!(f, "the laminate has no layers"),
-            LaminateEnvelopeError::MissingMaterial(id) => write!(f, "unknown material '{id}'"),
+            LaminateEnvelopeError::Laminate(e) => write!(f, "{e}"),
             LaminateEnvelopeError::MissingCriterion(id) => write!(f, "unknown criterion '{id}'"),
             LaminateEnvelopeError::ResolutionTooLow { alpha_steps, beta_steps } => write!(
                 f,
@@ -124,6 +143,13 @@ impl std::fmt::Display for LaminateEnvelopeError {
                 f,
                 "alpha_steps={alpha_steps}, beta_steps={beta_steps}: neither may exceed {MAX_STEPS}"
             ),
+            LaminateEnvelopeError::RowsOutOfRange { rows } => {
+                write!(f, "the surface has {rows} rows, and other ones were given or asked for")
+            }
+            LaminateEnvelopeError::NoReserveFactor { layer, note } => {
+                write!(f, "no reserve factor for ply {}: {note}", layer + 1)
+            }
+            LaminateEnvelopeError::Criterion(message) => write!(f, "{message}"),
             LaminateEnvelopeError::ZeroLoad => write!(f, "the load is zero and has no direction"),
         }
     }
@@ -140,6 +166,9 @@ pub const MAX_STEPS: usize = 720;
 const EPS: f64 = 1.0e-8;
 /// Below this on the ABD diagonal the laminate has stopped being one.
 const EPS_ZERO: f64 = 1.0e-14;
+/// Load factors above this many times the laminate's axial stiffness count as
+/// unbounded: rounding turns what should be infinite into something very large.
+const UNBOUNDED: f64 = 1.0e6;
 
 pub fn laminate_envelope(
     laminate: &Laminate,
@@ -147,72 +176,89 @@ pub fn laminate_envelope(
     criteria: &HashMap<String, Box<dyn Criterion>>,
     input: &LaminateEnvelopeInput,
 ) -> Result<LaminateEnvelope, LaminateEnvelopeError> {
-    if input.alpha_steps < 2 || input.beta_steps < 2 {
-        return Err(LaminateEnvelopeError::ResolutionTooLow {
-            alpha_steps: input.alpha_steps,
-            beta_steps: input.beta_steps,
-        });
-    }
-    if input.alpha_steps > MAX_STEPS || input.beta_steps > MAX_STEPS {
-        return Err(LaminateEnvelopeError::ResolutionTooHigh {
-            alpha_steps: input.alpha_steps,
-            beta_steps: input.beta_steps,
-        });
-    }
+    let rows = laminate_envelope_row_count(input)?;
+    let points = laminate_envelope_rows(laminate, materials, criteria, input, 0..rows)?;
+    assemble_laminate_envelope(points, input)
+}
 
-    let (working, working_materials) = expand(laminate, materials)?;
-    let ply_count = working.layers.len();
+/// How many rows [`laminate_envelope_rows`] can be asked for.
+pub fn laminate_envelope_row_count(input: &LaminateEnvelopeInput) -> Result<usize, LaminateEnvelopeError> {
+    Ok(grid(input)?.0 + 1)
+}
+
+/// The steps in alpha and beta actually swept: divisible by four, so that the
+/// axes are among the directions.
+fn grid(input: &LaminateEnvelopeInput) -> Result<(usize, usize), LaminateEnvelopeError> {
+    let &LaminateEnvelopeInput { alpha_steps, beta_steps, .. } = input;
+    if alpha_steps < 2 || beta_steps < 2 {
+        return Err(LaminateEnvelopeError::ResolutionTooLow { alpha_steps, beta_steps });
+    }
+    if alpha_steps > MAX_STEPS || beta_steps > MAX_STEPS {
+        return Err(LaminateEnvelopeError::ResolutionTooHigh { alpha_steps, beta_steps });
+    }
+    Ok((alpha_steps.div_ceil(4) * 4, beta_steps.div_ceil(4) * 4))
+}
+
+/// Some rows of [`LaminateEnvelope::points`].
+pub fn laminate_envelope_rows(
+    laminate: &Laminate,
+    materials: &HashMap<String, Material>,
+    criteria: &HashMap<String, Box<dyn Criterion>>,
+    input: &LaminateEnvelopeInput,
+    rows: Range<usize>,
+) -> Result<Vec<Vec<LaminateEnvelopePoint>>, LaminateEnvelopeError> {
+    let (alpha_steps, beta_steps) = grid(input)?;
+    if rows.end > alpha_steps + 1 {
+        return Err(LaminateEnvelopeError::RowsOutOfRange { rows: alpha_steps + 1 });
+    }
+    let mut body = FailureBody::new(laminate, materials, criteria, input.kind)?;
 
     let alpha_start = -std::f64::consts::FRAC_PI_2;
-    let d_alpha = std::f64::consts::PI / input.alpha_steps as f64;
-    let d_beta = 2.0 * std::f64::consts::PI / input.beta_steps as f64;
+    let d_alpha = std::f64::consts::PI / alpha_steps as f64;
+    let d_beta = 2.0 * std::f64::consts::PI / beta_steps as f64;
 
-    let mut points = Vec::with_capacity(input.alpha_steps + 1);
-    let mut peak = 0.0f64;
-
-    // Reused across directions: for `Final` the stack is degraded and restored
-    // per direction, so the materials are cloned once and reset each time.
-    let mut degraded = working_materials.clone();
-
-    for i in 0..=input.alpha_steps {
-        let alpha = alpha_start + d_alpha * i as f64;
+    rows.map(|i| {
+        let alpha = d_alpha * i as f64 + alpha_start;
         let (sin_alpha, cos_alpha) = alpha.sin_cos();
-        let mut row = Vec::with_capacity(input.beta_steps + 1);
+        (0..=beta_steps)
+            .map(|j| {
+                let beta = d_beta * j as f64;
+                let direction = [sin_alpha, beta.sin() * cos_alpha, beta.cos() * cos_alpha];
+                let reach = body.along(direction)?;
+                Ok(LaminateEnvelopePoint { load: reach.load(direction), layer: reach.layer })
+            })
+            .collect()
+    })
+    .collect()
+}
 
-        for j in 0..=input.beta_steps {
-            let beta = d_beta * j as f64;
-            let direction = [sin_alpha, beta.sin() * cos_alpha, beta.cos() * cos_alpha];
-
-            let point = along(
-                &working,
-                &working_materials,
-                &mut degraded,
-                criteria,
-                direction,
-                input.kind,
-                ply_count,
-            )?
-            .point();
-
-            for value in point.load {
-                peak = peak.max(value.abs());
-            }
-            row.push(point);
-        }
-        points.push(row);
+/// The surface from all its rows, in order.
+pub fn assemble_laminate_envelope(
+    points: Vec<Vec<LaminateEnvelopePoint>>,
+    input: &LaminateEnvelopeInput,
+) -> Result<LaminateEnvelope, LaminateEnvelopeError> {
+    let (a, b) = grid(input)?;
+    if points.len() != a + 1 || points.iter().any(|row| row.len() != b + 1) {
+        return Err(LaminateEnvelopeError::RowsOutOfRange { rows: a + 1 });
     }
+    let peak = points
+        .iter()
+        .flatten()
+        .filter_map(|point| point.load)
+        .flatten()
+        .fold(0.0_f64, |peak, value| peak.max(value.abs()));
 
     // The six axis crossings, at the grid positions the original reads them
     // from: alpha = +/- pi/2 point along n_x, and the beta quarters at
     // alpha = 0 along n_y and n_xy.
-    let (a, b) = (input.alpha_steps, input.beta_steps);
+    let crossing = |i: usize, j: usize, component: usize| points[i][j].load.map(|load| load[component]);
     let axis_intersections = [
-        points[a][0].load[0],
-        points[0][0].load[0],
-        points[a / 2][b / 4].load[1],
-        points[a / 2][3 * b / 4].load[1],
-        points[a / 2][0].load[2],
-        points[a / 2][b / 2].load[2],
+        crossing(a, 0, 0),
+        crossing(0, 0, 0),
+        crossing(a / 2, b / 4, 1),
+        crossing(a / 2, 3 * b / 4, 1),
+        crossing(a / 2, 0, 2),
+        crossing(a / 2, b / 2, 2),
     ];
 
     Ok(LaminateEnvelope { points, peak, axis_intersections })
@@ -226,10 +272,11 @@ pub fn laminate_envelope(
 pub struct LaminateEnvelopeRay {
     /// The load factor: `failure_load = rf * load`. For `FirstPly` it is the
     /// laminate's smallest ply reserve factor under that load; for `Final`
-    /// the largest load factor reached along the degradation path.
+    /// the largest load factor reached along the degradation path. Infinite
+    /// (`null` in JSON) where the ray never meets the surface.
     pub rf: f64,
-    /// The point on the surface, [n_x, n_y, n_xy] in N/mm.
-    pub failure_load: [f64; 3],
+    /// The point on the surface, [n_x, n_y, n_xy] in N/mm, if there is one.
+    pub failure_load: Option<[f64; 3]>,
     /// Stacking-order index of the ply that governed, as in
     /// [`LaminateEnvelopePoint::layer`].
     pub layer: Option<usize>,
@@ -255,253 +302,331 @@ pub fn laminate_rf_along(
     if load.iter().all(|v| *v == 0.0) {
         return Err(LaminateEnvelopeError::ZeroLoad);
     }
-    let (working, working_materials) = expand(laminate, materials)?;
-    let ply_count = working.layers.len();
-    let mut degraded = working_materials.clone();
-    let reach = along(&working, &working_materials, &mut degraded, criteria, load, kind, ply_count)?;
+    let reach = FailureBody::new(laminate, materials, criteria, kind)?.along(load)?;
     Ok(LaminateEnvelopeRay {
         rf: reach.factor,
-        failure_load: reach.load,
+        failure_load: reach.load(load),
         layer: reach.layer,
         failure_type: reach.failure_type,
     })
 }
 
-/// How far one direction reaches: the factor on the direction vector, the
-/// load it gives, and which ply governed how.
+/// How far one direction reaches: the factor on the direction vector and which
+/// ply governed how. No ply means no point on the surface; the factor is
+/// infinite then.
 struct Reach {
     factor: f64,
-    load: [f64; 3],
     layer: Option<usize>,
     failure_type: FailureType,
 }
 
 impl Reach {
-    fn point(self) -> LaminateEnvelopePoint {
-        LaminateEnvelopePoint { load: self.load, layer: self.layer }
+    fn none(factor: f64) -> Self {
+        Reach { factor, layer: None, failure_type: FailureType::Undamaged }
+    }
+
+    fn load(&self, direction: [f64; 3]) -> Option<[f64; 3]> {
+        self.layer.map(|_| direction.map(|component| self.factor * component))
     }
 }
 
-/// Pushes the load along one direction until the laminate fails.
-///
-/// A note for whoever next finds the numbers suspiciously round: they are.
-/// Once every ply but one has been degraded, the survivor carries the whole
-/// load flow, so its MEAN stress is exactly `n / t` - and with a round
-/// thickness that makes the failure load round too. It is equilibrium, not a
-/// clamp. The surface also stops responding to the fibre modulus for the same
-/// reason: a max-stress fibre failure happens at `eps = R / E`, and the load
-/// is `A eps = (E t)(R / E) = R t`, with E cancelling out.
-#[allow(clippy::too_many_arguments)]
-fn along(
-    working: &Laminate,
-    pristine: &HashMap<String, Material>,
-    degraded: &mut HashMap<String, Material>,
-    criteria: &HashMap<String, Box<dyn Criterion>>,
-    direction: [f64; 3],
-    kind: LaminateFailureKind,
-    ply_count: usize,
-) -> Result<Reach, LaminateEnvelopeError> {
-    // Everything starts from the undamaged stack.
-    for (id, material) in pristine {
-        degraded.insert(id.clone(), material.clone());
-    }
+/// One ply in one condition.
+struct PlyState {
+    material: Material,
+    q_local: [[f64; 3]; 3],
+    q_global: [[f64; 3]; 3],
+}
 
-    let mut broken = vec![false; ply_count];
-    let mut broken_count = 0usize;
-    let mut best = 0.0f64;
-    let mut best_layer: Option<usize> = None;
-    let mut best_type = FailureType::Undamaged;
-    let mut load = [0.0; 3];
-
-    loop {
-        let clt = CltLaminate::new(working, degraded)
-            .map_err(|e| LaminateEnvelopeError::MissingMaterial(e.to_string()))?;
-        if !abd_is_usable(clt.abd_matrix()) {
-            break;
+impl PlyState {
+    fn new(angle_deg: f64, thickness: f64, material: Material) -> Self {
+        let layer = CltLayer::new(angle_deg, thickness, &material, None);
+        let array = |m: &mathtools::Matrix| std::array::from_fn(|i| std::array::from_fn(|j| m[i][j]));
+        PlyState {
+            q_local: array(layer.q_matrix_local()),
+            q_global: array(&layer.q_matrix_global()),
+            material,
         }
-        let abd_inv = clt.abd_inv_matrix();
+    }
+}
 
-        // Strains from a purely in-plane load: only the first three columns of
-        // the inverse are touched, because the moment half of the load is zero.
-        let mut strains = [0.0f64; 6];
-        for (m, strain) in strains.iter_mut().enumerate() {
-            for (n, component) in direction.iter().enumerate() {
-                *strain += abd_inv[m][n] * component;
+/// One ply with everything about it that does not depend on the direction.
+/// The embedding and the position are those in the original stack, offset
+/// included.
+struct Ply<'a> {
+    intact: PlyState,
+    /// After failure between the fibres.
+    matrix_failed: PlyState,
+    /// Each with its load level.
+    criteria: Vec<(&'a dyn Criterion, Parameters, f64)>,
+    context: LayerContext,
+    transform: [[f64; 3]; 3],
+    thickness: f64,
+    zm: f64,
+}
+
+impl Ply<'_> {
+    /// The smaller reserve factor of the two ply surfaces, NaN if either is.
+    fn verdict(&self, state: &PlyState, strains: &[f64; 6]) -> Result<Verdict, LaminateEnvelopeError> {
+        let mut worst = Verdict::UNDAMAGED;
+        for z in [self.zm + self.thickness / 2.0, self.zm - self.thickness / 2.0] {
+            let global: [f64; 3] = std::array::from_fn(|i| strains[i] + z * strains[i + 3]);
+            let strain = multiply(&self.transform, &global);
+            let local = StressStrainState { stress: multiply(&state.q_local, &strain), strain };
+            for (criterion, parameters, level) in &self.criteria {
+                let mut verdict = criterion
+                    .evaluate_stable(&state.material, parameters, Some(&self.context), &local)
+                    .map_err(|e| LaminateEnvelopeError::Criterion(e.to_string()))?;
+                verdict.factor /= level;
+                if super::is_more_critical(verdict.factor, worst.factor) {
+                    worst = verdict;
+                }
             }
         }
+        Ok(worst)
+    }
+}
 
-        let mut governing = f64::MAX;
-        let mut governing_layer = 0usize;
-        let mut governing_type = FailureType::Undamaged;
-        let mut per_ply = vec![(f64::MAX, FailureType::Undamaged); ply_count];
+fn multiply(matrix: &[[f64; 3]; 3], vector: &[f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|i| {
+        let mut sum = 0.0;
+        for j in 0..3 {
+            sum += matrix[i][j] * vector[j];
+        }
+        sum
+    })
+}
 
+/// The laminate with some plies failed between the fibres.
+#[derive(Clone, Copy)]
+struct Stiffness {
+    /// The first three columns of the inverse ABD matrix; the load has no
+    /// moments to go with the others. `None` if there is no inverse.
+    inverse: Option<[[f64; 3]; 6]>,
+    /// Whether the diagonal of the ABD matrix is still something.
+    regular: bool,
+}
+
+/// Which plies have failed between the fibres, one bit each.
+type FailedPlies = Vec<u64>;
+
+struct FailureBody<'a> {
+    plies: Vec<Ply<'a>>,
+    kind: LaminateFailureKind,
+    /// Longest load that still counts as failure.
+    longest: f64,
+    /// Every combination of failed plies met so far. Neighbouring directions
+    /// go through the same few.
+    stiffnesses: HashMap<FailedPlies, Stiffness>,
+}
+
+impl<'a> FailureBody<'a> {
+    fn new(
+        laminate: &Laminate,
+        materials: &HashMap<String, Material>,
+        criteria: &'a HashMap<String, Box<dyn Criterion>>,
+        kind: LaminateFailureKind,
+    ) -> Result<Self, LaminateEnvelopeError> {
+        let clt = CltLaminate::new(laminate, materials)
+            .map_err(LaminateEnvelopeError::Laminate)?;
+        if clt.layers().is_empty() {
+            return Err(LaminateEnvelopeError::NoLayers);
+        }
+
+        let mut plies = Vec::with_capacity(clt.layers().len());
+        let mut stiffness = 0.0;
         for (index, layer) in clt.layers().iter().enumerate() {
-            let criterion_id = layer
+            let source = &materials[layer.material_id()];
+            let primary = layer
                 .criterion_id()
                 .ok_or_else(|| LaminateEnvelopeError::MissingCriterion(String::new()))?;
             // The ply's whole list, primary first: the minimum over it is the
             // ply's reserve factor, a tie going to the earlier criterion.
-            let ply_criteria = layer
-                .criterion_ids(criterion_id)
+            let resolved = layer
+                .checks(primary)
                 .into_iter()
-                .map(|id| {
-                    criteria
+                .map(|(id, level)| {
+                    let level = if kind == LaminateFailureKind::FirstPly { level } else { 1.0 };
+                    let criterion = criteria
                         .get(id)
-                        .ok_or_else(|| LaminateEnvelopeError::MissingCriterion(id.to_string()))
+                        .ok_or_else(|| LaminateEnvelopeError::MissingCriterion(id.to_string()))?
+                        .as_ref();
+                    let parameters = criterion
+                        .resolve(source)
+                        .map_err(|e| LaminateEnvelopeError::Criterion(e.to_string()))?;
+                    match criterion.input_error(source, &parameters) {
+                        Some(note) => Err(LaminateEnvelopeError::NoReserveFactor { layer: index, note }),
+                        None => Ok((criterion, parameters, level)),
+                    }
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            let material = degraded
-                .get(layer.material_id())
-                .ok_or_else(|| LaminateEnvelopeError::MissingMaterial(layer.material_id().into()))?;
 
-            let context = LayerContext { angle_deg: layer.angle_deg, embedded: layer.embedded };
-            let mut worst = f64::MAX;
-            let mut worst_type = FailureType::Undamaged;
-            for position in [LayerPosition::Lower, LayerPosition::Upper] {
-                let (state, _) = layer.stress_state(&strains, 0.0, 0.0, position, false);
-                for criterion in &ply_criteria {
-                    let rf = criterion
-                        .reserve_factor(material, Some(&context), &state)
-                        .map_err(|e| LaminateEnvelopeError::MissingCriterion(e.to_string()))?;
-                    if rf.minimal_reserve_factor < worst {
-                        worst = rf.minimal_reserve_factor;
-                        worst_type = rf.failure_type;
+            // The original's degradation: the transverse and shear stiffness
+            // simply go, and only the fibre direction is left carrying load.
+            let degraded = Material { e_nor: 0.0, nue12: 0.0, g: 0.0, ..source.clone() };
+            stiffness += source.e_par * layer.thickness;
+            plies.push(Ply {
+                intact: PlyState::new(layer.angle_deg, layer.thickness, source.clone()),
+                matrix_failed: PlyState::new(layer.angle_deg, layer.thickness, degraded),
+                criteria: resolved,
+                context: layer.context(),
+                transform: mathtools::strain_transform(layer.angle_deg.to_radians()),
+                thickness: layer.thickness,
+                zm: layer.zm,
+            });
+        }
+
+        let mut body =
+            FailureBody { plies, kind, longest: UNBOUNDED * stiffness, stiffnesses: HashMap::new() };
+        let intact = vec![0; body.plies.len().div_ceil(64)];
+        if body.stiffness(&intact).inverse.is_none() {
+            return Err(LaminateEnvelopeError::Laminate(LaminateError::Singular));
+        }
+        Ok(body)
+    }
+
+    /// Pushes the load along one direction until the laminate fails.
+    ///
+    /// A note for whoever next finds the numbers suspiciously round: they are.
+    /// Once every ply but one has been degraded, the survivor carries the whole
+    /// load flow, so its MEAN stress is exactly `n / t` - and with a round
+    /// thickness that makes the failure load round too. It is equilibrium, not a
+    /// clamp. The surface also stops responding to the fibre modulus for the same
+    /// reason: a max-stress fibre failure happens at `eps = R / E`, and the load
+    /// is `A eps = (E t)(R / E) = R t`, with E cancelling out.
+    fn along(&mut self, direction: [f64; 3]) -> Result<Reach, LaminateEnvelopeError> {
+        let ply_count = self.plies.len();
+        let mut failed: FailedPlies = vec![0; ply_count.div_ceil(64)];
+        let mut failed_count = 0;
+        let mut per_ply = vec![Verdict::UNDAMAGED; ply_count];
+        let mut best = Reach::none(0.0);
+
+        let mut stiffness = self.stiffness(&failed);
+        while let Some(inverse) = stiffness.inverse {
+            // Strains from a purely in-plane load.
+            let strains: [f64; 6] = std::array::from_fn(|m| {
+                let mut sum = 0.0;
+                for n in 0..3 {
+                    sum += inverse[m][n] * direction[n];
+                }
+                sum
+            });
+
+            let mut governing = f64::MAX;
+            let mut governing_layer = None;
+            for (index, ply) in self.plies.iter().enumerate() {
+                let state = if is_failed(&failed, index) { &ply.matrix_failed } else { &ply.intact };
+                let verdict = ply.verdict(state, &strains)?;
+                // Otherwise the ply would drop out of the comparison unseen.
+                if !(verdict.factor >= 0.0) {
+                    return Err(LaminateEnvelopeError::NoReserveFactor {
+                        layer: index,
+                        note: ReserveFactorNote::Undefined,
+                    });
+                }
+                per_ply[index] = verdict;
+                if verdict.factor < governing {
+                    governing = verdict.factor;
+                    governing_layer = Some(index);
+                }
+            }
+
+            if governing > best.factor {
+                best = Reach {
+                    factor: governing,
+                    layer: governing_layer,
+                    failure_type: governing_layer.map_or(FailureType::Undamaged, |i| per_ply[i].failure_type),
+                };
+            }
+
+            if self.kind == LaminateFailureKind::FirstPly {
+                break;
+            }
+
+            // Every ply at (or within EPS of) the governing factor fails in this
+            // step - several can go at once, which is why this is a loop and not
+            // a single index.
+            let mut laminate_failed = false;
+            let mut changed = false;
+            for (index, verdict) in per_ply.iter().enumerate() {
+                if governing * (1.0 + EPS) <= verdict.factor {
+                    continue;
+                }
+                match verdict.failure_type {
+                    FailureType::FiberFailure | FailureType::GeneralMaterialFailure => {
+                        laminate_failed = true;
+                        break;
                     }
-                }
-            }
-            per_ply[index] = (worst, worst_type);
-            if worst < governing {
-                governing = worst;
-                governing_layer = index;
-                governing_type = worst_type;
-            }
-        }
-
-        if governing > best {
-            best = governing;
-            best_layer = Some(governing_layer);
-            best_type = governing_type;
-            load = [
-                governing * direction[0],
-                governing * direction[1],
-                governing * direction[2],
-            ];
-        }
-
-        if kind == LaminateFailureKind::FirstPly {
-            break;
-        }
-
-        // Every ply at (or within EPS of) the governing factor fails in this
-        // step - several can go at once, which is why this is a loop and not
-        // a single index.
-        let mut fibre_failure = false;
-        let broken_before = broken_count;
-        for (index, (rf, failure)) in per_ply.iter().enumerate() {
-            if governing * (1.0 + EPS) <= *rf {
-                continue;
-            }
-            match failure {
-                FailureType::FiberFailure => {
-                    fibre_failure = true;
-                    break;
-                }
-                FailureType::MatrixFailure if !broken[index] => {
-                    broken[index] = true;
-                    broken_count += 1;
-                    if let Some(material) = degraded.get_mut(&material_id(index)) {
-                        // The original's degradation: the transverse and shear
-                        // stiffness simply go, and only the fibre direction is
-                        // left carrying load.
-                        material.e_nor = 0.0;
-                        material.nue12 = 0.0;
-                        material.g = 0.0;
+                    FailureType::MatrixFailure if !is_failed(&failed, index) => {
+                        failed[index / 64] |= 1 << (index % 64);
+                        failed_count += 1;
+                        changed = true;
                     }
+                    _ => {}
                 }
-                _ => {}
+            }
+
+            // Without a change the next step would repeat this one for ever.
+            if laminate_failed || !changed || failed_count == ply_count {
+                break;
+            }
+
+            stiffness = self.stiffness(&failed);
+            if !stiffness.regular {
+                break;
             }
         }
 
-        // A step that broke nothing leaves the stack as it was, and the next
-        // step would compute the same factors and break nothing again - for
-        // ever. It happens when the governing ply reports neither fibre nor
-        // matrix failure (a criterion that sees no stress in this direction
-        // answers Undamaged at f64::MAX), or when the governing ply is one
-        // already degraded. The original has no way out of that loop; here
-        // the load reached so far is the answer.
-        if fibre_failure || broken_count == ply_count || broken_count == broken_before {
-            break;
+        let length = direction.iter().map(|c| c * c).sum::<f64>().sqrt();
+        if best.factor * length > self.longest {
+            return Ok(Reach::none(f64::INFINITY));
+        }
+        Ok(best)
+    }
+
+    fn stiffness(&mut self, failed: &FailedPlies) -> Stiffness {
+        if let Some(known) = self.stiffnesses.get(failed) {
+            return *known;
+        }
+        let stiffness = self.assemble(failed);
+        self.stiffnesses.insert(failed.clone(), stiffness);
+        stiffness
+    }
+
+    fn assemble(&self, failed: &FailedPlies) -> Stiffness {
+        let mut abd = vec![vec![0.0; 6]; 6];
+        for (index, ply) in self.plies.iter().enumerate() {
+            let state = if is_failed(failed, index) { &ply.matrix_failed } else { &ply.intact };
+            let (thickness, zm) = (ply.thickness, ply.zm);
+            for m in 0..3 {
+                for n in 0..3 {
+                    let membrane = state.q_global[m][n] * thickness;
+                    abd[m][n] += membrane;
+                    abd[m + 3][n] += membrane * zm;
+                    abd[m][n + 3] = abd[m + 3][n];
+                    abd[m + 3][n + 3] += membrane * (thickness * thickness / 12.0 + zm * zm);
+                }
+            }
+        }
+        // The inverse is finite only for a positive definite matrix: the
+        // factorisation behind it takes a root of, and divides by, every pivot.
+        let inverse = mathtools::get_inverse(&abd);
+        let is_inverse = inverse.iter().flatten().all(|v| v.is_finite());
+        Stiffness {
+            inverse: is_inverse.then(|| std::array::from_fn(|m| std::array::from_fn(|n| inverse[m][n]))),
+            regular: (0..6).all(|i| abd[i][i].abs() >= EPS_ZERO),
         }
     }
-
-    Ok(Reach { factor: best, load, layer: best_layer, failure_type: best_type })
 }
 
-/// Whether the ABD matrix still describes a laminate. A stack whose plies have
-/// all lost their transverse stiffness has near-zero entries on the diagonal,
-/// and inverting it would produce numbers rather than an answer.
-fn abd_is_usable(abd: &Matrix) -> bool {
-    (0..6).all(|i| abd[i][i].abs() >= EPS_ZERO)
-}
-
-fn material_id(index: usize) -> String {
-    format!("lfb-{index}")
-}
-
-/// The fully expanded stack as plain layers, each with a material of its own so
-/// that degrading one ply does not degrade every ply sharing its material.
-///
-/// The copies carry the stiffnesses, the strengths and - unlike the
-/// last-ply-failure module's - the material's OWN criterion parameters, which
-/// is what the Java does here.
-fn expand(
-    laminate: &Laminate,
-    materials: &HashMap<String, Material>,
-) -> Result<(Laminate, HashMap<String, Material>), LaminateEnvelopeError> {
-    let resolved = laminate.all_layers();
-    if resolved.is_empty() {
-        return Err(LaminateEnvelopeError::NoLayers);
-    }
-
-    let mut working = Laminate::new("lfb", "");
-    let mut working_materials = HashMap::with_capacity(resolved.len());
-
-    for (index, ply) in resolved.iter().enumerate() {
-        let source = materials
-            .get(ply.material_id)
-            .ok_or_else(|| LaminateEnvelopeError::MissingMaterial(ply.material_id.to_string()))?;
-
-        let id = material_id(index);
-        let mut material = Material::new(
-            id.clone(),
-            "",
-            source.e_par,
-            source.e_nor,
-            source.nue12,
-            source.g,
-            0.0,
-        );
-        material.r_par_ten = source.r_par_ten;
-        material.set_r_par_com(source.r_par_com);
-        material.r_nor_ten = source.r_nor_ten;
-        material.set_r_nor_com(source.r_nor_com);
-        material.set_r_shear(source.r_shear);
-        material.additional_values = source.additional_values.clone();
-        working_materials.insert(id.clone(), material);
-
-        let mut layer = Layer::new("", "", id, ply.angle, ply.thickness);
-        layer.criterion_id = ply.criterion_id.map(str::to_string);
-        layer.extra_criteria = ply.extra_criteria.to_vec();
-        working.layers.push(layer);
-    }
-
-    Ok((working, working_materials))
+fn is_failed(failed: &FailedPlies, index: usize) -> bool {
+    failed[index / 64] & (1 << (index % 64)) != 0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::failure::{default_criterion_registry, MAX_STRESS_ID};
+    use crate::model::Layer;
 
     fn material() -> Material {
         let mut m = Material::new("m", "m", 141000.0, 9340.0, 0.35, 4500.0, 1.7e-9);
@@ -544,7 +669,8 @@ mod tests {
         // Beta closes on itself, so the last column repeats the first.
         for row in &envelope.points {
             for k in 0..3 {
-                assert!((row[0].load[k] - row[48].load[k]).abs() < 1e-6 * envelope.peak.max(1.0));
+                let (first, last) = (row[0].load.unwrap(), row[48].load.unwrap());
+                assert!((first[k] - last[k]).abs() < 1e-6 * envelope.peak.max(1.0));
             }
         }
     }
@@ -562,7 +688,7 @@ mod tests {
         let registry = default_criterion_registry();
 
         // The tension-side n_x crossing.
-        let n_x = envelope.axis_intersections[0].max(envelope.axis_intersections[1]);
+        let n_x = envelope.axis_intersections[0].unwrap().max(envelope.axis_intersections[1].unwrap());
         assert!(n_x > 0.0);
 
         let mut loads = Loads { n_x, ..Default::default() };
@@ -585,8 +711,8 @@ mod tests {
     #[test]
     fn the_surface_knows_which_way_the_fibres_run() {
         let envelope = run(&[0.0, 0.0, 0.0, 0.0], LaminateFailureKind::FirstPly);
-        let n_x = envelope.axis_intersections[0].abs().max(envelope.axis_intersections[1].abs());
-        let n_y = envelope.axis_intersections[2].abs().max(envelope.axis_intersections[3].abs());
+        let n_x = envelope.axis_intersections[0].unwrap().abs().max(envelope.axis_intersections[1].unwrap().abs());
+        let n_y = envelope.axis_intersections[2].unwrap().abs().max(envelope.axis_intersections[3].unwrap().abs());
         assert!(n_x > 5.0 * n_y, "unidirectional stack: n_x {n_x} vs n_y {n_y}");
     }
 
@@ -601,8 +727,9 @@ mod tests {
         let mut strictly_larger = 0;
         for (row_first, row_last) in first.points.iter().zip(&last.points) {
             for (a, b) in row_first.iter().zip(row_last) {
-                let ra = (a.load[0].powi(2) + a.load[1].powi(2) + a.load[2].powi(2)).sqrt();
-                let rb = (b.load[0].powi(2) + b.load[1].powi(2) + b.load[2].powi(2)).sqrt();
+                let length = |p: &LaminateEnvelopePoint| p.load.unwrap().iter().map(|v| v * v).sum::<f64>().sqrt();
+                let ra = length(a);
+                let rb = length(b);
                 assert!(rb >= ra * (1.0 - 1e-9), "final {rb} below first-ply {ra}");
                 if rb > ra * 1.01 {
                     strictly_larger += 1;
@@ -664,7 +791,8 @@ mod tests {
                 let ray = laminate_rf_along(&laminate, &materials, &registry, kind, load).unwrap();
                 let point = envelope.points[i][j];
                 let tolerance = 1e-9 * envelope.peak;
-                for ((on_ray, on_grid), applied) in ray.failure_load.iter().zip(point.load).zip(load) {
+                let failure_load = ray.failure_load.unwrap();
+                for ((on_ray, on_grid), applied) in failure_load.iter().zip(point.load.unwrap()).zip(load) {
                     assert!(
                         (on_ray - on_grid).abs() < tolerance,
                         "{kind:?} ({i},{j}): {on_ray} vs {on_grid}"
@@ -709,11 +837,10 @@ mod tests {
 
     /// The case that used to hang: a criterion that sees nothing in the
     /// direction it is asked about. Fibre failure on a single 0 degree ply
-    /// under pure shear flow answers Undamaged at f64::MAX, so no step broke a
-    /// ply and every step repeated the one before. It has to come back, and
-    /// come back as no failure found along that ray.
+    /// under pure shear flow never fails, so no step broke a ply and every step
+    /// repeated the one before. The surface is open there.
     #[test]
-    fn a_direction_the_criterion_cannot_see_ends_instead_of_repeating() {
+    fn a_direction_without_failure_leaves_the_surface_open() {
         let (mut laminate, materials) = stack(&[0.0]);
         laminate.layers[0].criterion_id = Some(crate::failure::FIBRE_FAILURE_ID.to_string());
         let envelope = laminate_envelope(
@@ -723,6 +850,67 @@ mod tests {
             &LaminateEnvelopeInput { kind: LaminateFailureKind::Final, alpha_steps: 2, beta_steps: 4 },
         )
         .unwrap();
-        assert_eq!(envelope.points.len(), 3);
+        // Two steps are four, so that the axes are on the grid.
+        assert_eq!(envelope.points.len(), 5);
+        assert_eq!(envelope.axis_intersections[2..], [None; 4]);
+        assert!((envelope.axis_intersections[0].unwrap() - 250.0).abs() < 1e-9);
+        assert!((envelope.axis_intersections[1].unwrap() + 150.0).abs() < 1e-9);
+        // The axis crossings are not at the largest load: a bit of transverse
+        // stress lengthens the fibre's way to failure.
+        assert!(envelope.peak.is_finite() && envelope.peak >= 250.0);
+    }
+
+    /// Several workers get the same surface as one.
+    #[test]
+    fn the_rows_add_up_to_the_whole() {
+        let (laminate, materials) = stack(&[0.0, 45.0, -45.0, 90.0, 30.0]);
+        let registry = default_criterion_registry();
+        let input =
+            LaminateEnvelopeInput { kind: LaminateFailureKind::Final, alpha_steps: 9, beta_steps: 13 };
+        let whole = laminate_envelope(&laminate, &materials, &registry, &input).unwrap();
+        let count = laminate_envelope_row_count(&input).unwrap();
+        assert_eq!((count, whole.points[0].len()), (13, 17));
+
+        let mut parts = Vec::new();
+        for rows in [0..5, 5..6, 6..count] {
+            parts.extend(laminate_envelope_rows(&laminate, &materials, &registry, &input, rows).unwrap());
+        }
+        let assembled = assemble_laminate_envelope(parts, &input).unwrap();
+        assert_eq!(assembled.points, whole.points);
+        assert_eq!(assembled.peak, whole.peak);
+        assert_eq!(assembled.axis_intersections, whole.axis_intersections);
+
+        assert!(laminate_envelope_rows(&laminate, &materials, &registry, &input, 0..count + 1).is_err());
+        assert!(assemble_laminate_envelope(whole.points[1..].to_vec(), &input).is_err());
+    }
+
+    /// A ply without a strength used to count as one that never fails.
+    #[test]
+    fn a_missing_strength_is_an_error() {
+        let (laminate, mut materials) = stack(&[0.0, 90.0]);
+        materials.get_mut("m").unwrap().r_shear = 0.0;
+        let result = laminate_envelope(
+            &laminate,
+            &materials,
+            &default_criterion_registry(),
+            &LaminateEnvelopeInput::default(),
+        );
+        assert!(matches!(result, Err(LaminateEnvelopeError::NoReserveFactor { layer: 0, .. })));
+    }
+
+    /// The reference plane moves the plies, not the load a symmetric stack
+    /// carries - but with an offset the same in-plane load also bends it.
+    #[test]
+    fn the_offset_of_the_laminate_is_kept() {
+        let (mut laminate, materials) = stack(&[0.0, 90.0, 90.0, 0.0]);
+        let registry = default_criterion_registry();
+        let ray = |laminate: &Laminate| {
+            laminate_rf_along(laminate, &materials, &registry, LaminateFailureKind::FirstPly, [1.0, 0.0, 0.0])
+                .unwrap()
+                .rf
+        };
+        let centred = ray(&laminate);
+        laminate.offset = 0.25;
+        assert!(ray(&laminate) < 0.9 * centred);
     }
 }

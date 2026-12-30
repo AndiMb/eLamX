@@ -60,4 +60,9 @@ use_auto_calc_alphat_thick: boolean,
  * Whether the laminate's 0 degree direction runs around the bend. If not,
  * the 90 degree direction does.
  */
-zero_deg_as_circum_dir: boolean, };
+zero_deg_as_circum_dir: boolean, 
+/**
+ * Moment per width in N that opens the corner, for the stress across the
+ * plies (`detail::corner`); 0 if that is not asked for.
+ */
+opening_moment?: number, };

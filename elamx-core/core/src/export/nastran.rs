@@ -8,7 +8,7 @@
 //! and why it exists at all.
 
 use super::java_number::{java_double, java_exponential_upper, pad_left, pad_right};
-use super::{is_isotropic_enough, ExportLayer, ExportOptions, Offset};
+use super::{is_isotropic_enough, layer_order_comment, ExportOptions, Stack};
 use crate::model::Material;
 use serde::{Deserialize, Serialize};
 
@@ -22,9 +22,7 @@ pub enum NastranFormat {
     Small,
     /// Sixteen, for values that do not fit in eight.
     Large,
-    /// Offered by eLamX and NOT implemented there: `getCard()` has no branch
-    /// for it and falls through to the small format. Kept so the option means
-    /// the same thing in both programs.
+    /// Comma separated, a new line starting with `+`.
     Free,
 }
 
@@ -82,8 +80,8 @@ impl Card {
         self.entries.sort_by_key(|e| (e.line, e.column));
         match self.format {
             NastranFormat::Large => self.large(),
-            // Free is the original's silent fall-through to small.
-            NastranFormat::Small | NastranFormat::Free => self.small(),
+            NastranFormat::Small => self.small(),
+            NastranFormat::Free => self.free(),
         }
     }
 
@@ -111,6 +109,26 @@ impl Card {
             column += 1;
         }
 
+        card
+    }
+
+    /// Fields separated by commas; empty ones at the end of a line are left out.
+    fn free(&self) -> String {
+        let mut card = self.name.clone();
+        let mut column = 1;
+        let mut line = 1;
+        for entry in &self.entries {
+            while line < entry.line {
+                card.push_str("\n+");
+                line += 1;
+                column = 1;
+            }
+            while column < entry.column {
+                card.push(',');
+                column += 1;
+            }
+            card.push_str(entry.value.field(8).trim());
+        }
         card
     }
 
@@ -177,10 +195,9 @@ impl Value {
 
 /// A real number squeezed into `digits` characters, eLamX's way.
 ///
-/// Transcribed from `FixedFloat`, including what it does rather than what it
-/// looks like it should do: a value that is too long is TRUNCATED, not rounded,
-/// and one below 1 loses its leading zero - which is the Nastran convention,
-/// and the reason the function is not simply a format string.
+/// Transcribed from `FixedFloat`: a value that is too long is rounded, and one
+/// below 1 loses its leading zero - which is the Nastran convention, and the
+/// reason the function is not simply a format string.
 fn fixed_float(value: f64, digits: usize) -> String {
     let plain = java_double(value);
     if plain.len() <= digits {
@@ -188,38 +205,84 @@ fn fixed_float(value: f64, digits: usize) -> String {
     }
 
     if value < 0.0 {
-        return format!("-{}", fixed_float(-value, digits - 1));
+        // The blanks go before the sign. eLamX leaves them behind it where the
+        // digits round up to a shorter exponent (-9.9961E-10), and Nastran
+        // cannot read "- 1.00-9".
+        return pad_left(&format!("-{}", fixed_float(-value, digits - 1).trim_start()), digits);
     }
 
     if value >= 1.0 {
         // The largest value whose digits still fit: 10^(digits-1) - 1.
         let max_plain = 10f64.powi(digits as i32 - 1) - 1.0;
-        if value <= max_plain {
-            return if plain.len() > digits {
-                plain[..digits].to_string()
-            } else {
-                plain
-            };
+        // Java writes 1.0E7 and up with an exponent, which cutting off would
+        // turn into another number.
+        if value <= max_plain && !plain.contains('E') {
+            let point = plain.find('.').expect("Java writes one");
+            // 9.99... becomes 10.0..., whose last zero has no room.
+            return rounded(&plain, digits - point - 1)[..digits].to_string();
         }
-        return java_exponential_upper(value, digits - 6);
+        return exponential(value, digits);
     }
 
     // Below one: fixed point without the leading zero.
     let fixed = format!("{value:.*}", digits - 1);
-    let fixed = fixed.strip_prefix('0').unwrap_or(&fixed).to_string();
+    let Some(fixed) = fixed.strip_prefix('0').map(str::to_string) else {
+        // Rounded to 1.0.
+        return fixed[..digits].to_string();
+    };
     let zeros = fixed
         .chars()
         .skip(2)
         .take_while(|c| *c == '0')
         .count();
-    if digits as i64 - zeros as i64 - 1 < digits as i64 + 1 - 5 {
-        return java_exponential_upper(value, digits - 6);
+    if digits as i64 - zeros as i64 - 1 < digits as i64 + 1 - 5 || digits <= 8 && zeros > 1 {
+        return exponential(value, digits);
     }
     fixed
 }
 
+/// A decimal number of at most 17 digits with fewer decimals, half of the last
+/// one rounded up.
+fn rounded(plain: &str, decimals: usize) -> String {
+    let (whole, fraction) = plain.split_once('.').expect("has a point");
+    let surplus = fraction.len() - decimals;
+    let digits: u64 = format!("{whole}{fraction}").parse().expect("only digits");
+    let step = 10u64.pow(surplus as u32);
+    let digits = format!("{:0>1$}", (digits + step / 2) / step, decimals + 1);
+    let point = digits.len() - decimals;
+    format!("{}.{}", &digits[..point], &digits[point..])
+}
+
+/// With an exponent. Beside "E-06" a short field has room for one or two
+/// decimals only, so there the exponent loses its leading zeros and, where that
+/// is not enough, its E: Nastran reads 1.25-6 as 1.25E-6.
+fn exponential(value: f64, digits: usize) -> String {
+    if digits > 12 {
+        let text = java_exponential_upper(value, digits - 6);
+        if text.len() == digits {
+            return text;
+        }
+    }
+    let shortest = java_double(value);
+    if shortest.contains('E') && shortest.len() <= digits {
+        return pad_left(&shortest, digits);
+    }
+    for decimals in (0..=digits).rev() {
+        let text = java_exponential_upper(value, decimals);
+        // Neither NaN nor infinity has one, and no field a place for them.
+        let Some((mantissa, exponent)) = text.split_once('E') else { break };
+        let exponent: i32 = exponent.parse().expect("written as an integer");
+        let point = if decimals == 0 { "." } else { "" };
+        let text = format!("{mantissa}{point}{exponent:+}");
+        if text.len() <= digits {
+            return pad_left(&text, digits);
+        }
+    }
+    shortest
+}
+
 pub(super) fn export(
-    layers: &[ExportLayer],
+    stack: &Stack,
     materials: &[&Material],
     options: ExportOptions,
     format: NastranFormat,
@@ -229,7 +292,8 @@ pub(super) fn export(
         out.push_str(&material_card(material, index + 1, options, format));
         out.push('\n');
     }
-    out.push_str(&pcomp(layers, options, format));
+    out.push_str(&layer_order_comment("$"));
+    out.push_str(&pcomp(stack, format));
     out.push('\n');
     out
 }
@@ -281,12 +345,7 @@ fn material_card(
         }
     }
 
-    // The strengths only reach the card when the expansion does. That is not a
-    // choice made here - in the original the strength block sits INSIDE the
-    // hygrothermal branch, so asking for strengths alone silently writes none.
-    // Carried as it stands: a deck that differs from eLamX's would be worse
-    // than one that shares its omission.
-    if options.hygrothermal && options.strength {
+    if options.strength {
         if isotropic {
             card.real(2, 2, material.r_par_ten);
             card.real(2, 3, material.r_par_com);
@@ -303,20 +362,19 @@ fn material_card(
     card.finish()
 }
 
-fn pcomp(layers: &[ExportLayer], options: ExportOptions, format: NastranFormat) -> String {
+fn pcomp(stack: &Stack, format: NastranFormat) -> String {
     let mut card = Card::new("PCOMP", format);
     card.int(1, 2, 1);
-    match options.offset {
-        Offset::Bot => card.real(1, 3, 0.0),
-        Offset::Top => card.real(1, 3, -super::total_thickness(layers)),
-        Offset::Mid => {}
+    if stack.offset != 0.0 {
+        // Z0, the underside of the stack.
+        card.real(1, 3, stack.offset - stack.thickness / 2.0);
     }
 
     // Four fields per ply - material, thickness, angle, and the stress-output
     // flag eLamX leaves empty - starting on the card's second line.
     let mut line = 2;
     let mut column = 2;
-    for layer in layers {
+    for layer in &stack.layers {
         if column == 10 {
             line += 1;
             column = 2;
@@ -333,7 +391,7 @@ fn pcomp(layers: &[ExportLayer], options: ExportOptions, format: NastranFormat) 
 #[cfg(test)]
 mod tests {
     use super::super::tests::laminate_and_materials;
-    use super::super::{export as export_deck, ExportOptions, ExportTarget, Offset};
+    use super::super::{export as export_deck, ExportOptions, ExportTarget};
     use super::*;
 
     fn deck(format: NastranFormat, options: ExportOptions) -> String {
@@ -347,6 +405,61 @@ mod tests {
         .unwrap()
     }
 
+    fn parse(text: &str) -> f64 {
+        let text = text.trim();
+        // Nastran reads 1.25-6 as 1.25E-6.
+        match text.rfind(['+', '-']).filter(|at| *at > 0 && !text.contains('E')) {
+            Some(at) => format!("{}E{}", &text[..at], &text[at..]).parse().unwrap(),
+            None => text.parse().unwrap(),
+        }
+    }
+
+    /// Every order of magnitude with both signs, and the neighbours of the
+    /// powers of ten, where rounding needs one digit more.
+    #[test]
+    fn every_number_can_be_read_back() {
+        let mut state = 5u64;
+        let mut random = |n: u64| {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 20) % n
+        };
+        for digits in [8usize, 16] {
+            for exponent in -30i32..=30 {
+                for i in 0..200 {
+                    let any = 1.0 + 9.0 * random(1 << 40) as f64 / (1u64 << 40) as f64;
+                    let mantissa = match i % 4 {
+                        0 => any,
+                        1 => 10.0 - 10f64.powi(-(random(16) as i32)),
+                        2 => 1.0 + 10f64.powi(-(random(16) as i32)),
+                        _ => (10.0 * any).round() / 10.0,
+                    };
+                    let value = if random(2) == 0 { mantissa } else { -mantissa } * 10f64.powi(exponent);
+                    let text = fixed_float(value, digits);
+                    assert_eq!(text.len(), digits, "{value}: {text}");
+                    // To the right, without a blank inside and with a point:
+                    // Nastran reads anything else as another number.
+                    let trimmed = text.trim_start();
+                    assert!(!trimmed.contains(' ') && trimmed.contains('.'), "{value}: {text}");
+                    let without_exponent = value.abs() >= 1.0 && value.abs() < 10f64.powi(digits as i32 - 2).min(1e7);
+                    let tolerance = if without_exponent {
+                        // Each digit of the field counts.
+                        let signs = if value < 0.0 { 3 } else { 2 };
+                        0.501 * 10f64.powi(exponent + signs - digits as i32) / value.abs()
+                    } else if digits == 8 {
+                        5.1e-3
+                    } else {
+                        5.1e-9
+                    };
+                    let error = (parse(&text) - value).abs() / value.abs();
+                    assert!(error <= tolerance + 1e-14, "{value}: {text}");
+                }
+            }
+        }
+        assert_eq!(fixed_float(-9.996e-10, 8), " -1.00-9");
+        assert_eq!(fixed_float(0.99999999, 8), "1.000000");
+        assert_eq!(fixed_float(9.99999999, 8), "10.00000");
+    }
+
     /// The format's own rule, checked rather than assumed: a small-field card
     /// is a name and then fields of exactly eight characters, and a card that
     /// breaks the grid is read WRONGLY by Nastran rather than rejected by it.
@@ -355,7 +468,7 @@ mod tests {
     #[test]
     fn every_field_is_eight_characters_wide() {
         let text = deck(NastranFormat::Small, ExportOptions::default());
-        for line in text.lines().filter(|l| !l.is_empty()) {
+        for line in text.lines().filter(|l| !l.is_empty() && !l.starts_with('$')) {
             let data = line.strip_suffix('+').unwrap_or(line);
             assert_eq!(data.len() % 8, 0, "{line:?} ist kein Vielfaches von acht");
             assert!(data.len() <= 72, "{line:?} ist laenger als eine Nastran-Zeile");
@@ -365,11 +478,46 @@ mod tests {
     #[test]
     fn every_large_field_is_sixteen_characters_wide() {
         let text = deck(NastranFormat::Large, ExportOptions::default());
-        for line in text.lines().filter(|l| !l.is_empty()) {
+        for line in text.lines().filter(|l| !l.is_empty() && !l.starts_with('$')) {
             let data = line.strip_suffix('*').unwrap_or(line);
             assert_eq!((data.len() - 8) % 16, 0, "{line:?}");
             assert!(data.len() <= 72, "{line:?}");
         }
+    }
+
+    /// Any number fits its field and reads back: in a short one to four digits,
+    /// or three beside a sign and an exponent of two digits.
+    #[test]
+    fn numbers_read_back_from_their_fields() {
+        let mut state = 1u64;
+        let mut next = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let parse = |text: &str| -> f64 {
+            let text = text.trim();
+            let at = text.rfind(['+', '-']).filter(|i| *i > 0 && !text.contains('E'));
+            match at {
+                Some(i) => format!("{}E{}", &text[..i], &text[i..]).parse().unwrap_or_else(|_| panic!("{text:?}")),
+                None => text.parse().unwrap_or_else(|_| panic!("{text:?}")),
+            }
+        };
+        for (digits, tolerance) in [(8, 5.1e-3), (16, 1e-8)] {
+            for _ in 0..100_000 {
+                let sign = if next() < 0.5 { -1.0 } else { 1.0 };
+                let value = sign * 10f64.powf(30.0 * next() - 15.0);
+                let text = fixed_float(value, digits);
+                assert_eq!(text.len(), digits, "{value}: {text:?}");
+                assert!((parse(&text) - value).abs() <= value.abs() * tolerance, "{value}: {text:?}");
+            }
+            for value in [1e300, -1.234_567_890_123e-300, f64::MIN_POSITIVE, f64::MAX, 0.0, -0.0] {
+                assert_eq!(fixed_float(value, digits).len(), digits, "{value}");
+            }
+        }
+        assert_eq!(fixed_float(-1.2501e-6, 8), "-1.250-6");
+        assert_eq!(fixed_float(4.51234567e9, 8), "4.5123+9");
+        assert_eq!(fixed_float(-1.25e-6, 8), "-1.25E-6");
+        assert_eq!(fixed_float(-9.9961234e-10, 8), " -1.00-9");
     }
 
     /// The whole small-format deck, written out.
@@ -390,6 +538,8 @@ mod tests {
         let expected = "\
 MAT8           1141000.0  9340.0    0.35  4500.0                  1.7E-9
 MAT1           2 70000.0            0.25  2.7E-9
+$ Layers from bottom to top. The element normal must point along the z axis of eLamX,
+$ whose first layer is the top one.
 PCOMP          1                                                        +
 +              1   0.125     0.0               1   0.125    45.0        +
 +              2    0.25   -45.0               1   0.125    45.0        +
@@ -398,57 +548,46 @@ PCOMP          1                                                        +
         assert_eq!(text, expected);
     }
 
-    /// `Free` is offered by eLamX and not implemented there - it writes a
-    /// small-field card. Stated as a test so that it is a transcribed quirk and
-    /// not a gap.
     #[test]
-    fn the_free_format_is_the_small_format() {
-        assert_eq!(
-            deck(NastranFormat::Free, ExportOptions::default()),
-            deck(NastranFormat::Small, ExportOptions::default())
-        );
+    fn the_free_format_separates_its_fields_with_commas() {
+        let text = deck(NastranFormat::Free, ExportOptions::default());
+        assert!(text.starts_with("MAT8,1,141000.0,9340.0,0.35,4500.0,,,1.7E-9\n"), "{text}");
+        assert!(text.contains("PCOMP,1\n+,1,0.125,0.0,,1,0.125,45.0\n"), "{text}");
     }
 
-    /// Z0 is only written when the reference plane is not the middle one, and
-    /// the top offset is the whole stack below the plane.
+    /// Z0 is the underside, and is only written when the laminate has an
+    /// offset.
     #[test]
     fn the_offset_reaches_the_pcomp() {
         let mid = deck(NastranFormat::Small, ExportOptions::default());
         assert!(mid.contains("PCOMP          1        "), "{mid}");
 
-        let bottom = deck(
-            NastranFormat::Small,
-            ExportOptions { offset: Offset::Bot, ..Default::default() },
-        );
-        assert!(bottom.contains("PCOMP          1     0.0"), "{bottom}");
-
-        let top = deck(
-            NastranFormat::Small,
-            ExportOptions { offset: Offset::Top, ..Default::default() },
-        );
+        let (mut laminate, materials) = laminate_and_materials();
+        laminate.offset = -0.375;
+        let target = ExportTarget::Nastran { format: NastranFormat::Small };
+        let top = export_deck(&laminate, &materials, target, ExportOptions::default()).unwrap();
         assert!(top.contains("PCOMP          1   -0.75"), "{top}");
     }
 
     /// Expansion turns the aluminium's card from an eight-field MAT1 into one
-    /// carrying A, and the strengths follow it - including the original's
-    /// coupling of the two options.
+    /// carrying A, and the strengths follow it.
     #[test]
     fn expansion_and_strength_reach_the_material_cards() {
         let text = deck(
             NastranFormat::Small,
-            ExportOptions { hygrothermal: true, strength: true, ..Default::default() },
+            ExportOptions { hygrothermal: true, strength: true },
         );
         assert!(text.contains(" 2.3E-5"), "{text}");
         assert!(text.contains("  300.0"), "{text}");
         assert!(text.contains(" 2000.0"), "{text}");
 
-        // Strength alone writes none, because the original's strength block
-        // sits inside its hygrothermal branch.
+        // Strength alone writes them as well (6c7352c).
         let strength_only = deck(
             NastranFormat::Small,
             ExportOptions { strength: true, ..Default::default() },
         );
-        assert_eq!(strength_only, deck(NastranFormat::Small, ExportOptions::default()));
+        assert!(strength_only.contains("  300.0"), "{strength_only}");
+        assert!(!strength_only.contains(" 2.3E-5"), "{strength_only}");
     }
 
     /// `FixedFloat` is the reason a Nastran field is readable at all, and each
@@ -463,12 +602,17 @@ PCOMP          1                                                        +
         assert_eq!(fixed_float(0.125, 8), "   0.125");
         // Below one and too long: the leading zero goes, which buys a digit.
         assert_eq!(fixed_float(1.0 / 3.0, 8), ".3333333");
-        // Too long above one: TRUNCATED, not rounded.
-        assert_eq!(fixed_float(123456.789, 8), "123456.7");
+        // Too long above one: rounded.
+        assert_eq!(fixed_float(123456.789, 8), "123456.8");
         // Java's own notation when it is shorter than the field.
         assert_eq!(fixed_float(1.7e-9, 8), "  1.7E-9");
         // Negative values lose a character to the sign.
         assert_eq!(fixed_float(-45.0, 8), "   -45.0");
         assert_eq!(fixed_float(-1.0 / 3.0, 8), "-.333333");
+        // From 1E7 on Java writes an exponent, and it has to stay (f9569d9).
+        assert_eq!(fixed_float(12_345_678.9, 16), "    1.23456789E7");
+        assert_eq!(fixed_float(12_345_678.912_345_67, 16), "1.2345678912E+07");
+        // Three digits of exponent still fit the field.
+        assert_eq!(fixed_float(1.234_567_8e-105, 8).len(), 8);
     }
 }

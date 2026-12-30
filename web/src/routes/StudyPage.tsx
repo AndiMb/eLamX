@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useNavigate, useParams } from "react-router-dom";
 import { Play, Square, Trash2, TriangleAlert } from "lucide-react";
 import { removeStudyAtom, studiesAtom, studyResultsFamily, updateStudyAtom } from "../store/studyAtoms";
-import { cancelStudyAtom, runStudyAtom, studyPlanFamily, studyStaleFamily } from "../store/studyRunAtoms";
+import { cancelStudyAtom, runStudyAtom, studyPlanFamily, studyShownFamily, studyStaleFamily } from "../store/studyRunAtoms";
 import { laminateConfigFamily, laminateIdsAtom, loadCasesOf, selectedLoadCaseFamily } from "../store/laminateAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { historyStep } from "../lib/history";
@@ -12,28 +12,36 @@ import type { MatrixDef, StudyDef } from "../lib/study/model";
 import type { MatrixLayout, PlanProblem, StudyPlan } from "../lib/study/plan";
 import { matrixTable } from "../lib/study/tables";
 import { formatDuration } from "../lib/study/cost";
+import { shearIgnored } from "../lib/strengthText";
+import { InvalidInputNote } from "../components/InvalidInputNote";
 import { MatrixView } from "../components/MatrixView";
 import { SweepEditor } from "../components/SweepEditor";
 import { SweepResult } from "../components/SweepResult";
+import { RawDataOf } from "../components/RawDataOf";
 import { TableActions } from "../components/TableActions";
 import { useLocale, useT, type MessageKey } from "../i18n";
+import { hasInvalidInputAtom } from "../store/inputAtoms";
+import { materialsAtom } from "../store/materialsAtoms";
 import type { StudyRun } from "../store/studyAtoms";
+import "./StudyPage.css";
 
 // A study: its definition, what running it will cost, and its results.
 //
-// The results are computed when the page is visited and the study has none -
-// unless the estimate says it takes long, in which case the page says so and
-// waits for the button. A study whose inputs changed since its last run shows
-// the old results marked as outdated and is recomputed on request, not by
-// itself: a sweep can take minutes, and nobody should pay for that because
-// they renamed a ply.
+// The results are computed when the page is visited and again after every
+// change of what is asked - unless the estimate says it takes long, in which
+// case the page says so and waits for the button. A result is only shown for
+// the inputs it was computed from; every other point is empty until then.
 
 export function StudyPage() {
   const t = useT();
   const { studyId = "" } = useParams<{ studyId: string }>();
   const study = useAtomValue(studiesAtom).find((s) => s.id === studyId);
   if (!study) return <p className="empty-note">{t("study.missing")}</p>;
-  return <StudyBody key={study.id} study={study} />;
+  return (
+    <div className="study-page">
+      <StudyBody key={study.id} study={study} />
+    </div>
+  );
 }
 
 function StudyBody({ study }: { study: StudyDef }) {
@@ -45,14 +53,24 @@ function StudyBody({ study }: { study: StudyDef }) {
   const run = useAtomValue(studyResultsFamily(study.id));
   const start = useSetAtom(runStudyAtom);
 
-  // First visit: compute, if it is quick.
-  useEffect(() => {
-    if (run === null && plan && plan.points.length > 0 && plan.cost.level === "ok") void start(study.id);
-    // Only on arrival: later plan changes mark the results outdated instead.
-  }, [study.id]); // oxlint-disable-line react-hooks/exhaustive-deps
+  const shown = useAtomValue(studyShownFamily(study.id));
 
+  // Computed at once, if it is quick. A run of these very inputs stays, also
+  // one that was cancelled.
+  const quick = plan !== null && plan.points.length > 0 && plan.cost.level === "ok";
+  const due = quick && run?.hash !== plan.hash ? plan.hash : null;
+  useEffect(() => {
+    if (due !== null) void start(study.id);
+  }, [due, start, study.id]);
+
+  const title = study.name || t(study.kind === "matrix" ? "study.newMatrix" : "study.newSweep");
   return (
     <>
+      <RawDataOf
+        title={title}
+        request={plan && run?.status === "done" && run.hash === plan.hash ? `${study.id} ${run.hash}` : null}
+        load={async () => (await import("../lib/rawProject")).rawStudy(study.kind, plan!.points, run!, t)}
+      />
       <header className="page-header">
         <div className="page-header-text">
           <input
@@ -82,13 +100,35 @@ function StudyBody({ study }: { study: StudyDef }) {
 
       {plan && study.kind !== "unknown" && <RunPanel studyId={study.id} plan={plan} run={run} />}
 
-      {study.kind === "matrix" && plan?.layout?.kind === "matrix" && run && (
-        <MatrixResult study={study} layout={plan.layout} run={run} />
+      {shown && <MissingStrengths run={shown} />}
+      {study.kind === "matrix" && plan?.layout?.kind === "matrix" && shown && (
+        <MatrixResult study={study} layout={plan.layout} run={shown} />
       )}
-      {study.kind === "sweep" && plan?.layout?.kind === "sweep" && run && (
-        <SweepResult study={study} layout={plan.layout} run={run} />
+      {study.kind === "sweep" && plan?.layout?.kind === "sweep" && shown && (
+        <SweepResult study={study} layout={plan.layout} run={shown} />
       )}
     </>
+  );
+}
+
+function useMaterialName() {
+  const materials = useAtomValue(materialsAtom);
+  return (id: string) => materials.find((m) => m.id === id)?.name ?? id;
+}
+
+/** Points without a reserve factor because a material lacks strengths. Said
+ *  above the result: in a chart they are only a line that is not there. */
+function MissingStrengths({ run }: { run: StudyRun }) {
+  const t = useT();
+  const name = useMaterialName();
+  const lacking = run.points.filter((p) => p?.ok && p.missingStrengths);
+  if (lacking.length === 0) return null;
+  const ids = new Set(lacking.flatMap((p) => (p?.ok && p.missingStrengths) || []));
+  return (
+    <p className="study-unknown" role="status">
+      <TriangleAlert size={16} aria-hidden="true" />
+      {t("comparison.study.unknown.count", { count: lacking.length, names: [...ids].map(name).join(", ") })}
+    </p>
   );
 }
 
@@ -96,12 +136,13 @@ function StudyBody({ study }: { study: StudyDef }) {
 // Running
 // ---------------------------------------------------------------------------
 
-const PROBLEM_KEYS: Record<PlanProblem["kind"], MessageKey> = {
+const PROBLEM_KEYS: Record<Exclude<PlanProblem["kind"], "shearIgnored">, MessageKey> = {
   laminateMissing: "study.problem.laminateMissing",
   empty: "study.problem.empty",
   unknownKind: "study.problem.unknownKind",
   termsCapped: "study.problem.termsCapped",
   noLayers: "study.problem.noLayers",
+  levelsIgnored: "strength.levels.ignored",
 };
 
 function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; run: StudyRun | null }) {
@@ -111,6 +152,7 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
   const cancel = useSetAtom(cancelStudyAtom);
   const stale = useAtomValue(studyStaleFamily(studyId));
   const [confirming, setConfirming] = useState(false);
+  const invalid = useAtomValue(hasInvalidInputAtom);
   const running = run?.status === "running";
   const cost = plan.cost;
 
@@ -133,7 +175,11 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
           </span>
         )}
       </p>
-      {plan.problems.map((problem, i) => (
+      {plan.problems.map((problem, i) => problem.kind === "shearIgnored" ? (
+        <p key={i} className="warning">
+          <TriangleAlert size={14} aria-hidden="true" /> {shearIgnored(problem.loadCase, t, locale)}
+        </p>
+      ) : (
         <p key={i} className="hint">
           {t(PROBLEM_KEYS[problem.kind], problem.kind === "termsCapped" ? { max: problem.max } : problem.kind === "laminateMissing" ? { id: problem.id } : undefined)}
         </p>
@@ -148,8 +194,9 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
           {t("study.confirm", { time: formatDuration(cost.ms, locale) })}
         </p>
       )}
+      <InvalidInputNote blocks />
       <div className="button-row">
-        <button type="button" className={confirming ? "btn-primary" : undefined} onClick={onRun} disabled={running || plan.points.length === 0}>
+        <button type="button" className={confirming ? "btn-primary" : undefined} onClick={onRun} disabled={running || invalid || plan.points.length === 0}>
           <Play size={16} /> {t(confirming ? "study.confirmRun" : run ? "study.rerun" : "study.run")}
         </button>
         {confirming && (
@@ -352,6 +399,7 @@ function MatrixResult({
   const metric = useAtomValue(failureMetricAtom);
   const navigate = useNavigate();
   const store = useStore();
+  const materialName = useMaterialName();
   const transpose = study.matrix.transpose;
   const corner = transpose
     ? t(layout.cols[0]?.criterion ? "study.matrix.criterion" : "study.matrix.loadCase")
@@ -374,7 +422,8 @@ function MatrixResult({
         <h2>{t("study.results")}</h2>
         <TableActions table={() => matrixTable(study.name, layout, run.points, metric, transpose, t)} name="matrix" />
       </div>
-      <MatrixView layout={layout} points={run.points} metric={metric} transpose={transpose} corner={corner} onOpen={open} />
+      <MatrixView layout={layout} points={run.points} metric={metric} transpose={transpose} corner={corner} materialName={materialName} onOpen={open} />
+      {run.points.some((p) => p?.ok && p.missingStrengths) && <p className="hint">{t("comparison.study.unknown.hint")}</p>}
       <p className="hint">{t("study.matrix.hint")}</p>
     </section>
   );

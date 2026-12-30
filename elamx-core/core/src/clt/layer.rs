@@ -1,6 +1,7 @@
 //! Per-layer stiffness and stress/strain computation.
 //! Reference: eLamX2/Classical_Laminated_Plate_Theory/src/de/elamx/clt/CLT_Layer.java
 
+use crate::failure::LayerContext;
 use crate::mathtools::{self, Matrix};
 use crate::model::{Material, StressStrainState};
 use serde::{Deserialize, Serialize};
@@ -32,10 +33,13 @@ pub struct CltLayer {
     /// free surface, set once the full laminate stack is known. Used by some
     /// failure criteria (e.g. `Sun`) to raise the in-situ strength.
     pub embedded: bool,
-    material_id: String,
+    /// See [`crate::model::ResolvedLayer::embedded_thickness`].
+    pub embedded_thickness: f64,
+    pub(super) material_id: String,
     criterion_id: Option<String>,
     /// Criteria checked besides `criterion_id` - see `model::Layer::extra_criteria`.
     extra_criteria: Vec<String>,
+    levels: Vec<f64>,
     q_local: Matrix,
     alpha_t_par: f64,
     alpha_t_nor: f64,
@@ -66,9 +70,11 @@ impl CltLayer {
             rho: material.rho,
             number: 0,
             embedded: false,
+            embedded_thickness: 0.0,
             material_id: material.id.clone(),
             criterion_id,
             extra_criteria: Vec::new(),
+            levels: Vec::new(),
             q_local,
             alpha_t_par: material.alpha_t_par,
             alpha_t_nor: material.alpha_t_nor,
@@ -90,11 +96,40 @@ impl CltLayer {
     pub fn set_extra_criteria(&mut self, extra_criteria: Vec<String>) {
         self.extra_criteria = extra_criteria;
     }
+    /// Load levels of the criteria, primary first; 1 where the list ends. See
+    /// `model::Layer::criterion_level`.
+    pub fn levels(&self) -> &[f64] {
+        &self.levels
+    }
+    pub fn set_levels(&mut self, levels: Vec<f64>) {
+        self.levels = levels;
+    }
+    /// Like [`CltLayer::criterion_ids`], each with its load level. The same
+    /// criterion may be there twice at different levels.
+    pub fn checks<'a>(&'a self, primary: &'a str) -> Vec<(&'a str, f64)> {
+        let mut checks = Vec::with_capacity(1 + self.extra_criteria.len());
+        let ids = std::iter::once(primary).chain(self.extra_criteria.iter().map(String::as_str));
+        for (i, id) in ids.enumerate() {
+            let check = (id, self.levels.get(i).copied().unwrap_or(1.0));
+            if !checks.contains(&check) {
+                checks.push(check);
+            }
+        }
+        checks
+    }
     /// Every criterion this ply is checked against, primary first: `primary`
     /// (the caller's reading of `criterion_id`, fallback included) followed by
     /// the extra criteria, each id once.
     pub fn criterion_ids<'a>(&'a self, primary: &'a str) -> Vec<&'a str> {
         crate::failure::criterion_ids(primary, &self.extra_criteria)
+    }
+    /// What a failure criterion has to know about this ply's place in the stack.
+    pub fn context(&self) -> LayerContext {
+        LayerContext {
+            angle_deg: self.angle_deg,
+            embedded: self.embedded,
+            embedded_thickness: self.embedded_thickness,
+        }
     }
     pub fn alpha_t_par(&self) -> f64 {
         self.alpha_t_par
@@ -189,7 +224,7 @@ impl CltLayer {
         delta_hygro: f64,
         calc_global: bool,
     ) -> (StressStrainState, Option<StressStrainState>) {
-        let trans = mathtools::strain_transform_glo_to_loc(self.angle_deg.to_radians());
+        let trans = mathtools::strain_transform(self.angle_deg.to_radians());
         let alpha = [self.alpha_t_par, self.alpha_t_nor, 0.0];
         let beta = [self.beta_par, self.beta_nor, 0.0];
 

@@ -19,6 +19,22 @@ and would stay green even if a formula were mistranscribed.
 | `reduced.txt` | **the expected values for it** | eLamX batch mode |
 | `crosscheck/*.elamx` | a second suite's inputs, which the Rust side reads itself | hand-written |
 | `crosscheck/*.txt` | **their expected values** | eLamX batch mode |
+| `java/Dump.java`, `java/dump.sh` | prints what the batch mode does not | hand-written |
+| `java/dump.txt` | **the expected values for it**, inputs included | `java/dump.sh` |
+| `java/DumpDetails.java` | the same for the notched strength, joints and profiles: random inputs | hand-written |
+| `java/DumpStrength.java` | the same for two criteria with load levels, shear between the plies and unfolding of corners | hand-written |
+| `java/{strength,interlaminar,corner}_java.txt` | **what `DumpStrength.java` prints** | `java/dump.sh` |
+| `java/DumpTube.java`, `java/tube_java.txt` | the same for tubes with buckling; it uses `DumpStrength.java` | hand-written, `java/dump.sh` |
+| `java/DumpBody.java`, `java/body_java.txt` | the same for the failure body of laminates with load levels; it uses `DumpStrength.java` | hand-written, `java/dump.sh` |
+| `java/DumpPlyValues.java`, `java/{coupon,ply}_java.txt` | the same for the evaluation of tests and the thickness of plies | hand-written, `java/dump.sh` |
+| `java/coupon_typed_java.elamx` | lists of tests typed in eLamX, readable and not, as its `CouponLoadSaveHook` of 6e2354e writes them | that class, called without the program |
+| `java/tubes.csv` | **buckling loads of tubes by ring elements**, a second way of calculation | copied from eLamX's `TubeReferenceTest`; its `test/ringelements` makes it |
+| `java/{notch,bolted_joint,bonded_joint,profile}_java.txt` | **the expected values for them**, inputs included | `java/dump.sh` |
+| `java/*example1.elamx` | eLamX's own examples of the functions new in 3.3 | copied from `eLamX2/Example_Files/` |
+| `java/version/*.elamx` | **one file for each element that makes a file version 2**, named after it, and two that stay 1 (`ohne`, `coupontests`) | written by this crate, then opened and saved by the eLamX that introduced version 2 |
+| `java/optimization_shear_{3_4,3_2}.elamx` | a file of the web core with transverse forces in optimisations, opened and saved by eLamX 3.4 and 3.2 | `write_optimization_shear_for_java` in `project_file.rs`, then `java/ResaveProject.java` with `keep` |
+| `java/sign_change_java.csv` | **reserve factors for stresses that are 0 or a rounding error away from it**, all criteria | eLamX's own classes, see `robust_failure.rs` |
+| `java/examples_java.txt` | **the raw data of these examples** | eLamX batch mode, then `java/examples.sh` |
 | `with_extension.elamx` | `reference.elamx` plus a `<webExtension>`, to show eLamX ignores it | by hand, see below |
 
 Both input files come from one `CASES` definition, so the Java run and the Rust
@@ -79,11 +95,10 @@ most of this, so the list cannot quietly rot:
   under five load cases (tension, compression, shear, bending, combined) so
   that different branches inside each criterion are reached.
 - **The two isotropic yield criteria**, Tresca and von Mises, on a laminate of
-  their own (`GM-Metall`) made of an exactly isotropic aluminium. Their own
-  laminate for a reason worth knowing before touching this file: eLamX shows a
-  MODAL DIALOG when either meets a non-isotropic material, and a modal dialog
-  in a batch run is a hang rather than a warning. Three loads, because the two
-  agree under uniaxial tension and differ most under shear.
+  their own (`GM-Metall`) made of an exactly isotropic aluminium. Three loads,
+  because the two agree under uniaxial tension and differ most under shear.
+  (eLamX before 3.3 stopped a batch run with a modal dialog on any other
+  material; now both programs compute, and `ReserveFactor::note` says so.)
 - Both branches of `MaxStrain`'s global/local flag (the two materials differ in
   it deliberately).
 - Symmetric stacks **with** and **without** a shared middle layer, a non-zero
@@ -101,7 +116,9 @@ most of this, so the list cannot quietly rot:
   a case that actually reaches an inter-fibre failure (it scales nothing else),
   a load so large that no step ever reaches a reserve factor of 1 (so eLamX
   prints `-` for the strain-based factor), a symmetric stack, an inverted one,
-  and one whose reference-plane offset the analysis is expected to ignore.
+  one with a reference-plane offset, and one with an impossible equibiaxial
+  strength for Abaqus's Tsai-Wu, which ends the analysis at once without a
+  reserve factor.
 - **Plate buckling**: all six edge conditions (SS, CC, CF, FF, SC, SF), all three
   bending-stiffness idealisations (standard D, special orthotropic, D-tilde),
   square and rectangular plates, uniaxial / biaxial / shear loading, asymmetric
@@ -177,7 +194,7 @@ still detects a deliberately introduced fault:
 
 ```sh
 # Should turn the reserve-factor test red.
-sed -i 's/additional_value(material, PSPD)/additional_value(material, PSPZ)/' \
+sed -i 's/p_spz \* material.r_nor_ten/p_spd * material.r_nor_ten/' \
     ../../src/failure/puck.rs
 cargo test --test golden_master
 git checkout -- ../../src/failure/puck.rs
@@ -189,17 +206,18 @@ data (the numbers are the comparisons that failed when they were tried):
 
 | Fault | Failures |
 |---|---|
-| pass the laminate's reference-plane offset through to the working stack | 346 |
-| ignore `degrade_all_on_fibre_failure` and never degrade the matrix with the fibres | 886 |
-| take the ply with the smallest reserve factor on a tie instead of keeping the first | 384 |
+| drop the laminate's reference-plane offset from the working stack | 438 |
+| ignore `degrade_all_on_fibre_failure` and never degrade the matrix with the fibres | 335 |
+| take the last ply with the smallest reserve factor on a tie instead of the first | 384 |
+| leave nue12 as it is when only the fibres are degraded | 50 |
+| evaluate with the default criterion parameters instead of the material's own | 22 |
 | drop the `j_a` knock-down on an inter-fibre failure | 8 |
-| carry the material's own criterion parameters over instead of the defaults | 3 |
 
 The last two are the thin ones, and both only because a single case exercises
 them: `j_a != 1` is only visible where an inter-fibre failure actually happens,
-and the default-parameter quirk only where a material's parameter differs from
-the criterion's default (the MaxStrain global/local flag on `m-gfk`). Adding a
-case that removes either would make the suite quietly weaker.
+and the parameters only where a material's differ from the defaults (the
+MaxStrain global/local flag on `m-gfk`). Adding a case that removes either
+would make the suite quietly weaker.
 
 For the metal criteria, changing von Mises's `3.0 * tau^2` to `2.0 * tau^2`
 turns `layer_results_and_reserve_factors_match_elamx` red on four comparisons -
@@ -341,6 +359,13 @@ cd elamx-core/core/tests/golden/crosscheck
 Adding a case is dropping two more files into that directory: the test walks
 it and needs no edit.
 
+`plates.elamx` (eLamX 3.3) holds 20 buckling analyses: polynomials with all
+six edges, shear, mixed loads and slender plates, an unsymmetric laminate, and
+stiffeners with and without their share of the load for both families.
+
+The batch also prints how much lower the load is with better functions; where
+that is more than nothing, it is compared to its two decimals.
+
 ### Two tolerances that are not the printed precision
 
 Neither is a concession to the port.
@@ -402,10 +427,48 @@ parser in `golden_master.rs` works around all three:
   modes). Both implementations report them, and they compare equal only by exact
   equality - their difference is NaN.
 
+## What the batch mode does not print: `java/`
+
+`java/Dump.java` calls eLamX's classes directly and prints inputs and results
+of what no batch output contains; `../java_dump.rs` compares:
+
+- all 27 criteria (LaRC03 included, which eLamX does not register) on random
+  stresses in five materials with random parameters: factor, type and mode,
+- the same with a constant part beside the load (`LoadFactorSearch`),
+- ply results and last ply failure with ΔT and Δc held constant,
+- the laminate failure body of twelve stacks, first ply and final failure.
+
+It is made with the branch `robust-3.3` (416e27d), which refuses what a
+criterion is not defined for. `../limits.rs` has those cases one by one. The last run
+was after eLamX 3.4 had learned to take a stress of rounding size for 0.
+
+It needs an eLamX build (`ant build` leaves the cluster in `build/cluster`),
+the View3D cluster, a NetBeans platform and a JDK 25:
+
+```sh
+cd elamx-core/core/tests/golden
+JAVA_HOME=<jdk> sh java/dump.sh <cluster> <view3d> <platform> 30 1 > java/dump.txt
+```
+
+The two numbers are the states per material and the seed. Another run can be
+compared without keeping it: `ELAMX_JAVA_DUMP=<file> cargo test --release
+--test java_dump -- --nocapture`. With 1000 states and seeds 2 to 7, 810 000
+criterion results each way were equal to 2e-14.
+
+`DumpDetails.java`, `DumpStrength.java`, `DumpTube.java`, `DumpBody.java` and `DumpPlyValues.java` write their files themselves, 240 random cases for each function (80 failure bodies):
+
+```sh
+PROGRAM=DumpDetails.java JAVA_HOME=<jdk> sh java/dump.sh <cluster> <view3d> <platform> java
+```
+
+`examples_java.txt` is the raw data in what the batch mode prints for the
+examples (`--locale en`): `sh java/examples.sh notch.txt boltedjoint.txt ...`.
+
 ## Not covered by the batch mode
 
 eLamX's batch mode implements `BatchRunService` for three modules only: the CLT
-calculation, buckling, and last-ply-failure. Everything else in the original
+calculation, buckling, and last-ply-failure. Holes, spring-in, micromechanics and
+the solver decks are compared through a dump instead, see the end of this file. Everything else in the original
 (pressure vessel, spring-in, cutouts, optimization, deformation, vibration) has
 no batch output of its own - though the general output turned out to print more
 than expected: its `Material data :` block gives every ply's E11, E22, v12 and
@@ -419,3 +482,61 @@ GUI by hand, but not by this suite. Their INPUTS still belong in the reference
 file even so: a `<deformation>` or `<vibration>` element that this crate writes
 wrongly would stop the Java program from opening the file at all, and the
 rewrite check above catches that.
+
+## Holes, spring-in, micromechanics and decks
+
+`java/DumpExtras.java` calls eLamX 3.3's own classes and writes four files, which
+`tests/java_extras.rs` reads:
+
+| File | Content | Agreement |
+|---|---|---|
+| `java/cutout_java.txt` | 80 holes (20 laminates, four shapes), 25 points each | 2.3e-8 of the largest value |
+| `java/micro_springin_java.txt` | 40 spring-in cases, both models | 1e-12 |
+| `java/micro_java.txt` | seven models, four pairings, five fibre fractions | 1e-12 |
+| `java/export_java.txt` | 60 decks: three laminates, ten formats, with and without strengths | character by character |
+
+The cases are random with a fixed seed and are written into the files with their
+results, so the test needs no second list of inputs. To run it again, put the
+module jars of a built suite and the `lib`, `core` and `modules` jars of the
+NetBeans platform on the class path:
+
+    javac -cp "$CP" -d out DumpExtras.java
+    java -Djava.awt.headless=true -cp "$CP" DumpExtras .
+
+The stack trace about the "jar protocol" on the way is the platform's and harmless.
+
+`robust_project.rs` holds an ignored test that writes 20 random projects, and
+rewrites any files named in `ELAMX_REWRITE`, for the batch mode to read
+(`ELAMX_WRITE_TO=dir cargo test --test robust_project write_projects -- --ignored`).
+eLamX 3.3 reads all of them, and gives the same output for its example files and
+for their rewritten copies.
+
+`java/all_fields_java.elamx` is a project with every module and every optional
+field away from its default, written by eLamX 3.3.0: `ResaveProject.java` loads
+a project and saves it into an empty file. The one it was given is `full.elamx`,
+which the ignored test `write_projects_for_the_java_batch` writes. Compile it
+like `DumpExtras.java`; on the class path it also needs the platform's
+`core/org-openide-filesystems.jar` instead of `core/*`, and a file
+`META-INF/services/org.openide.filesystems.Repository` with the line
+`ResaveProject$Layers`. The file it writes has no source, basis and condition of
+a material, which it does not read there.
+
+## Draping and sandwich
+
+`modules/ModulesGolden.java` calls eLamX's own calculators for 221 drapings and
+60 sandwiches with random input and writes `draping.json` and `sandwich.json`;
+`tests/modules_golden.rs` compares. The input stands in the files in this
+crate's own shape. To write them anew, compile and run it with the modules of a
+built eLamX (`build/cluster/modules`), View3DSuite and the NetBeans platform on
+the class path and the sandwich kernel in `elamx.sandwich.kernel`:
+
+    java --enable-native-access=ALL-UNNAMED \
+         -Delamx.sandwich.kernel=<eLamX>/build/cluster/modules/lib \
+         -cp <classes and jars> ModulesGolden <this directory>/modules
+
+The sandwiches need an eLamX that counts the displacements of a bending specimen
+from its supports (7347021, after 3.3.0); before, they counted from its corners.
+
+Under loads that only pull neither program finds an exact buckling factor in
+reasonable time; both then report one on the safe side. Here it takes fewer
+steps, so that factor is smaller than eLamX's.

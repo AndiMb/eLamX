@@ -1,55 +1,32 @@
 //! Tsai-Hill failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/TsaiHill.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct TsaiHill;
 
 impl Criterion for TsaiHill {
-    fn reserve_factor(
+    fn input_error(&self, material: &Material, _parameters: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| quadratic::open_tsai_hill(material, |product| product))
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        _parameters: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
-        let s = state.stress;
-
-        let (f11, f12) = if s[0] > 0.0 {
-            (
-                1.0 / (material.r_par_ten * material.r_par_ten),
-                -1.0 / (2.0 * material.r_par_ten * material.r_par_ten),
-            )
-        } else {
-            (
-                1.0 / (material.r_par_com * material.r_par_com),
-                -1.0 / (2.0 * material.r_par_com * material.r_par_com),
-            )
-        };
-        let f22 = if s[1] > 0.0 {
-            1.0 / (material.r_nor_ten * material.r_nor_ten)
-        } else {
-            1.0 / (material.r_nor_com * material.r_nor_com)
-        };
-        let f66 = 1.0 / (material.r_shear * material.r_shear);
-
-        let q = f11 * s[0] * s[0] + 2.0 * f12 * s[0] * s[1] + f22 * s[1] * s[1] + f66 * s[2] * s[2];
-
-        if q == 0.0 {
-            return Ok(ReserveFactor::undamaged());
-        }
-
-        Ok(ReserveFactor {
-            failure_name: "Failure".to_string(),
-            minimal_reserve_factor: 1.0 / q.sqrt(),
-            failure_type: FailureType::FiberFailure,
-        })
+    ) -> Result<Verdict, CriterionError> {
+        Ok(quadratic::tsai_hill(material, state.stress, |product| product))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {

@@ -3,9 +3,12 @@ import type { Fibre } from "./Fibre";
 import type { ImportNotice } from "./ImportNotice";
 import type { Material } from "./Material";
 import type { MatrixMaterial } from "./MatrixMaterial";
+import type { NamedCouponTest } from "./NamedCouponTest";
 import type { NamedOptimization } from "./NamedOptimization";
+import type { NamedSandwich } from "./NamedSandwich";
 import type { ProjectLaminate } from "./ProjectLaminate";
 import type { RawElement } from "./RawElement";
+import type { Unknown } from "./Unknown";
 import type { WebExtension } from "./WebExtension";
 
 /**
@@ -13,8 +16,8 @@ import type { WebExtension } from "./WebExtension";
  */
 export type Project = { 
 /**
- * Format version from the `<elamx version="...">` attribute. Written back
- * as read so a file does not silently change format generation.
+ * Format version from the `<elamx version="...">` attribute, as read. What
+ * is written goes by the content alone, see `project::version`.
  */
 version: string, materials: Array<Material>, 
 /**
@@ -27,12 +30,7 @@ fibres: Array<Fibre>,
  */
 matrices: Array<MatrixMaterial>, laminates: Array<ProjectLaminate>, 
 /**
- * Top-level sections this crate does not model - `<optimizations>` - as
- * raw XML, in file order.
- *
- * `<fibres>` and `<matrices>` used to travel this way too, which is how
- * they survived a save before micromechanics was ported; they are read
- * properly now.
+ * Top-level sections this crate does not model, as raw XML in file order.
  */
 unsupported_sections: Array<RawElement>, 
 /**
@@ -40,6 +38,19 @@ unsupported_sections: Array<RawElement>,
  * laminate module: a search is not about a stack, it is looking for one.
  */
 optimizations: Array<NamedOptimization>, 
+/**
+ * `<coupontests>`: series of tests, evaluated for the whole project.
+ */
+coupon_tests?: Array<NamedCouponTest>, 
+/**
+ * `<sandwiches>`: sandwich plates and bending specimens.
+ */
+sandwiches: Array<NamedSandwich>, 
+/**
+ * What stood in `<sandwiches>` and could not be read, as raw XML; each has a
+ * notice.
+ */
+unsupported_sandwiches: Array<RawElement>, 
 /**
  * `<webExtension>`: what only the web version uses. `None` when the file
  * had none it could read - one of an unknown schema stays in
@@ -50,4 +61,12 @@ web_extension: WebExtension | null,
  * What the reader could not use, for the UI to report. Filled on read and
  * ignored on write.
  */
-import_notices: Array<ImportNotice>, };
+import_notices: Array<ImportNotice>, 
+/**
+ * Attributes and elements the file has on the root, the sections and
+ * everything with an id, and this crate does not know. The keys are
+ * `elamx`, the name of the section, `material/<id>` (likewise `fibre`,
+ * `matrix`, `laminate`) and `laminate/<id>/layer/<id>`; to be handed back
+ * as they came. An entry whose element is gone is not written.
+ */
+unknown?: { [key in string]: Unknown }, };

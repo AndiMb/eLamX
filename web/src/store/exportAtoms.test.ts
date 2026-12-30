@@ -102,7 +102,7 @@ describe("der FE-Export", () => {
     expect(abaqus).toContain("0.25, , mat1, 90.0");
 
     store.set(solverSettingsAtom, { ...defaultSolverSettings(), solver: "ansys" });
-    expect(await store.get(deckFamily(ID))).toContain("RMODIF,1,13,1,0.0,0.25");
+    expect(await store.get(deckFamily(ID))).toContain("RMODIF,1,13,1,90.0,0.25\nRMODIF,1,16,1,0.0,0.25");
 
     store.set(solverSettingsAtom, { ...defaultSolverSettings(), solver: "ls_dyna" });
     const lsDyna = await store.get(deckFamily(ID));
@@ -113,11 +113,12 @@ describe("der FE-Export", () => {
   it("nimmt die Ausgabeoptionen in das Deck auf", async () => {
     const store = storeWithLaminate();
     store.set(solverSettingsAtom, { ...defaultSolverSettings(), solver: "abaqus" });
-    store.set(exportOptionsAtom, { hygrothermal: true, strength: true, offset: "bot" });
+    store.set(exportOptionsAtom, { hygrothermal: true, strength: true });
 
     const deck = await store.get(deckFamily(ID));
     expect(deck).toContain("*FAIL STRESS");
     expect(deck).toContain("*EXPANSION,TYPE=ORTHO");
-    expect(deck).toContain(" OFFSET=SNEG");
+    // The stack is written from the bottom up.
+    expect(deck).toContain("Layers from bottom to top");
   });
 });

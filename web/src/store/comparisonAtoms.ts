@@ -10,9 +10,11 @@
 // not do. It is in the `.elamx` file too, in the `<webExtension>` element
 // eLamX 3.x carries without reading (see lib/projectFile.ts), so a comparison
 // set up for a project travels with it.
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { Snapshot } from "../lib/compare/snapshot";
+import { withoutUnknownReserve } from "../lib/compare/knownFigures";
 
 export interface Variant {
   laminateId: string;
@@ -27,7 +29,8 @@ export function snapshotVariant(snapshotId: string): Variant {
   return { laminateId: "", loadCaseId: "", snapshotId };
 }
 
-/** Two columns showing the same thing. */
+/** The same choice. Two different ones can still be one column - see
+ *  lib/compare/columns. */
 export function sameVariant(a: Variant, b: Variant): boolean {
   return a.snapshotId || b.snapshotId
     ? a.snapshotId === b.snapshotId
@@ -42,7 +45,7 @@ export const MAX_VARIANTS = 4;
 // An explicit storage rather than the default one: jotai's default reaches for
 // `window` and quietly becomes a no-op without it, which is exactly the
 // environment the tests run in - see src/test/setup.ts.
-const storage = createJSONStorage<Variant[]>(() => localStorage);
+const storage = projectStorage<Variant[]>();
 
 export const comparisonVariantsAtom = atomWithStorage<Variant[]>("elamx.comparison", [], storage, {
   // Without this the page paints an empty comparison first and fills it a tick
@@ -50,9 +53,20 @@ export const comparisonVariantsAtom = atomWithStorage<Variant[]>("elamx.comparis
   getOnInit: true,
 });
 
-/** Whether the narrow layout shows every row or only the headline ones. */
+/** The load of the comparison: the id of a load case, "own" for every column
+ *  under the load case it was chosen with, or null to leave it to
+ *  `comparisonLoadAtom` (./comparisonColumns). */
+export const comparisonLoadChoiceAtom = atomWithStorage<string | null>(
+  "elamx.comparison.load",
+  null,
+  createJSONStorage<string | null>(() => localStorage),
+  { getOnInit: true },
+);
+
+/** Whether the rows that are the same in every column are shown too. */
 export const compareShowAllRowsAtom = atom(false);
 
+/** Pages use `addColumnAtom` (./comparisonColumns), which finds the room. */
 export const addVariantAtom = atom(null, (get, set, variant: Variant) => {
   const current = get(comparisonVariantsAtom);
   if (current.length >= MAX_VARIANTS) return;
@@ -61,23 +75,18 @@ export const addVariantAtom = atom(null, (get, set, variant: Variant) => {
   set(comparisonVariantsAtom, [...current, variant]);
 });
 
-export const removeVariantAtom = atom(null, (get, set, index: number) => {
-  set(
-    comparisonVariantsAtom,
-    get(comparisonVariantsAtom).filter((_, i) => i !== index),
-  );
-});
-
 // ---------------------------------------------------------------------------
 // Snapshots (F4.3): pinned states, a second source of comparison columns.
 // ---------------------------------------------------------------------------
 
 export const SNAPSHOTS_STORAGE_KEY = "elamx.snapshots";
 
+const snapshotJson = projectStorage<Snapshot[]>();
+
 export const snapshotsAtom = atomWithStorage<Snapshot[]>(
   SNAPSHOTS_STORAGE_KEY,
   [],
-  createJSONStorage<Snapshot[]>(() => localStorage),
+  { ...snapshotJson, getItem: (key, initial) => snapshotJson.getItem(key, initial).map(withoutUnknownReserve) },
   { getOnInit: true },
 );
 

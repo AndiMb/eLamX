@@ -1,14 +1,15 @@
 import { useRef } from "react";
 import { useAtomValue } from "jotai";
 import { TriangleAlert, X } from "lucide-react";
-import { layerContributionsFamily, layerResultsFamily } from "../store/derivedAtoms";
+import { layerContributionsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily } from "../store/knownReservesAtoms";
 import { failureBodyKey, loadableFailureBodyFamily } from "../store/failureBodyAtoms";
 import { layerStiffnessKey, loadableLayerStiffnessFamily } from "../store/layerStiffnessAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { CRITERIA, ISOTROPIC_CRITERIA, isIsotropic, type CriterionId } from "../lib/types";
 import { formatScientific } from "../lib/numberFormat";
 import { FailureBody3D, type StressMarker } from "./charts/FailureBody3D";
-import { QuantityDisplay } from "./QuantityDisplay";
+import { ReserveValue } from "./ReserveValue";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 import { TableActions } from "./TableActions";
 import { domTableModel } from "../lib/export/domTable";
@@ -30,7 +31,7 @@ export function LayerDetailPanel({
   const t = useT();
   const locale = useLocale();
   const stressTable = useRef<HTMLTableElement>(null);
-  const results = useAtomValue(layerResultsFamily(laminateId));
+  const results = useAtomValue(knownReservesFamily(laminateId))?.layers;
   const contributions = useAtomValue(layerContributionsFamily(laminateId));
   const materials = useAtomValue(materialsAtom);
 
@@ -57,12 +58,16 @@ export function LayerDetailPanel({
       reserveFactor: result.rr_upper.minimal_reserve_factor,
       label: t("common.top"),
     },
+    ...(result.middle
+      ? [{ stress: result.middle.sss.stress, reserveFactor: result.middle.rr.minimal_reserve_factor, label: t("strength.middle.side") }]
+      : []),
     {
       stress: result.sss_lower.stress,
       reserveFactor: result.rr_lower.minimal_reserve_factor,
       label: t("common.bottom"),
     },
-  ];
+    // Without a reserve the point would be drawn as one that holds.
+  ].filter((marker) => !Number.isNaN(marker.reserveFactor));
 
   return (
     <section className="panel layer-detail">
@@ -108,6 +113,15 @@ export function LayerDetailPanel({
           </p>
         )}
 
+      {/* The body is one criterion's at the full load; the reserve factors beside
+          it have everything the ply is checked with. */}
+      {(result.by_criterion.length > 1 ||
+        [result.level_upper, result.level_lower].some((level) => level !== undefined && level !== 1)) && (
+        <p className="hint">
+          <TriangleAlert size={12} aria-hidden="true" /> {t("strength.firstCriterionOnly")}
+        </p>
+      )}
+
       {/* The body on the left, the numbers it is drawn from on the right -
           the stresses, and under them the ply's own stiffness, which used to
           sit folded away below while the right column stood empty. */}
@@ -142,6 +156,7 @@ export function LayerDetailPanel({
               {(
                 [
                   ["common.top", result.sss_upper, result.rr_upper],
+                  ...(result.middle ? [["strength.middle.side", result.middle.sss, result.middle.rr] as const] : []),
                   ["common.bottom", result.sss_lower, result.rr_lower],
                 ] as const
               ).map(([labelKey, state, rf]) => (
@@ -151,7 +166,7 @@ export function LayerDetailPanel({
                     <td key={i}>{formatScientific(value, 3, locale)}</td>
                   ))}
                   <td>
-                    <QuantityDisplay category="reserveFactor" value={rf.minimal_reserve_factor} />
+                    <ReserveValue value={rf.minimal_reserve_factor} />
                   </td>
                   <td>{failureModeLabel(locale, rf.failure_name) || "–"}</td>
                 </tr>

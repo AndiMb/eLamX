@@ -1,84 +1,77 @@
 //! Rotem failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Rotem.java
 
-use super::{Criterion, CriterionError, FailureType, LayerContext, ReserveFactor};
+use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
+
+/// Young's modulus of the matrix alone.
+pub const EM: &str = "rotem.em";
+/// Compressive and tensile strength of the matrix alone.
+pub const RMC: &str = "rotem.rmc";
+pub const RMT: &str = "rotem.rmt";
 
 pub struct Rotem;
 
 impl Criterion for Rotem {
-    fn reserve_factor(
+    fn parameters(&self) -> &'static [&'static str] {
+        &[EM, RMC, RMT]
+    }
+
+    fn input_error(&self, material: &Material, &[em, rmc, rmt, _]: &Parameters) -> Option<ReserveFactorNote> {
+        missing_strengths(self.required_strengths(), material)
+            .or_else(|| invalid_parameter(RMT, rmt, false))
+            .or_else(|| invalid_parameter(RMC, rmc, false))
+            .or_else(|| invalid_parameter(EM, em, true))
+    }
+
+    fn evaluate(
         &self,
         material: &Material,
+        &[em, rmc, rmt, _]: &Parameters,
         _context: Option<&LayerContext>,
         state: &StressStrainState,
-    ) -> Result<ReserveFactor, CriterionError> {
+    ) -> Result<Verdict, CriterionError> {
         let s = state.stress;
-
-        if s[0] == 0.0 && s[1] == 0.0 && s[2] == 0.0 {
-            return Ok(ReserveFactor::undamaged());
+        if s == [0.0; 3] {
+            return Ok(Verdict::UNDAMAGED);
         }
 
-        // Matches the Java original exactly, including its reuse of
-        // r_par_ten (not r_par_com) for the fiber-compression branch.
-        let (rf_f, name_f) = if s[0] > 0.0 {
-            (material.r_par_ten / s[0], "FibreFailureTension")
+        // No fibre failure without fibre stress.
+        let fibre = if s[0] > 0.0 {
+            Verdict::fibre(material.r_par_ten / s[0], "FibreFailureTension")
+        } else if s[0] < 0.0 {
+            Verdict::fibre(-material.r_par_com / s[0], "FibreFailureCompression")
         } else {
-            (-material.r_par_ten / s[0], "FibreFailureCompression")
+            Verdict::UNDAMAGED
         };
-        let mut rf_value = rf_f;
-        let mut name = name_f.to_string();
-        let mut ftype = FailureType::FiberFailure;
-
-        let (rf_m, name_m) = if s[1] >= 0.0 {
-            let term = rotem_reduction_term(material.e_nor, material.e_par, s[0], material.r_nor_ten);
-            let rf_m = (1.0 - term)
-                / (s[1] * s[1] / (material.r_nor_ten * material.r_nor_ten)
-                    + s[2] * s[2] / (material.r_shear * material.r_shear));
-            (rf_m.sqrt(), "MatrixFailureTension")
+        let matrix = if s[1] >= 0.0 {
+            Verdict::matrix(matrix_factor(material, s, material.r_nor_ten, em, rmt), "MatrixFailureTension")
         } else {
-            let term = rotem_reduction_term(material.e_nor, material.e_par, s[0], material.r_nor_com);
-            let rf_m = (1.0 - term)
-                / (s[1] * s[1] / (material.r_nor_com * material.r_nor_com)
-                    + s[2] * s[2] / (material.r_shear * material.r_shear));
-            (rf_m.sqrt(), "MatrixFailureCompression")
+            Verdict::matrix(matrix_factor(material, s, material.r_nor_com, em, rmc), "MatrixFailureCompression")
         };
-
-        if rf_m < rf_value {
-            rf_value = rf_m;
-            name = name_m.to_string();
-            ftype = FailureType::MatrixFailure;
+        if matrix.factor.is_nan() {
+            return Ok(matrix);
         }
-
-        Ok(ReserveFactor {
-            failure_name: name,
-            minimal_reserve_factor: rf_value,
-            failure_type: ftype,
-        })
+        Ok(fibre.or_smaller(matrix))
     }
 }
 
-/// The Java original's chained `Enor^2 * s0^4 / (Epar^4 * r_nor^2)` term,
-/// computed via the exact same left-to-right multiply/divide sequence rather
-/// than an algebraically-simplified form, to stay bit-identical.
-fn rotem_reduction_term(e_nor: f64, e_par: f64, s0: f64, r_nor: f64) -> f64 {
-    let mut term = e_nor * e_nor;
-    term *= s0;
-    term /= e_par;
-    term *= s0;
-    term /= e_par;
-    term *= s0;
-    term /= e_par;
-    term *= s0;
-    term /= e_par;
-    term /= r_nor;
-    term /= r_nor;
-    term
+/// Matrix failure after
+/// `(E_m eps_1^2 / R_m)^2 + (sigma_2 / R_nor)^2 + (tau / R_shear)^2 = 1`.
+/// The strain term grows with the fourth power of the load factor, so the
+/// equation is a quadratic in the factor's square.
+fn matrix_factor(material: &Material, s: [f64; 3], r_nor: f64, em: f64, rm: f64) -> f64 {
+    let e = s[0] / material.e_par;
+    let strain_part = em * e * e / rm;
+    let q = strain_part * strain_part;
+    let l = s[1] * s[1] / r_nor / r_nor + s[2] * s[2] / material.r_shear / material.r_shear;
+    (2.0 / (l + (l * l + 4.0 * q).sqrt())).sqrt()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::failure::FailureType;
     use approx::assert_relative_eq;
 
     fn material() -> Material {
@@ -103,9 +96,7 @@ mod tests {
 
     #[test]
     fn reserve_factor_is_one_at_pure_fiber_tension_allowable() {
-        // With s1 = s2 = 0 the matrix term's denominator is 0, so RF_M is
-        // either +infinity or NaN (both fail to beat a finite RF_F), leaving
-        // the fiber result as the answer.
+        // The matrix strain term is far from its limit here.
         let state = StressStrainState {
             stress: [2000.0, 0.0, 0.0],
             strain: [0.0, 0.0, 0.0],
@@ -117,13 +108,32 @@ mod tests {
 
     #[test]
     fn reserve_factor_is_one_at_pure_fiber_compression_allowable() {
-        // Reuses r_par_ten (2000), not r_par_com, matching the original.
         let state = StressStrainState {
-            stress: [-2000.0, 0.0, 0.0],
+            stress: [-1200.0, 0.0, 0.0],
             strain: [0.0, 0.0, 0.0],
         };
         let rf = Rotem.reserve_factor(&material(), None, &state).unwrap();
         assert_relative_eq!(rf.minimal_reserve_factor, 1.0, epsilon = 1e-9);
         assert_eq!(rf.failure_name, "FibreFailureCompression");
+    }
+
+    /// The matrix part reads the matrix's own stiffness and strength, and its
+    /// factor is one in the sense of a load factor: applied, the condition is
+    /// met exactly.
+    #[test]
+    fn the_matrix_factor_is_a_load_factor() {
+        let mut m = material();
+        m.additional_values.insert(EM.to_string(), 4000.0);
+        m.additional_values.insert(RMC.to_string(), 1.0);
+        m.additional_values.insert(RMT.to_string(), 0.5);
+        for (stress, rm, r_nor) in [([900.0, 30.0, 20.0], 0.5, 50.0), ([900.0, -30.0, 20.0], 1.0, 150.0)] {
+            let state = StressStrainState { stress, strain: [0.0; 3] };
+            let rf = Rotem.reserve_factor(&m, None, &state).unwrap();
+            assert_eq!(rf.failure_type, FailureType::MatrixFailure);
+            let s = stress.map(|v| v * rf.minimal_reserve_factor);
+            let strain: f64 = s[0] / 140000.0;
+            let condition = (4000.0 * strain * strain / rm).powi(2) + (s[1] / r_nor).powi(2) + (s[2] / 70.0).powi(2);
+            assert_relative_eq!(condition, 1.0, epsilon = 1e-12);
+        }
     }
 }

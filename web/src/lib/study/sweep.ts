@@ -2,13 +2,14 @@
 // or two, each point asked of the core for the outputs chosen.
 
 import type { BucklingInputDto, DeformationInputDto, VibrationInputDto } from "../types";
+import { hasLoadLevel } from "../criteriaList";
 import { buildCltRequest } from "../../store/derivedAtoms";
 import { loadCasesOf, type LaminateConfig } from "../../store/laminateAtoms";
 import { defaultBucklingInput } from "../../store/bucklingAtoms";
 import { defaultVibrationInput } from "../../store/vibrationAtoms";
 import { defaultLastPlyFailureInput } from "../../store/lastPlyFailureAtoms";
 import { defaultDeformationInput } from "../../store/deformationAtoms";
-import { callCostMs, capTerms, isCrossPly, MAX_STUDY_TERMS } from "./cost";
+import { callCostMs, capTerms, MAX_STUDY_TERMS } from "./cost";
 import { OUTPUT_CALL, type PointCall, type PointTask, type StudyOutput } from "./evaluate";
 import type { SweepDef, VariationDef } from "./model";
 import {
@@ -88,10 +89,10 @@ function requestsOf(input: SweepInput, calls: Set<PointCall>, project: StudyProj
     const loads = lpfLoadsOf(input.loadCase);
     if (!loads) return { invalid: messages.lpfNeedsLoads };
     const params = project.lastPlyFailures[input.laminate.id] ?? defaultLastPlyFailureInput();
-    requests.lpf = JSON.stringify({ laminate, materials, input: { ...params, loads } });
+    requests.lpf = JSON.stringify({ laminate, materials, input: { ...params, ...loads } });
   }
-  if (calls.has("buckling")) requests.buckling = JSON.stringify({ laminate, materials, input: input.buckling });
-  if (calls.has("vibration")) requests.vibration = JSON.stringify({ laminate, materials, input: input.vibration });
+  if (calls.has("buckling")) requests.buckling = JSON.stringify({ laminate, materials, input: input.buckling, shapes: 0 });
+  if (calls.has("vibration")) requests.vibration = JSON.stringify({ laminate, materials, input: input.vibration, shapes: 0 });
   if (calls.has("deformation")) requests.deformation = JSON.stringify({ laminate, materials, input: input.deformation });
   return { requests };
 }
@@ -109,6 +110,11 @@ export function planSweep(def: SweepDef, project: StudyProject, messages: PlanMe
   const points: PointTask[] = [];
   let costMs = 0;
   let capped = false;
+  if (calls.has("lpf")) {
+    const loadCase = base.loadCases.find((c) => c.id === def.loadCaseId) ?? loadCasesOf(base)[0];
+    if (loadCase.transverse) problems.push({ kind: "shearIgnored", loadCase });
+    if (hasLoadLevel(base.layers)) problems.push({ kind: "levelsIgnored" });
+  }
   for (const y of ys) {
     for (const x of xs) {
       const at = sweepInputAt(def, project, x, y, messages);
@@ -125,11 +131,10 @@ export function planSweep(def: SweepDef, project: StudyProject, messages: PlanMe
       }
       points.push({ outputs, requests: built.requests });
       const plies = pliesOf(at.input.laminate);
-      const orthotropic = isCrossPly(at.input.laminate.layers.map((l) => l.angle));
       for (const call of calls) {
         const plate =
           call === "buckling" ? at.input.buckling : call === "vibration" ? at.input.vibration : call === "deformation" ? at.input.deformation : null;
-        costMs += callCostMs(call, { plies, orthotropic, terms: plate ? [plate.m, plate.n] : undefined });
+        costMs += callCostMs(call, { plies, terms: plate ? [plate.m, plate.n] : undefined });
       }
     }
   }

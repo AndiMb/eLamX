@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<elamx version="1">
+    <sandwiches>
+        <sandwich name="Prüfkörper &lt;1&gt; &amp; &quot;2&quot;">
+            <structure>BENDING</structure>
+            <mesh>FINE</mesh>
+            <edges>FREE SIMPLE CLAMPED FREE</edges>
+            <upperlaminate>lam-1</upperlaminate>
+            <lowerlaminate>lam-2</lowerlaminate>
+            <mirrored>false</mirrored>
+            <length>1.5</length>
+            <width>2.5</width>
+            <core_thickness>3.5</core_thickness>
+            <core_angle>4.5</core_angle>
+            <pressure>5.5</pressure>
+            <nx>-1.25E-10</nx>
+            <ny>7.5</ny>
+            <nxy>8.5</nxy>
+            <support_span>9.5</support_span>
+            <load_span>10.5</load_span>
+            <force>11.5</force>
+            <pad_width>12.5</pad_width>
+            <core_el>13.5</core_el>
+            <core_ew>14.5</core_ew>
+            <core_et>15.5</core_et>
+            <core_nulw>16.5</core_nulw>
+            <core_glw>17.5</core_glw>
+            <core_glt>18.5</core_glt>
+            <core_gwt>19.5</core_gwt>
+            <core_tension>20.5</core_tension>
+            <core_compression>21.5</core_compression>
+            <core_shear_l>22.5</core_shear_l>
+            <core_shear_w>23.5</core_shear_w>
+            <core_density>24.5</core_density>
+            <core_cell>25.5</core_cell>
+        </sandwich>
+        <sandwich name="leer">
+            <structure>PLATE</structure>
+            <mesh>MEDIUM</mesh>
+            <edges>SIMPLE SIMPLE SIMPLE SIMPLE</edges>
+            <mirrored>true</mirrored>
+            <length>500.0</length>
+            <width>300.0</width>
+            <core_thickness>20.0</core_thickness>
+            <core_angle>0.0</core_angle>
+            <pressure>0.01</pressure>
+            <nx>0.0</nx>
+            <ny>0.0</ny>
+            <nxy>0.0</nxy>
+            <support_span>400.0</support_span>
+            <load_span>0.0</load_span>
+            <force>1000.0</force>
+            <pad_width>10.0</pad_width>
+            <core_el>70.0</core_el>
+            <core_ew>70.0</core_ew>
+            <core_et>70.0</core_et>
+            <core_nulw>0.3</core_nulw>
+            <core_glw>20.0</core_glw>
+            <core_glt>20.0</core_glt>
+            <core_gwt>20.0</core_gwt>
+            <core_tension>1.8</core_tension>
+            <core_compression>0.9</core_compression>
+            <core_shear_l>0.76</core_shear_l>
+            <core_shear_w>0.76</core_shear_w>
+            <core_density>6.0E-11</core_density>
+            <core_cell>0.0</core_cell>
+        </sandwich>
+    </sandwiches>
+</elamx>

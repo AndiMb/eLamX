@@ -1,0 +1,230 @@
+/* The sandwich page, see SandwichContent.tsx. */
+
+.sandwich-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-3);
+}
+
+.sandwich-field > .field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+/* The explanation stands behind the name, over the field. */
+.sandwich-field {
+  position: relative;
+  min-width: 0;
+}
+
+.sandwich-field > .info-button {
+  position: absolute;
+  top: -5px;
+  right: 0;
+}
+
+.sandwich-field-name {
+  min-height: 18px;
+}
+
+.sandwich-field.wide,
+.sandwich-mirrored {
+  grid-column: 1 / -1;
+}
+
+.sandwich-mirrored {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--fs-md);
+}
+
+.sandwich-fields select,
+.sandwich-fields .quantity,
+.sandwich-fields input[type="text"] {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.sandwich-fields select[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.sandwich-symbols {
+  margin: var(--s-3) 0 var(--s-1);
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.sandwich-explained {
+  margin: 0;
+}
+
+.sandwich-explained > div {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+}
+
+.sandwich-explained dd {
+  margin: 0;
+}
+
+.sandwich-fields.core {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.sandwich-fields.core .sandwich-field:nth-last-child(2) {
+  grid-column: 1;
+}
+
+.sandwich-run {
+  margin-top: var(--s-4);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+
+.sandwich-run > .btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 38px;
+}
+
+.sandwich-progress {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-3);
+}
+
+.sandwich-progress button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.sandwich-mesh-hint {
+  margin-top: var(--s-2);
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
+
+.sandwich-results.stale .panel {
+  opacity: 0.6;
+}
+
+.sandwich-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-6);
+  margin: 0 0 var(--s-3);
+}
+
+.sandwich-numbers dt {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.sandwich-numbers dd {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sandwich-controls {
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+}
+
+.sandwich-controls label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+
+.sandwich-controls select {
+  min-width: 0;
+}
+
+.sandwich-critical {
+  font-weight: 700;
+}
+
+.sandwich-card {
+  display: inline-flex;
+  justify-content: space-between;
+  gap: var(--s-3);
+  width: calc(100% - 24px);
+}
+
+/* The narrow column of a small desktop: all three names side by side. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .sandwich-tabs .tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+
+  .sandwich-tabs .tabs .tab {
+    flex: 0 1 auto;
+    padding: 0 6px;
+    font-size: var(--fs-sm);
+  }
+}
+
+@media (max-width: 1279px) {
+  .sandwich-fields.core {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1023px) {
+  .sandwich-field > .info-button {
+    top: -13px;
+    min-height: var(--touch-min);
+  }
+
+  .sandwich-field > .field > label > .sandwich-field-name {
+    padding-right: 40px;
+  }
+
+  .sandwich-fields {
+    row-gap: var(--s-4);
+  }
+
+  .sandwich-fields select,
+  .sandwich-fields .quantity,
+  .sandwich-controls select,
+  .sandwich-controls input[type="range"],
+  .sandwich-run button,
+  .sandwich-run > .btn-primary,
+  .sandwich-tabs .tabs .tab,
+  .sandwich-symbols .info-button,
+  .sandwich-results .error button {
+    min-height: var(--touch-min);
+  }
+
+  .sandwich-fields .sign-button {
+    min-height: var(--touch-min);
+    min-width: var(--touch-min);
+  }
+}
+
+@media (max-width: 640px) {
+  .sandwich-controls label {
+    flex: 1 0 100%;
+  }
+
+  .sandwich-controls label > :last-child {
+    flex: 1;
+  }
+}

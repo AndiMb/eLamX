@@ -4,31 +4,36 @@
 // the laminate itself read from laminateRequestFamily. No load case is
 // involved - the vessel's load IS its pressure and radius, and the wall's
 // curvature is prescribed rather than loaded.
+import { projectStorage } from "../lib/projectStorage";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
+import { parseReserves } from "../lib/reserve";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { PressureVesselInputDto, PressureVesselResponse } from "../lib/types";
+import { isTube } from "../lib/isTube";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
 
 // Mirrors elamx-core's PressureVesselInput::default, which mirrors the Java
 // field initialisers - except for the radius, where 1 mm is a placeholder
-// rather than a vessel. 200 mm is a tube someone might actually wind.
+// rather than a vessel, and the pressure, which is for the user to enter.
+// 200 mm is a tube someone might actually wind.
 export function defaultPressureVesselInput(): PressureVesselInputDto {
   return {
-    pressure: 0.5,
+    pressure: 0,
     radius: 200,
     radius_type: "Mean",
   };
 }
 
-const storage = createJSONStorage<PressureVesselInputDto>(() => localStorage);
+const storage = projectStorage<PressureVesselInputDto>();
 
 export const pressureVesselStorageKey = (laminateId: string) => `elamx.vessel.${laminateId}`;
 
-export const pressureVesselInputFamily = atomFamily((laminateId: string) =>
+export const pressureVesselBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<PressureVesselInputDto>(
     pressureVesselStorageKey(laminateId),
     defaultPressureVesselInput(),
@@ -37,15 +42,21 @@ export const pressureVesselInputFamily = atomFamily((laminateId: string) =>
   ),
 );
 
+/** The input of the open analysis - see ./analysisAtoms. */
+export const pressureVesselInputFamily = activeInputFamily("pressureVessel", pressureVesselBaseFamily, pressureVesselStorageKey);
+setDefaultInput("pressureVessel", defaultPressureVesselInput);
+
 export const pressureVesselResponseFamily = atomFamily((laminateId: string) =>
-  atom<Promise<PressureVesselResponse>>(async (get) => {
+  atom<Promise<PressureVesselResponse | null>>(async (get) => {
     const { laminate, materials } = get(laminateRequestFamily(laminateId));
     const input = get(pressureVesselInputFamily(laminateId));
+    // A tube is a calculation of its own: `tubeDetail`.
+    if (isTube(input)) return null;
     const json = await elamx.compute_pressure_vessel(
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return JSON.parse(json) as PressureVesselResponse;
+    return parseReserves<PressureVesselResponse>(json);
   }),
 );
 
@@ -56,7 +67,7 @@ export const loadablePressureVesselFamily = atomFamily((laminateId: string) =>
 function selectFromResult<T>(laminateId: string, selector: (r: PressureVesselResponse) => T) {
   return selectAtom(
     loadablePressureVesselFamily(laminateId),
-    (state) => (state.state === "hasData" ? selector(state.data) : null),
+    (state) => (state.state === "hasData" && state.data ? selector(state.data) : null),
     equal,
   );
 }
@@ -69,20 +80,15 @@ export const pressureVesselSummaryFamily = atomFamily((laminateId: string) =>
     hoopFlow: r.loads.n_y,
     axialStrain: r.strains.epsilon_x,
     hoopStrain: r.strains.epsilon_y,
-    /** The governing reserve factor over every ply and both ply surfaces. */
-    minReserveFactor: r.layer_results.reduce(
-      (min, layer) =>
-        Math.min(min, layer.rr_lower.minimal_reserve_factor, layer.rr_upper.minimal_reserve_factor),
-      Infinity,
-    ),
-    failedPlies: r.layer_results.filter((l) => l.failed).length,
-    plies: r.layer_results.length,
   })),
 );
 
 export const pressureVesselLayersFamily = atomFamily((laminateId: string) =>
   selectFromResult(laminateId, (r) => r.layer_results),
 );
+
+/** Whether the result shown is from before the last change. */
+export const pressureVesselStaleFamily = atomFamily((laminateId: string) => staleOf(loadablePressureVesselFamily(laminateId)));
 
 export const pressureVesselErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadablePressureVesselFamily(laminateId), (state) =>

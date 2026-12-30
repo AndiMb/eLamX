@@ -5,11 +5,12 @@
  */
 export type LaminateEnvelopePoint = { 
 /**
- * The load flows the laminate fails at: [n_x, n_y, n_xy] in N/mm.
+ * The load flows the laminate fails at: [n_x, n_y, n_xy] in N/mm. `None`
+ * where the surface has no point: no load in this direction leads to
+ * failure.
  */
-load: [number, number, number], 
+load: [number, number, number] | null, 
 /**
- * Stacking-order index of the ply that governed, or `None` where the
- * direction could not be evaluated at all.
+ * Stacking-order index of the ply that governed, `None` without a point.
  */
 layer: number | null, };

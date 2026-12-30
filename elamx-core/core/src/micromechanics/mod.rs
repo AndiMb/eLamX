@@ -21,6 +21,7 @@
 
 use crate::model::Material;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// A fibre material.
 ///
@@ -200,6 +201,68 @@ impl Model {
             Model::Hsb3710202 => hsb(gf, gm, phi),
         })
     }
+
+    /// The intermediate values of this model for the stiffness across the
+    /// fibre or, with `shear`, for the shear modulus: name and value. For the
+    /// raw data; empty where the formula has no steps.
+    pub fn steps(
+        &self,
+        fibre: &Fibre,
+        matrix: &MatrixMaterial,
+        phi: f64,
+        shear: bool,
+    ) -> Vec<(&'static str, f64)> {
+        let (f, m) = if shear { (fibre.g, matrix.g()) } else { (fibre.e_nor, matrix.e) };
+        let ratio = f / m;
+        match self {
+            Model::Manual | Model::RuleOfMixture => Vec::new(),
+            Model::Abolinsh if shear => vec![
+                ("G_f/G_m", ratio),
+                ("a1", ratio * (1.0 + phi) + 1.0 - phi),
+                ("a2", ratio * (1.0 - phi) + 1.0 + phi),
+            ],
+            Model::Abolinsh => {
+                let a2 = ratio * matrix.nue - fibre.nue12;
+                vec![
+                    ("E_f/E_m", ratio),
+                    ("a1", ratio * (1.0 + (ratio - 1.0) * phi) * m),
+                    ("a2", a2),
+                    (
+                        "a3",
+                        (phi + ratio * (1.0 - phi)) * (1.0 + (ratio - 1.0) * phi)
+                            - a2 * a2 * phi * (1.0 - phi),
+                    ),
+                ]
+            }
+            Model::Chamis | Model::HopkinsChamis => vec![
+                ("√φ", phi.sqrt()),
+                ("1 − √φ (1 − m/f)", 1.0 - phi.sqrt() * (1.0 - m / f)),
+            ],
+            Model::HalpinTsai => {
+                let eta = if shear { ETA_G } else { ETA_E22 };
+                vec![("f/m", ratio), ("ξ", eta), ("η", (ratio - 1.0) / (ratio + eta))]
+            }
+            Model::Puck if shear => vec![
+                ("1 + 0,4 √φ", 1.0 + 0.4 * phi.sqrt()),
+                ("(1 − φ)^1,45 + φ G_m/G_f", (1.0 - phi).powf(1.45) + phi * (m / f)),
+            ],
+            Model::Puck => {
+                let plane_strain = m / (1.0 - matrix.nue * matrix.nue);
+                vec![
+                    ("E_m/(1 − ν_m²)", plane_strain),
+                    ("1 + 0,85 φ²", 1.0 + 0.85 * phi * phi),
+                    (
+                        "(1 − φ)^1,25 + φ E_m/((1 − ν_m²) E_f)",
+                        (1.0 - phi).powf(1.25) + phi * plane_strain / f,
+                    ),
+                ]
+            }
+            Model::Hsb3710202 => {
+                let (k, s) = (1.0 - m / f, 2.0 * (phi / std::f64::consts::PI).sqrt());
+                vec![("k = 1 − m/f", k), ("s = 2 √(φ/π)", s), ("s k", s * k)]
+            }
+        }
+    }
 }
 
 /// Halpin-Tsai's reinforcing factors, as the Java hard-codes them.
@@ -222,29 +285,35 @@ fn halpin_tsai(val_f: f64, val_m: f64, phi: f64, eta: f64) -> f64 {
     ((1.0 + eta * mue * phi) / (1.0 - mue * phi)) * val_m
 }
 
-/// HSB 37102-02, with both of the Java's own corrections.
+/// HSB 37102-02: a cylindrical fibre in a square cell, integrated strip by
+/// strip.
 ///
-/// The closed form has a square root and an arc tangent of a fraction that can
-/// go negative, at a fibre volume fraction that depends on the fibre/matrix
-/// ratio. The original catches that and returns the FIBRE value instead - a
-/// comment there says outright that this is not part of the source - and then
-/// clamps the whole thing to the fibre value so the curve has no jump. Both
-/// are reproduced: they change the number in the region where they fire, and a
-/// port that quietly returned NaN there would not be the same program.
+/// Two things are not in the sheet. Past the volume fraction where the fibres
+/// touch, the closed form has no real value and the fibre's is used, and the
+/// curve is held at the fibre's value so that it has no jump there - from below
+/// for the usual stiff fibre, from above for a matrix that is the stiffer of
+/// the two. And where both are (nearly) equal the form divides by zero, so its
+/// limit is taken instead. As eLamX does since 418bb42.
 fn hsb(val_f: f64, val_m: f64, phi: f64) -> f64 {
-    let ratio = 1.0 - val_m / val_f;
-    let root = (phi / std::f64::consts::PI).sqrt();
-
-    let val1 = 1.0 - 2.0 * root;
-    let val2 = std::f64::consts::PI / (2.0 * ratio);
-    let val3 = 2.0 / (ratio * (1.0 - 4.0 * phi / std::f64::consts::PI * ratio * ratio).sqrt());
-    let val4 = ((1.0 + 2.0 * root * ratio) / (1.0 - 2.0 * root * ratio)).sqrt().atan();
-
-    let mut value = val_m * (val1 - val2 + val3 * val4);
-    if (1.0 - 2.0 * root * ratio) < 0.0 {
-        value = val_f;
+    use std::f64::consts::PI;
+    let k = 1.0 - val_m / val_f;
+    if k.abs() < 1.0e-6 {
+        return val_m * (1.0 + phi * k);
     }
-    value.min(val_f)
+    let s = 2.0 * (phi / PI).sqrt();
+    if (s * k).abs() >= 1.0 {
+        return val_f;
+    }
+    let val1 = 1.0 - s;
+    let val2 = PI / (2.0 * k);
+    let val3 = 2.0 / (k * (1.0 - s * k * s * k).sqrt());
+    let val4 = ((1.0 + s * k) / (1.0 - s * k)).sqrt().atan();
+    let value = val_m * (val1 - val2 + val3 * val4);
+    if val_f > val_m {
+        value.min(val_f)
+    } else {
+        value.max(val_f)
+    }
 }
 
 /// How a material's five basic properties are predicted.
@@ -262,11 +331,8 @@ pub struct MicroMechanics {
     pub matrix_id: String,
     /// Fibre volume fraction, 0..1.
     pub phi: f64,
-    /// Not stored in the `.elamx` file: `MicroMechanicMaterialLoadSaveImpl`
-    /// writes a model tag for the other four and none for the density, so a
-    /// saved and reopened material is back on the constructor's choice. Kept
-    /// here because the running program does have the choice; the writer
-    /// documents why it does not travel.
+    /// Files from before eLamX 3.3 do not carry it; they mean the rule of
+    /// mixtures.
     pub rho_model: Model,
     pub e_par_model: Model,
     pub e_nor_model: Model,
@@ -332,14 +398,40 @@ impl MicroMechanics {
     }
 }
 
-/// A micromechanic material whose fibre or matrix is not in the project.
+/// Why a micromechanic material has no values.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MissingConstituent {
-    pub material: String,
-    /// `"Faser"` or `"Matrix"` - which of the two is missing.
-    pub kind: &'static str,
-    pub id: String,
+pub enum MicroError {
+    /// Its fibre or its matrix is not in the project.
+    Missing {
+        material: String,
+        /// `"Faser"` or `"Matrix"` - which of the two is missing.
+        kind: &'static str,
+        id: String,
+    },
+    /// The model divides by zero or takes the root of a negative number with
+    /// these inputs - a stiffness of zero, a volume fraction outside 0..1.
+    NotCalculable {
+        material: String,
+        /// The file's name of the property, e.g. `Enor`.
+        property: &'static str,
+    },
 }
+
+impl std::fmt::Display for MicroError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MicroError::Missing { material, kind, id } => {
+                write!(f, "Material '{material}': {kind} '{id}' ist nicht im Projekt")
+            }
+            MicroError::NotCalculable { material, property } => write!(
+                f,
+                "Material '{material}': {property} lässt sich aus Faser und Matrix nicht berechnen"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MicroError {}
 
 /// Rewrites every micromechanic material's five basic properties with what its
 /// models predict.
@@ -355,20 +447,23 @@ pub fn resolve(
     materials: &mut [Material],
     fibres: &[Fibre],
     matrices: &[MatrixMaterial],
-) -> Result<(), MissingConstituent> {
+) -> Result<(), MicroError> {
+    let fibre_of: HashMap<&str, &Fibre> = fibres.iter().map(|f| (f.id.as_str(), f)).collect();
+    let matrix_of: HashMap<&str, &MatrixMaterial> =
+        matrices.iter().map(|m| (m.id.as_str(), m)).collect();
     for material in materials.iter_mut() {
         let Some(micro) = material.micro.clone() else {
             continue;
         };
-        let fibre = fibres.iter().find(|f| f.id == micro.fibre_id).ok_or_else(|| {
-            MissingConstituent {
+        let fibre = fibre_of.get(micro.fibre_id.as_str()).ok_or_else(|| {
+            MicroError::Missing {
                 material: material.name.clone(),
                 kind: "Faser",
                 id: micro.fibre_id.clone(),
             }
         })?;
-        let matrix = matrices.iter().find(|m| m.id == micro.matrix_id).ok_or_else(|| {
-            MissingConstituent {
+        let matrix = matrix_of.get(micro.matrix_id.as_str()).ok_or_else(|| {
+            MicroError::Missing {
                 material: material.name.clone(),
                 kind: "Matrix",
                 id: micro.matrix_id.clone(),
@@ -383,6 +478,17 @@ pub fn resolve(
             g: material.g,
         };
         let derived = micro.evaluate(fibre, matrix, stored);
+        for (property, value) in [
+            ("rho", derived.rho),
+            ("Epar", derived.e_par),
+            ("Enor", derived.e_nor),
+            ("nue12", derived.nue12),
+            ("G", derived.g),
+        ] {
+            if !value.is_finite() {
+                return Err(MicroError::NotCalculable { material: material.name.clone(), property });
+            }
+        }
         material.rho = derived.rho;
         material.e_par = derived.e_par;
         material.e_nor = derived.e_nor;
@@ -572,6 +678,59 @@ mod tests {
             assert!(g.is_finite(), "G at phi={phi}");
             assert!(e <= f.e_nor + 1e-6 && g <= f.g + 1e-6);
         }
+    }
+
+    /// The three properties eLamX 3.3 corrected (418bb42): equal constituents
+    /// give that value instead of 0/0, a matrix stiffer than its fibre is not
+    /// cut down to the fibre at every fraction, and the closed form is the
+    /// integral over the cell it was derived from.
+    #[test]
+    fn the_hsb_model_covers_equal_values_and_a_stiff_matrix() {
+        for phi in [0.0, 0.3, 0.6, 0.78] {
+            assert_eq!(hsb(5000.0, 5000.0, phi), 5000.0);
+            let near = hsb(5000.0 * (1.0 + 1e-9), 5000.0, phi);
+            assert!((near - 5000.0).abs() < 1e-4, "{near}");
+        }
+        for (f, m) in [(15000.0, 3400.0), (2500.0, 3400.0), (70000.0, 3400.0)] {
+            for phi in [0.1, 0.4, 0.7] {
+                let (lower, upper) = if f > m { (m, f) } else { (f, m) };
+                let value = hsb(f, m, phi);
+                assert!(value > lower && value < upper, "{f}/{m} bei {phi}: {value}");
+
+                // Strips across a cell of side 1 with a fibre of radius r,
+                // substituting y = r sin(t) so that the integrand is smooth.
+                let r = (phi / std::f64::consts::PI).sqrt();
+                let steps = 2000;
+                let h = std::f64::consts::PI / steps as f64;
+                let mut sum = 0.0;
+                for i in 0..=steps {
+                    let t = -std::f64::consts::FRAC_PI_2 + i as f64 * h;
+                    let width = 2.0 * r * t.cos();
+                    let strip = 1.0 / (width / f + (1.0 - width) / m);
+                    let weight = if i == 0 || i == steps { 0.5 } else { 1.0 };
+                    sum += weight * strip * r * t.cos() * h;
+                }
+                let integral = sum + (1.0 - 2.0 * r) * m;
+                assert!((value / integral - 1.0).abs() < 1e-5, "{value} statt {integral}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_material_whose_model_has_no_value_is_an_error() {
+        let mut soft = fibre();
+        soft.e_nor = 0.0;
+        let mut material = Material::new("a", "A", 0.0, 0.0, 0.0, 0.0, 0.0);
+        material.micro = Some(MicroMechanics {
+            fibre_id: "f".into(),
+            matrix_id: "m".into(),
+            phi: 0.0,
+            ..Default::default()
+        });
+        assert!(matches!(
+            resolve(&mut [material], &[soft], &[matrix()]),
+            Err(MicroError::NotCalculable { property: "Enor", .. })
+        ));
     }
 
     #[test]

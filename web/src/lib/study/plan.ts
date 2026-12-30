@@ -17,6 +17,7 @@ import type {
 } from "../types";
 import { emptyLoads } from "../types";
 import { LOAD_FIELDS } from "../constants";
+import { hasLoadLevel, withChecks } from "../criteriaList";
 import { expandedStack } from "../angleStack";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
@@ -43,7 +44,11 @@ export type PlanProblem =
   | { kind: "empty" }
   | { kind: "unknownKind" }
   | { kind: "termsCapped"; max: number }
-  | { kind: "noLayers" };
+  | { kind: "noLayers" }
+  /** Last ply failure of a load case with transverse forces. */
+  | { kind: "shearIgnored"; loadCase: LoadCase }
+  /** Last ply failure of a laminate whose criteria have load levels. */
+  | { kind: "levelsIgnored" };
 
 export interface MatrixAxis {
   id: string;
@@ -72,6 +77,9 @@ export interface StudyPlan {
    *  results. The study is outdated exactly when this changes. */
   hash: string;
   points: PointTask[];
+  /** One fingerprint per point: a result belongs to the point with the same
+   *  one, wherever that stands now. */
+  keys: string[];
   layout: StudyLayout | null;
   cost: CostEstimate;
   problems: PlanProblem[];
@@ -109,27 +117,31 @@ export function pliesOf(config: LaminateConfig): number {
 /** The load case's mechanical loads, as the last-ply-failure input takes
  *  them - or null when it prescribes a strain, which that analysis cannot
  *  follow (it scales a load). */
-export function lpfLoadsOf(loadCase: LoadCase): LastPlyFailureInputDto["loads"] | null {
+export function lpfLoadsOf(loadCase: LoadCase): Pick<LastPlyFailureInputDto, "loads" | "keep_hygrothermal_constant"> | null {
   if (loadCase.useStrain.some(Boolean)) return null;
   const loads = emptyLoads();
   loadCase.dofValues.forEach((value, i) => {
     loads[LOAD_FIELDS[i]] = value;
   });
-  return loads;
+  loads.delta_t = loadCase.deltaT;
+  loads.delta_h = loadCase.deltaH;
+  return { loads, keep_hygrothermal_constant: Boolean(loadCase.keepHygrothermalConstant) };
 }
 
 /** Content of a load case, without its id and name - two cases with equal
  *  content are one column. */
 function loadKey(c: LoadCase): string {
-  return JSON.stringify([c.dofValues, c.useStrain, c.deltaT, c.deltaH]);
+  return JSON.stringify([c.dofValues, c.useStrain, c.deltaT, c.deltaH, Boolean(c.keepHygrothermalConstant), c.transverse?.q_x ?? 0, c.transverse?.q_y ?? 0]);
 }
 
 const DEFAULT_MATRIX_CRITERIA: CriterionId[] = ["puck", "tsai_wu", "max_stress", "max_strain", "hashin"];
 
 function finish(points: PointTask[], layout: StudyLayout | null, costMs: number, problems: PlanProblem[]): StudyPlan {
+  const keys = points.map((point) => fingerprint(JSON.stringify(point)));
   return {
-    hash: fingerprint(JSON.stringify(points)),
+    hash: fingerprint(keys.join()),
     points,
+    keys,
     layout,
     cost: estimate(points.length, costMs),
     problems,
@@ -210,7 +222,7 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
         col.criterion !== undefined
           ? {
               ...config,
-              layers: config.layers.map((l) => ({ ...l, criterionId: col.criterion!, extraCriteria: undefined })),
+              layers: config.layers.map((l) => withChecks(l, [{ id: col.criterion!, level: 1 }])),
             }
           : config;
       const laminate = studyLaminate(laminateConfig);
@@ -224,7 +236,7 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
         const input = { ...(project.lastPlyFailures[config.id] ?? defaultLastPlyFailureInput()) };
         points.push(
           loads
-            ? { outputs: ["lpf"], requests: { lpf: JSON.stringify({ laminate, materials, input: { ...input, loads } }) } }
+            ? { outputs: ["lpf"], requests: { lpf: JSON.stringify({ laminate, materials, input: { ...input, ...loads } }) } }
             : { outputs: ["lpf"], invalid: messages.lpfNeedsLoads, requests: {} },
         );
         costMs += callCostMs("lpf", { plies });
@@ -239,6 +251,12 @@ export function planMatrix(def: MatrixDef, project: StudyProject, messages: Plan
   });
 
   if (points.length === 0) problems.push({ kind: "empty" });
+  if (def.output === "lpf") {
+    const used = new Set(def.columns === "load_case" ? colCases : rowCases);
+    for (const loadCase of used) if (loadCase.transverse) problems.push({ kind: "shearIgnored", loadCase });
+    // A column for a criterion checks it at the full load.
+    if (def.columns === "load_case" && rowsCfg.some((l) => hasLoadLevel(l.layers))) problems.push({ kind: "levelsIgnored" });
+  }
   return finish(points, { kind: "matrix", rows, cols, output: def.output, rowLoadCase }, costMs, problems);
 }
 

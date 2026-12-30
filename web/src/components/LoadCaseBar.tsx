@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
-import { Plus, X } from "lucide-react";
+import { ListChecks, Plus, X } from "lucide-react";
 import {
   activeLoadCaseFamily,
   addLoadCaseAtom,
@@ -9,7 +9,10 @@ import {
   removeLoadCaseAtom,
   selectedLoadCaseFamily,
 } from "../store/laminateAtoms";
+import { lazyPage } from "../lib/lazyPage";
 import { useT } from "../i18n";
+
+const LoadCasesDialog = lazyPage(() => import("./details/LoadCasesDialog").then((m) => m.LoadCasesDialog), true);
 
 // The load cases of one laminate, as a row of pills. This is the object the
 // original called "Berechnung" / "Berechnung2" and the file format has always
@@ -27,6 +30,7 @@ export function LoadCaseBar({ laminateId }: { laminateId: string }) {
   const addLoadCase = useSetAtom(addLoadCaseAtom);
   const removeLoadCase = useSetAtom(removeLoadCaseAtom);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [comparing, setComparing] = useState(false);
 
   const cases = loadCasesOf(config);
 
@@ -92,6 +96,12 @@ export function LoadCaseBar({ laminateId }: { laminateId: string }) {
       >
         <Plus size={16} />
       </button>
+      {cases.length > 1 && (
+        <button type="button" onClick={() => setComparing(true)}>
+          <ListChecks size={16} aria-hidden="true" /> {t("strength.allCases")}
+        </button>
+      )}
+      {comparing && <LoadCasesDialog laminateId={laminateId} onClose={() => setComparing(false)} />}
     </div>
   );
 }

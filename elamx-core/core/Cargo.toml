@@ -1,15 +1,16 @@
 [package]
 name = "elamx-core"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "Classical laminate theory calculation core for eLamX (Rust rewrite of the Java calculation engine)"
 license = "GPL-3.0-only"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 roxmltree = "0.21"
 uuid = { version = "1", features = ["v4", "serde", "js"] }
+elamx-sandwich-kernel = { path = "../sandwich-kernel" }
 # Only ever enabled by the `ts` feature, which only the type-export test turns
 # on - the wasm binary never sees it.
 ts-rs = { version = "12", optional = true }

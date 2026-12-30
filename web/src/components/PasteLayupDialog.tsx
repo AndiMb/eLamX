@@ -14,7 +14,7 @@ import { expandedStack, parseLayup, type LayupError } from "../lib/angleStack";
 import type { LayerRow } from "../lib/constants";
 import { CRITERIA, type MaterialDto } from "../lib/types";
 import { QuantityDisplay } from "./QuantityDisplay";
-import { useT, type MessageKey } from "../i18n";
+import { useLocale, useT, type MessageKey } from "../i18n";
 
 export interface PasteResult {
   layers: LayerRow[];
@@ -26,6 +26,7 @@ export interface PasteResult {
 const ERROR_KEYS: Record<LayupError, MessageKey> = {
   empty: "paste.error.empty",
   angle: "paste.error.angle",
+  turn: "paste.error.turn",
   unclosed: "paste.error.unclosed",
   unexpected: "paste.error.unexpected",
   middle: "paste.error.middle",
@@ -62,7 +63,8 @@ export function PasteLayupDialog({
   const t = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState("");
-  const parsed = useMemo(() => initial ?? parseClipboard({ text }), [initial, text]);
+  const locale = useLocale();
+  const parsed = useMemo(() => initial ?? parseClipboard({ text, locale }), [initial, text, locale]);
   const unknown = useMemo(() => (parsed ? unknownMaterials(parsed, materials) : []), [parsed, materials]);
   const [mapping, setMapping] = useState<MaterialMapping>({});
   const [keepSymmetric, setKeepSymmetric] = useState(laminateEmpty);
@@ -128,7 +130,7 @@ export function PasteLayupDialog({
   const warningText = (w: PasteWarning) =>
     w.kind === "skippedRows"
       ? t("paste.warning.skippedRows", { count: w.count })
-      : t("paste.warning.unknownCriterion", { value: w.value });
+      : t(w.kind === "thickness" ? "paste.warning.thickness" : "paste.warning.unknownCriterion", { value: w.value });
 
   // Why typed text does not read, if it is meant as notation.
   const notationError = !initial && !parsed && text.trim() !== "" ? parseLayup(text.trim()) : null;

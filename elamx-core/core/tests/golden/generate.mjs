@@ -1094,6 +1094,12 @@ function elamxXml() {
           }
           out.push(`                <deltat>${num(c.delta_t ?? 0)}</deltat>`);
           out.push(`                <deltah>${num(c.delta_h ?? 0)}</deltah>`);
+          // The original stores the whole calculation input here and refuses
+          // the file when any of it is missing.
+          for (let i = 0; i < 6; i++) out.push(`                <useStrain${i}>false</useStrain${i}>`);
+          for (const k of ["epsilon_x", "epsilon_y", "gamma_xy", "kappa_x", "kappa_y", "kappa_xy"]) {
+            out.push(`                <${k}>0.0</${k}>`);
+          }
         } else if (c.kind === "buckling") {
           for (const k of ["n_x", "n_y", "n_xy"]) {
             out.push(`                <${k}>${num(c[k] ?? 0)}</${k}>`);
