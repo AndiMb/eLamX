@@ -1,12 +1,23 @@
 import { useAtomValue } from "jotai";
 import { CornerDownRight } from "lucide-react";
-import { loadableSpringInFamily, springInErrorFamily, springInStaleFamily } from "../store/springInAtoms";
+import { loadableSpringInFamily, springInErrorFamily, springInInputFamily, springInStaleFamily } from "../store/springInAtoms";
+import { lazyPage } from "../lib/lazyPage";
 import { isFiniteResult } from "../lib/numberFormat";
 import { cornerChange } from "../lib/springIn";
 import { ResultLine } from "./ResultLine";
 import { useLocale, useT } from "../i18n";
 
+const CornerSummary = lazyPage(() => import("./details/CornerSummary").then((m) => m.CornerSummary), true);
+
+/** With an opening moment the line is the check of the corner, unless there is
+ *  nothing to check: a corner that fails must not stand behind a neutral one. */
 export function SpringInSummary({ laminateId }: { laminateId: string }) {
+  const { opening_moment } = useAtomValue(springInInputFamily(laminateId));
+  const angle = <AngleSummary laminateId={laminateId} />;
+  return opening_moment ? <CornerSummary laminateId={laminateId} otherwise={angle} /> : angle;
+}
+
+function AngleSummary({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
   const state = useAtomValue(loadableSpringInFamily(laminateId));

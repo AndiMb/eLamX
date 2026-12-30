@@ -1253,7 +1253,7 @@ export const en = {
   "report.section.buckling": "Buckling",
   "report.section.vibration": "Natural frequencies",
   "report.section.deformation": "Deflection",
-  "report.section.proofs": "Joints, profiles, holes, tubes, corners",
+  "report.section.proofs": "Joints, profiles, cutouts, vessels, corners",
   "report.laminate.notation": "Layup",
   "report.laminate.plies": "Number of plies",
   "report.laminate.thickness": "Total thickness",

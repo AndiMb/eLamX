@@ -7,7 +7,7 @@
 
 import { createQuantityFormatter } from "../quantityFormat";
 import { CATEGORY_DEFINITIONS, type QuantityCategory } from "../units";
-import type { CollectedResults, LaminateResults } from "./collect";
+import type { CalculationOf, CollectedResults, LaminateResults } from "./collect";
 import { MODULE_REGISTRY } from "../moduleRegistry";
 import { calculationTitle, type ReportContext } from "./context";
 import type { Block, ReportDoc, ReportSection, ReportTemplate, SectionKind } from "./model";
@@ -15,7 +15,7 @@ import { abdSection, laminateCriteria, laminateNotation, laminateSection, loadCa
 import { failureSequenceSection, layerResultsSection } from "./sections/results";
 import { bucklingSection, deformationSection, vibrationSection } from "./sections/plate";
 import { comparisonSection, materialsSection } from "./sections/project";
-import { proofsSection, testsSection } from "./sections/proofs";
+import { othersTitle, proofsSection, testsSection } from "./sections/proofs";
 import { studiesSection } from "./sections/studies";
 
 export interface ReportInfo {
@@ -61,6 +61,15 @@ export function buildReport(
   const { t, locale } = ctx;
   const wants = (kind: SectionKind) => template.sections.includes(kind);
   const sections: ReportSection[] = [];
+  const missing = (calculations: readonly Pick<CalculationOf, "kind" | "name">[]): Block[] => {
+    if (calculations.length === 0) return [];
+    const kinds = [...new Set(calculations.map((c) => c.kind))];
+    const names = kinds.map((kind) => {
+      const own = calculations.filter((c) => c.kind === kind);
+      return calculationTitle(t(MODULE_REGISTRY[kind].labelKey), own.length > 1 ? own.map((c, i) => c.name || `${i + 1}`).join(", ") : own[0].name);
+    });
+    return [{ t: "paragraph", text: t("report.notCovered", { names: names.join("; ") }) }];
+  };
 
   if (wants("materials")) {
     const blocks = materialsSection(collected, ctx);
@@ -70,10 +79,7 @@ export function buildReport(
     const blocks = LAMINATE_PARTS.filter(([kind]) => wants(kind)).flatMap(([, build]) =>
       build(laminate, collected, ctx),
     );
-    if (blocks.length > 0 && laminate.notCovered.length > 0) {
-      const names = laminate.notCovered.map((c) => calculationTitle(t(MODULE_REGISTRY[c.kind].labelKey), c.name));
-      blocks.push({ t: "paragraph", text: t("report.notCovered", { names: names.join("; ") }) });
-    }
+    blocks.push(...missing(laminate.notCovered));
     if (blocks.length > 0) {
       sections.push({
         id: `laminate:${laminate.config.id}`,
@@ -94,6 +100,9 @@ export function buildReport(
     const blocks = studiesSection(collected.studies ?? [], ctx);
     if (blocks.length > 0) sections.push({ id: "studies", title: t("report.section.studies"), blocks });
   }
+
+  const others = missing(collected.notCovered);
+  if (others.length > 0) sections.push({ id: "others", title: othersTitle(ctx), blocks: others });
 
   // The header block (F3.2): what the report is about, at a glance.
   const laminates = collected.laminates;

@@ -1019,6 +1019,7 @@ fn full_extension() -> WebExtension {
         report_templates: vec![ReportTemplate {
             name: "Prüfbericht ]]> <laminate>".into(),
             sections: vec!["abd".into(), "layerResults".into()],
+            left_out: Some(vec!["proofs".into()]),
             laminates: vec!["lam-1".into()],
             load_cases: "all".into(),
             detail: "derivation".into(),
