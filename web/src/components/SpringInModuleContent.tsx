@@ -1,3 +1,4 @@
+import { Symbols } from "./Symbols";
 import { Link } from "react-router-dom";
 import { springInFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
@@ -148,7 +149,7 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
             {t("springIn.geometry")}
             <Info about={t("springIn.geometry")}>
               <p>{t("springIn.geometry.hint")}</p>
-              <p>{t("springIn.alphaThick.hint")}</p>
+              <p><Symbols>{t("springIn.alphaThick.hint")}</Symbols></p>
             </Info>
           </div>
         </div>

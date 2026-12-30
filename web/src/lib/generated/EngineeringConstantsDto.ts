@@ -3,9 +3,10 @@
 /**
  * All of `CltLaminate`'s engineering-constant getters, bundled for the JSON
  * boundary. "Simple"/"fixed" = without/with Poisson restraint; "bend" =
- * derived from bending rather than extensional stiffness.
+ * derived from bending rather than extensional stiffness. With the restraint
+ * there is no Poisson's ratio, so none is given.
  */
-export type EngineeringConstantsDto = { ex_simple: number, ey_simple: number, g_simple: number, nuxy_simple: number, nuyx_simple: number, ex_fixed: number, ey_fixed: number, g_fixed: number, nuxy_fixed: number, nuyx_fixed: number, ex_bend_simple: number, ey_bend_simple: number, g_bend_simple: number, nuxy_bend_simple: number, nuyx_bend_simple: number, ex_bend_fixed: number, ey_bend_fixed: number, g_bend_fixed: number, nuxy_bend_fixed: number, nuyx_bend_fixed: number, 
+export type EngineeringConstantsDto = { ex_simple: number, ey_simple: number, g_simple: number, nuxy_simple: number, nuyx_simple: number, ex_fixed: number, ey_fixed: number, g_fixed: number, ex_bend_simple: number, ey_bend_simple: number, g_bend_simple: number, nuxy_bend_simple: number, nuyx_bend_simple: number, ex_bend_fixed: number, ey_bend_fixed: number, g_bend_fixed: number, 
 /**
  * Seydel's orthotropy parameter.
  */

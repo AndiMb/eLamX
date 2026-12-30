@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-const INDEXED = /(\p{L}+)_([\p{L}\d]+)/gu;
+const INDEXED = /(\p{L}+)_([\p{L}\d]+(?:,[\p{L}\d]+)?)/gu;
 
 /** A text with its symbols set: "j_A" as j with an index A. The catalogs are
  *  plain text and write it with an underscore. */

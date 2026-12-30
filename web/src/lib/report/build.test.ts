@@ -111,8 +111,8 @@ describe("the reference project's report", () => {
       { ...FULL, sections: ["layerResults"], loadCases: "all", laminates: [FULL.laminates[0]] },
       "en",
     );
-    expect(doc.sections.map((s) => s.id)).toEqual(["laminate:00000000-0000-4000-8000-00000000000a"]);
-    const headings = doc.sections[0].blocks.filter((b) => b.t === "heading" && b.level === 2);
+    expect(doc.sections.map((s) => s.id)).toEqual(["overview", "laminate:00000000-0000-4000-8000-00000000000a"]);
+    const headings = doc.sections[1].blocks.filter((b) => b.t === "heading" && b.level === 2);
     expect(headings.map((h) => (h as { text: string }).text)).toEqual([
       "Ply results, load case GM-Krit-Zug",
       "Ply results, load case GM-Krit-Druck",

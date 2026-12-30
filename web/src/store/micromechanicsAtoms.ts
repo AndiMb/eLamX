@@ -11,6 +11,7 @@
 // every analysis in the app able to ignore micromechanics entirely. What it
 // costs is this module's second job: whenever a fibre, a matrix or a model
 // choice changes, the materials that depend on it have to be recomputed.
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import equal from "fast-deep-equal";
@@ -18,8 +19,8 @@ import { elamx } from "../lib/wasm";
 import { materialsAtom } from "./materialsAtoms";
 import type { FibreDto, MatrixMaterialDto, MaterialDto } from "../lib/types";
 
-export const fibresAtom = atomWithStorage<FibreDto[]>("elamx.fibres", []);
-export const matricesAtom = atomWithStorage<MatrixMaterialDto[]>("elamx.matrices", []);
+export const fibresAtom = atomWithStorage<FibreDto[]>("elamx.fibres", [], projectStorage<FibreDto[]>());
+export const matricesAtom = atomWithStorage<MatrixMaterialDto[]>("elamx.matrices", [], projectStorage<MatrixMaterialDto[]>());
 
 /**
  * Recomputes every micromechanic material and writes the result back, or does

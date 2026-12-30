@@ -131,10 +131,11 @@ async function answers(id: string) {
       sweep: first.ok ? (first.values.min_rf ?? null) : NaN,
       reportComparison: comparison.rows[0][7],
       reportSnapshot: comparison.rows[1][7],
-      raw: raw.quantities.find((q) => q.id === "rf_min")!.values[0],
+      // The first number of the raw data, before any ply.
+      raw: raw.quantities[0].values[0],
     },
     report: { rf: row("Maßgebender RF"), ply: row("Maßgebende Lage"), verdict: row("Festigkeit") ?? row("Festigkeit und Schub"), failed: row("Versagende Lagen"), text: JSON.stringify(blocks) },
-    rawName: raw.quantities.find((q) => q.id === "rf_min")!.name.de,
+    rawName: raw.quantities[0].name.de,
   };
 }
 

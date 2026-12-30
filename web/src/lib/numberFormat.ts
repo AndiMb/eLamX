@@ -258,6 +258,10 @@ export function withoutNoise(value: number, scale: number): number {
   return isFiniteResult(value) && Math.abs(value) < NEGLIGIBLE_FRACTION * scale ? 0 : value;
 }
 
+/** A position over the thickness, in mm: one that is off by less than any
+ *  machine could make it lies in the middle. */
+export const withoutLengthNoise = (z: number) => withoutNoise(z, 1);
+
 /**
  * What an entry of an ABD matrix (or its inverse) is small against: its own
  * block. A, B and D have different units, so against the largest entry of all

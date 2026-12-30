@@ -11,6 +11,14 @@ import {
   type LayupError,
 } from "./angleStack";
 
+describe("an angle beyond a full turn", () => {
+  it("is a typing error, not another angle", () => {
+    expect(parseLayup("[0/1000]")).toEqual({ ok: false, error: "turn", at: 3 });
+    expect(parseLayup("[0/±400]s")).toMatchObject({ ok: false, error: "turn" });
+    expect(parseLayup("[0/270/-360]")).toMatchObject({ ok: true });
+  });
+});
+
 describe("normalizeLayerAngle", () => {
   it("reduces to the (-90, 90] representative a fibre direction actually has", () => {
     expect(normalizeLayerAngle(100)).toBe(-80);

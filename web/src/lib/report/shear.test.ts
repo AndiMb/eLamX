@@ -43,6 +43,14 @@ async function report(locale: Locale, change: { q?: number; bare?: boolean; comp
   return { blocks, rows: blocks.flatMap((b: Block) => (b.t === "keyValue" ? b.rows : [])), text: JSON.stringify(blocks), clt: collected.laminates[0].cases[0].clt! };
 }
 
+/** The first table: what is checked, what comes of it, and what governs. */
+function overview(blocks: Block[]) {
+  const [first] = blocks;
+  if (first.t !== "table") throw new Error("no overview");
+  const [, check, , state, detail] = first.table.rows[0];
+  return [check, state, detail];
+}
+
 describe("a load case with transverse forces in the report", () => {
   it.each([
     ["de", "Interlaminarer Schub", "Festigkeit und Schub"],
@@ -54,20 +62,22 @@ describe("a load case with transverse forces in the report", () => {
     const between = tables.find((table) => table.title.startsWith(title))!;
     expect(between.rows).toHaveLength(shear.plies.length);
     expect(between.rows.map((r) => r[4])).toEqual(shear.plies.map((p) => p.reserve_factor));
-    expect(tables[0].columns.map((c) => c.label)).toEqual(expect.arrayContaining(["Qx", "Qy"]));
+    expect(tables[1].columns.map((c) => c.label)).toEqual(expect.arrayContaining(["Qx", "Qy"]));
     expect(rows.map(([name]) => name)).toContain(verdict);
     // The strength of the plies alone is not called the strength.
     expect(rows.map(([name]) => name)).not.toContain(translate(locale, "report.results.verdict"));
   });
 
   it("fails where only the shear does, and names it", async () => {
-    const { rows } = await report("de", { q: 1e5 });
+    const { rows, blocks } = await report("de", { q: 1e5 });
     expect(rows).toContainEqual(["Festigkeit und Schub", "nicht erfüllt"]);
     expect(rows.find(([name]) => name === "Maßgebende Lage")![1]).toMatch(/interlaminarer Schub, Lage \d+/);
+    expect(overview(blocks)).toEqual([expect.stringMatching(/^Festigkeit und Schub, /), "nicht erfüllt", expect.stringMatching(/^interlaminarer Schub, Lage \d+/)]);
   });
 
   it("is not determinable without the strengths for it", async () => {
-    const { rows, text } = await report("de", { bare: true });
+    const { rows, text, blocks } = await report("de", { bare: true });
+    expect(overview(blocks)[1]).toBe("nicht vollständig nachgewiesen");
     expect(rows).toContainEqual(["Festigkeit und Schub", "nicht bestimmbar"]);
     expect(text).toContain("Kennwert fehlt");
   });

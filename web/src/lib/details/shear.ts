@@ -1,4 +1,5 @@
 // The table of the shear between the plies, on the page and in the report.
+import { withoutLengthNoise } from "../numberFormat";
 import type { DetailT } from "../../i18n/details";
 import type { InterlaminarResult } from "../generated/InterlaminarResult";
 
@@ -19,7 +20,7 @@ export function shearTable(result: InterlaminarResult, angles: readonly number[]
       ply.tau_13.extreme,
       ply.tau_23.extreme,
       ply.reserve_factor,
-      ply.critical_z,
+      ply.critical_z === null ? null : withoutLengthNoise(ply.critical_z),
     ]),
   };
 }

@@ -73,7 +73,7 @@ async function rawOf(store: Store, kind: ModuleType, id: string): Promise<RawDat
   return call && (JSON.parse(await elamx.compute_raw(entry, String(call.args[0]))) as RawData);
 }
 
-const VARIANTS: { name: string; kind?: ModuleType; set?: (store: Store, id: string) => void }[] = [
+const VARIANTS: { name: string; kind?: ModuleType; method?: string; set?: (store: Store, id: string) => void }[] = [
   { name: "as it is" },
   { name: "with a loaded plate", kind: "buckling", set: (s, id) => s.set(bucklingInputFamily(id), (i) => ({ ...i, n_x: -10 })) },
   {
@@ -84,11 +84,11 @@ const VARIANTS: { name: string; kind?: ModuleType; set?: (store: Store, id: stri
   { name: "with a load", kind: "boltedJoint", set: (s, id) => s.set(boltedJointInputFamily(id), (i) => ({ ...i, load: 1000 })) },
   { name: "with a load", kind: "bondedJoint", set: (s, id) => s.set(bondedJointInputFamily(id), (i) => ({ ...i, load: 100, adhesive_e: 3000, adhesive_g: 1000 })) },
   { name: "with a load", kind: "profile", set: (s, id) => s.set(profileInputFamily(id), (i) => ({ ...i, force_n: -1000 })) },
-  { name: "with a notched strength", kind: "cutout", set: (s, id) => s.set(cutoutInputFamily(id), (i) => ({ ...i, n_x: 100, notch: { strength0: 500, method: "asc" as const, distance: null, width: 50 } })) },
+  { name: "with a notched strength", kind: "cutout", method: "compute_notch", set: (s, id) => s.set(cutoutInputFamily(id), (i) => ({ ...i, n_x: 100, notch: { strength0: 500, method: "asc" as const, distance: null, width: 50 } })) },
   { name: "with a load", kind: "cutout", set: (s, id) => s.set(cutoutInputFamily(id), (i) => ({ ...i, n_x: 100 })) },
   { name: "with a pressure", kind: "pressureVessel", set: (s, id) => s.set(pressureVesselInputFamily(id), (i) => ({ ...i, pressure: 1, radius: 100 })) },
-  { name: "as a tube", kind: "pressureVessel", set: (s, id) => s.set(pressureVesselInputFamily(id), (i) => ({ ...i, pressure: 1, radius: 100, torque: 1000 })) },
-  { name: "bent open", kind: "springIn", set: (s, id) => s.set(springInInputFamily(id), (i) => ({ ...i, radius: 8, opening_moment: 5 })) },
+  { name: "as a tube", kind: "pressureVessel", method: "compute_tube", set: (s, id) => s.set(pressureVesselInputFamily(id), (i) => ({ ...i, pressure: 1, radius: 100, torque: 1000 })) },
+  { name: "bent open", kind: "springIn", method: "compute_corner_unfolding", set: (s, id) => s.set(springInInputFamily(id), (i) => ({ ...i, radius: 8, opening_moment: 5 })) },
 ];
 
 const LAMINATES = { symmetric: [[0, 45, -45, 90], true], unsymmetric: [[0, 45, 90, 30], false] } as const;
@@ -128,6 +128,8 @@ describe("where a page shows a result there are raw data", () => {
     const raw = await rawOf(store, kind, id);
     expect(raw, line).not.toBeNull();
     expect(raw!.quantities.length).toBeGreaterThan(0);
+    // They open on what the result line is from.
+    if (variant.method) expect(raw!.method).toBe(variant.method);
   });
 
   it("was asked of every kind", () => {

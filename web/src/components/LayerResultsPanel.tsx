@@ -6,7 +6,7 @@ import { knownReservesFamily, materialsByIdAtom, plyMiddleFamily } from "../stor
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { checkName } from "../lib/types";
 import { markedLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
-import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
+import { formatSignificant, matrixScale, withoutLengthNoise, withoutNoise } from "../lib/numberFormat";
 import { plyPlaces, plyStateTable } from "../lib/rawData";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
@@ -138,7 +138,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                         </>
                       )}
                       <td className="num wide-only">
-                        {formatSignificant(ply.zm + (offset * ply.thickness) / 2, 4, locale)}
+                        {formatSignificant(withoutLengthNoise(ply.zm + (offset * ply.thickness) / 2), 4, locale)}
                       </td>
                       {state[quantity].map((value, i) => (
                         <td className="num" key={i}>

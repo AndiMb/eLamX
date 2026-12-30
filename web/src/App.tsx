@@ -7,6 +7,7 @@ import { useResolvedMicromechanics } from "./store/useResolvedMicromechanics";
 import { useGlobalShortcuts } from "./lib/commands";
 import { useProjectHistory } from "./lib/history";
 import { ProjectTree } from "./components/ProjectTree";
+import { NOTICES_ID } from "./components/ProjectActions";
 import { TopBar } from "./components/TopBar";
 import { CommandPalette } from "./components/CommandPalette";
 import { ReportLauncher } from "./components/ReportLauncher";
@@ -71,6 +72,7 @@ function Shell() {
     return (
       <div className="app mobile">
         <TopBar />
+        <div id={NOTICES_ID} />
         <div className="app-body">
           <main className="content mobile-content">
             <Pages />
@@ -85,6 +87,7 @@ function Shell() {
   return (
     <div className="app">
       <TopBar />
+      <div id={NOTICES_ID} />
       <CommandPalette />
       <ReportLauncher />
       <div className="app-body">

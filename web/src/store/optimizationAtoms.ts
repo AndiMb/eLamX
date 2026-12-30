@@ -6,6 +6,7 @@
 // difference between this module's plumbing and the rest of the app's, and it
 // is why the result lives in its own atom rather than being derived from the
 // input.
+import { isStored, projectStorage } from "../lib/projectStorage";
 import type { Unknown } from "../lib/generated/Unknown";
 import { atom, type WritableAtom } from "jotai";
 import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
@@ -26,7 +27,6 @@ import { setupProblem, type OptimizationSetup } from "../lib/optimization/setup"
 import { elamx } from "../lib/wasm";
 import { t } from "../i18n";
 import { emptyLoads } from "../lib/types";
-import { isStored } from "./analysisAtoms";
 import { storedPlaceAtom } from "./lastPlace";
 import { activeLoadCaseFamily, laminateIdsAtom, loadsOf } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
@@ -67,7 +67,7 @@ export function defaultGeneticParameters(): GeneticParametersDto {
   };
 }
 
-const json = createJSONStorage<OptimizationSetup>(() => localStorage);
+const json = projectStorage<OptimizationSetup>();
 
 /** Where the search's input is stored, and with it the answer to whether a
  *  search was ever set up at all.
@@ -108,7 +108,7 @@ export const optimizationInputAtom: WritableAtom<OptimizationSetup, [SetupUpdate
 export const optimizerAtom = atomWithStorage<OptimizerKindId>(
   "elamx.optimization.optimizer",
   "sequential",
-  createJSONStorage<OptimizerKindId>(() => localStorage),
+  projectStorage<OptimizerKindId>(),
   { getOnInit: true },
 );
 
@@ -138,7 +138,7 @@ export const optimizationMetaAtom = atomWithStorage<OptimizationMeta>(
   "elamx.optimization.meta",
   // OptimizationModuleData: angleType 0, name from the German bundle.
   { name: "Optimierung", angleType: 0 },
-  createJSONStorage<OptimizationMeta>(() => localStorage),
+  projectStorage<OptimizationMeta>(),
   { getOnInit: true },
 );
 

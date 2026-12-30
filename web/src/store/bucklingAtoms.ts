@@ -5,10 +5,11 @@
 // and editing it must not invalidate the CLT chain, which knows nothing about
 // plates. The laminate itself is read from laminateRequestFamily so the layup and
 // materials stay a single source of truth.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withPlateDefaults } from "../lib/stiffeners";
@@ -48,7 +49,7 @@ export function defaultBucklingInput(): BucklingInputDto {
 
 // Wrapped rather than used raw: an input persisted before stiffeners existed
 // has no list at all, and the editor reads it before the core ever sees it.
-const json = createJSONStorage<BucklingInputDto>(() => localStorage);
+const json = projectStorage<BucklingInputDto>();
 const storage = {
   ...json,
   getItem: (key: string, initial: BucklingInputDto) => withPlateDefaults(json.getItem(key, initial)),

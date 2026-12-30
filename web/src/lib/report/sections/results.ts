@@ -16,6 +16,7 @@ import { translateDetail, type DetailT } from "../../../i18n/details";
 import { loadCasesOf, type LaminateConfig } from "../../../store/laminateAtoms";
 import type { LaminateResults, LoadCaseResults } from "../collect";
 import type { Block } from "../model";
+import type { ProofAnswer } from "../../../components/details/results";
 
 const VERDICT_KEYS = {
   holds: "report.results.holds",
@@ -52,6 +53,13 @@ function strengthRows(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCo
     [t("report.results.failedPlies"), `${failedPlies(clt)} / ${clt.layer_results.length}`],
     [title, t(VERDICT_KEYS[verdict.state])],
   ];
+}
+
+/** What a load case comes to, for the overview. */
+export function strengthAnswer({ verdict }: LoadCaseResults, config: LaminateConfig, ctx: ReportContext): ProofAnswer {
+  const unloaded = verdict?.state === "unloaded";
+  if (verdict?.state !== "holds" && verdict?.state !== "fails") return { reserve: null, complete: false, detail: "", ...(unloaded ? { unloaded } : {}) };
+  return { reserve: verdict.reserve, complete: true, detail: governingText(verdict, config, ctx.t, ctx.locale) };
 }
 
 /** The shear between the plies from the transverse forces of a load case. */
@@ -245,7 +253,8 @@ function failureSequence(
     fibreFailedCount: iteration.fibre_failed.filter(Boolean).length,
     plyCount: iteration.matrix_failed.length,
   }));
-  if (path.length > 0) {
+  // Without a finite factor there is nothing on the axis.
+  if (path.some((p) => Number.isFinite(p.reserveFactor))) {
     const angles = results.base?.layer_contributions ?? [];
     blocks.push({
       t: "figure",
@@ -269,8 +278,8 @@ function failureSequence(
         lpf: r.exceedance_factor?.reserve_factor ?? null,
       },
     });
-    blocks.push({ t: "table", table: lpfPathTable(path, t, locale) });
   }
+  if (path.length > 0) blocks.push({ t: "table", table: lpfPathTable(path, t, locale) });
   blocks.push(...derivation(ctx, lastPlyFailureFormula(outcome.input.degradation_factor, r.iterations.length, ctx)));
   blocks.push({
     t: "paragraph",

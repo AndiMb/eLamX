@@ -51,8 +51,7 @@ describe("Metrik der Reservefaktoren", () => {
 
   it("findet die maßgebende Seite und die kritische Lage", () => {
     expect(governingSurface(layer(1, 2, 1.5))).toMatchObject({ position: "upper", criterion: "hashin" });
-    // A tie goes to the lower surface, as in the core.
-    // The order of the core: from the top down.
+    // A tie goes to the upper surface, as in the core's load cases and raw data.
     expect(governingSurface(layer(1, 2, 2)).position).toBe("upper");
     expect(criticalLayerIndex([layer(1, 3, 4), layer(2, 2, 1.2), layer(3, 1.2, 5)])).toBe(1);
     expect(criticalLayerIndex([])).toBe(-1);

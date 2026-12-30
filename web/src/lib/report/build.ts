@@ -1,6 +1,6 @@
 // A template and the results it asked for, as a `ReportDoc`.
 //
-// Order: the materials, then one section per laminate with the parts the
+// Order: the reserve factors at a glance, the materials, then one section per laminate with the parts the
 // template chose, then the comparison. Each part comes from a builder in
 // sections/, which takes the laminate's results and the context and returns
 // blocks - nothing else, so a new part is a new builder and a line here.
@@ -14,6 +14,7 @@ import type { Block, ReportDoc, ReportSection, ReportTemplate, SectionKind } fro
 import { abdSection, laminateCriteria, laminateNotation, laminateSection, loadCasesSection } from "./sections/laminate";
 import { failureSequenceSection, layerResultsSection } from "./sections/results";
 import { bucklingSection, deformationSection, vibrationSection } from "./sections/plate";
+import { overviewSection } from "./sections/overview";
 import { comparisonSection, materialsSection } from "./sections/project";
 import { othersTitle, proofsSection, testsSection } from "./sections/proofs";
 import { studiesSection } from "./sections/studies";
@@ -71,6 +72,8 @@ export function buildReport(
     return [{ t: "paragraph", text: t("report.notCovered", { names: names.join("; ") }) }];
   };
 
+  const overview = overviewSection(collected, wants, ctx);
+  if (overview.length > 0) sections.push({ id: "overview", title: t("report.overview.title"), blocks: overview });
   if (wants("materials")) {
     const blocks = materialsSection(collected, ctx);
     if (blocks.length > 0) sections.push({ id: "materials", title: t("report.section.materials"), blocks });

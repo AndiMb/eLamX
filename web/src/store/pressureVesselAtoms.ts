@@ -4,11 +4,12 @@
 // the laminate itself read from laminateRequestFamily. No load case is
 // involved - the vessel's load IS its pressure and radius, and the wall's
 // curvature is prescribed rather than loaded.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { parseReserves } from "../lib/reserve";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { PressureVesselInputDto, PressureVesselResponse } from "../lib/types";
@@ -28,7 +29,7 @@ export function defaultPressureVesselInput(): PressureVesselInputDto {
   };
 }
 
-const storage = createJSONStorage<PressureVesselInputDto>(() => localStorage);
+const storage = projectStorage<PressureVesselInputDto>();
 
 export const pressureVesselStorageKey = (laminateId: string) => `elamx.vessel.${laminateId}`;
 

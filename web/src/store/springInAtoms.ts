@@ -5,10 +5,11 @@
 // the laminate. What is unusual here is how cheap the result is - a handful of
 // multiplications on top of the ABD matrix - so there is no separate summary
 // atom and nothing is sliced out of the response.
+import { projectStorage } from "../lib/projectStorage";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
-import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
+import { atomWithStorage, selectAtom } from "jotai/utils";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { SpringInInputDto, SpringInResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -47,7 +48,7 @@ function normalise(input: SpringInInputDto): SpringInInputDto {
   return { ...fallback, ...input, model };
 }
 
-const json = createJSONStorage<SpringInInputDto>(() => localStorage);
+const json = projectStorage<SpringInInputDto>();
 const storage = {
   ...json,
   getItem: (key: string, initial: SpringInInputDto) => normalise(json.getItem(key, initial)),

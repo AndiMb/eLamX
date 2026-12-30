@@ -1,6 +1,7 @@
 // The stacking-rule check (F2.7): its thresholds, which belong to the project
 // and travel in the file's <webExtension>, and its verdict per laminate,
 // which the core computes.
+import { projectStorage } from "../lib/projectStorage";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage } from "jotai/utils";
@@ -19,6 +20,7 @@ export const DEFAULT_RULE_SETTINGS: RuleSettings = { min_fraction: 0.1, max_cons
 export const stackingRuleSettingsAtom = atomWithStorage<RuleSettings | null>(
   "elamx.stackingRuleSettings",
   null,
+  projectStorage<RuleSettings | null>(),
 );
 
 export const effectiveRuleSettingsAtom = atom<RuleSettings>(
