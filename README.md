@@ -1,8 +1,8 @@
 # eLamX Web
 
-A from-scratch web reimplementation of [eLamX](https://www.tu-dresden.de/ing/maschinenwesen/ilr/lft/elamx), the classical laminate theory (CLT) calculation tool for fiber-reinforced composites. The calculation core is ported from the original Java desktop application to Rust and compiled to WebAssembly; the UI is a new React/TypeScript frontend.
+A from-scratch web reimplementation of [eLamX²](https://github.com/AndiMb/eLamX2), the classical laminate theory (CLT) calculation tool for fiber-reinforced composites. The calculation core is ported from the Java desktop program to Rust and compiled to WebAssembly; the UI is a new React/TypeScript frontend. Version 0.5.0 calculates as eLamX² 3.4.0 does and shares its project files ([more on both](#elamx-web-and-elamx)).
 
-![A rectangular plate of a 16-ply laminate under transverse load, coloured by the stress along the fibres, with its supports, its load and the colour bar](docs/images/plate-3d.png)
+![A rectangular plate of an eight-ply laminate under transverse load, coloured by the stress along the fibres, with its supports, its load and the colour bar](docs/images/plate-3d.png)
 
 ## What it does
 
@@ -13,21 +13,28 @@ of it bends, and at what load it buckles. eLamX Web does that arithmetic and
 then draws the answer.
 
 - **Analyses per laminate** — layer-by-layer CLT with the ABD matrix and a
-  failure check per ply, last-ply failure with the failure sequence from the
-  first ply to the last, the laminate failure body with the current load as a
-  point on it, plate buckling, deflection and free vibration (with
-  stiffeners), spring-in of a cured corner, the stress field around a cutout,
-  thin-walled pressure vessels, and material cards for Nastran, Abaqus, ANSYS
-  and LS-DYNA.
-- **Per material and per project** — micromechanics from fibre and matrix, the
-  carpet plot, the 3D failure body of any of 26 criteria (24 for composites,
-  von Mises and Tresca for metals) drawn to scale, a stacking-sequence search
-  with the other analyses as constraints, a comparison of laminates and load
-  cases side by side, and studies: a criteria matrix and parameter sweeps.
+  failure check per ply, shear between the plies from transverse forces,
+  last-ply failure with the failure sequence from the first ply to the last,
+  the laminate failure body with the current load as a point on it, plate
+  buckling, deflection and free vibration (with stiffeners), the stress field
+  around a cutout and the notched strength of a circular hole, spring-in of a
+  cured corner and its unfolding under a moment, pressure vessels and tubes
+  under combined loads with buckling, and material cards for Nastran, Abaqus,
+  ANSYS and LS-DYNA.
+- **Joints and beams** — bolted joints, bonded lap joints, and beam sections
+  made of laminates, which can serve as stiffeners of a plate.
+- **Per material and per project** — a database of 56 materials with the source
+  of their values, micromechanics from fibre and matrix, the carpet plot, the
+  3D failure body of any of 26 criteria (24 for composites, von Mises and
+  Tresca for metals) drawn to scale, sandwich panels with finite elements,
+  draping of a ply over eleven bodies, a stacking-sequence search with the
+  other analyses as constraints, a comparison of laminates and load cases side
+  by side, studies (a criteria matrix and parameter sweeps), and the evaluation
+  of test series.
 - **Work with the results** — undo across the whole project, a layup pasted
-  from Excel or typed as `[0/±45/90]2s`, several failure criteria per ply with
-  the governing one named, RF, inverse RF or margin of safety, every table to
-  Excel or CSV, every chart as PNG, SVG or CSV, and a PDF report with the
+  from Excel or typed as `[0/±45/90]2s`, several failure criteria per ply, each
+  with its own load level and the governing one named, RF, inverse RF or margin of safety, every table to
+  Excel or CSV, the raw data of a calculation as CSV or JSON, every chart as PNG, SVG or CSV, and a PDF report with the
   derivations in it.
 - **A plate you can actually look at** — the deflected laminate as a solid with
   its real thickness and its plies visible at the cut edge, coloured by any of
@@ -35,9 +42,7 @@ then draws the answer.
   loads are drawn where they act, the extremes are marked, and pointing at the
   plate reads off the value.
 - **It answers to the original** — the calculation core is checked against
-  numbers produced by eLamX 3.x itself, and those numbers are in the repository.
-  Projects stay `.elamx` files that eLamX 3.x opens: what only the web version
-  knows sits in a `<webExtension>` element the original reads past.
+  numbers produced by eLamX² itself, and those numbers are in the repository.
 
 Nothing leaves the machine it is opened on: the core is WebAssembly, there is
 no server and no account. The same build runs in a browser tab and, wrapped in
@@ -47,12 +52,43 @@ unsigned, so your system will ask whether you meant it.
 
 | | |
 | --- | --- |
-| ![The stacking editor: sixteen plies with their angles, thicknesses and materials, beside a preview of the stack](docs/images/laminate.png) | ![The first buckling mode of a plate under uniaxial compression, with the load arrows on its edges](docs/images/buckling.png) |
+| ![The stacking editor: the plies of a symmetric laminate with their angles, thicknesses and materials, beside a preview of the stack](docs/images/laminate.png) | ![The first buckling mode of a plate under uniaxial compression, with the load arrows on its edges](docs/images/buckling.png) |
 | The stack, edited where it is read. | The first buckling mode, and the load that causes it. |
 
 The interface is German and English; the screenshots show German. It works on
 a phone as well as on a desktop: below 640 px the laminate tree becomes a tab
 bar, tables become cards and the heavier panels fold away.
+
+<!-- WEB ADDRESS: take this comment away once the page is online, and check the
+     address first.
+**Try it in the browser: [andimb.github.io/eLamX](https://andimb.github.io/eLamX/)** —
+nothing to install, and after the first visit it works without a network.
+-->
+
+## eLamX Web and eLamX²
+
+[eLamX² 3.4.0](https://github.com/AndiMb/eLamX2/releases/latest) is the desktop
+program in Java, with a [wiki](https://github.com/AndiMb/eLamX2/wiki) on the
+theory, the limits and an example for each calculation, which holds for both
+programs.
+
+| | eLamX Web | eLamX² |
+| --- | --- | --- |
+| Runs | in a browser, on a phone too, or as a desktop program without Java | as a Java program |
+| Calculations | those of eLamX² 3.4.0; besides, the comparison, studies, a PDF report and saved drapings | the same; besides, the batch mode with text and HDF5 output |
+| Projects | `.elamx`, kept in the browser until you save them | `.elamx` files |
+
+**Projects go both ways.** Each program opens what the other has saved and
+keeps the inputs it does not use itself. What only the web version knows -
+studies, drapings, more than two criteria of a ply - sits in a
+`<webExtension>` element that eLamX² carries along.
+
+- A project with inputs that are new in eLamX² 3.4 - a second criterion or a
+  load level, transverse forces, joints, sections, tubes with more loads - is
+  saved as file version 2. eLamX² 3.1 to 3.3 refuse it, because they would
+  leave those inputs out of the result. The app says so at the first save.
+- **eLamX Web 0.4.0 does open such files, leaves the inputs out and deletes
+  them when it saves.** Please update it wherever such projects are edited.
 
 ## Structure
 
@@ -243,8 +279,8 @@ file of its own, by `lazyPage()`.
 
 ## Languages
 
-The UI ships in English and German, switchable at runtime via the picker in the
-top bar (the choice is remembered in `localStorage`; on first visit the browser's
+The UI ships in English and German, switchable at runtime in the menu at the top
+right (the choice is remembered in `localStorage`; on first visit the browser's
 `navigator.languages` decides, falling back to English).
 
 Translations live in `web/src/i18n/`:
@@ -293,7 +329,7 @@ cargo test
 ```
 
 This includes the golden-master suite in `core/tests/golden/`, which compares
-the port against numbers the original Java eLamX 3.x produced. Those numbers are
+the port against numbers the original Java eLamX² produced. Those numbers are
 checked in, so the suite needs no Java installation - see
 `core/tests/golden/README.md` for how to regenerate them when the cases change.
 
