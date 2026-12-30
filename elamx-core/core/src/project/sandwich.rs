@@ -1,0 +1,104 @@
+//! `<sandwiches>`: a section of the project, because a sandwich refers to one or
+//! two of its laminates.
+//!
+//! Reference: eLamX2/Sandwich_UI/src/de/elamx/sandwichui/SandwichLoadSaveHook.java.
+//! As there, a missing number takes its default and an item that cannot be read
+//! costs only itself; here it also stays in the file.
+
+use super::read::{attr, serialise, text};
+use super::web_extension::ImportNotice;
+use super::write::{escape, num, tag};
+use super::{NamedSandwich, RawElement};
+use crate::sandwich::{EdgeSupport, SandwichInput, SandwichMesh, SandwichStructure, SANDWICH_VALUES};
+use roxmltree::Node;
+
+pub(super) const LIST: &str = "sandwiches";
+const ITEM: &str = "sandwich";
+
+/// The names of eLamX's enums.
+const STRUCTURES: [(&str, SandwichStructure); 2] = [("PLATE", SandwichStructure::Plate), ("BENDING", SandwichStructure::Bending)];
+const MESHES: [(&str, SandwichMesh); 3] = [("COARSE", SandwichMesh::Coarse), ("MEDIUM", SandwichMesh::Medium), ("FINE", SandwichMesh::Fine)];
+const SUPPORTS: [(&str, EdgeSupport); 3] = [("FREE", EdgeSupport::Free), ("SIMPLE", EdgeSupport::Simple), ("CLAMPED", EdgeSupport::Clamped)];
+
+fn value<T: Copy>(names: &[(&str, T)], name: &str) -> Option<T> {
+    names.iter().find(|n| n.0 == name).map(|n| n.1)
+}
+
+fn name<T: PartialEq>(names: &'static [(&str, T)], value: T) -> &'static str {
+    names.iter().find(|n| n.1 == value).map_or("", |n| n.0)
+}
+
+/// The sandwiches of the file; what cannot be read goes to `unsupported` as it is.
+pub(super) fn read(root: Node, unsupported: &mut Vec<RawElement>, notices: &mut Vec<ImportNotice>) -> Vec<NamedSandwich> {
+    let mut found = Vec::new();
+    for node in root.children().filter(|n| n.has_tag_name(LIST)).flat_map(|n| n.children()).filter(|n| n.is_element()) {
+        let result = if node.has_tag_name(ITEM) { item(node) } else { Err(node.tag_name().name()) };
+        match result {
+            Ok(sandwich) => found.push(sandwich),
+            Err(field) => {
+                notices.push(ImportNotice::UnreadableSandwich {
+                    name: attr(node, "name").unwrap_or_default().to_string(),
+                    field: field.to_string(),
+                });
+                unsupported.push(RawElement { tag: node.tag_name().name().to_string(), xml: serialise(node) });
+            }
+        }
+    }
+    found
+}
+
+/// Or the name of the first element that is wrong.
+fn item<'a>(node: Node<'a, 'a>) -> Result<NamedSandwich, &'a str> {
+    let filled = |name: &str| text(node, name).filter(|t| !t.is_empty());
+    let mut input = SandwichInput {
+        structure: filled("structure").and_then(|t| value(&STRUCTURES, t)).ok_or("structure")?,
+        mesh: filled("mesh").and_then(|t| value(&MESHES, t)).ok_or("mesh")?,
+        ..Default::default()
+    };
+    let edges: Option<Vec<EdgeSupport>> = filled("edges").unwrap_or_default().split_whitespace().map(|t| value(&SUPPORTS, t)).collect();
+    input.edges = edges.and_then(|e| e.try_into().ok()).ok_or("edges")?;
+    for quantity in SANDWICH_VALUES {
+        let number = match filled(quantity.name) {
+            Some(text) => text.parse().map_err(|_| quantity.name)?,
+            None => quantity.default,
+        };
+        if !quantity.allows(number) {
+            return Err(quantity.name);
+        }
+        (quantity.set)(&mut input, number);
+    }
+    Ok(NamedSandwich {
+        name: attr(node, "name").unwrap_or_default().to_string(),
+        upper_laminate: filled("upperlaminate").map(str::to_string),
+        lower_laminate: filled("lowerlaminate").map(str::to_string),
+        mirrored: filled("mirrored").is_none_or(|t| t.eq_ignore_ascii_case("true")),
+        input,
+    })
+}
+
+pub(super) fn write(sandwiches: &[NamedSandwich], unsupported: &[RawElement], out: &mut String) {
+    if sandwiches.is_empty() && unsupported.is_empty() {
+        return;
+    }
+    out.push_str(&format!("    <{LIST}>\n"));
+    for s in sandwiches {
+        out.push_str(&format!("        <{ITEM} name=\"{}\">\n", escape(&s.name)));
+        tag(out, 12, "structure", name(&STRUCTURES, s.input.structure));
+        tag(out, 12, "mesh", name(&MESHES, s.input.mesh));
+        tag(out, 12, "edges", &s.input.edges.map(|e| name(&SUPPORTS, e)).join(" "));
+        for (name, laminate) in [("upperlaminate", &s.upper_laminate), ("lowerlaminate", &s.lower_laminate)] {
+            if let Some(uuid) = laminate {
+                tag(out, 12, name, &escape(uuid));
+            }
+        }
+        tag(out, 12, "mirrored", &s.mirrored.to_string());
+        for quantity in SANDWICH_VALUES {
+            tag(out, 12, quantity.name, &num((quantity.get)(&s.input)));
+        }
+        out.push_str(&format!("        </{ITEM}>\n"));
+    }
+    for item in unsupported {
+        out.push_str(&format!("        {}\n", item.xml));
+    }
+    out.push_str(&format!("    </{LIST}>\n"));
+}

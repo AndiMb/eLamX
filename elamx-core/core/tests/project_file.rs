@@ -12,8 +12,9 @@ use elamx_core::plate::Stiffener;
 use elamx_core::project::{
     read_elamx, write_elamx, ComparisonState, ComparisonVariant, ImportNotice, LayerCriteriaEntry, LoadCaseRef, MatrixSpec, ReportTemplate,
     Project, ReadError, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec, Variation,
-    WebExtension, WEB_EXTENSION_TAG,
+    NamedSandwich, SavedDraping, SavedDrapingVariant, WebExtension, WEB_EXTENSION_TAG,
 };
+use elamx_core::sandwich::{EdgeSupport, SandwichInput, SandwichMesh, SandwichStructure, SANDWICH_VALUES};
 use elamx_core::cutout::CutoutInput;
 use elamx_core::optimization::Constraint;
 use elamx_core::plate::DeformationInput;
@@ -1038,6 +1039,15 @@ fn full_extension() -> WebExtension {
             ],
         }),
         stacking_rule_settings: Some(elamx_core::stacking_rules::RuleSettings { min_fraction: 0.125, max_consecutive: 3 }),
+        drapings: vec![SavedDraping {
+            id: "d1".into(),
+            name: "Kuppel".into(),
+            body: "dome".into(),
+            dimensions: vec![125.0, 25.0, 70.0],
+            variants: vec![SavedDrapingVariant { start_u: 0.25, spacing: 5.5, fabric: "unidirectional".into(), ..Default::default() }; 2],
+            locking_angle: 40.0,
+            quantity: "warp".into(),
+        }],
         ..WebExtension::new()
     }
 }
@@ -1432,3 +1442,110 @@ fn studies_and_snapshots_survive_a_second_round_trip() {
     assert_eq!(twice.web_extension.unwrap().snapshots[0].laminate.layers.len(), once.laminates[0].laminate.layers.len());
 }
 
+
+// ---------------------------------------------------------------------------
+// Sandwich
+// ---------------------------------------------------------------------------
+
+/// Written by eLamX: golden/modules/ModulesGolden.java calls its own hook.
+const JAVA_SANDWICH: &str = include_str!("golden/modules/sandwich.elamx");
+
+/// What the generator set.
+fn java_sandwiches() -> Vec<NamedSandwich> {
+    let mut input = SandwichInput {
+        structure: SandwichStructure::Bending,
+        mesh: SandwichMesh::Fine,
+        edges: [EdgeSupport::Free, EdgeSupport::Simple, EdgeSupport::Clamped, EdgeSupport::Free],
+        ..Default::default()
+    };
+    // Every number different, so that none can be mistaken for another
+    for (i, value) in SANDWICH_VALUES.iter().enumerate() {
+        (value.set)(&mut input, 1.5 + i as f64);
+    }
+    input.nx = -1.25e-10;
+    let first = NamedSandwich {
+        name: "Prüfkörper <1> & \"2\"".into(),
+        upper_laminate: Some("lam-1".into()),
+        lower_laminate: Some("lam-2".into()),
+        mirrored: false,
+        input,
+    };
+    let second = NamedSandwich { name: "leer".into(), upper_laminate: None, lower_laminate: None, mirrored: true, input: Default::default() };
+    vec![first, second]
+}
+
+#[test]
+fn reads_the_sandwiches_elamx_wrote() {
+    let project = read_elamx(JAVA_SANDWICH).unwrap();
+    assert_eq!(project.sandwiches, java_sandwiches());
+    assert!(project.import_notices.is_empty() && project.unsupported_sections.is_empty());
+}
+
+/// The same elements in the same order with the same content as in eLamX's file.
+#[test]
+fn writes_sandwiches_as_elamx_does() {
+    let content = |xml: &str| -> Vec<(String, String)> {
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let list = doc.descendants().find(|n| n.has_tag_name("sandwiches")).unwrap();
+        list.descendants()
+            .filter(|n| n.is_element())
+            .map(|n| {
+                let text = n.text().unwrap_or_default().trim();
+                // 1.0E-10 and 0.0000000001 are the same number
+                let text = text.parse::<f64>().map_or(text.to_string(), |v| v.to_string());
+                (n.tag_name().name().to_string() + n.attribute("name").unwrap_or_default(), text)
+            })
+            .collect()
+    };
+    let written = write_elamx(&Project { sandwiches: java_sandwiches(), ..read_elamx(&reference_xml()).unwrap() });
+    assert_eq!(content(&written), content(JAVA_SANDWICH));
+    assert_eq!(read_elamx(&written).unwrap().sandwiches, java_sandwiches());
+}
+
+#[test]
+fn a_project_without_a_sandwich_has_no_such_section() {
+    assert!(!write_elamx(&read_elamx(&reference_xml()).unwrap()).contains("sandwich"));
+}
+
+/// What is missing takes its default; what is wrong stays in the file and is
+/// reported, and costs only itself.
+#[test]
+fn unreadable_sandwiches_stay_in_the_file() {
+    let item = |name: &str, structure: &str, edges: &str, more: &str| {
+        format!("<sandwich name=\"{name}\"><structure>{structure}</structure><mesh>FINE</mesh><edges>{edges}</edges>{more}</sandwich>")
+    };
+    let good = "SIMPLE SIMPLE SIMPLE SIMPLE";
+    let items = [
+        item("good", "PLATE", good, "<length>400</length><unknown>1</unknown>"),
+        item("shape", "SHELL", good, ""),
+        item("three", "PLATE", "FREE FREE FREE", ""),
+        item("negative", "PLATE", good, "<length>-1.0</length>"),
+        item("infinite", "PLATE", good, "<nx>Infinity</nx>"),
+        item("text", "PLATE", good, "<nx>viel</nx>"),
+        "<sandwich name=\"empty\"/>".to_string(),
+        "<panel name=\"later\"/>".to_string(),
+    ];
+    let xml = format!("<elamx version=\"1\"><laminates/><materials/><sandwiches>{}</sandwiches></elamx>", items.concat());
+    let project = read_elamx(&xml).unwrap();
+    let expected = SandwichInput { length: 400.0, mesh: SandwichMesh::Fine, ..Default::default() };
+    assert_eq!(project.sandwiches.len(), 1);
+    assert_eq!(project.sandwiches[0].input, expected);
+    assert!(project.sandwiches[0].mirrored);
+    let notice = |name: &str, field: &str| ImportNotice::UnreadableSandwich { name: name.into(), field: field.into() };
+    assert_eq!(
+        project.import_notices,
+        [
+            notice("shape", "structure"),
+            notice("three", "edges"),
+            notice("negative", "length"),
+            notice("infinite", "nx"),
+            notice("text", "nx"),
+            notice("empty", "structure"),
+            notice("later", "panel"),
+        ]
+    );
+    let written = write_elamx(&project);
+    let again = read_elamx(&written).unwrap();
+    assert_eq!((&again.sandwiches, &again.import_notices), (&project.sandwiches, &project.import_notices));
+    assert_eq!(write_elamx(&again), written);
+}

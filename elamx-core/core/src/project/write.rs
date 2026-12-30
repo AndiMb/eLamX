@@ -71,6 +71,8 @@ pub fn write_elamx(project: &Project) -> String {
         out.push_str("    </optimizations>\n");
     }
 
+    super::sandwich::write(&project.sandwiches, &project.unsupported_sandwiches, &mut out);
+
     // Only when there is something in it, so a project that uses no web-only
     // feature is written exactly as eLamX 3.x would write it. And not at all
     // when the file already carried one this build could not read: that is a
@@ -702,7 +704,7 @@ fn write_stiffeners(stiffeners: &[Stiffener], out: &mut String) {
     }
 }
 
-fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
+pub(super) fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
     out.push_str(&" ".repeat(indent));
     out.push('<');
     out.push_str(name);
@@ -717,7 +719,7 @@ fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
 /// trailing `.0`, everything else prints as short as round-trips exactly.
 /// Rust's own `{}` already produces the shortest round-tripping form, so only
 /// the integral case needs help.
-fn num(value: f64) -> String {
+pub(super) fn num(value: f64) -> String {
     if value == 0.0 {
         // Keeps -0.0 from printing as "-0.0", which is noise in a diff.
         return "0.0".to_string();

@@ -62,6 +62,9 @@ pub struct WebExtension {
     /// defaults, so this never makes a whole extension unreadable.
     #[serde(default)]
     pub stacking_rule_settings: Option<crate::stacking_rules::RuleSettings>,
+    /// Drapings, which eLamX 3.x does not store at all.
+    #[serde(default)]
+    pub drapings: Vec<SavedDraping>,
 }
 
 impl WebExtension {
@@ -84,6 +87,7 @@ impl WebExtension {
             && self.report_templates.is_empty()
             && self.comparison.is_none()
             && self.stacking_rule_settings.is_none()
+            && self.drapings.is_empty()
     }
 }
 
@@ -146,6 +150,69 @@ impl Default for ReportTemplate {
             paper: "a4".into(),
             author: String::new(),
             signature: false,
+        }
+    }
+}
+
+/// A draping: a body with one or more plies to compare on it.
+///
+/// Flat, with plain strings and defaults, for the reason [`ReportTemplate`]
+/// gives. The names are those of `DrapingInput`, which is made from a variant and
+/// the body; one this build does not know is refused when it is calculated.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(default)]
+pub struct SavedDraping {
+    pub id: String,
+    pub name: String,
+    pub body: String,
+    pub dimensions: Vec<f64>,
+    pub variants: Vec<SavedDrapingVariant>,
+    /// Shear angle from which wrinkles are to be expected, degrees.
+    pub locking_angle: f64,
+    /// `shear`, `warp` or `weft`: what the colours show.
+    pub quantity: String,
+}
+
+impl Default for SavedDraping {
+    fn default() -> Self {
+        SavedDraping {
+            id: String::new(),
+            name: String::new(),
+            body: "hemisphere".into(),
+            dimensions: Vec::new(),
+            variants: Vec::new(),
+            locking_angle: 45.0,
+            quantity: "shear".into(),
+        }
+    }
+}
+
+/// How one ply lies on the body of a [`SavedDraping`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[serde(default)]
+pub struct SavedDrapingVariant {
+    pub start_u: f64,
+    pub start_v: f64,
+    pub warp_angle: f64,
+    pub weave_angle: f64,
+    /// Mesh size in mm; 0 for the usual one.
+    pub spacing: f64,
+    pub fabric: String,
+    pub start_line: String,
+}
+
+impl Default for SavedDrapingVariant {
+    fn default() -> Self {
+        SavedDrapingVariant {
+            start_u: 0.0,
+            start_v: 0.0,
+            warp_angle: 0.0,
+            weave_angle: 90.0,
+            spacing: 0.0,
+            fabric: "woven".into(),
+            start_line: "geodesic".into(),
         }
     }
 }
@@ -394,6 +461,12 @@ pub enum ImportNotice {
     /// An extra criterion this build does not know - written by a newer one.
     /// Dropped from the layer; the layer's other criteria stay.
     UnknownLayerCriterion { laminate: String, layer: String, criterion: String },
+    /// A sandwich that cannot be read. Kept verbatim and written back.
+    UnreadableSandwich {
+        name: String,
+        /// The element that is wrong or missing.
+        field: String,
+    },
 }
 
 /// Why a layer's extra criteria were dropped.

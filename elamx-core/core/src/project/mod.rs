@@ -23,6 +23,7 @@
 pub mod naming;
 mod read;
 mod reduced;
+mod sandwich;
 mod web_extension;
 mod write;
 
@@ -30,7 +31,7 @@ pub use read::{read_elamx, ReadError};
 pub use reduced::read_elamxb;
 pub use web_extension::{
     ComparisonState, ComparisonVariant, ReportTemplate, ImportNotice, LayerCriteriaEntry,
-    LoadCaseRef, MatrixSpec, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
+    LoadCaseRef, MatrixSpec, SavedDraping, SavedDrapingVariant, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
     Variation, WebExtension,
     WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
@@ -42,6 +43,7 @@ use crate::model::{Laminate, Material};
 use crate::plate::{BucklingInput, DeformationInput, VibrationInput};
 use crate::cutout::CutoutInput;
 use crate::optimization::OptimizationInput;
+use crate::sandwich::SandwichInput;
 use crate::spring_in::SpringInInput;
 use serde::{Deserialize, Serialize};
 
@@ -73,6 +75,13 @@ pub struct Project {
     /// laminate module: a search is not about a stack, it is looking for one.
     #[serde(default)]
     pub optimizations: Vec<NamedOptimization>,
+    /// `<sandwiches>`: sandwich plates and bending specimens.
+    #[serde(default)]
+    pub sandwiches: Vec<NamedSandwich>,
+    /// What stood in `<sandwiches>` and could not be read, as raw XML; each has a
+    /// notice.
+    #[serde(default)]
+    pub unsupported_sandwiches: Vec<RawElement>,
     /// `<webExtension>`: what only the web version uses. `None` when the file
     /// had none it could read - one of an unknown schema stays in
     /// `unsupported_sections` instead, see `project::web_extension`.
@@ -98,6 +107,21 @@ pub struct NamedOptimization {
     /// shows the same preset selected rather than "custom".
     pub angle_type: i32,
     pub input: OptimizationInput,
+}
+
+/// One sandwich analysis.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedSandwich {
+    pub name: String,
+    /// The laminate of the upper face, by its uuid; the file may name one that is
+    /// gone.
+    pub upper_laminate: Option<String>,
+    /// The laminate of the lower face when it is not `mirrored`.
+    pub lower_laminate: Option<String>,
+    /// The lower face is the upper one in reverse order.
+    pub mirrored: bool,
+    pub input: SandwichInput,
 }
 
 /// A laminate together with the module data attached to it. The original

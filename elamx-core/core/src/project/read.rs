@@ -252,7 +252,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         .children()
         .filter(|n| n.is_element())
         .filter(|n| {
-            !["materials", "laminates", "fibres", "matrices", "optimizations", WEB_EXTENSION_TAG]
+            !["materials", "laminates", "fibres", "matrices", "optimizations", super::sandwich::LIST, WEB_EXTENSION_TAG]
                 .contains(&n.tag_name().name())
         })
         .map(|n| RawElement {
@@ -262,6 +262,8 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         .collect();
 
     let mut import_notices = Vec::new();
+    let mut unsupported_sandwiches = Vec::new();
+    let sandwiches = super::sandwich::read(root, &mut unsupported_sandwiches, &mut import_notices);
     let mut web_extension = None;
     if let Some(node) = child(root, WEB_EXTENSION_TAG) {
         match read_web_extension(node) {
@@ -294,6 +296,8 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         laminates,
         unsupported_sections,
         optimizations: read_optimizations(root)?,
+        sandwiches,
+        unsupported_sandwiches,
         web_extension,
         import_notices,
     })
@@ -1109,7 +1113,7 @@ fn child<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Node<'a, 'a>> {
     node.children().find(|n| n.has_tag_name(tag))
 }
 
-fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
+pub(super) fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
     node.attribute(name)
 }
 
@@ -1117,7 +1121,7 @@ fn flag(node: Node, name: &str) -> bool {
     node.attribute(name).is_some_and(|v| v.trim() == "true")
 }
 
-fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<&'a str> {
     child(node, tag).and_then(|n| n.text()).map(str::trim)
 }
 
@@ -1148,7 +1152,7 @@ fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> 
 /// Serialises an element back to XML, for module data this crate keeps but
 /// does not interpret. Only what the `.elamx` schema actually uses is handled:
 /// elements, attributes and text - no comments, CDATA or namespaces.
-fn serialise(node: Node) -> String {
+pub(super) fn serialise(node: Node) -> String {
     let mut out = String::new();
     serialise_into(node, &mut out);
     out
