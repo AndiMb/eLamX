@@ -239,6 +239,7 @@ const CONSTRAINTS: &[(&str, &str)] = &[
         "pressure_vessel",
         "de.elamx.clt.pressurevessel.optimization.MinimalReserveFactorImplementation",
     ),
+    ("tube", "de.elamx.clt.pressurevessel.optimization.TubeReserveFactorImplementation"),
 ];
 
 /// Edge conditions are stored as the index into eLamX's own `boundary_cond`

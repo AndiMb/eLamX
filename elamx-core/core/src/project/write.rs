@@ -478,7 +478,8 @@ fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
             }
             Constraint::Buckling { input } => write_buckling_input(input, &mut body),
             Constraint::Deformation { input } => write_deformation_input(input, &mut body),
-            Constraint::PressureVessel { input } => write_pressure_vessel_input(input, &mut body),
+            Constraint::PressureVessel { input } => write_pressure_vessel_input(input, "", &mut body),
+            Constraint::Tube { input } => write_tube_input(input, &mut body),
         }
         out.push_str(&body);
         out.push_str("            </minimalReserverFactorCalculator>\n");
@@ -493,6 +494,7 @@ fn constraint_code(constraint: &Constraint) -> &'static str {
         Constraint::Buckling { .. } => "buckling",
         Constraint::Deformation { .. } => "deformation",
         Constraint::PressureVessel { .. } => "pressure_vessel",
+        Constraint::Tube { .. } => "tube",
     }
 }
 
@@ -656,13 +658,13 @@ fn write_deformation(analysis: &NamedDeformation, out: &mut String) {
 
 /// The tags a `<pressurevessel>` carries, shared with the optimisation
 /// constraint.
-fn write_pressure_vessel_input(input: &PressureVesselInput, out: &mut String) {
-    tag(out, 16, "pressure", &num(input.pressure));
-    tag(out, 16, "radius", &num(input.radius));
+fn write_pressure_vessel_input(input: &PressureVesselInput, prefix: &str, out: &mut String) {
+    tag(out, 16, &format!("{prefix}pressure"), &num(input.pressure));
+    tag(out, 16, &format!("{prefix}radius"), &num(input.radius));
     tag(
         out,
         16,
-        "radiustype",
+        &format!("{prefix}radiustype"),
         match input.radius_type {
             RadiusType::Inner => "1",
             RadiusType::Mean => "2",
@@ -671,13 +673,30 @@ fn write_pressure_vessel_input(input: &PressureVesselInput, out: &mut String) {
     );
 }
 
+fn write_tube_input(input: &PressureVesselInput, out: &mut String) {
+    write_pressure_vessel_input(input, "tube_", out);
+    tag(out, 16, "axial_force", &num(input.axial_force));
+    tag(out, 16, "bending_moment", &num(input.bending_moment));
+    tag(out, 16, "torque", &num(input.torque));
+    if let Some(length) = input.length {
+        tag(out, 16, "length", &num(length));
+    }
+    tag(out, 16, "end_caps", &input.end_caps.to_string());
+}
+
 fn write_pressure_vessel(analysis: &NamedPressureVessel, out: &mut String) {
+    let tube = analysis.input.is_tube();
+    let element = if tube { "tube" } else { "pressurevessel" };
     out.push_str(&format!(
-        "            <pressurevessel name=\"{}\">\n",
+        "            <{element} name=\"{}\">\n",
         escape(&analysis.name)
     ));
-    write_pressure_vessel_input(&analysis.input, out);
-    out.push_str("            </pressurevessel>\n");
+    if tube {
+        write_tube_input(&analysis.input, out);
+    } else {
+        write_pressure_vessel_input(&analysis.input, "", out);
+    }
+    out.push_str(&format!("            </{element}>\n"));
 }
 
 fn write_fibre(fibre: &Fibre, out: &mut String) {

@@ -85,3 +85,10 @@ pub fn compute_interlaminar_shear(request_json: &str) -> Result<String, JsValue>
 pub fn compute_corner_unfolding(request_json: &str) -> Result<String, JsValue> {
     run(requests::compute_corner_unfolding, request_json)
 }
+
+/// A tube under axial force, bending, torsion and pressure, with buckling
+/// (`TubeRequest` to `TubeResult`).
+#[wasm_bindgen]
+pub fn compute_tube(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_tube, request_json)
+}

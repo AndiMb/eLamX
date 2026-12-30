@@ -74,6 +74,9 @@ pub enum Constraint {
     /// The laminate has to hold as the wall of a pressure vessel: the reserve
     /// factor is the worst ply's under the boiler formula's load.
     PressureVessel { input: PressureVesselInput },
+    /// The laminate has to hold as the wall of a tube under all its loads,
+    /// buckling included, for which the length is needed.
+    Tube { input: PressureVesselInput },
 }
 
 impl Constraint {
@@ -84,7 +87,7 @@ impl Constraint {
     /// of them is present - not as an option but as a consequence.
     pub fn needs_symmetric_laminate(&self) -> bool {
         match self {
-            Constraint::Clt { .. } | Constraint::PressureVessel { .. } => false,
+            Constraint::Clt { .. } | Constraint::PressureVessel { .. } | Constraint::Tube { .. } => false,
             Constraint::Buckling { .. } | Constraint::Deformation { .. } => true,
         }
     }

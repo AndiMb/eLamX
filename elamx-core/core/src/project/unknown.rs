@@ -243,22 +243,24 @@ impl Finder<'_> {
         project: &mut Project,
         index: usize,
     ) -> Vec<(String, Unknown)> {
-        let mut targets: HashMap<&str, Vec<Node>> = HashMap::new();
+        // These two share a list.
+        let list = |node: Node<'_, '_>| if node.has_tag_name("tube") { "pressurevessel".to_string() } else { node.tag_name().name().to_string() };
+        let mut targets: HashMap<String, Vec<Node>> = HashMap::new();
         for node in elements(written) {
-            targets.entry(node.tag_name().name()).or_default().push(node);
+            targets.entry(list(node)).or_default().push(node);
         }
-        let mut used: HashMap<&str, usize> = HashMap::new();
+        let mut used: HashMap<String, usize> = HashMap::new();
         let mut layers = Vec::new();
         let entry = &mut project.laminates[index];
         for node in elements(source) {
-            let tag = node.tag_name().name();
-            let n = used.entry(tag).or_default();
+            let tag = list(node);
+            let n = used.entry(tag.clone()).or_default();
             let i = *n;
             *n += 1;
-            let Some(target) = targets.get(tag).and_then(|all| all.get(i)).copied() else {
+            let Some(target) = targets.get(&tag).and_then(|all| all.get(i)).copied() else {
                 continue;
             };
-            let slot = match tag {
+            let slot = match tag.as_str() {
                 "layer" => {
                     let unknown = self.compare(node, target);
                     if !unknown.is_empty() {

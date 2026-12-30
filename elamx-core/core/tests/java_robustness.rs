@@ -79,7 +79,7 @@ fn a_vessel_needs_an_inner_radius() {
     let solve = |thickness, radius, radius_type, pressure| {
         let (laminate, materials) = stack(cfrp(), thickness);
         let lam = CltLaminate::new(&laminate, &materials).unwrap();
-        let input = PressureVesselInput { pressure, radius, radius_type };
+        let input = PressureVesselInput { pressure, radius, radius_type, ..Default::default() };
         pressure_vessel::calculate(&lam, &materials, &default_criterion_registry(), &input)
     };
     for (thickness, radius, kind) in [

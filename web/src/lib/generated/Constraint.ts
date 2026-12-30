@@ -26,4 +26,4 @@ use_strain?: [boolean, boolean, boolean, boolean, boolean, boolean],
 /**
  * Whether the reserve factor applies to the mechanical loads only.
  */
-keep_hygrothermal_constant?: boolean, } | { "kind": "buckling", input: BucklingInput, } | { "kind": "deformation", input: DeformationInput, } | { "kind": "pressure_vessel", input: PressureVesselInput, };
+keep_hygrothermal_constant?: boolean, } | { "kind": "buckling", input: BucklingInput, } | { "kind": "deformation", input: DeformationInput, } | { "kind": "pressure_vessel", input: PressureVesselInput, } | { "kind": "tube", input: PressureVesselInput, };

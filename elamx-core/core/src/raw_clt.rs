@@ -537,7 +537,7 @@ mod tests {
         let all = [
             clt(&laminate, &materials, &registry, &loads, &Strains::default(), &[false; 6], true).unwrap(),
             last_ply_failure(&laminate, &materials, &registry, &LastPlyFailureInput { loads, ..Default::default() }).unwrap(),
-            pressure_vessel(&laminate, &materials, &registry, &PressureVesselInput { pressure: 1.0, radius: 100.0, radius_type: crate::clt::RadiusType::Mean }).unwrap(),
+            pressure_vessel(&laminate, &materials, &registry, &PressureVesselInput { pressure: 1.0, radius: 100.0, radius_type: crate::clt::RadiusType::Mean, ..Default::default() }).unwrap(),
             angle_sweep(&laminate, &materials, 15.0).unwrap(),
             material_failure_body(&materials["m"], registry[PUCK_ID].as_ref(), 0.4).unwrap(),
             laminate_failure_body(&laminate, &materials, &registry, &body).unwrap(),

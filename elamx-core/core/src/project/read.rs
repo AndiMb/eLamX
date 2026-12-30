@@ -606,7 +606,7 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
             "calculation" => calculations.push(read_calculation(element, &ctx)?),
             "buckling" => bucklings.push(read_buckling(element, &ctx)?),
             "lastplyfailure" => last_ply_failures.push(read_last_ply_failure(element, &ctx)?),
-            "pressurevessel" => pressure_vessels.push(read_pressure_vessel(element, &ctx)?),
+            "pressurevessel" | "tube" => pressure_vessels.push(read_pressure_vessel(element, &ctx)?),
             "deformation" => deformations.push(read_deformation(element, &ctx)?),
             "vibration" => vibrations.push(read_vibration(element, &ctx)?),
             "springIn" => spring_ins.push(read_spring_in(element, &ctx)?),
@@ -1142,6 +1142,7 @@ fn read_constraint(node: Node, parent: &str) -> Result<Constraint> {
         }
         "buckling" => Constraint::Buckling { input: read_buckling_input(node, &ctx)? },
         "deformation" => Constraint::Deformation { input: read_deformation_input(node, &ctx)? },
+        "tube" => Constraint::Tube { input: read_tube_input(node, &ctx)? },
         _ => Constraint::PressureVessel { input: read_pressure_vessel_input(node, &ctx)? },
     })
 }
@@ -1236,32 +1237,56 @@ fn read_stiffeners(node: Node, parent: &str) -> Result<Vec<Stiffener>> {
 /// The tags a `<pressurevessel>` carries, shared with the optimisation
 /// constraint.
 fn read_pressure_vessel_input(node: Node, ctx: &str) -> Result<PressureVesselInput> {
+    read_vessel(node, ctx, ["pressure", "radius", "radiustype"])
+}
+
+/// The tags of a `<tube>`. eLamX writes that for a vessel with further loads,
+/// so that older versions do not show it without them.
+fn read_tube_input(node: Node, ctx: &str) -> Result<PressureVesselInput> {
+    let vessel = read_vessel(node, ctx, ["tube_pressure", "tube_radius", "tube_radiustype"])?;
+    let length = optional_number(node, "length", ctx)?;
+    if let Some(length) = length.filter(|length| *length <= 0.0) {
+        return Err(ReadError::NotAllowed { context: format!("{ctx}, <length>"), text: length.to_string() });
+    }
+    Ok(PressureVesselInput {
+        axial_force: optional_number(node, "axial_force", ctx)?.unwrap_or(0.0),
+        bending_moment: optional_number(node, "bending_moment", ctx)?.unwrap_or(0.0),
+        torque: optional_number(node, "torque", ctx)?.unwrap_or(0.0),
+        length,
+        end_caps: text(node, "end_caps").is_none() || boolean(node, "end_caps"),
+        ..vessel
+    })
+}
+
+fn read_vessel(node: Node, ctx: &str, [pressure, radius, radiustype]: [&str; 3]) -> Result<PressureVesselInput> {
     // The format stores the radius type as the Java constant's own value
     // (1/2/4), not as an index - see PressureVesselInput.
-    let raw = number(node, "radiustype", ctx)?;
+    let raw = number(node, radiustype, ctx)?;
     let radius_type = match whole_number(raw, ctx, &raw.to_string())? {
         1 => RadiusType::Inner,
         2 => RadiusType::Mean,
         4 => RadiusType::Outer,
         other => {
             return Err(ReadError::Unknown {
-                context: format!("{ctx}, <radiustype>"),
+                context: format!("{ctx}, <{radiustype}>"),
                 value: other.to_string(),
             })
         }
     };
 
     Ok(PressureVesselInput {
-        pressure: number(node, "pressure", ctx)?,
-        radius: number(node, "radius", ctx)?,
+        pressure: number(node, pressure, ctx)?,
+        radius: number(node, radius, ctx)?,
         radius_type,
+        ..Default::default()
     })
 }
 
 fn read_pressure_vessel(node: Node, parent: &str) -> Result<NamedPressureVessel> {
     let name = attr(node, "name").unwrap_or_default().to_string();
     let ctx = format!("{parent}, Drucktank '{name}'");
-    let input = read_pressure_vessel_input(node, &ctx)?;
+    let tube = node.tag_name().name() == "tube";
+    let input = if tube { read_tube_input(node, &ctx) } else { read_pressure_vessel_input(node, &ctx) }?;
     Ok(NamedPressureVessel { name, input, unknown: Default::default() })
 }
 

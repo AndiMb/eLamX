@@ -416,6 +416,7 @@ fn reads_the_optimizations_section() {
             Constraint::Buckling { .. } => "buckling",
             Constraint::Deformation { .. } => "deformation",
             Constraint::PressureVessel { .. } => "pressure_vessel",
+            Constraint::Tube { .. } => "tube",
         })
         .map(str::to_string)
         .collect();

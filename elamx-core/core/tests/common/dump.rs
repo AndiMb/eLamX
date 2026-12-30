@@ -53,7 +53,12 @@ pub fn golden(name: &str) -> String {
 }
 
 /// eLamX's sentences, by how they begin, and the code here.
-const TEXTS: [(&str, &str); 38] = [
+const TEXTS: [(&str, &str); 43] = [
+    ("The radius is too small", "tube_radius"),
+    ("r/t < 10", "thick_tube"),
+    ("Unsymmetric laminate: the coupling matrix B", "tube_unsymmetric"),
+    ("Buckling not checked", "no_length"),
+    ("The buckling load cannot", "no_buckling"),
     ("Unsymmetric laminate: The calculation", "membrane_forces"),
     ("Unsymmetric laminate: Layer 1", "first_ply_outside"),
     ("Calculated afterwards", "shear_scope"),
@@ -120,6 +125,9 @@ pub fn code(text: &str) -> Value {
         };
         let code = if consequence.starts_with("The shear stiffness") { "missing_stiffness" } else { "missing_interlaminar_strength" };
         return json!({"code": code, "properties": list.split(", ").map(property).collect::<Vec<_>>()});
+    }
+    if let Some(rest) = text.strip_prefix("The couplings 16 and 26 reduce the axial buckling load by ") {
+        return json!({"code": "coupling", "percent": rest.split(' ').next().unwrap().parse::<f64>().unwrap()});
     }
     let (_, code) = TEXTS.iter().find(|(start, _)| text.starts_with(start)).unwrap_or_else(|| panic!("{text}"));
     json!({"code": code})

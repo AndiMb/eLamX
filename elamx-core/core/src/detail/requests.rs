@@ -11,8 +11,9 @@ use super::interlaminar::{InterlaminarResult, TransverseForces};
 use super::notch::NotchResult;
 use super::profile::{ProfileInput, ProfileResult, ProfileSide, StiffenerSection};
 use super::strength::{LoadCase, StrengthResult};
-use super::{bolted_joint, bonded_joint, core, corner, interlaminar, notch, profile, raw, strength, DetailError};
-use crate::clt::CltLaminate;
+use super::tube::TubeResult;
+use super::{bolted_joint, bonded_joint, core, corner, interlaminar, notch, profile, raw, strength, tube, DetailError};
+use crate::clt::{CltLaminate, PressureVesselInput};
 use crate::cutout::CutoutInput;
 use crate::failure::default_criterion_registry;
 use crate::model::{Laminate, Material};
@@ -139,6 +140,15 @@ pub struct CornerRequest {
     pub input: SpringInInput,
 }
 
+/// A tube or vessel under all its loads.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct TubeRequest {
+    pub laminate: Laminate,
+    pub materials: Materials,
+    pub input: PressureVesselInput,
+}
+
 fn read<R: DeserializeOwned>(json: &str) -> Result<R, DetailError> {
     serde_json::from_str(json).map_err(|e| DetailError::Request { reason: e.to_string() })
 }
@@ -208,6 +218,13 @@ impl CornerRequest {
     }
 }
 
+impl TubeRequest {
+    fn run(&self) -> Result<TubeResult, DetailError> {
+        let laminate = stack(&self.laminate, &self.materials)?;
+        tube::calculate(&laminate, &self.materials, &default_criterion_registry(), &self.input)
+    }
+}
+
 /// [`NotchRequest`] to [`NotchResult`].
 pub fn compute_notch(json: &str) -> Result<String, DetailError> {
     write(&read::<NotchRequest>(json)?.run()?)
@@ -270,6 +287,11 @@ pub fn compute_corner_unfolding(json: &str) -> Result<String, DetailError> {
     write(&read::<CornerRequest>(json)?.run()?)
 }
 
+/// [`TubeRequest`] to [`TubeResult`].
+pub fn compute_tube(json: &str) -> Result<String, DetailError> {
+    write(&read::<TubeRequest>(json)?.run()?)
+}
+
 /// The input with all defaults, the ordinary answer and the raw data.
 pub type RawParts = (serde_json::Value, String, Vec<Quantity>);
 
@@ -298,6 +320,7 @@ pub fn raw(method: &str, json: &str) -> Option<Result<RawParts, DetailError>> {
             let smeared = laminate.map(|l| corner::Smeared::new(&l, &r.materials, &r.input));
             smeared.map(|smeared| raw::corner(r.input.opening_moment, &smeared, result)).unwrap_or_default()
         }),
+        "compute_tube" => parts(json, TubeRequest::run, |r, result| raw::tube(&r.input, result)),
         _ => return None,
     })
 }

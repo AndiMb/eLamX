@@ -105,6 +105,8 @@ fn entries() -> Vec<(&'static str, Entry, Value, &'static [&'static str])> {
         ("corner", detail!(compute_corner_unfolding), of(json!({"model": {"model": "simple_radford"}, "angle": 90.0, "radius": 5.0,
             "alphat_thick": 3e-5, "base_temp": 20.0, "hardening_temp": 180.0, "use_auto_calc_alphat_thick": false,
             "zero_deg_as_circum_dir": true, "opening_moment": 100.0})), &["/maximum"]),
+        ("tube", detail!(compute_tube), of(json!({"pressure": -0.01, "radius": 50.0, "radius_type": "Mean", "axial_force": -1000.0,
+            "bending_moment": 10000.0, "torque": 5000.0, "length": 300.0})), &["/ea", "/twist"]),
         ("profile", detail!(compute_profile), of(json!({"shape": "i", "web_height": 60.0, "flange_width_top": 40.0,
             "flange_width_bottom": 30.0, "length": 500.0, "fixity": 1.0, "force_n": -1000.0, "moment_y": 1000.0,
             "moment_z": 0.0, "torque": 10.0})), &["/ea", "/ei_y", "/ei_z", "/gj", "/column_load"]),
@@ -237,7 +239,7 @@ fn every_calculation_has_raw_data() {
         ("body, laminate", "compute_laminate_envelope"), ("carpet", "compute_carpet_plot"), ("sweep", "compute_angle_sweep"),
         ("micromechanics", "resolve_micromechanics"), ("sequential", "optimize"),
         ("notch", "compute_notch"), ("bolted joint", "compute_bolted_joint"), ("bonded joint", "compute_bonded_joint"),
-        ("profile", "compute_profile"), ("strength", "compute_strength"),
+        ("profile", "compute_profile"), ("tube", "compute_tube"), ("strength", "compute_strength"),
         ("interlaminar shear", "compute_interlaminar_shear"), ("corner", "compute_corner_unfolding"),
     ];
     for (name, entry, mut request, _) in entries() {

@@ -24,10 +24,14 @@ pub mod profile;
 mod raw;
 pub mod requests;
 pub mod strength;
+pub mod tube;
+mod tube_buckling;
 #[cfg(test)]
 mod strength_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tube_tests;
 
 use crate::clt::{determine_values, get_layer_results, CltLaminate, Loads, Strains};
 use crate::cutout::CutoutError;
@@ -97,6 +101,11 @@ pub enum DetailError {
     /// The inner radius of a corner has to be positive: the radius is that of
     /// the mid-plane and has to be larger than half the thickness, `smallest`.
     InnerRadius { smallest: f64 },
+    /// The inner radius of a tube, its mean radius less half the wall, has to
+    /// be greater than zero.
+    TubeRadius,
+    /// The buckling load cannot be calculated.
+    NoBuckling,
 }
 
 impl std::fmt::Display for DetailError {
@@ -209,6 +218,18 @@ pub enum DetailNote {
     /// Pure moment without transverse force; residual stresses from curing are
     /// not included.
     CornerScope,
+
+    /// r/t < 10: too thick for the theory of thin shells.
+    ThickTube,
+    /// Unsymmetric laminate: the coupling matrix B is included, bending at the
+    /// ends is not.
+    TubeUnsymmetric,
+    /// Something compresses the wall, but buckling is not checked without the
+    /// length.
+    NoLength,
+    /// The couplings 16 and 26 reduce the axial buckling load by so many per
+    /// cent. Simplified formulas do not show this.
+    Coupling { percent: f64 },
 }
 
 /// The input of `field` if it is finite and greater than zero.

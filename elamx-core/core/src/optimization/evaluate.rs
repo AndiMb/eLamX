@@ -2,6 +2,7 @@
 //! and asked thousands of times.
 
 use super::{Candidate, Constraint, OptimizationError, OptimizationInput};
+use crate::clt::pressure_vessel::PressureVesselError;
 use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal, CltLaminate, Loads, PressureVesselInput};
 use crate::failure::CriterionRegistry;
 use crate::model::{Laminate, Layer, Material};
@@ -52,6 +53,7 @@ enum Prepared<'a> {
     Buckling { problem: BucklingProblem<'a>, bounded: bool },
     Deformation { problem: DeformationProblem<'a>, limit: f64 },
     PressureVessel(&'a PressureVesselInput),
+    Tube(&'a PressureVesselInput),
 }
 
 pub(super) struct Evaluator<'a, 'm> {
@@ -248,7 +250,11 @@ fn prepare(constraint: &Constraint) -> Result<Prepared<'_>, OptimizationError> {
     let refuse = |message: String| OptimizationError::BadConstraint { message };
     match constraint {
         Constraint::Clt { .. } => Ok(Prepared::Clt(constraint)),
+        Constraint::PressureVessel { input } if input.is_tube() => Err(refuse(PressureVesselError::IsTube.to_string())),
         Constraint::PressureVessel { input } => Ok(Prepared::PressureVessel(input)),
+        // Without a length there would be the strength only.
+        Constraint::Tube { input } if input.length.is_none() => Err(refuse("the length of the tube is missing".into())),
+        Constraint::Tube { input } => Ok(Prepared::Tube(input)),
         Constraint::Buckling { input } => match BucklingProblem::new(input) {
             Ok(problem) => Ok(Prepared::Buckling { problem, bounded: bound::applies(input) }),
             // Without a load nothing buckles.
@@ -317,6 +323,9 @@ impl Prepared<'_> {
             }
             Prepared::PressureVessel(input) => {
                 Some(worst(&calculate_pressure_vessel(laminate, materials, criteria, input).ok()?.layer_results))
+            }
+            Prepared::Tube(input) => {
+                Some(crate::detail::tube::calculate(laminate, materials, criteria, input).ok()?.reserve_factor)
             }
         }
     }

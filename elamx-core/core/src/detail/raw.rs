@@ -8,7 +8,8 @@ use super::interlaminar::{InterlaminarResult, TransverseForces};
 use super::notch::{NotchMethod, NotchResult};
 use super::profile::{ProfileInput, ProfileResult, ProfileSide};
 use super::strength::{PlyPosition, StrengthResult};
-use crate::clt::{CltLaminate, LayerResult};
+use super::tube::{TubeResult, TubeSide, KNOCK_DOWN_PRESSURE, KNOCK_DOWN_TORSION};
+use crate::clt::{CltLaminate, LayerResult, PressureVesselInput, RadiusType};
 use crate::cutout::CutoutInput;
 use crate::raw::{Axis, Quantity, Text};
 
@@ -337,5 +338,68 @@ pub(super) fn corner(moment: f64, smeared: &Smeared, result: &CornerResult) -> V
         out.one(("sigma_r_max_estimate", "σ_r,max", "Näherung 3M/(2t√(r_i r_a))", "Estimate 3M/(2t√(r_i r_o))", "MPa"), estimate);
     }
     out.one(("rf", "RF", "Reservefaktor gegen Aufreißen", "Reserve factor against unfolding", ""), result.reserve_factor);
+    out.quantities
+}
+
+pub(super) fn tube(input: &PressureVesselInput, result: &TubeResult) -> Vec<Quantity> {
+    let mut out = Out::new("tube");
+    let rows = |labels: &[&str]| vec![Axis::new("Größe", "Quantity", labels.iter().copied())];
+    let compared = || rows(&["coupled", "a16_a26_b16_b26_d16_d26_neglected"]);
+    let radius_type = match input.radius_type {
+        RadiusType::Inner => 1.0,
+        RadiusType::Mean => 2.0,
+        RadiusType::Outer => 4.0,
+    };
+    out.one(("input.pressure", "p", "Druck, innen positiv", "Pressure, positive inside", "MPa"), input.pressure);
+    out.one(("input.radius", "r", "Eingegebener Radius", "Radius as entered", "mm"), input.radius);
+    out.one(("input.radiustype", "", "Art des Radius: 1 innen, 2 Mitte, 4 außen", "Kind of radius: 1 inner, 2 mean, 4 outer", ""), radius_type);
+    out.one(("input.axial_force", "F", "Axialkraft, Zug positiv", "Axial force, tension positive", "N"), input.axial_force);
+    out.one(("input.bending_moment", "M_b", "Biegemoment", "Bending moment", "Nmm"), input.bending_moment);
+    out.one(("input.torque", "T", "Torsionsmoment", "Torque", "Nmm"), input.torque);
+    out.one(("input.length", "L", "Länge zwischen den gelenkigen Rändern", "Length between the simply supported edges", "mm"), input.length);
+    out.one(("input.end_caps", "", "Deckel leiten den Druck in die Wand: 1 ja, 0 nein", "End caps lead the pressure into the wall: 1 yes, 0 no", ""), f64::from(u8::from(input.end_caps)));
+    out.one(("mean_radius", "r_m", "Mittlerer Radius", "Mean radius", "mm"), result.mean_radius);
+    let details = &result.details;
+    out.add(("n", "n", "Kraftflüsse", "Forces per width", "N/mm"), rows(&["nx_force", "nx_bending", "nx_pressure", "ny_pressure", "nxy_torque"]), details.flows.to_vec());
+    out.add(("stiffness", "", "Steifigkeiten des Rohres", "Stiffnesses of the tube", ""), rows(&["EA [N]", "EI [Nmm^2]", "GJ [Nmm^2]"]), vec![result.ea, result.ei, result.gj]);
+    out.one(("twist", "ϑ'", "Verdrehung je Länge", "Twist per length", "rad/mm"), result.twist);
+    if let Some(b) = &details.buckling {
+        out.add(("gamma", "γ", "Abminderung; phi ist ihr Parameter", "Knock-down; phi is its parameter", ""), rows(&["phi", "axial", "bending", "pressure", "torsion"]), vec![b.phi, b.gamma_axial, b.gamma_bending, KNOCK_DOWN_PRESSURE, KNOCK_DOWN_TORSION]);
+        if let Some(loads) = b.axial {
+            out.add(("n_classic", "N_kl", "Klassische axiale Beullast", "Classical axial buckling load", "N/mm"), compared(), loads.to_vec());
+        }
+        if let Some(torsion) = &b.torsion {
+            out.one(("t_validity", "", "Gültigkeit der Formel für Torsion, ab 500", "Validity of the formula for torsion, from 500 on", ""), torsion.validity);
+            out.add(("t_allowable", "T", "Ertragbares Torsionsmoment", "Allowable torque", "Nmm"), rows(&["used", "shell_theory", "sp8007"]), torsion.allowable.to_vec());
+        }
+        if let Some(loads) = b.pressure {
+            out.add(("p_classic", "p_kl", "Klassischer Beuldruck", "Classical buckling pressure", "MPa"), compared(), loads.to_vec());
+        }
+        let names: Vec<&str> = b.modes.iter().map(|(name, _, _)| *name).collect();
+        let waves = vec![Axis::new("Last", "Load", names), Axis::new("Wellen", "Waves", ["m", "n"])];
+        out.add(("modes", "", "Halbwellen über die Länge m und Wellen am Umfang n", "Half waves over the length m and waves around the tube n", ""), waves, b.modes.iter().flat_map(|(_, m, n)| [*m as f64, *n as f64]).collect());
+        let kinds: Vec<&str> = result.shares.iter().map(|share| share.kind.code()).collect();
+        out.add(("ratio", "", "Ausnutzung je Last", "Share of each load", ""), rows(&kinds), result.shares.iter().map(|share| share.ratio).collect());
+        out.add(("rf_buckling", "RF", "Reservefaktor gegen Beulen", "Reserve factor against buckling", ""), compared(), vec![result.buckling_reserve_factor.unwrap_or(f64::NAN), b.simple]);
+    }
+    let strains = &result.tension.strains;
+    out.add(("strain", "ε", "Dehnungen", "Strains", ""), rows(&["epsilon_x", "epsilon_y"]), vec![strains.epsilon_x, strains.epsilon_y]);
+    let mut layers = |id: &'static str, de: &'static str, en: &'static str, side: &TubeSide| {
+        let labels = side.layers.iter().flat_map(|l| ["upper", "lower"].map(|place| format!("{} {place}", l.layer_number)));
+        let axes = vec![Axis::new("Lage", "Ply", labels), Axis::new("Größe", "Quantity", ["sigma_par [MPa]", "sigma_nor [MPa]", "tau [MPa]", "rf"])];
+        let values = side.layers.iter().flat_map(|l| {
+            [(&l.sss_upper, &l.rr_upper), (&l.sss_lower, &l.rr_lower)]
+                .map(|(state, factor)| [state.stress[0], state.stress[1], state.stress[2], factor.minimal_reserve_factor])
+        });
+        out.add((id, "", de, en, ""), axes, values.flatten().collect());
+    };
+    match &result.compression {
+        None => layers("layers", "Spannungen und Reservefaktoren der Lagen", "Stresses and reserve factors of the plies", &result.tension),
+        Some(compression) => {
+            layers("layers_tension_side", "Lagen auf der Zugseite der Biegung", "Plies where bending pulls", &result.tension);
+            layers("layers_compression_side", "Lagen auf der Druckseite der Biegung", "Plies where bending compresses", compression);
+        }
+    }
+    out.one(("rf_strength", "RF", "Reservefaktor der Festigkeit", "Reserve factor of the strength", ""), result.strength_reserve_factor);
     out.quantities
 }

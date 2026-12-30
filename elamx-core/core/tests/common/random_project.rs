@@ -220,6 +220,19 @@ fn pressure_vessel(r: &mut Random) -> PressureVesselInput {
         pressure: r.between(0.1, 20.0),
         radius: r.between(50.0, 1000.0),
         radius_type: r.pick(&[RadiusType::Inner, RadiusType::Mean, RadiusType::Outer]),
+        ..Default::default()
+    }
+}
+
+/// More than a vessel has.
+fn tube(r: &mut Random) -> PressureVesselInput {
+    PressureVesselInput {
+        axial_force: r.pick(&[0.0, -1500.5]),
+        bending_moment: r.pick(&[0.0, 2.0e6]),
+        torque: r.pick(&[0.0, -3.0e5]),
+        length: r.yes().then(|| r.between(10.0, 1e4)),
+        end_caps: false,
+        ..pressure_vessel(r)
     }
 }
 
@@ -336,8 +349,8 @@ unknown: Default::default(),
                         },
                     })
                     .collect(),
-                pressure_vessels: (0..r.some(1))
-                    .map(|_| NamedPressureVessel { unknown: Default::default(),name: "Tank".into(), input: pressure_vessel(r) })
+                pressure_vessels: (0..r.some(2))
+                    .map(|i| NamedPressureVessel { unknown: Default::default(),name: "Tank".into(), input: if i == 1 { tube(r) } else { pressure_vessel(r) } })
                     .collect(),
                 deformations: (0..r.some(1))
                     .map(|_| NamedDeformation { unknown: Default::default(),name: "Verformung".into(), input: deformation(r) })
@@ -426,6 +439,7 @@ unknown: Default::default(),
                 Constraint::Buckling { input: buckling(r) },
                 Constraint::Deformation { input: deformation(r) },
                 Constraint::PressureVessel { input: pressure_vessel(r) },
+                Constraint::Tube { input: tube(r) },
             ];
             NamedOptimization {
 unknown: Default::default(),

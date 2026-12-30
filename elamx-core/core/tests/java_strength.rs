@@ -1,6 +1,6 @@
 //! Strength with several criteria and load levels, shear between the plies and
-//! unfolding of corners against eLamX's own classes, like `java_details.rs`.
-//! The dump program is `golden/java/DumpStrength.java`.
+//! unfolding of corners and tubes against eLamX's own classes, like `java_details.rs`.
+//! The dump program is `golden/java/DumpStrength.java`, for tubes `DumpTube.java`.
 
 #[path = "common/dump.rs"]
 mod dump;
@@ -90,6 +90,19 @@ fn strength_matches_elamx() {
             loads[name] = json!(0.0);
         }
         request(case, json!({"loads": loads, "strains": strains, "use_strain": use_strain, "keep_hygrothermal_constant": words[0] == "true"}))
+    });
+}
+
+#[test]
+fn tubes_match_elamx() {
+    run("tube_java.txt", "compute_tube", &[], |case| {
+        let words = case.words();
+        let mut input = case.input("");
+        input.insert("pressure".into(), json!(words[0].parse::<f64>().unwrap()));
+        input.insert("radius".into(), json!(words[1].parse::<f64>().unwrap()));
+        input.insert("radius_type".into(), json!(match words[2] { "1" => "Inner", "2" => "Mean", _ => "Outer" }));
+        input.insert("end_caps".into(), json!(words[3] == "true"));
+        request(case, Value::Object(input))
     });
 }
 

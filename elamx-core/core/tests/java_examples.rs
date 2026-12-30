@@ -154,6 +154,11 @@ fn the_strength_example() {
 }
 
 #[test]
+fn the_tube_example() {
+    check("tube", "pressure_vessels", "TUBE", "compute_tube", "unused");
+}
+
+#[test]
 fn the_notch_example() {
     check("notch", "cutouts", "NOTCHED STRENGTH", "compute_notch", "unused");
 }
