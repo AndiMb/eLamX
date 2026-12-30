@@ -91,12 +91,12 @@ describe("the captions of the load table", () => {
     await act(async () => {
       store.set(updateActiveLoadCaseAtom, {
         laminateId: ID,
-        update: (c) => ({ ...c, useStrain: [false, true, false, false, false, false], dofValues: [100, 0.002, 0, 0, 0, 0] }),
+        update: (c) => ({ ...c, useStrain: [false, true, false, false, false, false], deltaT: -80, deltaH: 1, dofValues: [100, 0.002, 0, 0, 0, 0] }),
       });
       root.render(createElement(Provider, { store }, createElement(MemoryRouter, null, createElement(EquationPanel, { laminateId: ID }))));
     });
     const before = state();
-    for (const [name, value] of [["nx", "100"], ["εy", "0,002"]]) {
+    for (const [name, value] of [["nx", "100"], ["εy", "0,002"], ["ΔT", "-80,0"], ["Δc", "1,0"]]) {
       await act(async () => caption(name).click());
       expect(field(name).value).toBe(value);
     }

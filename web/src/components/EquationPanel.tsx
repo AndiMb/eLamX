@@ -101,24 +101,36 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
       <div className="equation-state">
         <span className="equation-state-title">{t("equation.hygrothermalState")}</span>
         <div className="equation-state-field">
-          <span className="equation-label">&Delta;T</span>
-          <Quantity
-            category="temperatureDelta"
-            aria-label="ΔT"
-            signed
-            value={config.deltaT}
-            onChange={(v) => setConfig((c) => ({ ...c, deltaT: v }))}
-          />
+          <FieldScope>
+            {(id) => (
+              <>
+                <label className="equation-label" htmlFor={id}>&Delta;T</label>
+                <Quantity
+                  category="temperatureDelta"
+                  aria-label="ΔT"
+                  signed
+                  value={config.deltaT}
+                  onChange={(v) => setConfig((c) => ({ ...c, deltaT: v }))}
+                />
+              </>
+            )}
+          </FieldScope>
         </div>
         <div className="equation-state-field">
-          <span className="equation-label">&Delta;c</span>
-          <Quantity
-            category="percent"
-            aria-label="Δc"
-            signed
-            value={config.deltaH}
-            onChange={(v) => setConfig((c) => ({ ...c, deltaH: v }))}
-          />
+          <FieldScope>
+            {(id) => (
+              <>
+                <label className="equation-label" htmlFor={id}>&Delta;c</label>
+                <Quantity
+                  category="percent"
+                  aria-label="Δc"
+                  signed
+                  value={config.deltaH}
+                  onChange={(v) => setConfig((c) => ({ ...c, deltaH: v }))}
+                />
+              </>
+            )}
+          </FieldScope>
         </div>
         <NoEffect laminateId={laminateId} deltaT={config.deltaT} deltaH={config.deltaH} />
         <CheckLine

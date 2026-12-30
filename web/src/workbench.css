@@ -666,11 +666,12 @@
 /* The rows are level with the matrix and the columns as wide as their
    numbers: a message lies over the calculated values next to its field
    instead of pushing the field aside. */
-.equation-cell {
+.equation-cell,
+.equation-state-field {
   position: relative;
 }
 
-.equation-cell > .input-problem {
+:is(.equation-cell, .equation-state-field) > .input-problem {
   position: absolute;
   left: calc(100% + 6px);
   z-index: 2;
@@ -684,6 +685,13 @@
 .equation-cells-last .input-problem {
   left: auto;
   right: calc(100% + 6px);
+}
+
+/* Next to this one is the next field: below it are only headings. */
+.equation-state-field > .input-problem {
+  top: calc(100% + 4px);
+  left: auto;
+  right: 0;
 }
 
 .equation-block h3 small {
@@ -706,9 +714,22 @@
     flex-wrap: wrap;
   }
 
-  .equation-cells .equation-cell > .input-problem {
+  .equation-state {
+    align-items: flex-start;
+  }
+
+  .equation-state-field {
+    flex-wrap: wrap;
+  }
+
+  /* As wide as the row, without a say in how wide that is. */
+  :is(.equation-cells .equation-cell, .equation-state-field) > .input-problem {
     position: static;
-    flex: 0 0 100%;
+    flex: none;
+    width: 0;
+    min-width: 100%;
+    /* The gap in front of it would count. */
+    margin-right: -8px;
     justify-content: flex-end;
     padding: 0;
     border: 0;
