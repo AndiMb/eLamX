@@ -13,12 +13,14 @@ import type { MatrixLayout, PlanProblem, StudyPlan } from "../lib/study/plan";
 import { matrixTable } from "../lib/study/tables";
 import { formatDuration } from "../lib/study/cost";
 import { shearIgnored } from "../lib/strengthText";
+import { InvalidInputNote } from "../components/InvalidInputNote";
 import { MatrixView } from "../components/MatrixView";
 import { SweepEditor } from "../components/SweepEditor";
 import { SweepResult } from "../components/SweepResult";
 import { RawDataOf } from "../components/RawDataOf";
 import { TableActions } from "../components/TableActions";
 import { useLocale, useT, type MessageKey } from "../i18n";
+import { hasInvalidInputAtom } from "../store/inputAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import type { StudyRun } from "../store/studyAtoms";
 import "./StudyPage.css";
@@ -150,6 +152,7 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
   const cancel = useSetAtom(cancelStudyAtom);
   const stale = useAtomValue(studyStaleFamily(studyId));
   const [confirming, setConfirming] = useState(false);
+  const invalid = useAtomValue(hasInvalidInputAtom);
   const running = run?.status === "running";
   const cost = plan.cost;
 
@@ -191,8 +194,9 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
           {t("study.confirm", { time: formatDuration(cost.ms, locale) })}
         </p>
       )}
+      <InvalidInputNote />
       <div className="button-row">
-        <button type="button" className={confirming ? "btn-primary" : undefined} onClick={onRun} disabled={running || plan.points.length === 0}>
+        <button type="button" className={confirming ? "btn-primary" : undefined} onClick={onRun} disabled={running || invalid || plan.points.length === 0}>
           <Play size={16} /> {t(confirming ? "study.confirmRun" : run ? "study.rerun" : "study.run")}
         </button>
         {confirming && (

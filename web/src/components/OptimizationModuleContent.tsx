@@ -1,5 +1,5 @@
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { FolderInput, ListChecks, Play, Plus, Square, Target, Trash2, TriangleAlert } from "lucide-react";
 import {
@@ -17,8 +17,9 @@ import {
 import { bucklingInputFamily } from "../store/bucklingAtoms";
 import { deformationInputFamily } from "../store/deformationAtoms";
 import { configuredKey, moduleConfiguredFamily } from "../store/moduleFigureAtoms";
+import { hasInvalidInputAtom } from "../store/inputAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
-import { addLaminateAtom, laminateConfigFamily, laminateIdsAtom, loadCasesOf } from "../store/laminateAtoms";
+import { addLaminateAtom, defaultLoadCase, laminateConfigFamily, laminateIdsAtom, loadCasesOf, type LoadCase } from "../store/laminateAtoms";
 import { atom } from "jotai";
 import {
   anglesText,
@@ -51,12 +52,14 @@ import { BackLink } from "./BackLink";
 import { ConstraintEditor } from "./ConstraintEditor";
 import { CriteriaPopover } from "./CriteriaPopover";
 import { Info } from "./Info";
+import { InvalidInputNote } from "./InvalidInputNote";
 import { Menu, type MenuItem } from "./Menu";
 import { OptimizationResult } from "./OptimizationResult";
 import { Panel } from "./Panel";
 import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { QuantityDisplay } from "./QuantityDisplay";
+import { useReportInvalid } from "./useReportInvalid";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { useLocale, useT, type MessageKey } from "../i18n";
 import "./OptimizationModuleContent.css";
@@ -160,10 +163,28 @@ export function OptimizationModuleContent() {
    */
   const adopt = (stack: Pick<Candidate, "angles" | "symmetric">, from: OptimizationSetup) => {
     const extra = from.extra_criteria ?? [];
+    // The loads it was found for, or its first result would be "no load".
+    const project = store.get(projectRequirementsAtom);
+    const loadCases = from.constraints.flatMap((constraint, i): LoadCase[] => {
+      if (constraint.kind !== "clt") return [];
+      const { loads, keep_hygrothermal_constant: keep, transverse } = constraint;
+      const name = project.find((p) => p.constraint && equal(p.constraint, constraint))?.name;
+      return [
+        {
+          ...defaultLoadCase(name ?? t("default.loadCaseName", { nr: i + 1 })),
+          dofValues: LOAD_FIELDS.map((field) => loads[field]),
+          deltaT: loads.delta_t,
+          deltaH: loads.delta_h,
+          ...(keep ? { keepHygrothermalConstant: true } : {}),
+          ...(transverse ? { transverse } : {}),
+        },
+      ];
+    });
     const id = historyStep(t("optimization.adopt"), () => {
       const created = addLaminate(from.material_id);
       store.set(laminateConfigFamily(created), {
         ...store.get(laminateConfigFamily(created)),
+        ...(loadCases.length > 0 ? { loadCases } : {}),
         symmetric: stack.symmetric,
         withMiddleLayer: false,
         layers: stack.angles.map((angle, index) => ({
@@ -297,6 +318,8 @@ function SearchForm() {
   const running = useAtomValue(optimizationStateAtom).status === "running";
   const run = useSetAtom(runOptimizationAtom);
   const problem = useAtomValue(optimizationProblemAtom);
+  // The angles before must not be searched silently.
+  const invalid = useAtomValue(hasInvalidInputAtom);
   const materials = useAtomValue(materialsAtom);
   const project = useAtomValue(projectRequirementsAtom);
 
@@ -495,13 +518,14 @@ function SearchForm() {
       </div>
 
       <div className="search-action">
+        <InvalidInputNote />
         {problem && (
           <p className="search-line warn" role="status">
             <TriangleAlert size={16} aria-hidden="true" />
             <span>{t(problem.key, problem.params)}</span>
           </p>
         )}
-        <button type="button" className="btn-primary search-run" onClick={() => void run()} disabled={running || problem !== null}>
+        <button type="button" className="btn-primary search-run" onClick={() => void run()} disabled={running || invalid || problem !== null}>
           <Play size={16} aria-hidden="true" /> {t("comparison.opt.run")}
         </button>
       </div>
@@ -591,6 +615,9 @@ function AnglesField({ angles, onChange }: { angles: number[]; onChange: (angles
   const shown = anglesText(angles, (a) => formatEditable(a, locale));
   const [text, setText] = useState<string | null>(null);
   const parsed = text === null ? angles : parseAngles(text);
+  // The angles from before the typing: they hold while the text is no list.
+  const before = useRef(angles);
+  useReportInvalid(parsed === null);
   return (
     <div className="search-angles">
       <input
@@ -598,11 +625,20 @@ function AnglesField({ angles, onChange }: { angles: number[]; onChange: (angles
         value={text ?? shown}
         aria-label={t("comparison.opt.angles")}
         aria-invalid={parsed === null}
-        onFocus={() => setText(shown)}
+        onFocus={() => {
+          if (text !== null) return;
+          before.current = angles;
+          setText(shown);
+        }}
         onChange={(e) => {
           setText(e.target.value);
-          // No list, no search: the angles before must not be used silently.
-          onChange(parseAngles(e.target.value) ?? []);
+          onChange(parseAngles(e.target.value) ?? before.current);
+        }}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || text === null || text === shown) return;
+          e.preventDefault();
+          setText(anglesText(before.current, (a) => formatEditable(a, locale)));
+          onChange(before.current);
         }}
         onBlur={() => setText((current) => (current !== null && parseAngles(current) === null ? current : null))}
       />

@@ -13,6 +13,7 @@ import { studyResultsFamily } from "../store/studyAtoms";
 import { formatConfigFamily } from "../store/formatAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { saveFile } from "../lib/saveFile";
+import { InvalidInputNote } from "./InvalidInputNote";
 import { useLocale, useT, type MessageKey } from "../i18n";
 import type { ReportStage } from "../lib/report/generate";
 
@@ -331,6 +332,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
         )}
         {error && <p className="error">{t("report.dialog.error", { message: error })}</p>}
 
+        <InvalidInputNote />
         <div className="dialog-actions">
           <button type="button" onClick={onClose} disabled={busy}>
             {t("paste.cancel")}

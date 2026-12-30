@@ -9,8 +9,9 @@ import { activeLoadCaseFamily, laminateConfigFamily, loadCasesOf, selectedLoadCa
  * Keeps the address and the open one of several calculations of a kind (or of
  * the load cases) together. An address that is arrived at decides; opening
  * another one on the page makes a new address, so the back button returns.
+ * Returns which one is open.
  */
-export function useOpenEntry(kind: ModuleType, ownerId: string) {
+export function useOpenEntry(kind: ModuleType, ownerId: string): string {
   const store = useStore();
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,7 +27,8 @@ export function useOpenEntry(kind: ModuleType, ownerId: string) {
 
   // Before the browser paints: the calculation left behind is not shown first.
   useLayoutEffect(() => {
-    const page = `${location.key} ${kind} ${ownerId}`;
+    // With the number: an address edited by hand has the key of the one before.
+    const page = `${location.key} ${location.search} ${kind} ${ownerId}`;
     const arrived = last.current.page !== page;
     const fewer = count < last.current.count;
     last.current = { page, count };
@@ -49,4 +51,5 @@ export function useOpenEntry(kind: ModuleType, ownerId: string) {
     else params.set(ENTRY_PARAM, String(shown + 1));
     navigate({ pathname: location.pathname, search: params.toString() }, { replace: arrived || fewer || given === null });
   });
+  return `${isLoadCase ? cases[open].id : open}/${count}`;
 }

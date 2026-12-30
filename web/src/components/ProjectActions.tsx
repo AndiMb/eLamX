@@ -22,6 +22,7 @@ import {
   projectNameAtom,
   projectSnapshotAtom,
 } from "../store/projectAtoms";
+import { hasInvalidInputAtom } from "../store/inputAtoms";
 import { useLocale, useT } from "../i18n";
 
 /** Where the notices stand: in the page, between the bar and the work, so that
@@ -138,6 +139,8 @@ export function ProjectActions() {
   }, [openedAt]);
   const opened = openedAt && history && openedAt.depth > 0 && history.past.length === openedAt.depth ? openedAt.text : null;
   const [busy, setBusy] = useState(false);
+  // Saved while a field held a text it could not use.
+  const [savedBefore, setSavedBefore] = useState(false);
   const shell = desktop();
 
   const report = (e: unknown) => {
@@ -205,10 +208,13 @@ export function ProjectActions() {
     async (askWhere: boolean) => {
       setBusy(true);
       setError(null);
+      const unfinished = store.get(hasInvalidInputAtom);
+      setSavedBefore(false);
       try {
         const xml = await exportProject(snapshot);
         if (!shell) {
           downloadProject(xml, projectName || "eLamX");
+          setSavedBefore(unfinished);
           return;
         }
         const saved = await shell.saveProject(
@@ -219,6 +225,7 @@ export function ProjectActions() {
         if (saved) {
           setFilePath(saved.filePath);
           setProjectName(saved.name);
+          setSavedBefore(unfinished);
         }
       } catch (e) {
         report(e);
@@ -226,7 +233,7 @@ export function ProjectActions() {
         setBusy(false);
       }
     },
-    [shell, snapshot, projectName, filePath, setFilePath, setProjectName],
+    [shell, snapshot, projectName, filePath, setFilePath, setProjectName, store],
   );
 
   const startNew = useCallback(() => {
@@ -337,7 +344,7 @@ export function ProjectActions() {
           <span>{t("topbar.save")}</span>
         </button>
       </div>
-      {(notices.length > 0 || opened || foreign) && !error && notice(
+      {(notices.length > 0 || opened || foreign || savedBefore) && !error && notice(
         // What was read but could not be used, or who opened it. Not an error -
         // the project is open - but nothing to find out about by its absence.
         <div className="project-notice" role="status">
@@ -350,6 +357,7 @@ export function ProjectActions() {
                 </button>
               </p>
             )}
+            {savedBefore && <p>{t("input.saved")}</p>}
             {foreign && <p>{t("project.foreign", { name: projectName })}</p>}
             {notices.length === 1 && <p>{noticeText(notices[0], t)}</p>}
             {notices.length > 1 && (
@@ -363,7 +371,7 @@ export function ProjectActions() {
               </details>
             )}
           </div>
-          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null), setForeign(false))}>
+          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null), setForeign(false), setSavedBefore(false))}>
             {t("project.dismiss")}
           </button>
         </div>,

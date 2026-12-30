@@ -149,6 +149,72 @@ describe("a text that is not one number", () => {
   });
 });
 
+describe("a text on its way to something that is no number", () => {
+  const stored = () => store.get(bucklingInputFamily(ID)).n_x;
+  /** One key after the other, as typed; what the project held after each. */
+  const keys = async (input: HTMLInputElement, text: string) => {
+    const seen: number[] = [];
+    for (let i = 1; i <= text.length; i++) {
+      await type(input, text.slice(0, i));
+      seen.push(stored());
+    }
+    return seen;
+  };
+  const escape = (input: HTMLInputElement) => act(async () => input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+
+  beforeEach(() => act(async () => store.set(bucklingInputFamily(ID), (c) => ({ ...c, n_x: 200.123456789 }))));
+
+  it("calculates along, and takes it back when the text turns out to be none", async () => {
+    const input = field("nx");
+    expect(await keys(input, "1.000")).toEqual([1, 1, 1, 1, 200.123456789]);
+    await act(async () => input.blur());
+    expect(stored()).toBe(200.123456789);
+    expect(input.value).toBe("1.000");
+    // Entered again and put right.
+    await act(async () => input.focus());
+    expect(await keys(input, "12x")).toEqual([1, 12, 200.123456789]);
+    expect(await keys(input, "1e3")).toEqual([1, 200.123456789, 1000]);
+    await act(async () => input.blur());
+    // From here on that is the value to come back to.
+    await keys(input, "5-");
+    expect(stored()).toBe(1000);
+  });
+
+  it("Escape brings back the value from before, also from a number", async () => {
+    const input = field("nx");
+    for (const text of ["12", "1.000", "12x", ""]) {
+      await keys(input, text);
+      if (text === "") await type(input, text);
+      await escape(input);
+      expect(stored()).toBe(200.123456789);
+      expect(input.value).toBe("200,123456789");
+      expect(input.getAttribute("aria-invalid")).toBeNull();
+    }
+  });
+
+  it("follows a change from outside, and comes back to that", async () => {
+    const input = field("nx");
+    await keys(input, "12");
+    await act(async () => store.set(bucklingInputFamily(ID), (c) => ({ ...c, n_x: 7 })));
+    expect(input.value).toBe("7");
+    await keys(input, "1.000");
+    expect(stored()).toBe(7);
+  });
+
+  it("is still being typed when only the window lost the focus", async () => {
+    const input = field("nx");
+    await keys(input, "12");
+    // The element stays the active one then.
+    await act(async () => {
+      input.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      input.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    });
+    expect(input.value).toBe("12");
+    await type(input, "12x");
+    expect(stored()).toBe(200.123456789);
+  });
+});
+
 it("may be empty where that is an answer, and only there", async () => {
   const seen: (number | null)[] = [];
   const Page = () => {

@@ -6,6 +6,7 @@ import { materialsAtom } from "../store/materialsAtoms";
 import { expandedStack, parseLayup, shortStackNotation } from "../lib/angleStack";
 import { appendPlies, applyLayup, dropLastPly, type NewPlies } from "../lib/layupEdit";
 import { historyStep } from "../lib/history";
+import { useReportInvalid } from "./useReportInvalid";
 import { useT } from "../i18n";
 
 /** The angles nearly every laminate is made of, one press each. */
@@ -40,6 +41,8 @@ export function LayupNotation({ laminateId }: { laminateId: string }) {
   const parsed = draft === null || draft === notation ? null : parseLayup(draft);
   const changed = draft !== null && draft !== notation;
   const failed = parsed && !parsed.ok ? parsed : null;
+
+  useReportInvalid(failed !== null);
 
   const options: NewPlies = {
     newId: () => crypto.randomUUID(),

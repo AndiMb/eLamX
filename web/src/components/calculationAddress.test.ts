@@ -2,7 +2,7 @@
 import { createStore, Provider } from "jotai";
 import { act, createElement, Fragment, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
+import { HashRouter, MemoryRouter, Route, Routes, useLocation, useNavigate, type NavigateFunction } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defaultMaterial } from "../lib/constants";
 import { ModulePage } from "../routes/ModulePage";
@@ -41,7 +41,7 @@ function Probe() {
   return null;
 }
 
-async function open(at: string) {
+async function open(at: string, hash = false) {
   page = document.body.appendChild(document.createElement("div"));
   root = createRoot(page);
   const routes = createElement(
@@ -55,7 +55,9 @@ async function open(at: string) {
       createElement(
         Provider,
         { store },
-        createElement(MemoryRouter, { initialEntries: [at] }, createElement(Fragment, null, createElement(ProjectTree), routes, createElement(Probe))),
+        hash
+          ? createElement(HashRouter, null, routes, createElement(Probe))
+          : createElement(MemoryRouter, { initialEntries: [at] }, createElement(Fragment, null, createElement(ProjectTree), routes, createElement(Probe))),
       ),
     ),
   );
@@ -117,6 +119,39 @@ describe("the address of a calculation", () => {
     expect(store.get(activeLoadCaseFamily(laminateId)).name).toBe(second);
     await reload();
     expect(store.get(activeLoadCaseFamily(laminateId)).name).toBe(second);
+  });
+
+  it("follows a number changed in the address by hand", async () => {
+    await close();
+    const module = `#/laminates/${laminateId}/modules/buckling`;
+    const edit = (hash: string) =>
+      act(async () => {
+        window.location.hash = hash;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
+    await edit(`${module}?nr=1`);
+    await open("", true);
+    for (const nr of [3, 2]) {
+      await edit(`${module}?nr=${nr}`);
+      expect(active()).toBe(nr - 1);
+      expect(address).toContain(`nr=${nr}`);
+    }
+  });
+
+  it("does not carry a refused text into the next load case", async () => {
+    const [first, second] = loadCasesOf(store.get(laminateConfigFamily(laminateId))).map((c) => c.name);
+    await click(first);
+    const input = () => page.querySelector<HTMLInputElement>('.equation-state-field input')!;
+    await act(async () => {
+      input().focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input(), "12x");
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => input().blur());
+    expect(input().value).toBe("12x");
+    await click(second);
+    expect(input().value).toBe("0,0");
+    expect(input().getAttribute("aria-invalid")).toBeNull();
   });
 
   it("follows a calculation that is added on the page", async () => {

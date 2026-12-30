@@ -5,12 +5,17 @@ interface Edit {
   text: string;
   /** The value the text was last in step with. */
   value: number;
+  /** The value from before the typing: what holds again as soon as the text
+   *  is no number, and what Escape brings back. */
+  before: number;
   /** Whether the field itself has sent a value since - the next change of
    *  the value is then its own echo, not someone else's edit. */
   sent: boolean;
   /** Whether the text was typed, and is not just the value written out. */
   typed: boolean;
   focused: boolean;
+  /** What the field belonged to when it was edited. */
+  owner: string;
 }
 
 export type InputProblem =
@@ -56,17 +61,26 @@ const UNFINISHED = /^\s*[-+\u2212\u2013]?[.,]?\s*$|\de[-+\u2212\u2013]?$/i;
  * undo, a bulk edit - and then the text has to follow, or the field shows a
  * number the project no longer has and the next keystroke writes it back. A
  * change the field did not send itself is such an outside change.
+ *
+ * What is typed is calculated with at once, but only for as long as the whole
+ * text is a number: "1" on the way to "1.000" must not stay in the project
+ * once "1.000" is refused. Then the value from before the typing holds again,
+ * in the project and hence in its file and on every other page.
  */
 export function useEditBuffer(
   value: number,
   write: { editing: (value: number) => string; resting: (value: number) => string },
   check: (text: string) => { value: number } | InputProblem,
+  owner = "",
 ) {
   const [edit, setEdit] = useState<Edit | null>(null);
-  const fresh = (): Edit => ({ text: write.editing(value), value, sent: false, typed: false, focused: true });
+  const fresh = (): Edit => ({ text: write.editing(value), value, before: value, sent: false, typed: false, focused: true, owner });
 
   let current = edit;
-  if (edit && !Object.is(edit.value, value)) {
+  if (edit && edit.owner !== owner) {
+    current = null;
+    setEdit(null);
+  } else if (edit && !Object.is(edit.value, value)) {
     // During render rather than in an effect, so the stale text is never
     // shown for a frame.
     if (edit.sent) current = { ...edit, value, sent: false };
@@ -83,27 +97,37 @@ export function useEditBuffer(
     problem,
     /** Whether to say so: not while the text is still on its way. */
     explained: problem !== null && !(current?.focused && UNFINISHED.test(current.text)),
+    /** Whether something was typed that Escape can take back. */
+    typed: current?.typed ?? false,
+    /** Whether the field is being edited: the window may have lost the focus
+     *  in the middle of it, and gives it back. */
+    editing: current?.focused ?? false,
     onFocus: () => setEdit((prev) => (prev ? { ...prev, focused: true } : fresh())),
-    /** Returns the value to pass on, or null. */
+    /** Returns the value to pass on: that of the text or, where it has none,
+     *  the one from before. Null if that holds already. */
     onText: (text: string): number | null => {
+      const before = current?.before ?? value;
       const next = check(text);
-      const sent = "reason" in next ? null : next.value;
-      setEdit((prev) => {
-        const inStep = prev?.value ?? value;
-        return {
-          text,
-          value: inStep,
-          // Sending the value the project already has changes nothing, so no
-          // echo will come back.
-          sent: (sent !== null && !Object.is(sent, inStep)) || (prev?.sent ?? false),
-          typed: true,
-          focused: prev?.focused ?? false,
-        };
-      });
-      return sent;
+      const holds = "reason" in next ? before : next.value;
+      setEdit((prev) => ({
+        text,
+        value,
+        before,
+        // Sending the value the project already has changes nothing, so no
+        // echo will come back.
+        sent: !Object.is(holds, value) || (prev?.sent ?? false),
+        typed: true,
+        focused: prev?.focused ?? false,
+        owner,
+      }));
+      return "reason" in next && Object.is(holds, value) ? null : holds;
     },
     onBlur: () => setEdit((prev) => (prev?.typed && "reason" in check(prev.text) ? { ...prev, focused: false } : null)),
-    /** Back to the value, which is written out in full. */
-    restore: () => setEdit(fresh()),
+    /** Back to the value from before the typing, which is returned. */
+    restore: (): number => {
+      const before = current?.before ?? value;
+      setEdit({ ...fresh(), text: write.editing(before), before, sent: !Object.is(before, value) });
+      return before;
+    },
   };
 }

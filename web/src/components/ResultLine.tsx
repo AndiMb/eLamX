@@ -19,8 +19,8 @@ const ICONS: Partial<Record<ResultTone, LucideIcon>> = { holds: Check, fails: Tr
  */
 export function ResultLine(props: ResultLineProps) {
   const t = useT();
-  // One place for every module: what is calculated belongs to the last valid
-  // number, and a green line beside a red field would vouch for the red one.
+  // One place for every module: what is calculated belongs to the value
+  // from before, and a green line beside a red field would vouch for the red one.
   const invalid = useAtomValue(hasInvalidInputAtom);
   return invalid ? <Line tone="unknown" verdict={t("input.check")} scope={t("input.check.scope")} /> : <Line {...props} />;
 }
