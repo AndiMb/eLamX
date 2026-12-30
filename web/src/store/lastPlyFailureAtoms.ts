@@ -9,7 +9,8 @@
 // criterion parameters, their expansion coefficients, and the laminate's
 // reference-plane offset. The module page says so - a user who changes p_spd
 // and sees nothing move deserves an explanation rather than a puzzle.
-import { parseCoreResult } from "../lib/coreResults";
+import { parseReserves } from "../lib/reserve";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -39,7 +40,7 @@ const storage = createJSONStorage<LastPlyFailureInputDto>(() => localStorage);
 
 export const lastPlyFailureStorageKey = (laminateId: string) => `elamx.lpf.${laminateId}`;
 
-export const lastPlyFailureInputFamily = atomFamily((laminateId: string) =>
+export const lastPlyFailureBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<LastPlyFailureInputDto>(
     lastPlyFailureStorageKey(laminateId),
     defaultLastPlyFailureInput(),
@@ -47,6 +48,10 @@ export const lastPlyFailureInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const lastPlyFailureInputFamily = activeInputFamily("lastPlyFailure", lastPlyFailureBaseFamily, lastPlyFailureStorageKey);
+setDefaultInput("lastPlyFailure", defaultLastPlyFailureInput);
 
 // Async for the same reason as the other calculation families: only the first
 // wasm load actually awaits anything. The analysis itself is a loop of up to
@@ -59,7 +64,7 @@ export const lastPlyFailureResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return parseCoreResult<LastPlyFailureResponse>(json);
+    return parseReserves<LastPlyFailureResponse>(json);
   }),
 );
 

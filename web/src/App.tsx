@@ -1,12 +1,12 @@
 import { lazy, Suspense } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
-import { useIsMobile } from "./lib/useIsMobile";
+import { useIsNarrow } from "./lib/useIsMobile";
 import { useApplyTheme } from "./lib/useApplyTheme";
 import { useApplyLocale } from "./i18n/useApplyLocale";
 import { useResolvedMicromechanics } from "./store/useResolvedMicromechanics";
 import { useGlobalShortcuts } from "./lib/commands";
 import { useProjectHistory } from "./lib/history";
-import { Sidebar } from "./components/Sidebar";
+import { ProjectTree } from "./components/ProjectTree";
 import { TopBar } from "./components/TopBar";
 import { CommandPalette } from "./components/CommandPalette";
 import { ReportLauncher } from "./components/ReportLauncher";
@@ -17,10 +17,10 @@ import { LaminatePage } from "./routes/LaminatePage";
 import { ModulePage, MaterialModulePage, ProjectModulePage } from "./routes/ModulePage";
 import { MaterialPage } from "./routes/MaterialPage";
 import { MaterialCatalogPage } from "./routes/MaterialCatalogPage";
-import { MaterialListPage } from "./routes/MaterialListPage";
 import { FibrePage, MatrixPage } from "./routes/ConstituentPage";
 import { FormatSettingsPage } from "./routes/FormatSettingsPage";
 import "./App.css";
+import "./workbench.css";
 
 // Its own chunk: studies are an occasional tool, and the page with its
 // editors and charts need not be in the bundle every start pays for.
@@ -33,7 +33,6 @@ function AppRoutes() {
       <Route path="/laminates/:laminateId" element={<LaminatePage />} />
       <Route path="/laminates/:laminateId/modules/:moduleId" element={<ModulePage />} />
       <Route path="/modules/:moduleId" element={<ProjectModulePage />} />
-      <Route path="/materials" element={<MaterialListPage />} />
       <Route path="/materials/database" element={<MaterialCatalogPage />} />
       <Route path="/materials/:materialId" element={<MaterialPage />} />
       <Route path="/materials/:materialId/modules/:moduleId" element={<MaterialModulePage />} />
@@ -63,19 +62,18 @@ function Pages() {
   );
 }
 
-// useIsMobile() branch at the shell (this component), not scattered checks:
-// desktop keeps the split-view (sidebar tree + content); mobile swaps the
-// tree for a fixed bottom tab bar and lets each route's own page double as a
-// full-screen stack entry. Both shells share the TopBar (UI-Konzept §4).
+// Two shells, one threshold: the project tree beside the page, or - below it -
+// the same tree as a page of its own and a bottom bar within the thumb's
+// reach. Everything else adapts by stylesheet.
 function Shell() {
-  const isMobile = useIsMobile();
+  const narrow = useIsNarrow();
   useApplyTheme();
   useApplyLocale();
   useResolvedMicromechanics();
   useGlobalShortcuts();
   useProjectHistory();
 
-  if (isMobile) {
+  if (narrow) {
     return (
       <div className="app mobile">
         <TopBar />
@@ -96,7 +94,9 @@ function Shell() {
       <CommandPalette />
       <ReportLauncher />
       <div className="app-body">
-        <Sidebar />
+        <aside className="sidebar">
+          <ProjectTree />
+        </aside>
         <div className="content">
           <Pages />
         </div>

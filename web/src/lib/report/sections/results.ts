@@ -39,7 +39,13 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
           }),
         ],
         [t("report.results.failedPlies"), `${failed} / ${layers.length}`],
-        [t("report.results.verdict"), t(failed > 0 ? "report.results.fails" : "report.results.holds")],
+        [t("report.results.verdict"), t(
+            lc.verdict?.state === "holds"
+              ? "report.results.holds"
+              : lc.verdict?.state === "fails"
+                ? "report.results.fails"
+                : "report.results.undetermined",
+          )],
       ],
     });
   }

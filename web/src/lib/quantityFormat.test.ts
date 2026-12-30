@@ -74,8 +74,8 @@ describe("der Formatierer ohne Hook", () => {
   /// being wrong the same way.
   it("rechnet in die gewählte Einheit um und formatiert nach der Sprache", () => {
     const thickness: FormatConfig = { unitId: "mm", decimals: 2, notation: "fixed" };
-    expect(createQuantityFormatter("thickness", thickness, "de").text(1234.5)).toBe("1.234,50");
-    expect(createQuantityFormatter("thickness", thickness, "en").text(1234.5)).toBe("1,234.50");
+    expect(createQuantityFormatter("thickness", thickness, "de").text(1234.5)).toBe("1234,50");
+    expect(createQuantityFormatter("thickness", thickness, "en").text(1234.5)).toBe("1234.50");
     expect(createQuantityFormatter("thickness", thickness, "en").compact(2.5e-5)).toBe("2.50E-5");
 
     const angle = CATEGORY_DEFINITIONS.angle.units?.find((u) => u.id !== "deg");

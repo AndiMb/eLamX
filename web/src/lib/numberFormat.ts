@@ -46,36 +46,84 @@ export interface FormatConfig {
   notation: "fixed" | "scientific";
 }
 
+// No thousands separators, anywhere: "140.906" is a hundred and forty
+// thousand to one reader and a hundred and forty to the next, because the
+// separator of one language is the decimal mark of the other. Every number
+// the app writes comes from here, so none can bring them back - which
+// numberFormat.test.ts checks for the whole source.
+const formatters = new Map<string, Intl.NumberFormat>();
+
+/** The one place an `Intl.NumberFormat` for reading is made. */
+export function numberFormatter(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { ...options, useGrouping: false, signDisplay: "negative" });
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+const fixedText = (value: number, digits: number, locale: string) =>
+  numberFormatter(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+
+/** What is smaller than this in the unit it is shown in is the arithmetic's
+ *  remainder of a zero, not a value whose digits got lost. */
+const NOISE_FLOOR = 1e-10;
+
 // The locale is passed in explicitly (rather than left to Intl's `undefined`
 // = browser default) so the decimal separator follows the language the user
-// picked IN THE APP: someone reading the English UI expects "1,234.5" even on
+// picked IN THE APP: someone reading the English UI expects "1234.5" even on
 // a German Windows. Note the asymmetry with parseLocaleNumber above, which
 // stays locale-agnostic on purpose - it accepts both separators, so switching
 // language can never make a half-typed value unparseable.
-export function formatNumber(value: number, config: FormatConfig, locale: string): string {
+//
+// A value the chosen decimals would round to zero is written with a power of
+// ten instead: "0,000" says there is nothing.
+export function formatNumber(value: number, config: FormatConfig, locale: string, noiseFloor = NOISE_FLOOR): string {
   if (!isFiniteResult(value)) return NO_VALUE;
-  const formatter = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: config.decimals,
-    maximumFractionDigits: config.decimals,
-    notation: config.notation === "scientific" ? "scientific" : "standard",
-  });
-  return formatter.format(value);
+  if (config.notation === "scientific") return formatScientific(value, config.decimals, locale);
+  const magnitude = Math.abs(value);
+  if (magnitude >= 1e15 || (magnitude >= noiseFloor && value !== 0 && Number(value.toFixed(config.decimals)) === 0)) {
+    return formatScientific(value, Math.max(2, config.decimals), locale);
+  }
+  return fixedText(value, config.decimals, locale);
+}
+
+/**
+ * How many decimals a reserve factor, its inverse or its margin needs so that
+ * the text does not say something else than the number: 1 (or 0, the limit of
+ * the margin) is only written for exactly that. RF 0.9996 with three decimals
+ * would otherwise read "1.000" beside "fails".
+ */
+export function reserveDecimals(value: number, config: FormatConfig): number {
+  const rounded = (digits: number) =>
+    Number(config.notation === "scientific" ? value.toExponential(digits) : value.toFixed(digits));
+  for (let digits = config.decimals; digits < 17; digits++) {
+    const shown = rounded(digits);
+    if ((shown === 1) === (value === 1) && (shown === 0) === (value === 0)) return digits;
+    // Closer to zero than this is a case for a power of ten.
+    if (shown === 0 && digits >= 6) return config.decimals;
+  }
+  return 17;
+}
+
+/** A reserve factor (or IRF, or margin) for reading. */
+export function formatReserve(value: number, config: FormatConfig, locale: string): string {
+  if (!isFiniteResult(value)) return NO_VALUE;
+  return formatNumber(value, { ...config, decimals: reserveDecimals(value, config) }, locale, 0);
 }
 
 // The three helpers below replace `value.toFixed(n)`, `value.toExponential(n)`
 // and `value.toPrecision(n)` at every display site. Those three always write
 // a POINT as the decimal separator, which in a German UI put "3.019e+4" next
-// to "0,40" - the same character standing for a decimal separator in one place
-// and a thousands separator in the other. Everything the user reads now goes
-// through Intl with the locale the UI is running in.
+// to "0,40". Everything the user reads now goes through Intl with the locale
+// the UI is running in.
 
 /** Locale-aware `value.toFixed(digits)`. */
 export function formatFixed(value: number | null | undefined, digits: number, locale: string): string {
   if (!isFiniteResult(value)) return NO_VALUE;
-  return new Intl.NumberFormat(locale, {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  }).format(value);
+  return fixedText(value, digits, locale);
 }
 
 /** Locale-aware `value.toExponential(digits)`. */
@@ -85,7 +133,7 @@ export function formatScientific(
   locale: string,
 ): string {
   if (!isFiniteResult(value)) return NO_VALUE;
-  return new Intl.NumberFormat(locale, {
+  return numberFormatter(locale, {
     notation: "scientific",
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
@@ -99,7 +147,7 @@ export function formatSignificant(
   locale: string,
 ): string {
   if (!isFiniteResult(value)) return NO_VALUE;
-  return new Intl.NumberFormat(locale, { maximumSignificantDigits: digits }).format(value);
+  return numberFormatter(locale, { maximumSignificantDigits: digits }).format(value);
 }
 
 /**
@@ -110,8 +158,11 @@ export function formatSignificant(
  * its stiffness format is a plain `0.0`, which collapses the same value to
  * `0,0`; this is that effect made explicit rather than a side effect of the
  * number of decimals.
+ *
+ * Double precision leaves about 1e-16 per operation, a thick laminate about
+ * 1e-14 in total; a real coupling of a millionth of a degree is still 1e-8.
  */
-export const NEGLIGIBLE_FRACTION = 1e-10;
+export const NEGLIGIBLE_FRACTION = 1e-12;
 
 /** The largest absolute entry of a matrix, ignoring non-finite ones. */
 export function matrixScale(matrix: number[][]): number {
@@ -124,6 +175,34 @@ export function matrixScale(matrix: number[][]): number {
   return scale;
 }
 
+/** A raw value: six significant digits, and a power of ten where the zeros of
+ *  the plain form would have to be counted. Nothing is rounded to zero. */
+export function formatRaw(value: number, locale: string): string {
+  const magnitude = Math.abs(value);
+  return magnitude !== 0 && (magnitude < 1e-3 || magnitude >= 1e9)
+    ? formatScientific(value, 5, locale)
+    : formatSignificant(value, 6, locale);
+}
+
+/** A value among others of its kind, for a table column that is read down:
+ *  the arithmetic's noise beside the largest of them is a zero. */
+export function withoutNoise(value: number, scale: number): number {
+  return Math.abs(value) < NEGLIGIBLE_FRACTION * scale ? 0 : value;
+}
+
+/**
+ * What an entry of an ABD matrix (or its inverse) is small against: its own
+ * block. A, B and D have different units, so against the largest entry of all
+ * six by six the D matrix of a thin laminate would count as noise. B lies
+ * between the two, as the geometric mean.
+ */
+export function blockScale(matrix: number[][], i: number, j: number): number {
+  const block = (from: number) => matrixScale(matrix.slice(from, from + 3).map((row) => row.slice(from, from + 3)));
+  if (i < 3 && j < 3) return block(0);
+  if (i >= 3 && j >= 3) return block(3);
+  return Math.sqrt(block(0) * block(3));
+}
+
 /** A matrix entry, with everything below the noise threshold shown as zero. */
 export function formatMatrixEntry(
   value: number | null | undefined,
@@ -132,11 +211,5 @@ export function formatMatrixEntry(
   locale: string,
 ): string {
   if (!isFiniteResult(value)) return NO_VALUE;
-  if (Math.abs(value) < NEGLIGIBLE_FRACTION * scale) {
-    return new Intl.NumberFormat(locale, {
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }).format(0);
-  }
-  return formatScientific(value, digits, locale);
+  return withoutNoise(value, scale) === 0 ? fixedText(0, 1, locale) : formatScientific(value, digits, locale);
 }

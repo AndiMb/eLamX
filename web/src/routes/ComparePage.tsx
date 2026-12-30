@@ -1,4 +1,3 @@
-import { parseCoreResult } from "../lib/coreResults";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { ArrowDown, ArrowUp, Camera, Pin, Trash2, X } from "lucide-react";
@@ -19,6 +18,8 @@ import { MODULE_FIGURES } from "../store/moduleFigureAtoms";
 import { buildCltRequest } from "../store/derivedAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { historyStep } from "../lib/history";
+import { parseReserves } from "../lib/reserve";
+import { strengthVerdict } from "../lib/strengthVerdict";
 import { elamx } from "../lib/wasm";
 import { keyFiguresOf, takeSnapshot, type Snapshot } from "../lib/compare/snapshot";
 import { comparable, compareValues, directionOf, type Verdict } from "../lib/compare/direction";
@@ -33,7 +34,7 @@ import { columnKey, laminateDtoOf, loadableVariantFamily } from "../store/derive
 import { laminateConfigFamily, laminateIdsAtom, loadCasesOf } from "../store/laminateAtoms";
 import { expandedStack, shortStackNotation } from "../lib/angleStack";
 import { DOF_NAMES } from "../lib/constants";
-import type { CltResponse } from "../lib/types";
+import type { CltResponse, MaterialDto } from "../lib/types";
 import { formatFixed, formatScientific, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
 import { ResponsiveTable } from "../components/ResponsiveTable";
 import { domTableModel } from "../lib/export/domTable";
@@ -67,6 +68,7 @@ interface VariantFacts {
   useStrain: boolean[];
   deltaT: number;
   deltaH: number;
+  materials: MaterialDto[];
 }
 
 interface Row {
@@ -223,6 +225,7 @@ export function ComparePage() {
  *  laminate and load case are its own copies. */
 function useFacts(variant: Variant): VariantFacts {
   const config = useAtomValue(laminateConfigFamily(variant.laminateId));
+  const materials = useAtomValue(materialsAtom);
   const snapshots = useAtomValue(snapshotsAtom);
   const snapshot = variant.snapshotId ? snapshots.find((s) => s.id === variant.snapshotId) : undefined;
   if (snapshot) {
@@ -246,6 +249,7 @@ function useFacts(variant: Variant): VariantFacts {
       useStrain: snapshot.load_case.use_strain,
       deltaT: snapshot.load_case.delta_t,
       deltaH: snapshot.load_case.delta_h,
+      materials: snapshot.materials,
     };
   }
   const cases = loadCasesOf(config);
@@ -269,6 +273,7 @@ function useFacts(variant: Variant): VariantFacts {
     useStrain: loadCase.useStrain,
     deltaT: loadCase.deltaT,
     deltaH: loadCase.deltaH,
+    materials,
   };
 }
 
@@ -298,7 +303,7 @@ function usePin() {
     const materials = store.get(materialsAtom);
     let clt: CltResponse | null = null;
     try {
-      clt = parseCoreResult<CltResponse>(
+      clt = parseReserves<CltResponse>(
         await elamx.compute_clt(
           JSON.stringify(buildCltRequest(laminateDtoOf(config), Object.fromEntries(materials.map((m) => [m.id, m])), loadCase)),
         ),
@@ -702,7 +707,7 @@ function buildRows(
   rows.push({
     key: "hygrothermal",
     group: "compare.group.load",
-    label: "ΔT / ΔH",
+    label: "ΔT / Δc",
     render: (_r, f) => `${formatFixed(f.deltaT, 1, locale)} / ${formatFixed(f.deltaH, 2, locale)}`,
     compare: (_r, f) => `${f.deltaT}/${f.deltaH}`,
   });
@@ -728,22 +733,19 @@ function buildRows(
       group: "compare.group.result",
       essential: true,
       label: t("compare.row.verdict"),
-      render: (r) => {
-        const min = minReserveFactor(r);
-        if (min === null) return NO_VALUE;
-        return min < 1 ? (
-          <span className="chip danger">{t("compare.fails")}</span>
-        ) : (
+      render: (r, f) => {
+        const holds = holdsUnder(r, f);
+        if (holds === null) return NO_VALUE;
+        return holds ? (
           <span className="chip ok">{t("compare.holds")}</span>
+        ) : (
+          <span className="chip danger">{t("compare.fails")}</span>
         );
       },
-      compare: (r) => {
-        const min = minReserveFactor(r);
-        return min === null ? "-" : min < 1 ? "fail" : "ok";
-      },
-      value: (r) => {
-        const min = minReserveFactor(r);
-        return min === null ? null : min < 1 ? 0 : 1;
+      compare: (r, f) => String(holdsUnder(r, f)),
+      value: (r, f) => {
+        const holds = holdsUnder(r, f);
+        return holds === null ? null : Number(holds);
       },
     },
     {
@@ -758,6 +760,17 @@ function buildRows(
   );
 
   return rows;
+}
+
+/** Whether the plies hold; null where that cannot be said. */
+function holdsUnder(result: CltResponse | null, facts: VariantFacts): boolean | null {
+  if (!result) return null;
+  const { state } = strengthVerdict(
+    result.layer_results,
+    result.layer_contributions,
+    Object.fromEntries(facts.materials.map((m) => [m.id, m])),
+  );
+  return state === "holds" ? true : state === "fails" ? false : null;
 }
 
 /** The governing reserve factor over every ply and both ply surfaces - the one

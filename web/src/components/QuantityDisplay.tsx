@@ -1,7 +1,7 @@
 import { useAtomValue } from "jotai";
 import { formatConfigFamily } from "../store/formatAtoms";
 import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "../lib/units";
-import { formatNumber } from "../lib/numberFormat";
+import { formatNumber, formatReserve } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 
 // Read-only counterpart to Quantity - same canonical -> display conversion
@@ -16,7 +16,7 @@ export function QuantityDisplay({ category, value }: { category: QuantityCategor
 
   return (
     <span className="quantity-display">
-      {formatNumber(displayValue, format, locale)}
+      {(category === "reserveFactor" ? formatReserve : formatNumber)(displayValue, format, locale)}
       {unit && <span className="quantity-unit"> {unitLabel(unit, t)}</span>}
     </span>
   );

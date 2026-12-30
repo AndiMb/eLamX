@@ -29,9 +29,10 @@ import type { StudyDef } from "../lib/study/model";
 import type { ReportTemplate } from "../lib/report/model";
 import type { RuleSettings } from "../lib/generated/RuleSettings";
 import type { Unknown } from "../lib/generated/Unknown";
-import { bucklingInputFamily, bucklingStorageKey } from "./bucklingAtoms";
+import { isStored, projectAnalysesAtom, type AnalysisEntry } from "./analysisAtoms";
+import { bucklingBaseFamily, bucklingStorageKey } from "./bucklingAtoms";
 import { fibresAtom, matricesAtom } from "./micromechanicsAtoms";
-import { cutoutInputFamily, cutoutStorageKey } from "./cutoutAtoms";
+import { cutoutBaseFamily, cutoutStorageKey } from "./cutoutAtoms";
 import {
   OPTIMIZATION_STORAGE_KEY,
   optimizationInputAtom,
@@ -40,20 +41,19 @@ import {
   resolvedOptimizationInputAtom,
   type OptimizationMeta,
 } from "./optimizationAtoms";
-import { springInInputFamily, springInStorageKey } from "./springInAtoms";
-import { vibrationInputFamily, vibrationStorageKey } from "./vibrationAtoms";
-import { lastPlyFailureInputFamily, lastPlyFailureStorageKey } from "./lastPlyFailureAtoms";
-import { pressureVesselInputFamily, pressureVesselStorageKey } from "./pressureVesselAtoms";
-import { deformationInputFamily, deformationStorageKey } from "./deformationAtoms";
+import { springInBaseFamily, springInStorageKey } from "./springInAtoms";
+import { vibrationBaseFamily, vibrationStorageKey } from "./vibrationAtoms";
+import { lastPlyFailureBaseFamily, lastPlyFailureStorageKey } from "./lastPlyFailureAtoms";
+import { pressureVesselBaseFamily, pressureVesselStorageKey } from "./pressureVesselAtoms";
+import { deformationBaseFamily, deformationStorageKey } from "./deformationAtoms";
 import {
   defaultLaminateConfig,
-  forgetStoredLaminate,
   laminateConfigFamily,
   laminateIdsAtom,
   removeLaminateAtom,
   type LaminateConfig,
 } from "./laminateAtoms";
-import { plateViewFamily, plateViewStorageKey } from "./plateViewAtoms";
+import { plateViewFamily } from "./plateViewAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { DEFAULT_LAMINATE_ID, DEFAULT_MATERIAL_ID, defaultMaterial } from "../lib/constants";
 import { t } from "../i18n";
@@ -102,14 +102,7 @@ export const importNoticesAtom = atom<ImportNotice[]>([]);
  *  never opened the module for. Storage answers the real question: a value is
  *  written when the module is edited, and when a file that had one was opened.
  */
-function hasStoredInput(key: string): boolean {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    // Blocked site data: nothing is stored, so nothing was configured.
-    return false;
-  }
-}
+export const hasStoredInput = isStored;
 
 /** Everything needed to write the current session out as `.elamx`. */
 export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
@@ -124,25 +117,25 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
   const cutouts: Record<string, CutoutInputDto> = {};
   for (const id of ids) {
     if (hasStoredInput(bucklingStorageKey(id))) {
-      bucklings[id] = get(bucklingInputFamily(id));
+      bucklings[id] = get(bucklingBaseFamily(id));
     }
     if (hasStoredInput(lastPlyFailureStorageKey(id))) {
-      lastPlyFailures[id] = get(lastPlyFailureInputFamily(id));
+      lastPlyFailures[id] = get(lastPlyFailureBaseFamily(id));
     }
     if (hasStoredInput(pressureVesselStorageKey(id))) {
-      pressureVessels[id] = get(pressureVesselInputFamily(id));
+      pressureVessels[id] = get(pressureVesselBaseFamily(id));
     }
     if (hasStoredInput(deformationStorageKey(id))) {
-      deformations[id] = get(deformationInputFamily(id));
+      deformations[id] = get(deformationBaseFamily(id));
     }
     if (hasStoredInput(vibrationStorageKey(id))) {
-      vibrations[id] = get(vibrationInputFamily(id));
+      vibrations[id] = get(vibrationBaseFamily(id));
     }
     if (hasStoredInput(springInStorageKey(id))) {
-      springIns[id] = get(springInInputFamily(id));
+      springIns[id] = get(springInBaseFamily(id));
     }
     if (hasStoredInput(cutoutStorageKey(id))) {
-      cutouts[id] = get(cutoutInputFamily(id));
+      cutouts[id] = get(cutoutBaseFamily(id));
     }
   }
   const meta = get(optimizationMetaAtom);
@@ -179,6 +172,7 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
     stackingRuleSettings: get(stackingRuleSettingsAtom),
     reportTemplates: get(reportTemplatesAtom),
     studies: get(studiesAtom),
+    analyses: get(projectAnalysesAtom),
   };
 });
 
@@ -193,9 +187,10 @@ export const projectGenerationAtom = atom(0);
  *  same way and reuse ids, so merging would produce a laminate silently
  *  pointing at the wrong material. Opening a file is opening a document. */
 export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) => {
+  const opened = new Set(project.laminates.map((l) => l.id));
   for (const id of get(laminateIdsAtom)) {
-    laminateConfigFamily.remove(id);
-    forgetLaminateModules(id);
+    if (opened.has(id)) forgetModules(set, id);
+    else forgetLaminate(set, id);
   }
 
   set(materialsAtom, project.materials);
@@ -216,6 +211,7 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
   set(reportTemplatesAtom, project.reportTemplates ?? []);
   // The file's studies, or none: they name laminates of that project.
   set(studiesAtom, project.studies ?? []);
+  set(projectAnalysesAtom, project.analyses ?? {});
   set(importNoticesAtom, project.importNotices ?? []);
   if (project.optimization) {
     set(optimizationInputAtom, project.optimization.input);
@@ -230,19 +226,19 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
   for (const config of project.laminates) {
     set(laminateConfigFamily(config.id), config);
     const buckling = project.bucklings[config.id];
-    if (buckling) set(bucklingInputFamily(config.id), buckling);
+    if (buckling) set(bucklingBaseFamily(config.id), buckling);
     const lastPlyFailure = project.lastPlyFailures[config.id];
-    if (lastPlyFailure) set(lastPlyFailureInputFamily(config.id), lastPlyFailure);
+    if (lastPlyFailure) set(lastPlyFailureBaseFamily(config.id), lastPlyFailure);
     const pressureVessel = project.pressureVessels[config.id];
-    if (pressureVessel) set(pressureVesselInputFamily(config.id), pressureVessel);
+    if (pressureVessel) set(pressureVesselBaseFamily(config.id), pressureVessel);
     const deformation = project.deformations[config.id];
-    if (deformation) set(deformationInputFamily(config.id), deformation);
+    if (deformation) set(deformationBaseFamily(config.id), deformation);
     const vibration = project.vibrations[config.id];
-    if (vibration) set(vibrationInputFamily(config.id), vibration);
+    if (vibration) set(vibrationBaseFamily(config.id), vibration);
     const springIn = project.springIns[config.id];
-    if (springIn) set(springInInputFamily(config.id), springIn);
+    if (springIn) set(springInBaseFamily(config.id), springIn);
     const cutout = project.cutouts[config.id];
-    if (cutout) set(cutoutInputFamily(config.id), cutout);
+    if (cutout) set(cutoutBaseFamily(config.id), cutout);
   }
   set(
     laminateIdsAtom,
@@ -293,46 +289,31 @@ export const newProjectAtom = atom(null, (_get, set) => {
   set(projectFilePathAtom, null);
 });
 
-/** Everything a laminate's modules keep, in memory and in storage.
+/**
+ * Clears everything stored for a laminate that is gone, its modules' inputs
+ * included - or the stored inputs would outlive it, one set per laminate
+ * ever deleted.
  *
- *  Every module stores its input under the laminate's id, and `atomFamily.remove`
- *  only drops the atom: without this the stored inputs outlive the laminate,
- *  one set per laminate ever deleted, and a later laminate that happened to
- *  get the same id would find them. Undo is unaffected - its snapshots hold
- *  the inputs themselves and write them back. */
-function forgetLaminateModules(id: string) {
-  bucklingInputFamily.remove(id);
-  lastPlyFailureInputFamily.remove(id);
-  pressureVesselInputFamily.remove(id);
-  deformationInputFamily.remove(id);
-  vibrationInputFamily.remove(id);
-  springInInputFamily.remove(id);
-  cutoutInputFamily.remove(id);
-  plateViewFamily.remove(id);
-  forgetStoredLaminate(id);
-  forgetStored(bucklingStorageKey(id));
-  forgetStored(lastPlyFailureStorageKey(id));
-  forgetStored(pressureVesselStorageKey(id));
-  forgetStored(deformationStorageKey(id));
-  forgetStored(vibrationStorageKey(id));
-  forgetStored(springInStorageKey(id));
-  forgetStored(cutoutStorageKey(id));
-  forgetStored(plateViewStorageKey(id));
+ * RESET and not `atomFamily.remove`: removing drops the atom from the family
+ * while every derived atom goes on listening to it. A laminate that came back
+ * under the same id - an undone deletion, the same file opened again - then
+ * had a fresh atom nobody was listening to, and its results stood still.
+ */
+function forgetLaminate(set: Setter, id: string) {
+  set(laminateConfigFamily(id), RESET);
+  forgetModules(set, id);
+}
+
+function forgetModules(set: Setter, id: string) {
+  for (const module of MODULE_KEYS) set(MODULES[module].family(id), RESET);
+  set(plateViewFamily(id), RESET);
 }
 
 /** Deletes a laminate with everything its modules stored for it. */
 export const deleteLaminateAtom = atom(null, (_get, set, id: string) => {
   set(removeLaminateAtom, id);
-  forgetLaminateModules(id);
+  forgetModules(set, id);
 });
-
-function forgetStored(key: string) {
-  try {
-    localStorage.removeItem(key);
-  } catch {
-    // Blocked site data: nothing stored, nothing to clean up.
-  }
-}
 
 // ---------------------------------------------------------------------------
 // The whole project as one value, and putting one back: what undo works with.
@@ -359,29 +340,27 @@ type InputAtom = WritableAtom<unknown, [unknown], void>;
 
 interface ModuleStore {
   family: (id: string) => InputAtom;
-  remove: (id: string) => void;
   key: (id: string) => string;
 }
 
 function moduleStore<T>(
-  family: ((id: string) => WritableAtom<T, never[], void>) & { remove: (id: string) => void },
+  family: (id: string) => WritableAtom<T, never[], void>,
   key: (id: string) => string,
 ): ModuleStore {
   return {
     family: family as unknown as (id: string) => InputAtom,
-    remove: (id) => family.remove(id),
     key,
   };
 }
 
 const MODULES: Record<ModuleKey, ModuleStore> = {
-  buckling: moduleStore(bucklingInputFamily, bucklingStorageKey),
-  lastPlyFailure: moduleStore(lastPlyFailureInputFamily, lastPlyFailureStorageKey),
-  pressureVessel: moduleStore(pressureVesselInputFamily, pressureVesselStorageKey),
-  deformation: moduleStore(deformationInputFamily, deformationStorageKey),
-  vibration: moduleStore(vibrationInputFamily, vibrationStorageKey),
-  springIn: moduleStore(springInInputFamily, springInStorageKey),
-  cutout: moduleStore(cutoutInputFamily, cutoutStorageKey),
+  buckling: moduleStore(bucklingBaseFamily, bucklingStorageKey),
+  lastPlyFailure: moduleStore(lastPlyFailureBaseFamily, lastPlyFailureStorageKey),
+  pressureVessel: moduleStore(pressureVesselBaseFamily, pressureVesselStorageKey),
+  deformation: moduleStore(deformationBaseFamily, deformationStorageKey),
+  vibration: moduleStore(vibrationBaseFamily, vibrationStorageKey),
+  springIn: moduleStore(springInBaseFamily, springInStorageKey),
+  cutout: moduleStore(cutoutBaseFamily, cutoutStorageKey),
 };
 
 const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
@@ -427,6 +406,8 @@ export interface ProjectSnapshotV2 {
   /** The study definitions. Optional so that a snapshot from before they
    *  existed restores none. */
   studies?: StudyDef[];
+  /** Analyses of the project as a whole, by kind (see ./analyses). */
+  analyses?: Record<string, AnalysisEntry[]>;
 }
 
 function readModules(get: Getter, id: string): ModuleInputs {
@@ -470,6 +451,7 @@ export const projectSnapshotV2Atom = atom<ProjectSnapshotV2>((get) => {
     // Read unconditionally, like everything else here.
     reportTemplates: get(reportTemplatesAtom),
     studies: get(studiesAtom),
+    analyses: get(projectAnalysesAtom),
   };
 });
 
@@ -513,6 +495,7 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
   setIfChanged(get, set, stackingRuleSettingsAtom, snapshot.stackingRuleSettings ?? null);
   setIfChanged(get, set, reportTemplatesAtom, snapshot.reportTemplates ?? []);
   setIfChanged(get, set, studiesAtom, snapshot.studies ?? []);
+  setIfChanged(get, set, projectAnalysesAtom, snapshot.analyses ?? {});
 
   const optimization = snapshot.optimization;
   const searchStored = hasStoredInput(OPTIMIZATION_STORAGE_KEY);
@@ -528,12 +511,7 @@ export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapsho
   const keep = new Set(snapshot.laminates.map((l) => l.id));
   for (const id of get(laminateIdsAtom)) {
     if (keep.has(id)) continue;
-    laminateConfigFamily.remove(id);
-    forgetStoredLaminate(id);
-    for (const module of MODULE_KEYS) {
-      MODULES[module].remove(id);
-      forgetStored(MODULES[module].key(id));
-    }
+    forgetLaminate(set, id);
   }
 
   // Before the id list, so a laminate brought back has its data by the time

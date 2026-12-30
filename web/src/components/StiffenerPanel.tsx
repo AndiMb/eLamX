@@ -1,4 +1,5 @@
 import { Plus, X } from "lucide-react";
+import { Info } from "./Info";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { defaultStiffener, withProfile } from "../lib/stiffeners";
 import {
@@ -56,8 +57,14 @@ export function StiffenerPanel({
 
   return (
     <>
-      <h3>{t("stiffener.title")}</h3>
-      <p className="hint">{t("stiffener.hint")}</p>
+      <h3>
+        {t("stiffener.title")}
+        <Info about={t("stiffener.title")}>
+          <p>{t("stiffener.hint")}</p>
+          <p>{t("stiffener.position.hint")}</p>
+          <p>{t("stiffener.mass.hint")}</p>
+        </Info>
+      </h3>
 
       {stiffeners.map((stiffener, index) => {
         const profile = STIFFENER_PROFILES.find((p) => p.id === stiffener.profile);
@@ -105,6 +112,8 @@ export function StiffenerPanel({
                 <span className="field-label">{t("stiffener.position")}</span>
                 <SafeNumberInput
                   value={stiffener.position}
+                  signed
+                  unit="mm"
                   onChange={(v) => update(index, { position: v })}
                 />
               </label>
@@ -136,15 +145,6 @@ export function StiffenerPanel({
           </div>
         );
       })}
-
-      {stiffeners.length > 0 && (
-        <>
-          <p className="hint">{t("stiffener.position.hint")}</p>
-          {stiffeners.some((s) => s.profile === "direct") && (
-            <p className="hint">{t("stiffener.mass.hint")}</p>
-          )}
-        </>
-      )}
 
       <div className="flags">
         <button type="button" onClick={add}>

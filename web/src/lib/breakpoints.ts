@@ -8,8 +8,8 @@
 // not one of these, or if one of these stops appearing.
 //
 // Four thresholds rather than one, because they answer different questions.
-// The shell switches where the TREE stops fitting; the content switches, much
-// later, where a heatmap stops fitting beside a sweep.
+// `narrow` and `split` are one threshold seen from both sides: the shell and the
+// columns switch together.
 
 export interface Breakpoint {
   /** The media condition, exactly as the stylesheets spell it. */
@@ -19,19 +19,19 @@ export interface Breakpoint {
 }
 
 export const BREAKPOINTS = {
-  /** Below this the laminate tree becomes a bottom tab bar, and record
-   *  tables become cards. */
+  /** Below this record tables become cards and fields use the full width. */
   mobile: {
     condition: "(max-width: 640px)",
-    reason: "the sidebar tree no longer fits",
+    reason: "a table row no longer fits",
   },
-  /** Below this a panel that is heavy or grows with the stack goes behind a
-   *  tap - see MobileCollapse. Wider than `mobile` on purpose: a portrait
-   *  tablet gets the desktop shell and still has the phone's scrolling
-   *  problem. */
+  /** Below this the touch shell takes over - a bottom bar instead of the tree
+   *  - and a panel that is heavy or grows with the stack goes behind a tap,
+   *  see MobileCollapse. The complement of `split`, so that every width has
+   *  one shell and one layout: a portrait tablet used to get the desktop's
+   *  tree with the phone's scrolling. */
   narrow: {
-    condition: "(max-width: 900px)",
-    reason: "content stops fitting side by side",
+    condition: "(max-width: 1023px)",
+    reason: "the tree and two columns stop fitting side by side",
   },
   /** From here a module's input column stands beside its results and stays
    *  put while they scroll - see .module-split. */
@@ -52,6 +52,7 @@ export const BREAKPOINTS = {
 export const NON_WIDTH_CONDITIONS = [
   "(prefers-color-scheme: dark)",
   "(prefers-reduced-motion: reduce)",
+  "(pointer: coarse)",
 ] as const;
 
 export const MOBILE_QUERY = BREAKPOINTS.mobile.condition;

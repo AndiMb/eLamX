@@ -5,6 +5,7 @@
 // field at the grid it actually draws on, because the body and the values
 // painted on it have to share one grid. What stays here is the solve and the
 // headline numbers that come straight out of it.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -45,7 +46,7 @@ const storage = {
 
 export const deformationStorageKey = (laminateId: string) => `elamx.deformation.${laminateId}`;
 
-export const deformationInputFamily = atomFamily((laminateId: string) =>
+export const deformationBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<DeformationInputDto>(
     deformationStorageKey(laminateId),
     defaultDeformationInput(),
@@ -53,6 +54,10 @@ export const deformationInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const deformationInputFamily = activeInputFamily("deformation", deformationBaseFamily, deformationStorageKey);
+setDefaultInput("deformation", defaultDeformationInput);
 
 export const deformationResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<DeformationResponse>>(async (get) => {

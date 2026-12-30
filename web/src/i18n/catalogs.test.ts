@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { en } from "./en";
 import { de } from "./de";
+import { PARTS } from "./parts";
 import { translate, type Locale } from "./index";
 
 // TypeScript already guarantees that every catalog has every key: `Messages`
@@ -34,6 +35,13 @@ describe("the message catalogs", () => {
       (key) => en[key].length > 60 && en[key] === de[key],
     );
     expect(untranslated).toEqual([]);
+  });
+
+  it("keeps every area's keys under the area's own name", () => {
+    const strays = Object.entries(PARTS).flatMap(([name, part]) =>
+      Object.keys(part.en).filter((key) => !key.startsWith(`${name}.`)),
+    );
+    expect(strays).toEqual([]);
   });
 
   it("has no empty message", () => {

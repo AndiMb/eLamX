@@ -6,3 +6,7 @@ web/src/lib/generated/*.ts text eol=lf
 # The golden data is compared as text by some tests, and what the writer under
 # test produces has LF on every platform.
 elamx-core/core/tests/golden/** text eol=lf
+# Read byte for byte by the round-trip tests, which would otherwise fail on a
+# Windows checkout.
+*.elamx text eol=lf
+*.elamxb text eol=lf

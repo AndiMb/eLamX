@@ -6,7 +6,8 @@
 // every laminate and load case it covers and for every module the laminate is
 // configured for, so it is complete whatever the screen shows.
 
-import { parseCoreResult } from "../coreResults";
+import { parseReserves } from "../reserve";
+import { strengthVerdict, type StrengthVerdict } from "../strengthVerdict";
 import type {
   AngleSweepResponse,
   BucklingInputDto,
@@ -60,6 +61,8 @@ export interface LoadCaseResults {
   active: boolean;
   clt: CltResponse | null;
   error?: string;
+  /** What may be said about strength under this load case. */
+  verdict?: StrengthVerdict;
   /** The failure body of the governing ply under this load case, for its
    *  figure; null when there is none or it could not be computed. */
   failureBody?: CriticalFailureBody | null;
@@ -135,7 +138,7 @@ async function run<I, R>(
 ): Promise<ModuleOutcome<I, R> | undefined> {
   if (!input) return undefined;
   try {
-    return { input, result: parseCoreResult<R>(await call(JSON.stringify({ ...request, input }))) };
+    return { input, result: parseReserves<R>(await call(JSON.stringify({ ...request, input }))) };
   } catch (error) {
     return { input, error: message(error) };
   }
@@ -251,9 +254,10 @@ export async function collectResults(
     for (const loadCase of chosen.length > 0 ? chosen : all.slice(0, 1)) {
       try {
         const json = await compute.compute_clt(JSON.stringify(buildCltRequest(laminate, materials, loadCase)));
-        const clt = parseCoreResult<CltResponse>(json);
+        const clt = parseReserves<CltResponse>(json);
         const failureBody = wants("layerResults") ? await criticalBody(clt, materials, compute, envelopes) : undefined;
-        cases.push({ loadCase, active: loadCase.id === activeId, clt, failureBody });
+        const verdict = strengthVerdict(clt.layer_results, clt.layer_contributions, materials);
+        cases.push({ loadCase, active: loadCase.id === activeId, clt, verdict, failureBody });
       } catch (error) {
         cases.push({ loadCase, active: loadCase.id === activeId, clt: null, error: message(error) });
       }
@@ -306,7 +310,7 @@ export async function collectResults(
         if (!snapshot) continue;
         let clt: CltResponse | null = null;
         try {
-          clt = parseCoreResult<CltResponse>(await compute.compute_clt(JSON.stringify(snapshotCltRequest(snapshot))));
+          clt = parseReserves<CltResponse>(await compute.compute_clt(JSON.stringify(snapshotCltRequest(snapshot))));
         } catch {
           clt = null;
         }
@@ -318,7 +322,7 @@ export async function collectResults(
       if (!config || !loadCase) continue;
       let clt: CltResponse | null = null;
       try {
-        clt = parseCoreResult<CltResponse>(
+        clt = parseReserves<CltResponse>(
           await compute.compute_clt(JSON.stringify(buildCltRequest(laminateDtoOf(config), materials, loadCase))),
         );
       } catch {

@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  blockScale,
   formatEditable,
   formatFixed,
   formatMatrixEntry,
   formatNumber,
+  formatRaw,
+  formatReserve,
   formatScientific,
   formatSignificant,
   isFiniteResult,
@@ -11,6 +14,7 @@ import {
   NEGLIGIBLE_FRACTION,
   NO_VALUE,
   parseLocaleNumber,
+  withoutNoise,
 } from "./numberFormat";
 
 describe("formatEditable", () => {
@@ -44,8 +48,8 @@ describe("parseLocaleNumber", () => {
 
 describe("the display formatters", () => {
   it("follow the UI's locale, not the machine's", () => {
-    expect(formatFixed(1234.5, 1, "en")).toBe("1,234.5");
-    expect(formatFixed(1234.5, 1, "de")).toBe("1.234,5");
+    expect(formatFixed(1234.5, 1, "en")).toBe("1234.5");
+    expect(formatFixed(1234.5, 1, "de")).toBe("1234,5");
   });
 
   it("never write a bare point where the locale wants a comma", () => {
@@ -99,5 +103,107 @@ describe("the matrix zero threshold", () => {
 
   it("passes a non-finite entry through as no value", () => {
     expect(formatMatrixEntry(null, 1, 3, "en")).toBe(NO_VALUE);
+  });
+});
+
+describe("raw values", () => {
+  it("keeps six digits and never hides a small number as a zero", () => {
+    expect(formatRaw(517.74193, "en")).toBe("517.742");
+    expect(formatRaw(0, "en")).toBe("0");
+    expect(formatRaw(8.441451e-16, "en")).toBe("8.44145E-16");
+  });
+});
+
+describe("withoutNoise", () => {
+  it("drops the arithmetic's remainder and nothing else", () => {
+    expect(withoutNoise(8.4e-16, 500)).toBe(0);
+    expect(withoutNoise(-0.42, 500)).toBe(-0.42);
+    expect(withoutNoise(0, 0)).toBe(0);
+  });
+});
+
+describe("no thousands separators", () => {
+  const VALUES = [140906, 1234567.891, -98765.4, 1e12];
+  it("in any formatter, in either language", () => {
+    for (const locale of ["de", "en"]) {
+      const mark = locale === "de" ? "," : ".";
+      for (const v of VALUES) {
+        for (const text of [
+          formatFixed(v, 2, locale),
+          formatSignificant(v, 6, locale),
+          formatRaw(v, locale),
+          formatNumber(v, { decimals: 1, notation: "fixed" }, locale),
+          formatReserve(v, { decimals: 3, notation: "fixed" }, locale),
+        ]) {
+          // Digits, at most one decimal mark, an exponent - nothing between.
+          expect(text).toMatch(new RegExp(`^-?\\d+(\\${mark}\\d+)?(E-?\\d+)?$`));
+        }
+      }
+    }
+    expect(formatRaw(140906, "de")).toBe("140906");
+  });
+
+  it("and no formatter is made anywhere else", () => {
+    const sources = import.meta.glob("../**/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    expect(Object.keys(sources).length).toBeGreaterThan(100);
+    for (const [file, text] of Object.entries(sources)) {
+      if (/numberFormat\.(test\.)?ts$/.test(file)) continue;
+      expect(text.includes("Intl.NumberFormat"), file).toBe(false);
+      // Dates may be localized, numbers go through this module.
+      for (const line of text.split("\n")) {
+        if (line.includes("toLocaleString(")) expect(line, file).toMatch(/dateStyle/);
+      }
+    }
+  });
+});
+
+describe("rounding hides nothing", () => {
+  const RF = { decimals: 3, notation: "fixed" } as const;
+
+  it("writes 1 only for exactly 1", () => {
+    expect(formatReserve(0.9996, RF, "de")).toBe("0,9996");
+    expect(formatReserve(1.0004, RF, "de")).toBe("1,0004");
+    expect(formatReserve(0.99999996, RF, "en")).toBe("0.99999996");
+    expect(formatReserve(1, RF, "de")).toBe("1,000");
+    expect(formatReserve(1.4814, RF, "de")).toBe("1,481");
+    expect(formatReserve(1 - 2 ** -53, RF, "en")).not.toMatch(/^1/);
+  });
+
+  it("does the same for the margin, whose limit is 0, and in powers of ten", () => {
+    expect(formatReserve(-0.0004, RF, "de")).toBe("-0,0004");
+    expect(formatReserve(-2.2e-16, RF, "en")).toBe("-2.200E-16");
+    expect(formatReserve(0, RF, "en")).toBe("0.000");
+    expect(formatReserve(0.9996, { decimals: 2, notation: "scientific" }, "en")).toBe("9.996E-1");
+  });
+
+  it("keeps the text on the side of the limit the number is on", () => {
+    for (let k = 1; k < 16; k++) {
+      for (const v of [1 - 10 ** -k, 1 + 10 ** -k]) {
+        expect(Number(formatReserve(v, RF, "en")) < 1).toBe(v < 1);
+      }
+    }
+  });
+
+  it("writes a power of ten where the decimals would leave a zero", () => {
+    expect(formatNumber(0.00004, { decimals: 4, notation: "fixed" }, "de")).toBe("4,0000E-5");
+    expect(formatNumber(3e-17, { decimals: 4, notation: "fixed" }, "de")).toBe("0,0000");
+    expect(formatNumber(-3e-17, { decimals: 1, notation: "fixed" }, "de")).toBe("0,0");
+  });
+
+  it("measures an ABD entry against its own block", () => {
+    const zero = [0, 0, 0];
+    const abd = [
+      [6e4, 0, 0, ...zero],
+      [0, 6e4, 0, ...zero],
+      [0, 0, 2e4, 3e-6, 0, 0],
+      [...[0, 0, 3e-6], 5e-3, 0, 0],
+      [...zero, 0, 5e-3, 1e-9],
+      [...zero, 0, 1e-9, 1e-3],
+    ];
+    const text = (i: number, j: number) => formatMatrixEntry(abd[i][j], blockScale(abd, i, j), 3, "en");
+    // All three were "0.0" against the largest entry of the whole matrix.
+    expect(text(2, 3)).toBe("3.000E-6");
+    expect(text(4, 5)).toBe("1.000E-9");
+    expect(text(0, 1)).toBe("0.0");
   });
 });

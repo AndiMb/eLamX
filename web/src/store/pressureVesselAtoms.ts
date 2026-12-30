@@ -4,7 +4,8 @@
 // the laminate itself read from laminateRequestFamily. No load case is
 // involved - the vessel's load IS its pressure and radius, and the wall's
 // curvature is prescribed rather than loaded.
-import { parseCoreResult } from "../lib/coreResults";
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
+import { parseReserves } from "../lib/reserve";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -29,7 +30,7 @@ const storage = createJSONStorage<PressureVesselInputDto>(() => localStorage);
 
 export const pressureVesselStorageKey = (laminateId: string) => `elamx.vessel.${laminateId}`;
 
-export const pressureVesselInputFamily = atomFamily((laminateId: string) =>
+export const pressureVesselBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<PressureVesselInputDto>(
     pressureVesselStorageKey(laminateId),
     defaultPressureVesselInput(),
@@ -37,6 +38,10 @@ export const pressureVesselInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const pressureVesselInputFamily = activeInputFamily("pressureVessel", pressureVesselBaseFamily, pressureVesselStorageKey);
+setDefaultInput("pressureVessel", defaultPressureVesselInput);
 
 export const pressureVesselResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<PressureVesselResponse>>(async (get) => {
@@ -46,7 +51,7 @@ export const pressureVesselResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return parseCoreResult<PressureVesselResponse>(json);
+    return parseReserves<PressureVesselResponse>(json);
   }),
 );
 

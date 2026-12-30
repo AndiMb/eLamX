@@ -77,7 +77,7 @@ export function MicroMechanicsPanel({ material, className }: { material: Materia
       {!canEnable && micro === null && (
         <p className="hint">
           {t("micro.needsConstituents")}{" "}
-          <Link to="/materials">{t("nav.materials")}</Link>
+          <Link to="/">{t("nav.materials")}</Link>
         </p>
       )}
 
