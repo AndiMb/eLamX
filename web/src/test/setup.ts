@@ -34,6 +34,11 @@ class MemoryStorage implements Storage {
 
 Object.defineProperty(globalThis, "localStorage", { value: new MemoryStorage(), configurable: true, writable: true });
 
+// Node takes `navigator.language` from the machine: German here, English on
+// the build server, and the tests that read German texts failed there. jsdom
+// has its own, English everywhere.
+if (typeof window === "undefined") Object.defineProperty(navigator, "language", { value: "de-DE", configurable: true });
+
 // The app loads the language it starts in; a test may ask for either.
 const { loadCatalog } = await import("../i18n");
 await Promise.all([loadCatalog("en"), loadCatalog("de")]);
