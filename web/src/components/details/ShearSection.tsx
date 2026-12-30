@@ -12,7 +12,6 @@ import { ReserveValue } from "../ReserveValue";
 import { SafeNumberInput } from "../SafeNumberInput";
 import { TableActions } from "../TableActions";
 import { Explained, Failure, Field, Label, Notes } from "./common";
-import { Fold } from "./Fold";
 import { XYChart, type XYSeries } from "./XYChart";
 import { useDetail } from "./useDetail";
 
@@ -32,7 +31,7 @@ function curve(result: InterlaminarResult, of: "tau_xz" | "tau_yz"): (readonly [
 
 function shearTable(result: InterlaminarResult, angles: readonly number[], t: DetailT) {
   return {
-    title: t("shear.title"),
+    title: t("strength.shear"),
     columns: [
       { key: "nr", label: t("layers.column.nr") },
       { key: "angle", label: t("layers.column.angle"), category: "angle" as const },
@@ -81,7 +80,7 @@ export function ShearSection({ laminateId }: { laminateId: string }) {
   const number = (v: number, unit: string) => `${formatSignificant(v, 4, locale)} ${unit}`;
 
   return (
-    <Fold title={t("shear.title")} used={loadCase.transverse !== undefined}>
+    <>
       <div className="calc-fields">
         <Field label={t("field.q_x")}>
           <SafeNumberInput value={forces.q_x} unit="N/mm" signed onChange={(q_x) => set({ q_x })} />
@@ -184,6 +183,6 @@ export function ShearSection({ laminateId }: { laminateId: string }) {
           <Notes notes={result.notes} />
         </>
       )}
-    </Fold>
+    </>
   );
 }

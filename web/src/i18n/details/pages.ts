@@ -79,7 +79,6 @@ export const en = {
   "corner.chart": "Stress across the plies",
   "corner.chart.radius": "Radius [mm]",
 
-  "shear.title": "Interlaminar shear from transverse forces",
   "shear.forces.tip": "Transverse forces per width of the open load case",
   "shear.strengths": "The strengths R13 and R23 and the moduli G13 and G23 belong to the material.",
   "shear.chart": "Shear over the thickness",
@@ -192,7 +191,6 @@ export const de: Record<keyof typeof en, string> = {
   "corner.chart": "Spannung quer zu den Lagen",
   "corner.chart.radius": "Radius [mm]",
 
-  "shear.title": "Interlaminarer Schub aus Querkräften",
   "shear.forces.tip": "Querkräfte je Breite im geöffneten Lastfall",
   "shear.strengths": "Die Festigkeiten R13 und R23 und die Moduln G13 und G23 stehen beim Material.",
   "shear.chart": "Schub über der Dicke",

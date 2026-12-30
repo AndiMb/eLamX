@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import "./details.css";
 
 /** A calculation beside the main one: closed until somebody wants it, open
  *  where it has been used. */
