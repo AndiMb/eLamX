@@ -43,11 +43,18 @@ function VariationEditor({
   const t = useT();
   const config = useAtomValue(laminateConfigFamily(laminateId));
   const set = (patch: Partial<VariationDef>) => onChange({ ...value, ...patch });
-  const role = (id: string) => (value.layers.includes(id) ? "plus" : value.negated.includes(id) ? "minus" : "none");
+  // Nothing chosen means every ply, and that is what the form then shows. A
+  // study that varies no ply is none, so the last one stays chosen.
+  const present = config.layers.map((l) => l.id);
+  const all = value.layers.length === 0 && (value.kind !== "angle" || value.negated.length === 0);
+  const varied = all ? present : value.layers;
+  const negated = all ? [] : value.negated;
+  const role = (id: string) => (varied.includes(id) ? "plus" : negated.includes(id) ? "minus" : "none");
+  const isLast = (id: string) => present.every((x) => x === id || role(x) === "none");
   const setRole = (id: string, next: "plus" | "minus" | "none") =>
     set({
-      layers: next === "plus" ? [...value.layers.filter((x) => x !== id), id] : value.layers.filter((x) => x !== id),
-      negated: next === "minus" ? [...value.negated.filter((x) => x !== id), id] : value.negated.filter((x) => x !== id),
+      layers: next === "plus" ? [...varied.filter((x) => x !== id), id] : varied.filter((x) => x !== id),
+      negated: next === "minus" ? [...negated.filter((x) => x !== id), id] : negated.filter((x) => x !== id),
     });
 
   return (
@@ -124,7 +131,9 @@ function VariationEditor({
                     {i + 1}. {layer.name} ({layer.angle}°)
                   </span>
                   <select value={role(layer.id)} onChange={(e) => setRole(layer.id, e.target.value as "plus" | "minus" | "none")}>
-                    <option value="none">{t("study.variation.keep")}</option>
+                    <option value="none" disabled={isLast(layer.id)}>
+                      {t("study.variation.keep")}
+                    </option>
                     <option value="plus">+θ</option>
                     <option value="minus">−θ</option>
                   </select>
@@ -133,11 +142,10 @@ function VariationEditor({
                 <label key={layer.id} className="inline-check">
                   <input
                     type="checkbox"
-                    checked={value.layers.includes(layer.id)}
+                    checked={varied.includes(layer.id)}
+                    disabled={varied.includes(layer.id) && varied.length === 1}
                     onChange={() =>
-                      set({
-                        layers: value.layers.includes(layer.id) ? value.layers.filter((x) => x !== layer.id) : [...value.layers, layer.id],
-                      })
+                      set({ layers: varied.includes(layer.id) ? varied.filter((x) => x !== layer.id) : [...varied, layer.id] })
                     }
                   />
                   {i + 1}. {layer.name}

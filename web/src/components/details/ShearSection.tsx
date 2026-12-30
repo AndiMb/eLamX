@@ -1,7 +1,7 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import type { InterlaminarResult } from "../../lib/generated/InterlaminarResult";
 import type { TransverseForces } from "../../lib/generated/TransverseForces";
-import { formatSignificant, NO_VALUE } from "../../lib/numberFormat";
+import { formatSignificant, NO_VALUE, withoutLengthNoise } from "../../lib/numberFormat";
 import { shearDetail } from "../../store/detailAtoms";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
 import { activeLoadCaseFamily, laminateConfigFamily, loadCasesOf } from "../../store/laminateAtoms";
@@ -136,7 +136,7 @@ export function ShearSection({ laminateId }: { laminateId: string }) {
                           <td className="num">{formatSignificant(ply.tau_13.extreme, 4, locale)}</td>
                           <td className="num">{formatSignificant(ply.tau_23.extreme, 4, locale)}</td>
                           <td className={failing ? "num failing" : "num"}>{ply.reserve_factor === null ? NO_VALUE : <ReserveValue value={ply.reserve_factor} />}</td>
-                          <td className="num">{ply.critical_z === null ? NO_VALUE : formatSignificant(ply.critical_z, 4, locale)}</td>
+                          <td className="num">{ply.critical_z === null ? NO_VALUE : formatSignificant(withoutLengthNoise(ply.critical_z), 4, locale)}</td>
                         </tr>
                       );
                     })}
@@ -155,7 +155,7 @@ export function ShearSection({ laminateId }: { laminateId: string }) {
               data={() => ({
                 title: t("shear.chart"),
                 columns: [{ key: "z", label: "z [mm]" }, ...series.map((s) => ({ key: s.label, label: `${s.label} [MPa]` }))],
-                rows: series[0].points.map(([value, z], i) => [z, value, series[1].points[i][0]]),
+                rows: series[0].points.map(([value, z], i) => [withoutLengthNoise(z), value, series[1].points[i][0]]),
               })}
             />
           </div>
