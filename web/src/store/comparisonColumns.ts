@@ -3,15 +3,16 @@
 // One atom for all of them: which rows differ can only be said by looking at
 // every column at once, and inside an atom a loop over the columns is just a
 // loop, where hooks per column would break as soon as one is removed.
-import { atom } from "jotai";
+import { atom, type Getter } from "jotai";
 import { expandedStack, shortStackNotation } from "../lib/angleStack";
 import { strengthVerdict, type StrengthVerdict } from "../lib/strengthVerdict";
 import { lackingStrengths } from "../lib/study/evaluate";
 import type { CltResponse, LaminateDto, MaterialDto } from "../lib/types";
-import { comparisonLoadChoiceAtom, comparisonVariantsAtom, snapshotsAtom, type Variant } from "./comparisonAtoms";
+import { columnOf, columnsOf, type ChosenColumn, type ColumnSource } from "../lib/compare/columns";
+import { addVariantAtom, comparisonLoadChoiceAtom, comparisonVariantsAtom, MAX_VARIANTS, snapshotsAtom, type Variant } from "./comparisonAtoms";
 import type { CltRequest } from "../lib/types";
-import { buildCltRequest, columnKey, laminateDtoOf, loadableVariantFamily, loadCaseByIdFamily } from "./derivedAtoms";
-import { isLoaded, laminateConfigFamily, loadCasesOf, type LoadCase } from "./laminateAtoms";
+import { buildCltRequest, laminateDtoOf, loadableVariantFamily, loadCaseByIdFamily } from "./derivedAtoms";
+import { isLoaded, laminateConfigFamily, laminateIdsAtom, loadCasesOf, type LoadCase } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, visibleModuleFiguresAtom, type ModuleFigureId } from "./moduleFigureAtoms";
 
@@ -46,6 +47,12 @@ export interface CompareColumn {
   figures: Partial<Record<ModuleFigureId, number | null>>;
 }
 
+const sourceOf = (get: Getter, common: string | null): ColumnSource => ({
+  laminate: (id) => (get(laminateIdsAtom).includes(id) ? get(laminateConfigFamily(id)) : undefined),
+  hasSnapshot: (id) => get(snapshotsAtom).some((s) => s.id === id),
+  common,
+});
+
 /** The one load every column is calculated with, or null where each has its
  *  own. Left open, it is that of the first column that has a load - unless one
  *  laminate stands there with two load cases, which are then what is
@@ -55,7 +62,7 @@ export const comparisonLoadAtom = atom((get): LoadCase | null => {
   if (choice === "own") return null;
   const chosen = choice && get(loadCaseByIdFamily(choice));
   if (chosen) return chosen;
-  const laminates = get(comparisonVariantsAtom).filter((v) => !v.snapshotId);
+  const laminates = columnsOf(get(comparisonVariantsAtom), sourceOf(get, null)).flatMap(({ variant }) => (variant.snapshotId ? [] : [variant]));
   if (new Set(laminates.map((v) => v.laminateId)).size < laminates.length) return null;
   const cases = laminates.flatMap((v) => get(loadCaseByIdFamily(v.loadCaseId)) ?? []);
   return cases.find(isLoaded) ?? cases[0] ?? null;
@@ -68,14 +75,51 @@ export const comparesLoadCasesAtom = atom(
     get(comparisonLoadChoiceAtom) === "own" || (get(comparisonLoadAtom) === null && get(comparisonVariantsAtom).length > 0),
 );
 
+const sourceAtom = atom((get) => sourceOf(get, get(comparisonLoadAtom)?.id ?? null));
+
+/** What is shown: each laminate once under a common load. The choice itself
+ *  stays, so its load cases are there again when every column keeps its own. */
+export const chosenColumnsAtom = atom((get): ChosenColumn[] => columnsOf(get(comparisonVariantsAtom), get(sourceAtom)));
+
+/** Whether a laminate, a load case or a snapshot is one of the columns. */
+export const isColumnAtom = atom((get) => {
+  const source = get(sourceAtom);
+  const keys = new Set(get(chosenColumnsAtom).map((c) => c.key));
+  return (variant: Variant) => keys.has(columnOf(variant, source)?.key ?? "");
+});
+
+/** Room is counted in columns: a choice that shows none makes way. */
+export const makeRoomAtom = atom(null, (get, set) => {
+  if (get(comparisonVariantsAtom).length < MAX_VARIANTS) return;
+  const shown = get(chosenColumnsAtom);
+  if (shown.length < MAX_VARIANTS) set(comparisonVariantsAtom, shown.map((c) => c.variant));
+});
+
+export const addColumnAtom = atom(null, (_get, set, variant: Variant) => {
+  set(makeRoomAtom);
+  set(addVariantAtom, variant);
+});
+
+/** Removes a column with everything that was chosen into it. */
+export const removeColumnAtom = atom(null, (get, set, key: string) => {
+  const source = get(sourceAtom);
+  set(comparisonVariantsAtom, get(comparisonVariantsAtom).filter((v) => columnOf(v, source)?.key !== key));
+});
+
+/** Ticks a column on or off, as the list of the page does. */
+export const toggleColumnAtom = atom(null, (get, set, variant: Variant) => {
+  const column = columnOf(variant, get(sourceAtom));
+  if (column && get(chosenColumnsAtom).some((c) => c.key === column.key)) set(removeColumnAtom, column.key);
+  else set(addColumnAtom, variant);
+});
+
 export const compareColumnsAtom = atom((get): CompareColumn[] => {
   const common = get(comparisonLoadAtom);
   const materials = get(materialsAtom);
   const snapshots = get(snapshotsAtom);
   const shown = get(visibleModuleFiguresAtom);
 
-  return get(comparisonVariantsAtom).map((variant) => {
-    const key = columnKey(common ? { ...variant, loadCaseId: common.id } : variant);
+  return get(chosenColumnsAtom).map(({ key, variant }) => {
     const snapshot = variant.snapshotId ? snapshots.find((s) => s.id === variant.snapshotId) : undefined;
     let laminate: LaminateDto;
     let used: MaterialDto[];
@@ -118,7 +162,8 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
 
     const byId = Object.fromEntries(used.map((m) => [m.id, m]));
     const state = get(loadableVariantFamily(key));
-    const result = state.state === "hasData" ? state.data : null;
+    // Beside the load and the stack of now only what was computed from them.
+    const result = state.state === "hasData" && !state.stale ? state.data : null;
     const missing = lackingStrengths(laminate, byId);
     const verdict = result && strengthVerdict(result, byId);
     const nameOf = (id: string) => byId[id]?.name ?? id;

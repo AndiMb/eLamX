@@ -100,16 +100,16 @@ export function XYChart({
     <div className="chart viz">
       <div ref={ref}>
         <svg ref={svg} className="chart-svg" viewBox={`0 0 ${width} ${HEIGHT}`} width="100%" role="img" aria-label={title}>
-          {axisTicks(x0, x1, Math.max(2, Math.floor(plotW / 90))).map((x) => (
-            <g key={x}>
+          {axisTicks(x0, x1, Math.max(2, Math.floor(plotW / 90))).map((x, i) => (
+            <g key={i}>
               <line x1={px(x)} x2={px(x)} y1={MARGIN.top} y2={MARGIN.top + PLOT_H} className={x === 0 ? "chart-axis" : "chart-gridline"} />
               <text x={px(x)} y={MARGIN.top + PLOT_H + 16} textAnchor="middle">
                 {show(x)}
               </text>
             </g>
           ))}
-          {axisTicks(y0, y1, 5).map((y) => (
-            <g key={y}>
+          {axisTicks(y0, y1, 5).map((y, i) => (
+            <g key={i}>
               <line x1={MARGIN.left} x2={MARGIN.left + plotW} y1={py(y)} y2={py(y)} className={y === 0 ? "chart-axis" : "chart-gridline"} />
               <text x={MARGIN.left - 6} y={py(y) + 4} textAnchor="end">
                 {show(y)}
@@ -144,12 +144,13 @@ export function XYChart({
               </g>
             );
           })}
-          {series.map((s) =>
+          {/* By their place: two may have the same name. */}
+          {series.map((s, n) =>
             s.dots ? (
-              s.points.map(([x, y], i) => <circle key={`${s.label}${i}`} cx={px(x)} cy={py(y)} r={3.5} fill={color(s.color)} />)
+              s.points.map(([x, y], i) => <circle key={`${n}-${i}`} cx={px(x)} cy={py(y)} r={3.5} fill={color(s.color)} />)
             ) : (
               <path
-                key={s.label}
+                key={n}
                 d={gapPath(s.points.length, (i) => {
                   const [x, y] = s.points[i];
                   return Number.isFinite(x) && Number.isFinite(y) ? [px(x), py(y)] : null;
@@ -164,8 +165,8 @@ export function XYChart({
       </div>
       {series.length > 1 && (
         <div className="details-legend">
-          {series.map((s) => (
-            <span key={s.label}>
+          {series.map((s, n) => (
+            <span key={n}>
               <i style={{ borderColor: color(s.color) }} /> {s.label}
             </span>
           ))}

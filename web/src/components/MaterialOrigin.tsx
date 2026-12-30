@@ -67,8 +67,8 @@ export function MaterialOrigin({ material }: { material: MaterialDto }) {
       )}
       {(material.origins ?? []).length > 0 && (
         <dl>
-          {material.origins!.map(({ strength, source, basis }) => (
-            <Fragment key={`${strength}|${source}`}>
+          {material.origins!.map(({ strength, source, basis }, i) => (
+            <Fragment key={i}>
               <dt>{t("materialPage.origin.test", { strength: SYMBOLS[strength] ?? strength })}</dt>
               <dd>{[source, basis].filter(Boolean).join(" · ")}</dd>
             </Fragment>

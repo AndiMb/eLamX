@@ -1,8 +1,8 @@
 import { createStore } from "jotai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultMaterial } from "../constants";
-import { compareColumnsAtom } from "../../store/comparisonColumns";
-import { comparisonVariantsAtom, toggleVariantAtom, MAX_VARIANTS } from "../../store/comparisonAtoms";
+import { compareColumnsAtom, toggleColumnAtom } from "../../store/comparisonColumns";
+import { comparisonLoadChoiceAtom, comparisonVariantsAtom, MAX_VARIANTS } from "../../store/comparisonAtoms";
 import { defaultLaminateConfig, defaultLoadCase, laminateConfigFamily, laminateIdsAtom } from "../../store/laminateAtoms";
 import { materialsAtom } from "../../store/materialsAtoms";
 import { compareRows, differenceTo, splitRows } from "./rows";
@@ -87,9 +87,15 @@ describe("what the comparison shows", () => {
   });
 
   it("ticks a variant on and off, up to the limit", () => {
-    for (let i = 0; i <= MAX_VARIANTS; i++) store.set(toggleVariantAtom, { laminateId: "a", loadCaseId: `${i}` });
+    store.set(laminateIdsAtom, ["a"]);
+    store.set(laminateConfigFamily("a"), {
+      ...defaultLaminateConfig("a", "a", "a"),
+      loadCases: Array.from({ length: MAX_VARIANTS + 1 }, (_, i) => ({ ...defaultLoadCase(`${i}`), id: `${i}` })),
+    });
+    store.set(comparisonLoadChoiceAtom, "own");
+    for (let i = 0; i <= MAX_VARIANTS; i++) store.set(toggleColumnAtom, { laminateId: "a", loadCaseId: `${i}` });
     expect(store.get(comparisonVariantsAtom)).toHaveLength(MAX_VARIANTS);
-    store.set(toggleVariantAtom, { laminateId: "a", loadCaseId: "0" });
+    store.set(toggleColumnAtom, { laminateId: "a", loadCaseId: "0" });
     expect(store.get(comparisonVariantsAtom).map((v) => v.loadCaseId)).toEqual(["1", "2", "3"]);
   });
 });

@@ -86,7 +86,11 @@ export function SweepResult({ study, layout, run }: { study: SweepStudy; layout:
   const metric = useAtomValue(failureMetricAtom);
   const store = useStore();
   const navigate = useNavigate();
-  const [picked, setPicked] = useState<[number, number] | null>(null);
+  // A point is what was calculated for it: after a change of the study the same
+  // place is another one, and the question about it is gone.
+  const [pick, setPick] = useState<{ at: [number, number]; key: string } | null>(null);
+  const keyAt = ([i, j]: [number, number]) => run.keys[j * layout.x.values.length + i];
+  const picked = pick && keyAt(pick.at) === pick.key ? pick.at : null;
 
   const describe = ([i, j]: [number, number]) => {
     const fmt = (v: number) => formatSignificant(v, 4, locale);
@@ -128,7 +132,7 @@ export function SweepResult({ study, layout, run }: { study: SweepStudy; layout:
       }
       return created;
     });
-    setPicked(null);
+    setPick(null);
     if (store.get(laminateIdsAtom).includes(id)) navigate(`/laminates/${id}`);
   };
 
@@ -142,7 +146,7 @@ export function SweepResult({ study, layout, run }: { study: SweepStudy; layout:
       </div>
       <div className="sweep-charts">
         {layout.outputs.map((o) => (
-          <OutputChart key={o} study={study} layout={layout} run={run} output={o} onPick={(i, j) => setPicked([i, j])} />
+          <OutputChart key={o} study={study} layout={layout} run={run} output={o} onPick={(i, j) => setPick({ at: [i, j], key: keyAt([i, j]) })} />
         ))}
       </div>
       <p className="hint">{t("study.sweep.pickHint")}</p>
@@ -159,7 +163,7 @@ export function SweepResult({ study, layout, run }: { study: SweepStudy; layout:
                 <Wand2 size={16} /> {t("study.adopt")}
               </button>
             )}
-            <button type="button" onClick={() => setPicked(null)}>
+            <button type="button" onClick={() => setPick(null)}>
               {t("batch.cancel")}
             </button>
           </div>

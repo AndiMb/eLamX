@@ -17,7 +17,7 @@ export function DrapingScale({ quantity, limit, maximum }: { quantity: DrapingQu
       <span className="draping-scale-marks">
         {marks.map((mark, i) => (
           <span
-            key={mark.at}
+            key={i}
             className={i === 0 ? "first" : i === marks.length - 1 && mark.at > 0.85 ? "last" : undefined}
             style={{ left: `${100 * mark.at}%` }}
           >

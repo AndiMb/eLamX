@@ -4,19 +4,25 @@ import { ArrowDown, ArrowUp, Camera, ChevronDown, ChevronRight, Pin, Trash2, Tri
 import {
   addSnapshotAtom,
   comparisonLoadChoiceAtom,
-  comparisonVariantsAtom,
   compareShowAllRowsAtom,
   MAX_VARIANTS,
   removeSnapshotAtom,
-  removeVariantAtom,
   renameSnapshotAtom,
-  sameVariant,
   snapshotsAtom,
   snapshotVariant,
-  toggleVariantAtom,
   type Variant,
 } from "../store/comparisonAtoms";
-import { compareColumnsAtom, comparesLoadCasesAtom, comparisonLoadAtom, type CompareColumn } from "../store/comparisonColumns";
+import {
+  chosenColumnsAtom,
+  compareColumnsAtom,
+  comparesLoadCasesAtom,
+  comparisonLoadAtom,
+  isColumnAtom,
+  makeRoomAtom,
+  removeColumnAtom,
+  toggleColumnAtom,
+  type CompareColumn,
+} from "../store/comparisonColumns";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, type ModuleFigureId } from "../store/moduleFigureAtoms";
 import { buildCltRequest, laminateDtoOf, loadCaseByIdFamily } from "../store/derivedAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -163,7 +169,7 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
   const locale = useLocale();
   const table = useRef<HTMLTableElement>(null);
   const isMobile = useIsMobile();
-  const removeVariant = useSetAtom(removeVariantAtom);
+  const removeColumn = useSetAtom(removeColumnAtom);
   const [showSame, setShowSame] = useAtom(compareShowAllRowsAtom);
   const { different, same } = splitRows(compareRows(columns), columns);
   // On a phone a row's name takes a line of its own, and the columns share
@@ -174,7 +180,7 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
   const levels = lastPly.some(({ request }) =>
     request.laminate.layers.some((l) => [l.criterion_level, ...(l.extra_levels ?? [])].some((level) => level !== undefined && level !== 1)),
   );
-  const ignored = [...new Map(lastPly.filter((c) => c.transverse).map((c) => [c.loadCaseName, c])).values()];
+  const ignored = [...new Map(lastPly.filter((c) => c.transverse).map((c) => [`${c.loadCaseName}|${forcesText(c.transverse!, locale)}`, c])).values()];
   const computed = columns.every((c) => c.result || c.error);
 
   const body = (rows: CompareRow[]) =>
@@ -227,7 +233,7 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
               {!isMobile && <th />}
               {columns.map((column, i) => (
                 <th key={column.key} scope="col">
-                  <ColumnHeader column={column} first={i === 0 && columns.length > 1} onRemove={() => removeVariant(i)} />
+                  <ColumnHeader column={column} first={i === 0 && columns.length > 1} onRemove={() => removeColumn(column.key)} />
                 </th>
               ))}
             </tr>
@@ -460,7 +466,10 @@ function usePin() {
       date: at.toLocaleString(locale === "de" ? "de-DE" : "en-GB", { dateStyle: "short", timeStyle: "short" }),
     });
     const snapshot = takeSnapshot(name, config, loadCase, materials, keyFiguresOf(clt, materials, modules), at);
-    historyStep(t("compare.snapshot.pin"), () => store.set(addSnapshotAtom, snapshot));
+    historyStep(t("compare.snapshot.pin"), () => {
+      store.set(makeRoomAtom);
+      store.set(addSnapshotAtom, snapshot);
+    });
   };
 }
 
@@ -509,15 +518,15 @@ function ColumnHeader({ column, first, onRemove }: { column: CompareColumn; firs
 }
 
 function Tick({ variant, label }: { variant: Variant; label: string }) {
-  const variants = useAtomValue(comparisonVariantsAtom);
-  const toggle = useSetAtom(toggleVariantAtom);
-  const on = variants.some((v) => sameVariant(v, variant));
+  const count = useAtomValue(chosenColumnsAtom).length;
+  const toggle = useSetAtom(toggleColumnAtom);
+  const on = useAtomValue(isColumnAtom)(variant);
   return (
     <label className="compare-tick">
       <input
         type="checkbox"
         checked={on}
-        disabled={!on && variants.length >= MAX_VARIANTS}
+        disabled={!on && count >= MAX_VARIANTS}
         onChange={() => toggle(variant)}
       />
       {label}
@@ -530,13 +539,12 @@ function LaminateTicks({ id }: { id: string }) {
   const config = useAtomValue(laminateConfigFamily(id));
   const pin = usePin();
   const own = useAtomValue(comparesLoadCasesAtom);
-  const chosen = useAtomValue(comparisonVariantsAtom).find((v) => v.laminateId === id && !v.snapshotId);
   // Under one load a laminate is one column, whichever of its load cases it
   // was ticked with.
   if (!own || loadCasesOf(config).length === 1) {
     return (
       <div className="compare-leaf">
-        <Tick variant={chosen ?? { laminateId: id, loadCaseId: loadCasesOf(config)[0].id }} label={config.name} />
+        <Tick variant={{ laminateId: id, loadCaseId: loadCasesOf(config)[0].id }} label={config.name} />
       </div>
     );
   }
@@ -565,7 +573,7 @@ function LaminateTicks({ id }: { id: string }) {
 function VariantPicker() {
   const t = useT();
   const ids = useAtomValue(laminateIdsAtom);
-  const variants = useAtomValue(comparisonVariantsAtom);
+  const count = useAtomValue(chosenColumnsAtom).length;
   const snapshots = useAtomValue(snapshotsAtom);
   return (
     <Panel
@@ -579,7 +587,7 @@ function VariantPicker() {
           </Info>
         </>
       }
-      tools={<span className="hint">{t("comparison.pick.count", { count: variants.length, max: MAX_VARIANTS })}</span>}
+      tools={<span className="hint">{t("comparison.pick.count", { count, max: MAX_VARIANTS })}</span>}
     >
       <div className="compare-ticks">
         {ids.map((id) => (
@@ -596,7 +604,7 @@ function VariantPicker() {
           </fieldset>
         )}
       </div>
-      {variants.length >= MAX_VARIANTS && <p className="hint">{t("comparison.pick.full")}</p>}
+      {count >= MAX_VARIANTS && <p className="hint">{t("comparison.pick.full")}</p>}
     </Panel>
   );
 }
