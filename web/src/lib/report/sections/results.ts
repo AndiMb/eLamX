@@ -153,7 +153,7 @@ function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCon
       widthMm: 130,
       request: {
         kind: "failureBody",
-        bodies: [{ key: body.criterion, points: body.envelope.points }],
+        bodies: [{ key: body.criterion, patches: body.envelope.patches }],
         markers: [
           {
             stress: governingPly.sss_upper.stress,

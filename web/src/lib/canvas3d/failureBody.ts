@@ -8,6 +8,7 @@
 // depth cannot produce a wrong overlap.
 
 import { project, type Camera } from "../plate3d";
+import { quadNormal, surfaceQuads, type Quad as Face } from "../vtkExport";
 import type { ChartColors } from "../chartColors";
 import { CHART_FS_LABEL, CHART_FS_TICK, chartFont } from "../chartType";
 
@@ -27,10 +28,12 @@ export interface FailureBodySurface {
   key: string;
   /**
    * Surface grid from the core; null entries are directions it could not
-   * evaluate. Either this or `quads` - a body computed here arrives as a grid,
-   * an imported one as a bare list of faces with no grid to speak of.
+   * evaluate. Either this, `patches` or `quads` - a laminate's body arrives as
+   * one grid, a criterion's as several that meet at its edges, an imported one
+   * as a bare list of faces with no grid to speak of.
    */
   points?: ([number, number, number] | null)[][];
+  patches?: ([number, number, number] | null)[][][];
   /** Faces of four corners, for a surface that is not a grid. */
   quads?: [number, number, number][][];
   /** Wireframe colour when this body is not the solid one. */
@@ -69,10 +72,10 @@ function facesOf(body: FailureBodySurface): {
   row: number;
   col: number;
 }[] {
-  if (body.quads) {
-    return body.quads.map((corners) => ({ corners, row: 0, col: 0 }));
+  if (!body.points) {
+    return surfaceQuads(body).map((corners) => ({ corners, row: 0, col: 0 }));
   }
-  const grid = body.points ?? [];
+  const grid = body.points;
   const faces: { corners: [number, number, number][]; row: number; col: number }[] = [];
   for (let r = 0; r + 1 < grid.length; r++) {
     for (let c = 0; c + 1 < grid[r].length; c++) {
@@ -280,16 +283,7 @@ export function drawFailureBody(
 
       // Flat normal in the NORMALISED space, so the shading follows what is
       // actually drawn rather than the physical aspect ratio.
-      const a = norm(raw[0]);
-      const b = norm(raw[1]);
-      const d = norm(raw[3]);
-      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-      const v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
-      const n = [
-        u[1] * v[2] - u[2] * v[1],
-        u[2] * v[0] - u[0] * v[2],
-        u[0] * v[1] - u[1] * v[0],
-      ];
+      const n = quadNormal(raw.map((p) => [...norm(p)]) as Face);
       const len = Math.hypot(n[0], n[1], n[2]) || 1;
       const lambert = Math.abs((n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]) / len);
 
@@ -344,11 +338,15 @@ export function drawFailureBody(
       ctx.stroke();
     };
 
-    const grid = body.points;
-    if (grid) {
-      // Grid lines, which read as a mesh over the solid body.
-      for (let r = 0; r < grid.length; r += STRIDE) line(grid[r]);
-      for (let c = 0; c < (grid[0]?.length ?? 0); c += STRIDE) line(grid.map((row) => row[c]));
+    const grids = body.patches ?? (body.points && [body.points]);
+    if (grids) {
+      // Grid lines, which read as a mesh over the solid body. The last ones
+      // always: they are the body's edges.
+      const shown = (count: number) => Array.from({ length: count }, (_, i) => i).filter((i) => i % STRIDE === 0 || i === count - 1);
+      for (const grid of grids) {
+        for (const r of shown(grid.length)) line(grid[r]);
+        for (const c of shown(grid[0]?.length ?? 0)) line(grid.map((row) => row[c]));
+      }
     } else {
       // No grid to run lines along, so each face is outlined instead. Every
       // face and not every fourth: an imported surface is usually far

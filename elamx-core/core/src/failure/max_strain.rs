@@ -1,7 +1,7 @@
 //! Maximum strain criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/MaxStrain.java
 
-use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, Strength, ReserveFactorNote, Verdict};
+use super::{invalid_parameter, missing_strengths, BodyShape, Criterion, CriterionError, LayerContext, Parameters, Strength, ReserveFactorNote, Verdict};
 use crate::mathtools;
 use crate::model::{Material, StressStrainState};
 
@@ -16,6 +16,10 @@ pub const GLOBAL_LOCAL: &str = "max_strain.global_local";
 pub struct MaxStrain;
 
 impl Criterion for MaxStrain {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::StrainBox
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[EPS_X, EPS_Y, GAMMA_XY, GLOBAL_LOCAL]
     }

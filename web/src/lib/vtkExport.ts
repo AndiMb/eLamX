@@ -20,7 +20,8 @@ export type Quad = [number, number, number][];
  * A grid of sampled points as quads, the way a surface computed here arrives.
  *
  * A null point is a direction the core could not evaluate; a face touching one
- * is dropped rather than closed over, which is what the 3D view draws too.
+ * is dropped rather than closed over, which is what the 3D view draws too. So
+ * is one without an area: at a tip, or where a patch runs out in a point.
  */
 export function gridToQuads(points: ([number, number, number] | null)[][]): Quad[] {
   const quads: Quad[] = [];
@@ -30,10 +31,36 @@ export function gridToQuads(points: ([number, number, number] | null)[][]): Quad
     for (let j = 0; j + 1 < row.length; j++) {
       const corners = [row[j], row[j + 1], next[j + 1], next[j]];
       if (corners.some((c) => c === null)) continue;
-      quads.push(corners as Quad);
+      const quad = corners as Quad;
+      const [d, e] = diagonals(quad);
+      if (Math.hypot(...cross(d, e)) > 1e-9 * Math.hypot(...d) * Math.hypot(...e)) quads.push(quad);
     }
   }
   return quads;
+}
+
+type Vector = [number, number, number];
+
+const cross = (a: Vector, b: Vector): Vector => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+const diagonals = (quad: Quad): [Vector, Vector] =>
+  [0, 1].map((k) => quad[k + 2].map((v, i) => v - quad[k][i])) as [Vector, Vector];
+
+/** Across a face, not of unit length. From the diagonals, because two corners
+ *  may be the same point. */
+export const quadNormal = (quad: Quad): Vector => cross(...diagonals(quad));
+
+/** The faces of a surface, whichever way it is held. */
+export function surfaceQuads(surface: {
+  points?: ([number, number, number] | null)[][];
+  patches?: ([number, number, number] | null)[][][];
+  quads?: Quad[];
+}): Quad[] {
+  return surface.quads ?? (surface.patches ?? [surface.points ?? []]).flatMap(gridToQuads);
 }
 
 /** The file, as text. */

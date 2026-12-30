@@ -12,7 +12,7 @@
 //! character for character.
 
 use super::solver_tsai_wu::SolverTsaiWu;
-use super::{missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use super::{missing_strengths, quadratic, BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "abaqus_tsai_wu.f12_star";
@@ -27,6 +27,10 @@ pub const ABAQUS_TSAI_WU: SolverTsaiWu = SolverTsaiWu { parameters: [F12_STAR, S
 pub struct AbaqusAzziTsaiHill;
 
 impl Criterion for AbaqusAzziTsaiHill {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn input_error(&self, material: &Material, _parameters: &Parameters) -> Option<ReserveFactorNote> {
         missing_strengths(self.required_strengths(), material)
             .or_else(|| quadratic::open_tsai_hill(material, f64::abs))
