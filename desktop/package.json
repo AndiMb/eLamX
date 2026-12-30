@@ -20,7 +20,7 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "devDependencies": {
-    "electron": "^44.4.5",
+    "electron": "^44.13.3",
     "electron-builder": "^26.18.0"
   },
   "build": {
