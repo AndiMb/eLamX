@@ -31,3 +31,9 @@ panic = "abort"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+
+# For the core a start loads first (wasm without `full`): it calculates one
+# laminate until the whole core is there, so only its size counts.
+[profile.start]
+inherits = "release"
+opt-level = "z"

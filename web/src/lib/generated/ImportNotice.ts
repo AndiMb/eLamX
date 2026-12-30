@@ -25,7 +25,15 @@ parent: string, element: string, } | { "kind": "ignored_element",
 /**
  * The tag it stands in, e.g. `buckling`.
  */
-parent: string, element: string, } | { "kind": "unknown_material_class", material: string, class: string, } | { "kind": "duplicate_laminate_id", laminate: string, } | { "kind": "unreadable_sandwich", name: string, 
+parent: string, element: string, } | { "kind": "unknown_material_class", material: string, class: string, } | { "kind": "missing_parameters", 
+/**
+ * The names of the materials that lack the same ones.
+ */
+materials: Array<string>, 
+/**
+ * The criteria the parameters belong to.
+ */
+criteria: Array<string>, } | { "kind": "duplicate_laminate_id", laminate: string, } | { "kind": "unreadable_sandwich", name: string, 
 /**
  * The element that is wrong or missing.
  */

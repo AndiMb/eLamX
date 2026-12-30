@@ -154,12 +154,12 @@ pub(super) fn run(
         genome.push(input.angles[rng.below(input.angles.len())]);
     }
     let mut first = Individual { layers: start.len(), angles: genome, min_reserve_factor: 0.0 };
-    known.evaluate(search, &mut first)?;
+    known.evaluate(search, &mut first, f64::NEG_INFINITY)?;
     for layer in 0..first.layers {
         for angle in &input.angles {
             let mut other = first.clone();
             other.angles[layer] = *angle;
-            known.evaluate(search, &mut other)?;
+            known.evaluate(search, &mut other, first.min_reserve_factor)?;
             if other.min_reserve_factor > first.min_reserve_factor {
                 first = other;
             }
@@ -168,7 +168,7 @@ pub(super) fn run(
     let mut parents: Vec<Individual> = vec![first];
     for _ in 1..params.parents {
         let mut fresh = random_individual(&mut rng, input, min_layers, max_layers);
-        known.evaluate(search, &mut fresh)?;
+        known.evaluate(search, &mut fresh, f64::NEG_INFINITY)?;
         parents.push(fresh);
     }
 
@@ -179,11 +179,8 @@ pub(super) fn run(
 
     for generation in 0..params.max_generations {
         search.generation = Some((generation, params.max_generations));
-        let mut children = breed(&mut rng, &parents, input, params, min_layers, max_layers);
-        for child in &mut children {
-            known.evaluate(search, child)?;
-        }
-        crowding_replacement(&mut parents, children);
+        let children = breed(&mut rng, &parents, input, params, min_layers, max_layers);
+        crowding_replacement(&mut parents, children, |child, enough| known.evaluate(search, child, enough))?;
         let candidate = pick_best(&parents);
         if candidate == best {
             unchanged += 1;
@@ -206,7 +203,7 @@ pub(super) fn run(
             parents[0] = best.clone();
             for slot in parents.iter_mut().skip(1) {
                 let mut fresh = random_individual(&mut rng, input, min_layers, max_layers);
-                known.evaluate(search, &mut fresh)?;
+                known.evaluate(search, &mut fresh, f64::NEG_INFINITY)?;
                 *slot = fresh;
             }
         }
@@ -237,22 +234,31 @@ pub(super) fn run(
 /// Reserve factors of stacks already calculated. The search often comes back
 /// to the same ones.
 struct Known {
-    factors: HashMap<Vec<u64>, f64>,
+    factors: HashMap<Vec<u64>, Factor>,
     size: usize,
 }
 
+#[derive(Clone, Copy)]
+enum Factor {
+    Exact(f64),
+    /// Calculated only as far as it took to see that it is not above this.
+    AtMost(f64),
+}
+
 impl Known {
-    fn evaluate(&mut self, search: &mut Evaluator, individual: &mut Individual) -> Result<(), OptimizationError> {
+    /// Sets the reserve factor. One not above `enough` need not be exact.
+    fn evaluate(&mut self, search: &mut Evaluator, individual: &mut Individual, enough: f64) -> Result<(), OptimizationError> {
         let angles = &individual.angles[..individual.layers];
         let key: Vec<u64> = angles.iter().map(|a| a.to_bits()).collect();
         individual.min_reserve_factor = match self.factors.get(&key) {
-            Some(factor) => *factor,
-            None => {
-                let factor = search.reserve_factor_of(angles, f64::NEG_INFINITY)?;
+            Some(Factor::Exact(factor)) => *factor,
+            Some(Factor::AtMost(factor)) if *factor <= enough => *factor,
+            _ => {
+                let factor = search.reserve_factor_of(angles, enough)?;
                 if self.factors.len() >= self.size {
                     self.factors.clear();
                 }
-                self.factors.insert(key, factor);
+                self.factors.insert(key, if factor > enough { Factor::Exact(factor) } else { Factor::AtMost(enough) });
                 factor
             }
         };
@@ -378,23 +384,35 @@ fn distance(a: &Individual, b: &Individual) -> usize {
 /// Which keeps the population spread out - a child that is better than the
 /// best parent but unlike it replaces its own neighbour instead, so a single
 /// good sequence cannot take over.
-fn crowding_replacement(parents: &mut [Individual], children: Vec<Individual>) {
-    for child in children {
+///
+/// `evaluate` sets the reserve factor of a child, exactly only above the given
+/// value: up to there the child is no better than its parent, and that is all
+/// that counts.
+fn crowding_replacement<E>(
+    parents: &mut [Individual],
+    children: Vec<Individual>,
+    mut evaluate: impl FnMut(&mut Individual, f64) -> Result<(), E>,
+) -> Result<(), E> {
+    for mut child in children {
         let Some(nearest) = (0..parents.len()).min_by_key(|i| distance(&child, &parents[*i])) else {
             continue;
         };
         let parent = &parents[nearest];
-        let better = (parent.min_reserve_factor < 1.0
-            && child.min_reserve_factor > parent.min_reserve_factor)
-            || (child.layers < parent.layers
-                && (child.min_reserve_factor > 1.0
-                    || child.min_reserve_factor > parent.min_reserve_factor))
-            || (child.layers == parent.layers
-                && child.min_reserve_factor > parent.min_reserve_factor);
-        if better {
+        // More margin counts while the parent does not carry the load or is as
+        // thick. A thinner child must only carry it, a thicker one is of no use.
+        let enough = if parent.min_reserve_factor < 1.0 || child.layers == parent.layers {
+            parent.min_reserve_factor
+        } else if child.layers < parent.layers {
+            1.0
+        } else {
+            f64::INFINITY
+        };
+        evaluate(&mut child, enough)?;
+        if child.min_reserve_factor > enough {
             parents[nearest] = child;
         }
     }
+    Ok(())
 }
 
 /// The best of a population: the thinnest that carries the load, and among

@@ -5,6 +5,8 @@
 #[path = "common/random_project.rs"]
 mod random;
 
+use elamx_core::failure::{default_additional_values, default_criterion_registry, DEFAULT_ADDITIONAL_VALUES};
+use elamx_core::project::naming::additional_value_to_java;
 use elamx_core::project::{
     read_elamx, read_elamxb, write_elamx, ImportNotice, Project, ReadError,
 };
@@ -184,6 +186,12 @@ fn laminate(id: &str, name: &str, layers: &str) -> String {
     format!("<laminate uuid=\"{id}\" name=\"{name}\">{layers}</laminate>")
 }
 
+/// The notices but the one that [`MATERIAL`] is short of parameters.
+fn others(project: &Project) -> Vec<ImportNotice> {
+    let short = |n: &&ImportNotice| !matches!(n, ImportNotice::MissingParameters { .. });
+    project.import_notices.iter().filter(short).cloned().collect()
+}
+
 const LAYER: &str = "<layer uuid=\"l\" name=\"L\"><thickness>1</thickness><angle>0</angle><material>m</material></layer>";
 
 #[test]
@@ -206,7 +214,7 @@ fn ids_that_are_missing_or_taken() {
     assert_ne!(read.laminates[1].laminate.id, "a");
     let layers = &read.laminates[1].laminate.layers;
     assert_ne!(layers[0].id, layers[1].id);
-    assert_eq!(read.import_notices, [ImportNotice::DuplicateLaminateId { laminate: "B".into() }]);
+    assert_eq!(others(&read), [ImportNotice::DuplicateLaminateId { laminate: "B".into() }]);
 
     // None at all: each gets one of its own.
     let nameless = format!("<material name=\"A\">{MATERIAL}</material>").repeat(2);
@@ -238,7 +246,7 @@ fn foreign_elements_are_kept_and_reported() {
     assert_eq!(read.unsupported_sections[0].xml, section);
     assert_eq!(read.laminates[0].unsupported_modules[0].xml, module);
     assert_eq!(
-        read.import_notices,
+        others(&read),
         [ImportNotice::KeptElement { parent: "buckling".into(), element: "kommt_neu".into() }]
     );
     check(&read, "fremde Elemente");
@@ -392,4 +400,62 @@ fn a_moved_class_is_read_under_both_names() {
         "de.elamx.clt.reservefactor.MinimalReserveFactorImplementation",
     );
     assert_eq!(json(&read_elamx(&moved).unwrap()), json(&read_elamx(&xml).unwrap()));
+}
+
+/// eLamX gives a new material every parameter at its default and reads over it
+/// what the file has. A project from before a criterion existed opens the same
+/// way here, and the user is told.
+#[test]
+fn missing_parameters_get_the_defaults_of_elamx() {
+    let material = |name: &str, extra: &str| {
+        format!(
+            r#"<material class="de.elamx.laminate.DefaultMaterial" name="{name}" uuid="{name}"><Epar>141000.0</Epar><Enor>9340.0</Enor><nue12>0.35</nue12><G>4500.0</G><rho>1.7E-9</rho><RParTen>2000.0</RParTen><RParCom>1200.0</RParCom><RNorTen>50.0</RNorTen><RNorCom>150.0</RNorCom><RShear>70.0</RShear>{extra}</material>"#
+        )
+    };
+    let complete: String = DEFAULT_ADDITIONAL_VALUES
+        .iter()
+        .map(|(key, value)| {
+            let tag = additional_value_to_java(key).unwrap();
+            format!("<{tag}>{value}</{tag}>")
+        })
+        .collect();
+    let pspd = additional_value_to_java("puck.p_spd").unwrap();
+    // What eLamX itself does not read either is nothing to tell the user about.
+    let larc = additional_value_to_java("ansys_larc03.g1c").unwrap();
+    let without = |tag: &str| {
+        let start = complete.find(&format!("<{tag}>")).unwrap();
+        let end = complete.find(&format!("</{tag}>")).unwrap() + tag.len() + 3;
+        format!("{}{}", &complete[..start], &complete[end..])
+    };
+    let xml = format!(
+        r#"<elamx version="1"><materials>{}{}{}{}{}</materials></elamx>"#,
+        material("old", &format!("<{pspd}>0.27</{pspd}>")),
+        material("complete", &complete),
+        material("older", &format!("<{pspd}>0.25</{pspd}>")),
+        material("puck", &without(pspd)),
+        material("larc", &without(larc)),
+    );
+    let project = read_elamx(&xml).unwrap();
+    let mut expected = default_additional_values();
+    expected.insert("puck.p_spd".to_string(), 0.27);
+    assert_eq!(project.materials[0].additional_values, expected);
+    for i in [1, 3, 4] {
+        assert_eq!(project.materials[i].additional_values, default_additional_values());
+    }
+
+    let [ImportNotice::MissingParameters { materials, criteria }, ImportNotice::MissingParameters { materials: puck, criteria: only_puck }] =
+        project.import_notices.as_slice()
+    else {
+        panic!("{:?}", project.import_notices)
+    };
+    assert_eq!(materials, &["old", "older"]);
+    assert!(criteria.contains(&"puck".to_string()) && criteria.contains(&"rotem".to_string()), "{criteria:?}");
+    let registry = default_criterion_registry();
+    assert!(criteria.iter().all(|id| registry.contains_key(id)), "{criteria:?}");
+    assert_eq!((puck.as_slice(), only_puck.as_slice()), (&["puck".to_string()][..], &["puck".to_string()][..]));
+
+    // Saved once, the file is complete.
+    let again = read_elamx(&write_elamx(&project)).unwrap();
+    assert_eq!(again.import_notices, []);
+    assert_eq!(again.materials, project.materials);
 }

@@ -222,7 +222,7 @@ impl<'a> BucklingProblem<'a> {
         BucklingProblem::with_terms(input, input.m, input.n)
     }
 
-    fn with_terms(input: &'a BucklingInput, m: usize, n: usize) -> Result<Self, BucklingError> {
+    pub(crate) fn with_terms(input: &'a BucklingInput, m: usize, n: usize) -> Result<Self, BucklingError> {
         let geometry = input.geometry();
         geometry.check(m, n)?;
         if geometry.is_movable() {

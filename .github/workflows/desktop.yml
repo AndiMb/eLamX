@@ -70,7 +70,7 @@ jobs:
         working-directory: elamx-core/wasm
         run: |
           wasm-pack build --target web --out-dir ../../web/src/wasm-pkg -- --locked
-          wasm-pack build --target web --out-dir ../../web/src/wasm-pkg/start -- --locked --no-default-features
+          wasm-pack build --target web --profile start --out-dir ../../web/src/wasm-pkg/start -- --locked --no-default-features
 
       # Its own module, so that the start of the app does not wait for it
       - name: Build the WASM module for draping and sandwich panels

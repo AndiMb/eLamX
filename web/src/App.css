@@ -112,7 +112,12 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: 20;
+  /* From the middle on there is only half the screen to shrink into. */
+  box-sizing: border-box;
+  width: max-content;
   max-width: min(560px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--topbar-height, 48px) - 24px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;

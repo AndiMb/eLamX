@@ -6,7 +6,7 @@ use crate::clt::{calculate_pressure_vessel, determine_values, get_layer_results,
 use crate::failure::CriterionRegistry;
 use crate::model::{Laminate, Layer, Material};
 use crate::plate::{
-    bound, BucklingError, BucklingProblem, DeformationError, DeformationProblem,
+    bound, BucklingError, BucklingInput, BucklingProblem, DeformationError, DeformationProblem,
 };
 use serde::Serialize;
 use std::collections::HashMap;
@@ -49,9 +49,44 @@ enum Prepared<'a> {
     /// Nothing can violate it: no load, or no limit.
     Always,
     Clt(&'a Constraint),
-    Buckling { problem: BucklingProblem<'a>, bounded: bool },
-    Deformation { problem: DeformationProblem<'a>, limit: f64 },
+    Buckling { plate: Box<Plate<'a>>, bounded: bool },
+    Deformation { problem: Box<DeformationProblem<'a>>, limit: f64 },
     PressureVessel(&'a PressureVesselInput),
+}
+
+/// Terms per direction that sort out most laminates.
+const FEW_TERMS: usize = 8;
+
+/// A plate that must not buckle.
+struct Plate<'a> {
+    problem: BucklingProblem<'a>,
+    /// The same with few terms, a fraction of the work. More terms only add
+    /// functions, so the load factor can only fall: what buckles here buckles
+    /// with all terms too.
+    coarse: Option<BucklingProblem<'a>>,
+}
+
+impl<'a> Plate<'a> {
+    fn new(input: &'a BucklingInput) -> Result<Self, BucklingError> {
+        let problem = BucklingProblem::new(input)?;
+        let (m, n) = (input.m.min(FEW_TERMS), input.n.min(FEW_TERMS));
+        // With hardly more terms the second look would cost as much as it saves.
+        let coarse = if input.m * input.n >= 2 * m * n { BucklingProblem::with_terms(input, m, n).ok() } else { None };
+        Ok(Plate { problem, coarse })
+    }
+
+    /// Whether the plate buckles below `factor` times its load, as far as a
+    /// quick look can tell.
+    fn surely_buckles_below(&self, laminate: &CltLaminate, factor: f64) -> bool {
+        let problem = self.coarse.as_ref().unwrap_or(&self.problem);
+        matches!(problem.withstands(laminate, factor), Ok(false))
+    }
+
+    /// Whether the plate buckles below `factor` times its load.
+    fn buckles_below(&self, laminate: &CltLaminate, factor: f64) -> bool {
+        self.surely_buckles_below(laminate, factor)
+            || (self.coarse.is_some() && matches!(self.problem.withstands(laminate, factor), Ok(false)))
+    }
 }
 
 pub(super) struct Evaluator<'a, 'm> {
@@ -70,6 +105,9 @@ pub(super) struct Evaluator<'a, 'm> {
     budget: usize,
     /// Stored angles and reserve factor of the best stack so far.
     pub best: Option<(Vec<f64>, f64)>,
+    /// Calculate every reserve factor exactly, needed or not.
+    #[cfg(test)]
+    pub thorough: bool,
 }
 
 impl<'a, 'm> Evaluator<'a, 'm> {
@@ -104,6 +142,8 @@ impl<'a, 'm> Evaluator<'a, 'm> {
             work: 0,
             budget,
             best: None,
+            #[cfg(test)]
+            thorough: false,
         })
     }
 
@@ -114,8 +154,14 @@ impl<'a, 'm> Evaluator<'a, 'm> {
 
     /// The smallest reserve factor over all constraints, 0 where one is not
     /// defined. As soon as it is not above `enough`, the constraints left are
-    /// skipped: the caller knows a better laminate.
+    /// skipped: the caller knows a better laminate. The result is then not above
+    /// `enough` either, but not exact. With infinity nothing is calculated.
     pub fn reserve_factor(&mut self, plies: &[Ply], enough: f64) -> Result<f64, OptimizationError> {
+        #[cfg(test)]
+        let enough = if self.thorough { f64::NEG_INFINITY } else { enough };
+        if enough == f64::INFINITY {
+            return Ok(enough);
+        }
         self.account(plies.len())?;
         let Ok(clt) = CltLaminate::new(&self.laminate(plies), &self.catalogue) else {
             return Ok(0.0);
@@ -153,9 +199,9 @@ impl<'a, 'm> Evaluator<'a, 'm> {
             return Ok(true);
         };
         for constraint in self.constraints.iter().filter(|c| bounded(c)) {
-            let Prepared::Buckling { problem, .. } = constraint else { continue };
+            let Prepared::Buckling { plate, .. } = constraint else { continue };
             // Room for rounding: equally good laminates are never left out.
-            if let Ok(false) = problem.withstands(&clt, required / (1.0 + 1.0e-6)) {
+            if plate.buckles_below(&clt, required / (1.0 + 1.0e-6)) {
                 return Ok(false);
             }
         }
@@ -249,8 +295,8 @@ fn prepare(constraint: &Constraint) -> Result<Prepared<'_>, OptimizationError> {
     match constraint {
         Constraint::Clt { .. } => Ok(Prepared::Clt(constraint)),
         Constraint::PressureVessel { input } => Ok(Prepared::PressureVessel(input)),
-        Constraint::Buckling { input } => match BucklingProblem::new(input) {
-            Ok(problem) => Ok(Prepared::Buckling { problem, bounded: bound::applies(input) }),
+        Constraint::Buckling { input } => match Plate::new(input) {
+            Ok(plate) => Ok(Prepared::Buckling { plate: Box::new(plate), bounded: bound::applies(input) }),
             // Without a load nothing buckles.
             Err(BucklingError::NoLoad) => Ok(Prepared::Always),
             Err(e) => Err(refuse(e.to_string())),
@@ -264,7 +310,7 @@ fn prepare(constraint: &Constraint) -> Result<Prepared<'_>, OptimizationError> {
                 return Err(refuse("the allowed deflection is not a finite number".into()));
             }
             match DeformationProblem::new(input) {
-                Ok(problem) => Ok(Prepared::Deformation { problem, limit: input.max_displacement_z }),
+                Ok(problem) => Ok(Prepared::Deformation { problem: Box::new(problem), limit: input.max_displacement_z }),
                 Err(DeformationError::NoLoad) => Ok(Prepared::Always),
                 Err(e) => Err(refuse(e.to_string())),
             }
@@ -301,13 +347,15 @@ impl Prepared<'_> {
                 Some(worst(&results.ok()?))
             }
             Prepared::Clt(_) => unreachable!("prepared from a strength constraint only"),
-            Prepared::Buckling { problem, .. } => {
-                // A plate with no positive eigenvalue cannot buckle under this
-                // load at all.
-                if let Ok(false) = problem.withstands(laminate, enough * (1.0 - 1.0e-9)) {
+            Prepared::Buckling { plate, .. } => {
+                // What passes is hardly ever worse with all terms, so it goes
+                // straight on to the exact value.
+                if plate.surely_buckles_below(laminate, enough * (1.0 - 1.0e-9)) {
                     return Some(enough);
                 }
-                let factor = problem.critical_factor(laminate).ok()?;
+                let factor = plate.problem.critical_factor(laminate).ok()?;
+                // A plate with no positive eigenvalue cannot buckle under this
+                // load at all.
                 Some(factor.map_or(f64::INFINITY, twelve_digits))
             }
             Prepared::Deformation { problem, limit } => {
