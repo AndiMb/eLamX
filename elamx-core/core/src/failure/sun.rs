@@ -1,12 +1,16 @@
 //! Sun failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Sun.java
 
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Sun;
 
 impl Criterion for Sun {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn evaluate(
         &self,
         material: &Material,

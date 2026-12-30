@@ -7,12 +7,16 @@
 //! the same criterion; here they are one type registered twice.
 
 use super::solver_hashin::{self, Weighting};
-use super::{Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Hashin;
 
 impl Criterion for Hashin {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn evaluate(
         &self,
         material: &Material,

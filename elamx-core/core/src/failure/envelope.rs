@@ -21,16 +21,15 @@
 use super::{Criterion, CriterionError};
 use crate::mathtools;
 use crate::model::{Material, StressStrainState};
-use serde::Serialize;
 
-/// A sampled failure surface. `points[i][j]` is the surface point for polar
+/// A sampled failure surface, for the raw data and, through
+/// [`super::failure_body`], for bodies without a mesh of their own. `points[i][j]` is the surface point for polar
 /// angle i and azimuth j, in the local system `[sigma_par, sigma_nor, tau]`.
 ///
 /// `None` marks a direction the criterion could not evaluate (its equations
 /// produced an undefined result there) or in which it sees no failure. The
 /// original draws the rest around such a hole, too.
-#[derive(Debug, Clone, Serialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+#[derive(Debug, Clone)]
 pub struct FailureEnvelope {
     pub points: Vec<Vec<Option<[f64; 3]>>>,
     /// Number of polar (theta) and azimuthal (phi) samples - the grid's shape,
@@ -91,7 +90,9 @@ pub fn failure_envelope(
         let mut row = Vec::with_capacity(azimuth_samples);
         for j in 0..azimuth_samples {
             let phi = j as f64 * delta_phi;
-            let y = ring * phi.cos() * scale_nor;
+            // Plus 0 for the tip, where this is a negative zero: a formula
+            // that divides by it gives an infinity of the wrong sign.
+            let y = ring * phi.cos() * scale_nor + 0.0;
             let z = ring * phi.sin() * scale_nor;
 
             let stress = [x, y, z];
@@ -138,7 +139,7 @@ pub fn failure_envelope(
 
 /// The ply's compliance in its own system, so a sampled stress state carries
 /// the matching strain - the criteria that read strain (MaxStrain) need it.
-fn local_compliance(material: &Material) -> mathtools::Matrix {
+pub(super) fn local_compliance(material: &Material) -> mathtools::Matrix {
     let nue21 = material.nue21();
     let factor = 1.0 / (1.0 - material.nue12 * nue21);
     let q = vec![

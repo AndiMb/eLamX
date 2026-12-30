@@ -3367,6 +3367,12 @@ input[aria-invalid="true"],
   .plate3d-axis-scale button {
     min-height: var(--touch-min);
   }
+
+  /* Im kleinen Bild laegen die Knoepfe auf den Achsennamen und der Hinweis
+     auf dem Koerper: sie bekommen je einen Streifen darueber und darunter. */
+  .plate3d:has(> .plate3d-axis-scale) {
+    padding: calc(var(--touch-min) + 12px) 0 36px;
+  }
 }
 
 /* Das Achsenkreuz sitzt in der freien Ecke - unten rechts, gegenueber den

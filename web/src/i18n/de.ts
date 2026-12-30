@@ -1301,7 +1301,7 @@ export const de: Messages = {
   "report.figure.bucklingMode": "Erste Beulform (Eigenwert {factor}), auf 1 normiert; Standardansicht mit Lagerung und Kraftflüssen",
   "report.figure.vibrationMode": "Erste Eigenform ({frequency} Hz), auf 1 normiert; Standardansicht mit Lagerung",
   "report.figure.deflection": "Durchbiegung w, Standardansicht mit Lagerung und Lasten; Höhe und Dicke überhöht",
-  "report.figure.failureBody": "Versagenskörper von Lage {nr} ({criterion}, {material}) mit ihren Spannungszuständen an Unter- und Oberseite, Lastfall {loadCase}; grüner Punkt innerhalb, rotes Kreuz außerhalb; jede Achse auf die Ausdehnung des Körpers normiert",
+  "report.figure.failureBody": "Versagenskörper von Lage {nr} ({criterion}, {material}) mit ihren Spannungszuständen an Unter- und Oberseite, Lastfall {loadCase}; grüner Punkt innerhalb, rotes Kreuz außerhalb; alle drei Achsen im selben Maßstab",
   "report.figure.flat": "Ohne WebGL gezeichnet: vereinfachte Ansicht ohne Lagenaufbau, Lager und Lasten.",
   "report.figure.missing": "Abbildung nicht verfügbar, der Browser bietet keine Zeichenfläche: {caption}",
   "batch.cancel": "Abbrechen",

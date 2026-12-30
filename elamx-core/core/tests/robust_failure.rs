@@ -274,6 +274,40 @@ fn material_bodies_consist_of_surface_points() {
 
 // ---- where a stress changes its sign ----
 
+/// A zero has a sign too: -1 times 0 is -0, which passes for a tension, and a
+/// strength divided by it is an infinity below 0.
+#[test]
+fn the_sign_of_a_zero_does_not_count() {
+    let mut random = Random::new(1);
+    let material = random.material("m");
+    let ctx = LayerContext { angle_deg: 0.0, embedded: false, embedded_thickness: 0.0 };
+    const VALUES: [f64; 4] = [0.0, -0.0, 25.0, -25.0];
+    for (id, criterion) in criteria() {
+        for parallel in VALUES {
+            for normal in VALUES {
+                for shear in VALUES {
+                    let stress = [parallel, normal, shear];
+                    let plain = stress.map(|s| if s == 0.0 { 0.0 } else { s });
+                    let answer = |stress| criterion.reserve_factor(&material, Some(&ctx), &state(&material, stress)).unwrap();
+                    let (got, expected) = (answer(stress), answer(plain));
+                    assert_eq!(
+                        (got.minimal_reserve_factor.to_bits(), got.failure_name),
+                        (expected.minimal_reserve_factor.to_bits(), expected.failure_name),
+                        "{id}: {stress:?}"
+                    );
+                    // The same as the constant part of a load.
+                    let load = state(&material, [10.0, 5.0, 5.0]);
+                    let beside = |stress| {
+                        let constant = state(&material, stress);
+                        criterion.load_factor(&material, Some(&ctx), &constant, &load).unwrap().minimal_reserve_factor
+                    };
+                    assert_eq!(beside(stress).to_bits(), beside(plain).to_bits(), "{id}: {stress:?} constant");
+                }
+            }
+        }
+    }
+}
+
 const METAL: [&str; 2] = ["vonMises", "Tresca"];
 
 /// The Java name of a criterion without its package.

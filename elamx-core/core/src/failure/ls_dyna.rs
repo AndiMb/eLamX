@@ -7,7 +7,7 @@
 //! degree.
 
 use super::{
-    fibre_or_matrix, invalid_parameter, missing_strengths, quadratic, solver_hashin, Criterion, CriterionError,
+    fibre_or_matrix, invalid_parameter, missing_strengths, quadratic, solver_hashin, BodyShape, Criterion, CriterionError,
     LayerContext, Parameters, ReserveFactorNote, Verdict,
 };
 use crate::model::{Material, StressStrainState};
@@ -43,6 +43,10 @@ fn fibre(material: &Material, s: [f64; 3], beta: f64) -> Verdict {
 pub struct LsDynaChangChang;
 
 impl Criterion for LsDynaChangChang {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[CHANG_CHANG_BETA]
     }
@@ -77,6 +81,10 @@ impl Criterion for LsDynaChangChang {
 pub struct LsDynaTsaiWu;
 
 impl Criterion for LsDynaTsaiWu {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[TSAI_WU_BETA]
     }
@@ -110,6 +118,10 @@ impl Criterion for LsDynaTsaiWu {
 pub struct LsDynaDaimlerCamanho;
 
 impl Criterion for LsDynaDaimlerCamanho {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[CAMANHO_G1C, CAMANHO_G2C]
     }
@@ -224,6 +236,10 @@ static PLANES: LazyLock<[(f64, f64); 180]> = LazyLock::new(|| {
 pub struct LsDynaDaimlerPinho;
 
 impl Criterion for LsDynaDaimlerPinho {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[PINHO_ALPHA_0]
     }

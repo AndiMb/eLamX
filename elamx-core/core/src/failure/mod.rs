@@ -7,6 +7,7 @@
 //! The 3D failure envelope (`getAsMesh` in the Java original) lives in
 //! `envelope`: the sampling is the criterion's own arithmetic and belongs
 //! here, while turning the sampled grid into pixels is the frontend's job.
+//! `body_mesh` gives the body to draw, with its edges in the mesh.
 //! The FEA-specific criterion variants live beside the ordinary ones, one
 //! module per solver: `abaqus`, `ansys`, `autodesk` and `ls_dyna`. They are not
 //! refinements - they are what those solvers compute, and where a solver's
@@ -16,6 +17,7 @@
 mod abaqus;
 mod ansys;
 mod autodesk;
+mod body_mesh;
 mod christensen;
 mod edge;
 mod envelope;
@@ -52,6 +54,7 @@ pub use autodesk::{
     AutodeskHashin, ALPHA as AUTODESK_ALPHA, AUTODESK_TSAI_WU, F12_STAR as AUTODESK_F12_STAR,
     R23 as AUTODESK_R23, SIG_BIAX as AUTODESK_SIG_BIAX,
 };
+pub use body_mesh::{failure_body, BodyShape, FailureBody, Patch};
 pub use christensen::Christensen;
 pub use edge::Edge;
 pub use envelope::{failure_envelope, FailureEnvelope, DEFAULT_QUALITY};
@@ -134,6 +137,11 @@ pub trait Criterion {
     /// Why the criterion cannot answer for this material, if it cannot.
     fn input_error(&self, material: &Material, _parameters: &Parameters) -> Option<ReserveFactorNote> {
         missing_strengths(self.required_strengths(), material)
+    }
+
+    /// How the criterion's failure body is meshed.
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Grid
     }
 
     /// What a reader has to know about the criterion's answers for this
@@ -220,7 +228,7 @@ pub trait Criterion {
         state: &StressStrainState,
     ) -> Result<ReserveFactor, CriterionError> {
         checked(self, material, &[state], |parameters| {
-            self.evaluate_stable(material, parameters, context, state)
+            self.evaluate_stable(material, parameters, context, &without_negative_zero(state))
         })
     }
 
@@ -236,10 +244,17 @@ pub trait Criterion {
         variable: &StressStrainState,
     ) -> Result<ReserveFactor, CriterionError> {
         checked(self, material, &[constant, variable], |parameters| {
-            load_factor_search::LoadFactorSearch::new(self, material, parameters, context, constant, variable)
+            let constant = without_negative_zero(constant);
+            load_factor_search::LoadFactorSearch::new(self, material, parameters, context, &constant, variable)
                 .find()
         })
     }
+}
+
+/// A negative zero, for which `s >= 0` holds as well, becomes a positive one:
+/// a strength divided by it would be a reserve factor below 0.
+fn without_negative_zero(state: &StressStrainState) -> StressStrainState {
+    StressStrainState { stress: state.stress.map(|s| s + 0.0), ..*state }
 }
 
 fn checked<C: Criterion + ?Sized>(

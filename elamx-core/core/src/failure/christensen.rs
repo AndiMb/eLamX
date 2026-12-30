@@ -1,12 +1,16 @@
 //! Christensen failure criterion (separate fiber and matrix quadratics).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Christensen.java
 
-use super::{quadratic, Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{quadratic, BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub struct Christensen;
 
 impl Criterion for Christensen {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn evaluate(
         &self,
         material: &Material,

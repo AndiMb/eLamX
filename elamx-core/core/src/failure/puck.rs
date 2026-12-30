@@ -1,7 +1,7 @@
 //! Puck failure criterion - the application's default criterion for new plies.
 //! Reference: eLamX2/Laminate/src/de/elamx/laminate/failure/Puck.java
 
-use super::{non_negative, Criterion, CriterionError, LayerContext, Parameters, Verdict};
+use super::{non_negative, BodyShape, Criterion, CriterionError, LayerContext, Parameters, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const PSPD: &str = "puck.p_spd";
@@ -12,6 +12,10 @@ pub const LAMBDA_MIN: &str = "puck.lambda_min";
 pub struct Puck;
 
 impl Criterion for Puck {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[PSPD, PSPZ, A0, LAMBDA_MIN]
     }

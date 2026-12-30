@@ -186,7 +186,7 @@ describe("the reference project's report", () => {
     expect(plates[2].legend.anchor).toBeCloseTo(0.5);
     const bodies = requests.flatMap((r) => (r.kind === "failureBody" ? [r] : []));
     expect(bodies).toHaveLength(1);
-    expect(bodies[0].bodies[0].points?.length).toBeGreaterThan(10);
+    expect(bodies[0].bodies[0].patches?.flat().length).toBeGreaterThan(10);
     expect(bodies[0].markers.map((m) => m.label)).toEqual(["top", "bottom"]);
   }, 120000);
 

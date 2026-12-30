@@ -1,7 +1,7 @@
 //! Rotem failure criterion.
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/Rotem.java
 
-use super::{invalid_parameter, missing_strengths, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use super::{invalid_parameter, missing_strengths, BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 /// Young's modulus of the matrix alone.
@@ -13,6 +13,10 @@ pub const RMT: &str = "rotem.rmt";
 pub struct Rotem;
 
 impl Criterion for Rotem {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::Edges
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[EM, RMC, RMT]
     }

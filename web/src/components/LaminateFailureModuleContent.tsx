@@ -23,7 +23,7 @@ import { materialsByIdAtom, missingStrengthsFamily } from "../store/knownReserve
 import { laminateConfigFamily, loadCasesOf } from "../store/laminateAtoms";
 import { LAMINATE_FAILURE_KINDS, type LaminateFailureKindId } from "../lib/types";
 import { FailureBody3D, type FailureBodySurface } from "./charts/FailureBody3D";
-import { downloadVtk, gridToQuads, quadsToVtk } from "../lib/vtkExport";
+import { downloadVtk, quadsToVtk, surfaceQuads } from "../lib/vtkExport";
 import { ChartLegend } from "./charts/ChartLegend";
 import { CalculationPage } from "./CalculationPage";
 import { Info } from "./Info";
@@ -275,7 +275,7 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
                     label: t("failureBody.export.vtk"),
                     run: () =>
                       downloadVtk(
-                        quadsToVtk(bodies.flatMap((body) => body.quads ?? gridToQuads(body.points ?? []))),
+                        quadsToVtk(bodies.flatMap(surfaceQuads)),
                         `laminatversagenskoerper-${laminateId}`,
                       ),
                   },
