@@ -48,6 +48,19 @@ describe("recomputeMicromechanicsAtom", () => {
     expect(material.e_nor).toBeLessThan(15000);
   });
 
+  it("does not take back what was typed while it was calculating", async () => {
+    const plain = { ...defaultMaterial(), id: "plain", rho: 1 };
+    const store = storeWith([derived(), plain]);
+    const running = store.set(recomputeMicromechanicsAtom);
+    store.set(materialsAtom, (ms) => ms.map((m) => (m.id === "plain" ? { ...m, rho: 2 } : m)));
+    await running;
+    expect(store.get(materialsAtom)[1].rho).toBe(2);
+    // The change has started the next one.
+    await store.set(recomputeMicromechanicsAtom);
+    expect(store.get(materialsAtom)[0].e_par).toBeGreaterThan(1);
+    expect(store.get(materialsAtom)[1].rho).toBe(2);
+  });
+
   it("leaves a plain material alone", async () => {
     const plain = defaultMaterial();
     const store = storeWith([plain]);
