@@ -5,7 +5,7 @@
 // half: moving a project in and out as an `.elamx` file, so work can leave the
 // browser and be opened in eLamX on the desktop.
 import { atom, type Getter, type Setter, type WritableAtom } from "jotai";
-import { RESET } from "jotai/utils";
+import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
 import equal from "fast-deep-equal";
 import type {
   BucklingInputDto,
@@ -56,12 +56,18 @@ import { materialsAtom } from "./materialsAtoms";
 import { DEFAULT_LAMINATE_ID, DEFAULT_MATERIAL_ID, defaultMaterial } from "../lib/constants";
 import { t } from "../i18n";
 
+/** Stored like the laminates are. A reload keeps those, so what belongs to the
+ *  same file has to stay with them - saving afterwards would drop it. */
+function storedWithProject<T>(name: string, initial: T) {
+  return atomWithStorage<T>(`elamx.project.${name}`, initial, createJSONStorage<T>(() => localStorage), { getOnInit: true });
+}
+
 /** Format generation of the file the session was loaded from, written back
  *  unchanged so opening and saving does not silently migrate a file. */
-export const projectVersionAtom = atom<string>("1");
+export const projectVersionAtom = storedWithProject<string>("version", "1");
 
 /** Name suggested when saving; taken from the opened file. */
-export const projectNameAtom = atom<string>("eLamX");
+export const projectNameAtom = storedWithProject<string>("name", "eLamX");
 
 /**
  * Where the open project came from, or null when it did not come from a file
@@ -75,14 +81,12 @@ export const projectFilePathAtom = atom<string | null>(null);
 
 /** Project-level sections of the opened file that no module here answers to,
  *  as raw XML. They are the user's data: without carrying them, opening a
- *  desktop project and saving it deleted whatever the desktop had put there.
- *  Session state, not persisted - a reload starts from an empty project
- *  anyway. */
-export const projectSectionsAtom = atom<unknown[]>([]);
+ *  desktop project and saving it deleted whatever the desktop had put there. */
+export const projectSectionsAtom = storedWithProject<unknown[]>("sections", []);
 
 /** Optimisations past the first, which the module does not show. Carried for
- *  the same reason, and session state for the same reason. */
-export const extraOptimizationsAtom = atom<unknown[]>([]);
+ *  the same reason. */
+export const extraOptimizationsAtom = storedWithProject<unknown[]>("extraOptimizations", []);
 
 /** What could not be used when the open project was read, for the user to be
  *  told about. Replaced by every open; dismissing empties it. */
