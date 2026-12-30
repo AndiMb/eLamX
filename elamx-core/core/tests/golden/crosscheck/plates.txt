@@ -1,0 +1,4265 @@
+eLamX 2 - Module Calculation
+
+Version: eLamX 3.2.0
+
+Technische Universitaet Dresden
+Professur fuer Luftfahrzeugtechnik
+https://tu-dresden.de/mw/ilr/lft
+
+Timestamp: Wed Dec 30 01:26:16 CET 2026
+
+Processed file (MD5): C:\Temp2\Claude\eLamX2\.tmp\r-kern\elamx-core\core\tests\golden\crosscheck\plates.elamx (62a57e0c29fc3961444b0d221fc8ff69)
+
+
+********************************************************************************
+******************************LAMINATE INFORMATION******************************
+**********************************PL-Anisotrop**********************************
+********************************************************************************
+Selected Lay-up :
+Lay-up is symmetric
+Total number of layers = 10
+Total thickness        = 1.25
+Layer   name                          thickness           angle
+                                      (nominal)           (deg)
+         ---top---
+   1 :  Lage 1                        0.12500              45.0
+   2 :  Lage 2                        0.12500             -45.0
+   3 :  Lage 3                        0.12500              30.0
+   4 :  Lage 4                        0.12500               0.0
+   5 :  Lage 5                        0.12500              90.0
+         ---mid-plane---
+
+_______________________________________________________________________________
+
+Material data :
+Layer 1 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 2 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 3 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 4 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 5 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+
+_______________________________________________________________________________
+
+ABD-Matrix (Stiffness matrix):
+     80400.7       24486.9       10237.3           0.0           0.0           0.0
+     24486.9       64344.2        3668.0           0.0           0.0           0.0
+     10237.3        3668.0       27735.6           0.0           0.0           0.0
+         0.0           0.0           0.0        9001.1        4907.0        2016.6
+         0.0           0.0           0.0        4907.0        6408.6        1366.5
+         0.0           0.0           0.0        2016.6        1366.5        5330.0
+
+_______________________________________________________________________________
+
+abd-Matrix (Flexibility matrix):
+   1.4653716980E-05    -5.3083146326E-06    -4.7067449092E-06    -2.6354582163E-21     1.9097273795E-21     5.0750354462E-22
+  -5.3083146326E-06     1.7582407709E-05    -3.6589623390E-07     9.5469575619E-22    -6.9179948043E-22    -1.8384335495E-22
+  -4.7067449092E-06    -3.6589623390E-07     3.7840373652E-05     8.4650396618E-22    -6.1340065690E-22    -1.6300913470E-22
+  -2.6354582163E-21     9.5469575619E-22     8.4650396618E-22     1.9774620714E-04    -1.4329248085E-04    -3.8079488584E-05
+   1.9097273795E-21    -6.9179948043E-22    -6.1340065690E-22    -1.4329248085E-04     2.6889666193E-04    -1.4724939823E-05
+   5.0750354462E-22    -1.8384335495E-22    -1.6300913470E-22    -3.8079488584E-05    -1.4724939823E-05     2.0579814287E-04
+
+_______________________________________________________________________________
+
+Effective Stiffness :
+
+          with Poisson effect        without Poisson effect
+         Membrane      Flexural      Membrane      Flexural
+  Exx  = 54593.7       31070.1       64320.5       55302.7   
+  Eyy  = 45500.0       22848.9       51475.4       39374.7   
+  Gxy  = 21141.4       29854.5       22188.5       32747.8   
+  vxy  = 0.36225       0.72463       -             -         
+  vyx  = 0.30191       0.53289       -             -         
+
+Non-dimensional parameters :
+  beta_D   =  2.0496401000E+00
+  nu_D     =  6.4608228363E-01
+  gamma_D  =  2.4389729793E-01
+  delta_D  =  1.9586756919E-01
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Rand-0************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : CF
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -3.1690588153E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  3.1690588153E+00
+  Eigenv002 =  5.4269740512E+00
+  Eigenv003 =  9.6498438699E+00
+  Eigenv004 =  1.5754407303E+01
+  Eigenv005 =  2.4207305516E+01
+  Eigenv006 =  2.6733996278E+01
+  Eigenv007 =  2.7805765663E+01
+  Eigenv008 =  3.3339446942E+01
+  Eigenv009 =  3.6455740817E+01
+  Eigenv010 =  3.8560746738E+01
+  Eigenv011 =  4.3815715585E+01
+  Eigenv012 =  5.2913828445E+01
+  Eigenv013 =  7.0518051872E+01
+  Eigenv014 =  7.2817809378E+01
+  Eigenv015 =  7.7276164939E+01
+  Eigenv016 =  8.3875858007E+01
+  Eigenv017 =  8.7633959347E+01
+  Eigenv018 =  1.1783809867E+02
+  Eigenv019 =  1.3221414493E+02
+  Eigenv020 =  1.3575397060E+02
+  Eigenv021 =  1.3954538404E+02
+  Eigenv022 =  1.4181734547E+02
+  Eigenv023 =  1.6053575877E+02
+  Eigenv024 =  1.6728399028E+02
+  Eigenv025 =  1.7666423596E+02
+  Eigenv026 =  1.8399070357E+02
+  Eigenv027 =  1.9108583498E+02
+  Eigenv028 =  1.9331797496E+02
+  Eigenv029 =  2.2120065339E+02
+  Eigenv030 =  2.2480848119E+02
+  Eigenv031 =  2.4180715206E+02
+  Eigenv032 =  2.5011756158E+02
+  Eigenv033 =  2.6187007654E+02
+  Eigenv034 =  2.6616109671E+02
+  Eigenv035 =  2.8958610463E+02
+  Eigenv036 =  3.2219162985E+02
+  Eigenv037 =  3.3275057828E+02
+  Eigenv038 =  4.0316292401E+02
+  Eigenv039 =  4.2063740082E+02
+  Eigenv040 =  4.3923196887E+02
+  Eigenv041 =  4.4726404652E+02
+  Eigenv042 =  5.1380579557E+02
+  Eigenv043 =  5.3111088494E+02
+  Eigenv044 =  6.0358111579E+02
+  Eigenv045 =  6.3429728196E+02
+  Eigenv046 =  6.4634203722E+02
+  Eigenv047 =  6.8361652549E+02
+  Eigenv048 =  7.3990390166E+02
+  Eigenv049 =  7.7911588756E+02
+  Eigenv050 =  9.7868195541E+02
+  Eigenv051 =  1.2568357476E+03
+  Eigenv052 =  1.4263711449E+03
+  Eigenv053 =  1.5496042912E+03
+  Eigenv054 =  1.6172185536E+03
+  Eigenv055 =  1.6406024988E+03
+  Eigenv056 =  1.6530237052E+03
+  Eigenv057 =  1.6866102465E+03
+  Eigenv058 =  1.7209031936E+03
+  Eigenv059 =  1.7690112180E+03
+  Eigenv060 =  1.8007314294E+03
+  Eigenv061 =  1.8036263244E+03
+  Eigenv062 =  1.8263388189E+03
+  Eigenv063 =  1.8517216123E+03
+  Eigenv064 =  1.8825252506E+03
+  Eigenv065 =  1.9278109165E+03
+  Eigenv066 =  1.9952601011E+03
+  Eigenv067 =  2.0292869755E+03
+  Eigenv068 =  2.0806660977E+03
+  Eigenv069 =  2.2550640059E+03
+  Eigenv070 =  2.6242987504E+03
+  Eigenv071 =  2.6439888530E+03
+  Eigenv072 =  2.7554282065E+03
+  Eigenv073 =  2.8864038928E+03
+  Eigenv074 =  3.3644604921E+03
+  Eigenv075 =  3.5673035164E+03
+  Eigenv076 =  3.7233369818E+03
+  Eigenv077 =  4.0585513047E+03
+  Eigenv078 =  4.4471261710E+03
+  Eigenv079 =  4.7268442998E+03
+  Eigenv080 =  6.0986140011E+03
+  Eigenv081 =  6.8561473897E+03
+  Eigenv082 =  8.2752266259E+03
+  Eigenv083 =  9.4058076817E+03
+  Eigenv084 =  1.0846655333E+04
+  Eigenv085 =  1.1307055374E+04
+  Eigenv086 =  1.1549750631E+04
+  Eigenv087 =  1.1574562740E+04
+  Eigenv088 =  1.1615421294E+04
+  Eigenv089 =  1.1671992207E+04
+  Eigenv090 =  1.1742726010E+04
+  Eigenv091 =  1.1757656739E+04
+  Eigenv092 =  1.1780650691E+04
+  Eigenv093 =  1.1815974457E+04
+  Eigenv094 =  1.1840120907E+04
+  Eigenv095 =  1.1885649859E+04
+  Eigenv096 =  1.1947263728E+04
+  Eigenv097 =  1.2030958473E+04
+  Eigenv098 =  1.2128019166E+04
+  Eigenv099 =  1.2302432299E+04
+  Eigenv100 =  1.2414465166E+04
+  Eigenv101 =  1.2483730213E+04
+  Eigenv102 =  1.2793501297E+04
+  Eigenv103 =  1.3359856477E+04
+  Eigenv104 =  1.7319833729E+04
+  Eigenv105 =  1.7555556104E+04
+  Eigenv106 =  2.1031952798E+04
+  Eigenv107 =  2.3119581284E+04
+  Eigenv108 =  2.4082118226E+04
+  Eigenv109 =  2.5705029405E+04
+  Eigenv110 =  2.6776519317E+04
+  Eigenv111 =  3.2090125418E+04
+  Eigenv112 =  3.7831095864E+04
+  Eigenv113 =  4.1588928813E+04
+  Eigenv114 =  4.5809888159E+04
+  Eigenv115 =  9.2745576671E+04
+  Eigenv116 =  1.0311179599E+05
+  Eigenv117 =  1.4283254003E+05
+  Eigenv118 =  1.4632199182E+05
+  Eigenv119 =  1.7962511369E+05
+  Eigenv120 =  1.9987538481E+05
+  Eigenv121 =  2.2271649794E+05
+  Eigenv122 =  2.3574962784E+05
+  Eigenv123 =  2.7919978946E+05
+  Eigenv124 =  3.8402468123E+05
+  Eigenv125 =  4.0660666154E+05
+  Eigenv126 =  5.5608594342E+05
+  Eigenv127 =  6.4482000512E+05
+  Eigenv128 =  8.7783127048E+05
+  Eigenv129 =  9.5222079126E+05
+  Eigenv130 =  1.1338250278E+06
+  Eigenv131 =  1.1415090927E+06
+  Eigenv132 =  1.5490272167E+06
+  Eigenv133 =  2.5603426871E+06
+  Eigenv134 =  3.4660490218E+06
+  Eigenv135 =  5.8717769161E+06
+  Eigenv136 =  8.2456178523E+06
+  Eigenv137 =  1.0221933735E+07
+  Eigenv138 =  1.3817931862E+07
+  Eigenv139 =  1.6394116759E+07
+  Eigenv140 =  2.3998457158E+07
+  Eigenv141 =  3.8218648579E+07
+  Eigenv142 =  6.7865292223E+07
+  Eigenv143 =  1.5255830573E+08
+  Eigenv144 =  6.0989203205E+08
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Rand-1************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : CC
+  y          : FF
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -3.4534348019E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.07 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  3.4534348019E+00
+  Eigenv002 =  6.9892747256E+00
+  Eigenv003 =  9.7507568024E+00
+  Eigenv004 =  1.2576113586E+01
+  Eigenv005 =  1.4905148833E+01
+  Eigenv006 =  1.9022833374E+01
+  Eigenv007 =  2.2825191869E+01
+  Eigenv008 =  2.6329932793E+01
+  Eigenv009 =  3.3449940216E+01
+  Eigenv010 =  3.6074597352E+01
+  Eigenv011 =  3.8553198606E+01
+  Eigenv012 =  3.9892877912E+01
+  Eigenv013 =  4.4971590850E+01
+  Eigenv014 =  4.6777606092E+01
+  Eigenv015 =  4.8695637153E+01
+  Eigenv016 =  5.0498741629E+01
+  Eigenv017 =  6.0000871176E+01
+  Eigenv018 =  6.1107563818E+01
+  Eigenv019 =  6.3620231540E+01
+  Eigenv020 =  7.2163531289E+01
+  Eigenv021 =  7.6336592184E+01
+  Eigenv022 =  7.7934708271E+01
+  Eigenv023 =  8.7849327418E+01
+  Eigenv024 =  8.9115935553E+01
+  Eigenv025 =  9.0873168873E+01
+  Eigenv026 =  9.5959220525E+01
+  Eigenv027 =  1.0079908431E+02
+  Eigenv028 =  1.0169223676E+02
+  Eigenv029 =  1.1469674839E+02
+  Eigenv030 =  1.2053019570E+02
+  Eigenv031 =  1.2134786106E+02
+  Eigenv032 =  1.2860094579E+02
+  Eigenv033 =  1.3022111255E+02
+  Eigenv034 =  1.5299124589E+02
+  Eigenv035 =  1.5521846812E+02
+  Eigenv036 =  1.5955649951E+02
+  Eigenv037 =  1.6084893916E+02
+  Eigenv038 =  1.6186101700E+02
+  Eigenv039 =  1.6473754698E+02
+  Eigenv040 =  1.7221374817E+02
+  Eigenv041 =  1.7373217218E+02
+  Eigenv042 =  1.8121859077E+02
+  Eigenv043 =  1.9100233659E+02
+  Eigenv044 =  1.9702358043E+02
+  Eigenv045 =  2.0950756057E+02
+  Eigenv046 =  2.1826451712E+02
+  Eigenv047 =  2.3679409530E+02
+  Eigenv048 =  2.3906880370E+02
+  Eigenv049 =  2.5676226149E+02
+  Eigenv050 =  2.5682194666E+02
+  Eigenv051 =  2.6791762094E+02
+  Eigenv052 =  2.7112844772E+02
+  Eigenv053 =  2.8764274142E+02
+  Eigenv054 =  2.9603143477E+02
+  Eigenv055 =  3.0010259061E+02
+  Eigenv056 =  3.2972219345E+02
+  Eigenv057 =  3.5514523921E+02
+  Eigenv058 =  3.8798248966E+02
+  Eigenv059 =  3.8808811369E+02
+  Eigenv060 =  4.0416763779E+02
+  Eigenv061 =  4.0459677412E+02
+  Eigenv062 =  4.2790061257E+02
+  Eigenv063 =  4.3195403497E+02
+  Eigenv064 =  4.5767348193E+02
+  Eigenv065 =  4.6105884224E+02
+  Eigenv066 =  4.8620994351E+02
+  Eigenv067 =  4.9196131273E+02
+  Eigenv068 =  4.9515318836E+02
+  Eigenv069 =  5.3642507079E+02
+  Eigenv070 =  5.3882299614E+02
+  Eigenv071 =  5.6505165382E+02
+  Eigenv072 =  5.6521011391E+02
+  Eigenv073 =  5.7460219218E+02
+  Eigenv074 =  5.8330873514E+02
+  Eigenv075 =  5.8841718949E+02
+  Eigenv076 =  5.9029692652E+02
+  Eigenv077 =  6.0306266996E+02
+  Eigenv078 =  6.1662960260E+02
+  Eigenv079 =  6.4858397750E+02
+  Eigenv080 =  6.4993461640E+02
+  Eigenv081 =  6.6144632377E+02
+  Eigenv082 =  6.7695479209E+02
+  Eigenv083 =  7.1846786786E+02
+  Eigenv084 =  7.2341727962E+02
+  Eigenv085 =  7.7913129994E+02
+  Eigenv086 =  8.0941031099E+02
+  Eigenv087 =  8.2164617155E+02
+  Eigenv088 =  8.3491314112E+02
+  Eigenv089 =  8.6013157222E+02
+  Eigenv090 =  1.0150769356E+03
+  Eigenv091 =  1.1003704389E+03
+  Eigenv092 =  1.1249367798E+03
+  Eigenv093 =  1.1255404922E+03
+  Eigenv094 =  1.1606173827E+03
+  Eigenv095 =  1.1920908978E+03
+  Eigenv096 =  1.2269589481E+03
+  Eigenv097 =  1.3324553604E+03
+  Eigenv098 =  1.3429564558E+03
+  Eigenv099 =  1.5230733322E+03
+  Eigenv100 =  1.5914638021E+03
+  Eigenv101 =  1.6331668188E+03
+  Eigenv102 =  1.6748165657E+03
+  Eigenv103 =  1.6898174554E+03
+  Eigenv104 =  1.7053100493E+03
+  Eigenv105 =  1.7094684491E+03
+  Eigenv106 =  1.9031227835E+03
+  Eigenv107 =  2.0300973361E+03
+  Eigenv108 =  2.0753006207E+03
+  Eigenv109 =  2.1985608270E+03
+  Eigenv110 =  2.3401529662E+03
+  Eigenv111 =  2.8306650974E+03
+  Eigenv112 =  3.2232775509E+03
+  Eigenv113 =  3.6094803698E+03
+  Eigenv114 =  3.8137362373E+03
+  Eigenv115 =  5.7505833915E+03
+  Eigenv116 =  6.2477361409E+03
+  Eigenv117 =  7.1363035799E+03
+  Eigenv118 =  7.9730327611E+03
+  Eigenv119 =  8.9253488361E+03
+  Eigenv120 =  1.1165833760E+04
+  Eigenv121 =  1.1761638377E+04
+  Eigenv122 =  1.2945588601E+04
+  Eigenv123 =  1.3361133531E+04
+  Eigenv124 =  1.5176684968E+04
+  Eigenv125 =  1.6512403108E+04
+  Eigenv126 =  1.9826916726E+04
+  Eigenv127 =  2.0438215795E+04
+  Eigenv128 =  2.2611379209E+04
+  Eigenv129 =  2.3748405208E+04
+  Eigenv130 =  2.6501108945E+04
+  Eigenv131 =  3.0408457144E+04
+  Eigenv132 =  3.6534237718E+04
+  Eigenv133 =  3.8128538959E+04
+  Eigenv134 =  4.3729828952E+04
+  Eigenv135 =  5.0133706730E+04
+  Eigenv136 =  5.5257192991E+04
+  Eigenv137 =  6.9916301223E+04
+  Eigenv138 =  9.5249026952E+04
+  Eigenv139 =  1.0680172742E+05
+  Eigenv140 =  1.8556854111E+05
+  Eigenv141 =  2.1065833855E+05
+  Eigenv142 =  4.1265647074E+05
+  Eigenv143 =  8.3000349924E+05
+  Eigenv144 =  1.6324852597E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Rand-2************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : CF
+  y          : SC
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -7.2553323568E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.04 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  7.2553323568E+00
+  Eigenv002 =  1.6336673622E+01
+  Eigenv003 =  1.9291522655E+01
+  Eigenv004 =  2.5896535283E+01
+  Eigenv005 =  2.7957261407E+01
+  Eigenv006 =  3.5024107996E+01
+  Eigenv007 =  4.6310392044E+01
+  Eigenv008 =  5.2623972758E+01
+  Eigenv009 =  5.3860544019E+01
+  Eigenv010 =  5.6639008359E+01
+  Eigenv011 =  6.3930039516E+01
+  Eigenv012 =  7.0178646977E+01
+  Eigenv013 =  7.3190563591E+01
+  Eigenv014 =  9.6273359200E+01
+  Eigenv015 =  9.9047408689E+01
+  Eigenv016 =  1.1287195394E+02
+  Eigenv017 =  1.1348882058E+02
+  Eigenv018 =  1.3000350324E+02
+  Eigenv019 =  1.4203182187E+02
+  Eigenv020 =  1.5220182641E+02
+  Eigenv021 =  1.5589621658E+02
+  Eigenv022 =  1.7646026811E+02
+  Eigenv023 =  1.9501904707E+02
+  Eigenv024 =  2.0355131864E+02
+  Eigenv025 =  2.1734812994E+02
+  Eigenv026 =  2.3062819152E+02
+  Eigenv027 =  2.3773899182E+02
+  Eigenv028 =  2.4322203772E+02
+  Eigenv029 =  2.6165017397E+02
+  Eigenv030 =  3.2287732040E+02
+  Eigenv031 =  3.2868612596E+02
+  Eigenv032 =  3.3880510769E+02
+  Eigenv033 =  3.4333985368E+02
+  Eigenv034 =  3.7540471423E+02
+  Eigenv035 =  3.7934022406E+02
+  Eigenv036 =  4.1897420885E+02
+  Eigenv037 =  4.9601630986E+02
+  Eigenv038 =  5.1844979818E+02
+  Eigenv039 =  5.3477221792E+02
+  Eigenv040 =  5.4643029622E+02
+  Eigenv041 =  5.5944239937E+02
+  Eigenv042 =  5.6118016520E+02
+  Eigenv043 =  6.1310555988E+02
+  Eigenv044 =  6.3330987692E+02
+  Eigenv045 =  7.0399200866E+02
+  Eigenv046 =  7.2069421555E+02
+  Eigenv047 =  7.4916800622E+02
+  Eigenv048 =  7.8017686605E+02
+  Eigenv049 =  8.4403788052E+02
+  Eigenv050 =  8.9310082614E+02
+  Eigenv051 =  9.3238817609E+02
+  Eigenv052 =  9.8344816088E+02
+  Eigenv053 =  1.1640064417E+03
+  Eigenv054 =  1.2611027505E+03
+  Eigenv055 =  1.3085366900E+03
+  Eigenv056 =  1.4696768058E+03
+  Eigenv057 =  1.5884770044E+03
+  Eigenv058 =  1.6330875585E+03
+  Eigenv059 =  1.7076230886E+03
+  Eigenv060 =  1.7332595599E+03
+  Eigenv061 =  1.8036383798E+03
+  Eigenv062 =  1.8499640248E+03
+  Eigenv063 =  1.9062860196E+03
+  Eigenv064 =  2.0110048887E+03
+  Eigenv065 =  2.0946705930E+03
+  Eigenv066 =  2.2574875798E+03
+  Eigenv067 =  2.6840917093E+03
+  Eigenv068 =  2.7260152140E+03
+  Eigenv069 =  2.8326103563E+03
+  Eigenv070 =  3.2862144786E+03
+  Eigenv071 =  3.5240479709E+03
+  Eigenv072 =  3.6756311778E+03
+  Eigenv073 =  4.2565042381E+03
+  Eigenv074 =  4.2999518449E+03
+  Eigenv075 =  4.3213019288E+03
+  Eigenv076 =  4.3490812345E+03
+  Eigenv077 =  4.3988228113E+03
+  Eigenv078 =  4.4976251584E+03
+  Eigenv079 =  4.6685494343E+03
+  Eigenv080 =  4.7171008267E+03
+  Eigenv081 =  4.9498761197E+03
+  Eigenv082 =  5.0108267833E+03
+  Eigenv083 =  5.4256977761E+03
+  Eigenv084 =  5.4875980330E+03
+  Eigenv085 =  5.6587433101E+03
+  Eigenv086 =  6.5089138626E+03
+  Eigenv087 =  6.9173490640E+03
+  Eigenv088 =  8.1266653297E+03
+  Eigenv089 =  8.1432293126E+03
+  Eigenv090 =  9.7041360792E+03
+  Eigenv091 =  1.0889397762E+04
+  Eigenv092 =  1.1653999378E+04
+  Eigenv093 =  1.1679373896E+04
+  Eigenv094 =  1.1723876223E+04
+  Eigenv095 =  1.1795404299E+04
+  Eigenv096 =  1.1921179293E+04
+  Eigenv097 =  1.2063588264E+04
+  Eigenv098 =  1.2169137359E+04
+  Eigenv099 =  1.2547269676E+04
+  Eigenv100 =  1.2982142181E+04
+  Eigenv101 =  1.4253827300E+04
+  Eigenv102 =  1.5077265919E+04
+  Eigenv103 =  1.7603196415E+04
+  Eigenv104 =  1.9128934692E+04
+  Eigenv105 =  2.2731455285E+04
+  Eigenv106 =  2.3005679922E+04
+  Eigenv107 =  2.7306704197E+04
+  Eigenv108 =  2.9958189693E+04
+  Eigenv109 =  3.0999493252E+04
+  Eigenv110 =  3.9852629006E+04
+  Eigenv111 =  4.2184258610E+04
+  Eigenv112 =  4.3568453879E+04
+  Eigenv113 =  5.8855879239E+04
+  Eigenv114 =  6.2603739397E+04
+  Eigenv115 =  7.1255876714E+04
+  Eigenv116 =  1.1234662411E+05
+  Eigenv117 =  1.1895090793E+05
+  Eigenv118 =  1.5246159620E+05
+  Eigenv119 =  1.6879904426E+05
+  Eigenv120 =  1.7403657493E+05
+  Eigenv121 =  2.6430808762E+05
+  Eigenv122 =  2.8174315168E+05
+  Eigenv123 =  3.5130792438E+05
+  Eigenv124 =  3.9616619531E+05
+  Eigenv125 =  4.3438508071E+05
+  Eigenv126 =  4.4035569286E+05
+  Eigenv127 =  6.7428563655E+05
+  Eigenv128 =  8.4563111594E+05
+  Eigenv129 =  1.0611943550E+06
+  Eigenv130 =  1.1138788912E+06
+  Eigenv131 =  1.1891344427E+06
+  Eigenv132 =  2.1766961020E+06
+  Eigenv133 =  2.3382709917E+06
+  Eigenv134 =  2.6805580536E+06
+  Eigenv135 =  5.0181558454E+06
+  Eigenv136 =  6.0342864338E+06
+  Eigenv137 =  7.9030208056E+06
+  Eigenv138 =  1.2143995301E+07
+  Eigenv139 =  2.0107786359E+07
+  Eigenv140 =  2.0996636251E+07
+  Eigenv141 =  3.9376245115E+07
+  Eigenv142 =  5.4253746705E+07
+  Eigenv143 =  1.0929562132E+08
+  Eigenv144 =  9.8328439886E+08
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Rand-3************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : FF
+  y          : CC
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -9.3133942485E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.21 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  9.3133942485E+00
+  Eigenv002 =  9.5824750215E+00
+  Eigenv003 =  1.9316284984E+01
+  Eigenv004 =  2.3043134054E+01
+  Eigenv005 =  2.6802222363E+01
+  Eigenv006 =  2.9714446429E+01
+  Eigenv007 =  3.2074525730E+01
+  Eigenv008 =  3.3804143343E+01
+  Eigenv009 =  4.3845504769E+01
+  Eigenv010 =  5.7093676760E+01
+  Eigenv011 =  5.9322954968E+01
+  Eigenv012 =  6.1477845284E+01
+  Eigenv013 =  6.2738209196E+01
+  Eigenv014 =  6.6417324578E+01
+  Eigenv015 =  7.2537726671E+01
+  Eigenv016 =  7.5616055764E+01
+  Eigenv017 =  9.0650315427E+01
+  Eigenv018 =  9.9389611320E+01
+  Eigenv019 =  1.0422869893E+02
+  Eigenv020 =  1.0711600100E+02
+  Eigenv021 =  1.1532471669E+02
+  Eigenv022 =  1.2095547221E+02
+  Eigenv023 =  1.2159664556E+02
+  Eigenv024 =  1.3747497911E+02
+  Eigenv025 =  1.4166556169E+02
+  Eigenv026 =  1.5843099126E+02
+  Eigenv027 =  1.6055568001E+02
+  Eigenv028 =  1.6858098042E+02
+  Eigenv029 =  1.7251120708E+02
+  Eigenv030 =  2.0588053694E+02
+  Eigenv031 =  2.0931544286E+02
+  Eigenv032 =  2.1052158075E+02
+  Eigenv033 =  2.2581313100E+02
+  Eigenv034 =  2.2995526617E+02
+  Eigenv035 =  2.3570922843E+02
+  Eigenv036 =  2.3905111387E+02
+  Eigenv037 =  2.9633373018E+02
+  Eigenv038 =  3.0607968316E+02
+  Eigenv039 =  3.1397916703E+02
+  Eigenv040 =  3.2380509764E+02
+  Eigenv041 =  3.2894657932E+02
+  Eigenv042 =  3.5202588706E+02
+  Eigenv043 =  3.9624825626E+02
+  Eigenv044 =  4.0277465586E+02
+  Eigenv045 =  4.0445708931E+02
+  Eigenv046 =  4.4604680928E+02
+  Eigenv047 =  4.7220234584E+02
+  Eigenv048 =  4.8624789232E+02
+  Eigenv049 =  5.0462156507E+02
+  Eigenv050 =  5.2686876340E+02
+  Eigenv051 =  5.4075757783E+02
+  Eigenv052 =  5.4534471298E+02
+  Eigenv053 =  5.5563291599E+02
+  Eigenv054 =  5.5572159531E+02
+  Eigenv055 =  5.7701414213E+02
+  Eigenv056 =  5.8743732368E+02
+  Eigenv057 =  6.0806975205E+02
+  Eigenv058 =  6.7917910450E+02
+  Eigenv059 =  6.8322459790E+02
+  Eigenv060 =  6.9140489784E+02
+  Eigenv061 =  7.0408982146E+02
+  Eigenv062 =  7.1789285999E+02
+  Eigenv063 =  7.2398896316E+02
+  Eigenv064 =  7.3016533590E+02
+  Eigenv065 =  7.5195239563E+02
+  Eigenv066 =  8.2007347459E+02
+  Eigenv067 =  8.3046666857E+02
+  Eigenv068 =  8.3051025157E+02
+  Eigenv069 =  8.5781642358E+02
+  Eigenv070 =  8.6934781534E+02
+  Eigenv071 =  8.8786209675E+02
+  Eigenv072 =  9.5129966146E+02
+  Eigenv073 =  9.9430393929E+02
+  Eigenv074 =  1.0169794152E+03
+  Eigenv075 =  1.0215430740E+03
+  Eigenv076 =  1.1277598403E+03
+  Eigenv077 =  1.1336531916E+03
+  Eigenv078 =  1.1565979080E+03
+  Eigenv079 =  1.1787466057E+03
+  Eigenv080 =  1.2072859722E+03
+  Eigenv081 =  1.2310603715E+03
+  Eigenv082 =  1.2466025098E+03
+  Eigenv083 =  1.4454077735E+03
+  Eigenv084 =  1.4553201008E+03
+  Eigenv085 =  1.4765494895E+03
+  Eigenv086 =  1.5186141067E+03
+  Eigenv087 =  1.5643324438E+03
+  Eigenv088 =  1.6159346512E+03
+  Eigenv089 =  1.6616857067E+03
+  Eigenv090 =  1.7758117902E+03
+  Eigenv091 =  1.7761606755E+03
+  Eigenv092 =  1.8026678661E+03
+  Eigenv093 =  1.9730489450E+03
+  Eigenv094 =  1.9853366092E+03
+  Eigenv095 =  1.9976137985E+03
+  Eigenv096 =  2.1509980863E+03
+  Eigenv097 =  2.2352077518E+03
+  Eigenv098 =  2.5150642378E+03
+  Eigenv099 =  2.5492337759E+03
+  Eigenv100 =  3.0010604498E+03
+  Eigenv101 =  3.2673013439E+03
+  Eigenv102 =  3.4022836606E+03
+  Eigenv103 =  3.4949693221E+03
+  Eigenv104 =  3.8144443084E+03
+  Eigenv105 =  4.3931811253E+03
+  Eigenv106 =  4.3953262863E+03
+  Eigenv107 =  4.8197120294E+03
+  Eigenv108 =  5.4000973511E+03
+  Eigenv109 =  5.4216685185E+03
+  Eigenv110 =  5.9431761424E+03
+  Eigenv111 =  6.5443436461E+03
+  Eigenv112 =  6.6798050503E+03
+  Eigenv113 =  7.3431092956E+03
+  Eigenv114 =  7.8586059550E+03
+  Eigenv115 =  9.3733807520E+03
+  Eigenv116 =  9.9224822563E+03
+  Eigenv117 =  1.0767305996E+04
+  Eigenv118 =  1.1788493212E+04
+  Eigenv119 =  1.2362873189E+04
+  Eigenv120 =  1.5726783229E+04
+  Eigenv121 =  1.6068044027E+04
+  Eigenv122 =  1.7392635808E+04
+  Eigenv123 =  1.9523299892E+04
+  Eigenv124 =  2.6006040411E+04
+  Eigenv125 =  2.7784736574E+04
+  Eigenv126 =  3.7476630329E+04
+  Eigenv127 =  4.5121439218E+04
+  Eigenv128 =  5.8914387626E+04
+  Eigenv129 =  6.2159197667E+04
+  Eigenv130 =  9.9547592252E+04
+  Eigenv131 =  2.3839606074E+05
+  Eigenv132 =  3.9332663745E+05
+  Eigenv133 =         -INFINITY
+  Eigenv134 =         -INFINITY
+  Eigenv135 =         -INFINITY
+  Eigenv136 =         -INFINITY
+  Eigenv137 =         -INFINITY
+  Eigenv138 =         -INFINITY
+  Eigenv139 =         -INFINITY
+  Eigenv140 =         -INFINITY
+  Eigenv141 =         -INFINITY
+  Eigenv142 =         -INFINITY
+  Eigenv143 =         -INFINITY
+  Eigenv144 =         -INFINITY
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Rand-4************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : SC
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -1.1879657938E+01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  1.1879657938E+01
+  Eigenv002 =  1.4130602227E+01
+  Eigenv003 =  1.9206853661E+01
+  Eigenv004 =  2.6476859619E+01
+  Eigenv005 =  3.6528566454E+01
+  Eigenv006 =  4.4756385673E+01
+  Eigenv007 =  4.7252979756E+01
+  Eigenv008 =  5.1302823759E+01
+  Eigenv009 =  5.3712933608E+01
+  Eigenv010 =  6.1377967395E+01
+  Eigenv011 =  7.3239567658E+01
+  Eigenv012 =  8.3818376233E+01
+  Eigenv013 =  9.4933858843E+01
+  Eigenv014 =  1.0042791489E+02
+  Eigenv015 =  1.0250075078E+02
+  Eigenv016 =  1.0839747936E+02
+  Eigenv017 =  1.1158233839E+02
+  Eigenv018 =  1.2468073226E+02
+  Eigenv019 =  1.3579693235E+02
+  Eigenv020 =  1.5658031544E+02
+  Eigenv021 =  1.7819600281E+02
+  Eigenv022 =  1.8250275672E+02
+  Eigenv023 =  1.9098797636E+02
+  Eigenv024 =  2.0491474202E+02
+  Eigenv025 =  2.0942329057E+02
+  Eigenv026 =  2.3161260142E+02
+  Eigenv027 =  2.3385514102E+02
+  Eigenv028 =  2.7373775408E+02
+  Eigenv029 =  2.7668457496E+02
+  Eigenv030 =  3.0761996765E+02
+  Eigenv031 =  3.1300062571E+02
+  Eigenv032 =  3.2549555301E+02
+  Eigenv033 =  3.4921695682E+02
+  Eigenv034 =  3.5755568712E+02
+  Eigenv035 =  3.7567760428E+02
+  Eigenv036 =  3.9155482764E+02
+  Eigenv037 =  4.5792048078E+02
+  Eigenv038 =  4.7417376926E+02
+  Eigenv039 =  4.9685242791E+02
+  Eigenv040 =  5.2226478762E+02
+  Eigenv041 =  5.3350935573E+02
+  Eigenv042 =  6.0386920850E+02
+  Eigenv043 =  6.2896785280E+02
+  Eigenv044 =  6.3995466530E+02
+  Eigenv045 =  6.7814622992E+02
+  Eigenv046 =  6.9283178870E+02
+  Eigenv047 =  7.3713594055E+02
+  Eigenv048 =  8.2911271972E+02
+  Eigenv049 =  8.7626079498E+02
+  Eigenv050 =  9.8992730972E+02
+  Eigenv051 =  1.0450023603E+03
+  Eigenv052 =  1.0784658341E+03
+  Eigenv053 =  1.2991144799E+03
+  Eigenv054 =  1.3782038092E+03
+  Eigenv055 =  1.5013307922E+03
+  Eigenv056 =  1.5942621781E+03
+  Eigenv057 =  1.6607241475E+03
+  Eigenv058 =  1.8864045637E+03
+  Eigenv059 =  1.9004082014E+03
+  Eigenv060 =  1.9232773685E+03
+  Eigenv061 =  1.9623960406E+03
+  Eigenv062 =  2.0138008879E+03
+  Eigenv063 =  2.0282108894E+03
+  Eigenv064 =  2.0954931209E+03
+  Eigenv065 =  2.1967742919E+03
+  Eigenv066 =  2.2018535837E+03
+  Eigenv067 =  2.5376669214E+03
+  Eigenv068 =  2.6408424934E+03
+  Eigenv069 =  2.6749467855E+03
+  Eigenv070 =  2.7718171604E+03
+  Eigenv071 =  2.8823863798E+03
+  Eigenv072 =  3.6146627793E+03
+  Eigenv073 =  4.3548628880E+03
+  Eigenv074 =  4.5456953085E+03
+  Eigenv075 =  4.5697879310E+03
+  Eigenv076 =  4.6110582726E+03
+  Eigenv077 =  4.6725331204E+03
+  Eigenv078 =  4.7479441303E+03
+  Eigenv079 =  4.7762888026E+03
+  Eigenv080 =  5.0075204512E+03
+  Eigenv081 =  5.2528119850E+03
+  Eigenv082 =  5.6126027779E+03
+  Eigenv083 =  5.8748772839E+03
+  Eigenv084 =  8.5046323392E+03
+  Eigenv085 =  9.3271061472E+03
+  Eigenv086 =  1.0221038078E+04
+  Eigenv087 =  1.1870845662E+04
+  Eigenv088 =  1.1896084268E+04
+  Eigenv089 =  1.1931323392E+04
+  Eigenv090 =  1.1995204783E+04
+  Eigenv091 =  1.2055628535E+04
+  Eigenv092 =  1.2137692709E+04
+  Eigenv093 =  1.2174908494E+04
+  Eigenv094 =  1.2832363760E+04
+  Eigenv095 =  1.3021687369E+04
+  Eigenv096 =  1.3124988839E+04
+  Eigenv097 =  1.5523444845E+04
+  Eigenv098 =  1.7198344869E+04
+  Eigenv099 =  1.8028703275E+04
+  Eigenv100 =  1.8583004266E+04
+  Eigenv101 =  2.8526952557E+04
+  Eigenv102 =  3.5107259170E+04
+  Eigenv103 =  3.7026250096E+04
+  Eigenv104 =  3.7521181598E+04
+  Eigenv105 =  4.9013079365E+04
+  Eigenv106 =  6.9442396980E+04
+  Eigenv107 =  7.0695662380E+04
+  Eigenv108 =  9.2646002171E+04
+  Eigenv109 =  9.4553912638E+04
+  Eigenv110 =  9.6219001231E+04
+  Eigenv111 =  9.7178343839E+04
+  Eigenv112 =  1.2946337829E+05
+  Eigenv113 =  1.4241626157E+05
+  Eigenv114 =  1.9083549729E+05
+  Eigenv115 =  2.2000206128E+05
+  Eigenv116 =  2.9442459419E+05
+  Eigenv117 =  2.9754971574E+05
+  Eigenv118 =  3.1254157454E+05
+  Eigenv119 =  3.4930757376E+05
+  Eigenv120 =  3.6801808977E+05
+  Eigenv121 =  3.8767208513E+05
+  Eigenv122 =  5.2057413443E+05
+  Eigenv123 =  8.6617344852E+05
+  Eigenv124 =  1.1641816148E+06
+  Eigenv125 =  1.5741104322E+06
+  Eigenv126 =  1.6629425471E+06
+  Eigenv127 =  2.1418062120E+06
+  Eigenv128 =  2.2630308569E+06
+  Eigenv129 =  3.4506719985E+06
+  Eigenv130 =  4.3687669893E+06
+  Eigenv131 =  4.6170942599E+06
+  Eigenv132 =  4.6398879035E+06
+  Eigenv133 =  6.0826901724E+06
+  Eigenv134 =  6.4287855485E+06
+  Eigenv135 =  9.0806050565E+06
+  Eigenv136 =  9.5977976281E+06
+  Eigenv137 =  1.4172994422E+07
+  Eigenv138 =  1.4980761222E+07
+  Eigenv139 =  2.5168273646E+07
+  Eigenv140 =  2.6603459569E+07
+  Eigenv141 =  5.6573053764E+07
+  Eigenv142 =  5.9800240489E+07
+  Eigenv143 =  2.2615877835E+08
+  Eigenv144 =  2.3906285065E+08
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Rand-5************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : SF
+  y          : CC
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -9.4403405883E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.15 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  9.4403405883E+00
+  Eigenv002 =  1.8202097259E+01
+  Eigenv003 =  1.9672320897E+01
+  Eigenv004 =  2.4391561548E+01
+  Eigenv005 =  3.0226048139E+01
+  Eigenv006 =  3.3063572025E+01
+  Eigenv007 =  4.2897783852E+01
+  Eigenv008 =  5.4413870810E+01
+  Eigenv009 =  5.7684112209E+01
+  Eigenv010 =  5.9414260536E+01
+  Eigenv011 =  5.9641982392E+01
+  Eigenv012 =  6.4752179320E+01
+  Eigenv013 =  7.1118898278E+01
+  Eigenv014 =  7.7801025495E+01
+  Eigenv015 =  8.0235679207E+01
+  Eigenv016 =  9.6802812911E+01
+  Eigenv017 =  9.8067250916E+01
+  Eigenv018 =  1.0408751867E+02
+  Eigenv019 =  1.1403998008E+02
+  Eigenv020 =  1.1773795541E+02
+  Eigenv021 =  1.2014932591E+02
+  Eigenv022 =  1.2687330811E+02
+  Eigenv023 =  1.2930708522E+02
+  Eigenv024 =  1.3679471070E+02
+  Eigenv025 =  1.4538383808E+02
+  Eigenv026 =  1.5877512125E+02
+  Eigenv027 =  1.6278663008E+02
+  Eigenv028 =  1.6598068228E+02
+  Eigenv029 =  1.9225299675E+02
+  Eigenv030 =  2.0360698218E+02
+  Eigenv031 =  2.0489452987E+02
+  Eigenv032 =  2.1568009059E+02
+  Eigenv033 =  2.2646759880E+02
+  Eigenv034 =  2.2890875797E+02
+  Eigenv035 =  2.4671599088E+02
+  Eigenv036 =  2.6335931095E+02
+  Eigenv037 =  2.9524122541E+02
+  Eigenv038 =  3.0986187086E+02
+  Eigenv039 =  3.1216197385E+02
+  Eigenv040 =  3.1723561287E+02
+  Eigenv041 =  3.3019754277E+02
+  Eigenv042 =  3.3904333915E+02
+  Eigenv043 =  3.7296326692E+02
+  Eigenv044 =  3.7522636493E+02
+  Eigenv045 =  4.0373968753E+02
+  Eigenv046 =  4.3609352198E+02
+  Eigenv047 =  4.5357661763E+02
+  Eigenv048 =  4.5900482644E+02
+  Eigenv049 =  4.9259457395E+02
+  Eigenv050 =  5.0394689060E+02
+  Eigenv051 =  5.4605818371E+02
+  Eigenv052 =  5.8208627959E+02
+  Eigenv053 =  5.9066394894E+02
+  Eigenv054 =  6.0163601112E+02
+  Eigenv055 =  6.4494429033E+02
+  Eigenv056 =  6.5161830629E+02
+  Eigenv057 =  6.7644241105E+02
+  Eigenv058 =  7.0251189719E+02
+  Eigenv059 =  7.2322237670E+02
+  Eigenv060 =  7.3115435695E+02
+  Eigenv061 =  7.5644132201E+02
+  Eigenv062 =  7.6773827733E+02
+  Eigenv063 =  7.9417325853E+02
+  Eigenv064 =  8.1523498342E+02
+  Eigenv065 =  8.2738052507E+02
+  Eigenv066 =  8.6181053253E+02
+  Eigenv067 =  8.7814026022E+02
+  Eigenv068 =  9.4508353353E+02
+  Eigenv069 =  9.6483414725E+02
+  Eigenv070 =  9.7460593829E+02
+  Eigenv071 =  1.0047804713E+03
+  Eigenv072 =  1.0143190438E+03
+  Eigenv073 =  1.0336307002E+03
+  Eigenv074 =  1.0666736532E+03
+  Eigenv075 =  1.0727674994E+03
+  Eigenv076 =  1.1321835617E+03
+  Eigenv077 =  1.1536906510E+03
+  Eigenv078 =  1.1693800624E+03
+  Eigenv079 =  1.1875173300E+03
+  Eigenv080 =  1.2061163844E+03
+  Eigenv081 =  1.2255539076E+03
+  Eigenv082 =  1.2925532121E+03
+  Eigenv083 =  1.3346664419E+03
+  Eigenv084 =  1.3563173182E+03
+  Eigenv085 =  1.3930014289E+03
+  Eigenv086 =  1.4349410173E+03
+  Eigenv087 =  1.4589597212E+03
+  Eigenv088 =  1.5119665965E+03
+  Eigenv089 =  1.5225628759E+03
+  Eigenv090 =  1.5906283646E+03
+  Eigenv091 =  1.6505670158E+03
+  Eigenv092 =  1.7179037632E+03
+  Eigenv093 =  1.7340625653E+03
+  Eigenv094 =  1.8025901308E+03
+  Eigenv095 =  1.9075483878E+03
+  Eigenv096 =  1.9291432201E+03
+  Eigenv097 =  1.9548940135E+03
+  Eigenv098 =  2.0200034649E+03
+  Eigenv099 =  2.0577830993E+03
+  Eigenv100 =  2.2345819523E+03
+  Eigenv101 =  2.2890212022E+03
+  Eigenv102 =  2.3728922545E+03
+  Eigenv103 =  2.5407145022E+03
+  Eigenv104 =  2.8350497515E+03
+  Eigenv105 =  2.9897182051E+03
+  Eigenv106 =  3.1597600395E+03
+  Eigenv107 =  3.3216934406E+03
+  Eigenv108 =  3.5564191667E+03
+  Eigenv109 =  3.7188120138E+03
+  Eigenv110 =  3.7454987409E+03
+  Eigenv111 =  4.0150397107E+03
+  Eigenv112 =  4.2844579276E+03
+  Eigenv113 =  5.0149525005E+03
+  Eigenv114 =  5.3764510818E+03
+  Eigenv115 =  5.4760195713E+03
+  Eigenv116 =  5.6211969606E+03
+  Eigenv117 =  5.9967559147E+03
+  Eigenv118 =  6.3871786066E+03
+  Eigenv119 =  6.5904362772E+03
+  Eigenv120 =  6.9179207282E+03
+  Eigenv121 =  8.3264990334E+03
+  Eigenv122 =  9.0025746991E+03
+  Eigenv123 =  9.1148940804E+03
+  Eigenv124 =  1.0374539180E+04
+  Eigenv125 =  1.0888809025E+04
+  Eigenv126 =  1.2984921609E+04
+  Eigenv127 =  1.3251083707E+04
+  Eigenv128 =  1.4639239285E+04
+  Eigenv129 =  1.7028728434E+04
+  Eigenv130 =  2.0453051886E+04
+  Eigenv131 =  2.1209099546E+04
+  Eigenv132 =  2.5727042162E+04
+  Eigenv133 =  2.7262577495E+04
+  Eigenv134 =  3.3557914226E+04
+  Eigenv135 =  3.9343929627E+04
+  Eigenv136 =  4.5890338605E+04
+  Eigenv137 =  6.4277583585E+04
+  Eigenv138 =  7.6360499048E+04
+  Eigenv139 =  1.0663285055E+05
+  Eigenv140 =  1.4771699334E+05
+  Eigenv141 =  1.7579662624E+05
+  Eigenv142 =  2.3940385235E+05
+  Eigenv143 =  9.4987617551E+05
+  Eigenv144 =  1.5686071782E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+************************************PL-Schub************************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.8371630155E+00
+
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  =  0.0000000000E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  1.2394308428E+01
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  1.2394308428E+01
+  Eigenv002 =  1.3053389981E+01
+  Eigenv003 = -1.8759010499E+01
+  Eigenv004 = -2.0203514271E+01
+  Eigenv005 =  2.0613900925E+01
+  Eigenv006 =  2.2827058888E+01
+  Eigenv007 = -3.3096122002E+01
+  Eigenv008 = -3.6601713538E+01
+  Eigenv009 =  4.0797244657E+01
+  Eigenv010 =  4.5400278072E+01
+  Eigenv011 =  4.5864185948E+01
+  Eigenv012 =  4.6419557526E+01
+  Eigenv013 =  5.7921198081E+01
+  Eigenv014 =  5.9335310460E+01
+  Eigenv015 = -6.5911178062E+01
+  Eigenv016 = -6.9858882142E+01
+  Eigenv017 = -7.0356898916E+01
+  Eigenv018 = -7.3405610082E+01
+  Eigenv019 =  8.1632775237E+01
+  Eigenv020 = -8.6735993510E+01
+  Eigenv021 =  8.7453862737E+01
+  Eigenv022 = -8.9538811797E+01
+  Eigenv023 = -1.2281336727E+02
+  Eigenv024 =  1.2770288802E+02
+  Eigenv025 =  1.2938995084E+02
+  Eigenv026 = -1.3289717806E+02
+  Eigenv027 =  1.4325217337E+02
+  Eigenv028 =  1.5142663932E+02
+  Eigenv029 = -1.8579314279E+02
+  Eigenv030 = -1.8685691994E+02
+  Eigenv031 =  1.9034658984E+02
+  Eigenv032 =  1.9247627807E+02
+  Eigenv033 = -2.1000616831E+02
+  Eigenv034 =  2.1465541712E+02
+  Eigenv035 = -2.1569164781E+02
+  Eigenv036 =  2.1767791970E+02
+  Eigenv037 = -2.6014270200E+02
+  Eigenv038 = -2.6552316342E+02
+  Eigenv039 = -2.8565133291E+02
+  Eigenv040 = -2.8697688513E+02
+  Eigenv041 =  3.0158126940E+02
+  Eigenv042 =  3.0973219966E+02
+  Eigenv043 = -3.9622689114E+02
+  Eigenv044 = -3.9759821268E+02
+  Eigenv045 =  4.5504083737E+02
+  Eigenv046 =  5.5388808296E+02
+  Eigenv047 = -5.8818572786E+02
+  Eigenv048 =  7.0513161521E+02
+  Eigenv049 = -7.1586163222E+02
+  Eigenv050 =  7.4036041520E+02
+  Eigenv051 =  8.7528520640E+02
+  Eigenv052 = -8.8036956756E+02
+  Eigenv053 =  9.0872871792E+02
+  Eigenv054 = -9.1201802369E+02
+  Eigenv055 = -1.0446328934E+03
+  Eigenv056 = -1.0930414641E+03
+  Eigenv057 =  1.1391118343E+03
+  Eigenv058 =  1.2940836832E+03
+  Eigenv059 = -1.3758627095E+03
+  Eigenv060 = -1.5147908809E+03
+  Eigenv061 =  1.9451264840E+03
+  Eigenv062 =  1.9853754873E+03
+  Eigenv063 = -2.2934068997E+03
+  Eigenv064 = -2.3835002757E+03
+  Eigenv065 =  2.8603714857E+03
+  Eigenv066 =  2.9079511295E+03
+  Eigenv067 =  3.3938355986E+03
+  Eigenv068 = -3.4997421482E+03
+  Eigenv069 = -3.5487630725E+03
+  Eigenv070 =  3.8053872411E+03
+  Eigenv071 = -4.0357223213E+03
+  Eigenv072 = -4.4650868228E+03
+  Eigenv073 =  4.9864316036E+03
+  Eigenv074 =  5.4150336695E+03
+  Eigenv075 = -5.9934023833E+03
+  Eigenv076 = -6.1762812004E+03
+  Eigenv077 =  7.3671963875E+03
+  Eigenv078 = -8.5184949316E+03
+  Eigenv079 =  8.9176251618E+03
+  Eigenv080 = -1.0542905591E+04
+  Eigenv081 =  1.3292841202E+04
+  Eigenv082 =  1.3966834827E+04
+  Eigenv083 = -1.5672700403E+04
+  Eigenv084 = -1.6552625322E+04
+  Eigenv085 =  1.9855281092E+04
+  Eigenv086 =  1.9887680584E+04
+  Eigenv087 = -2.1941472839E+04
+  Eigenv088 = -2.2291786643E+04
+  Eigenv089 =  2.4904936781E+04
+  Eigenv090 =  2.5585304486E+04
+  Eigenv091 = -2.7594573347E+04
+  Eigenv092 = -2.8467137253E+04
+  Eigenv093 =  3.1442930374E+04
+  Eigenv094 =  3.1774502483E+04
+  Eigenv095 =  3.3355319700E+04
+  Eigenv096 = -3.3670780899E+04
+  Eigenv097 = -3.4307947743E+04
+  Eigenv098 =  3.4352102813E+04
+  Eigenv099 = -3.7055526302E+04
+  Eigenv100 = -3.8238855696E+04
+  Eigenv101 =  3.9506579228E+04
+  Eigenv102 =  4.0669830891E+04
+  Eigenv103 = -4.2763302381E+04
+  Eigenv104 = -4.4544093690E+04
+  Eigenv105 =  5.2881498526E+04
+  Eigenv106 =  5.4668645453E+04
+  Eigenv107 = -5.6031583613E+04
+  Eigenv108 = -5.7517613233E+04
+  Eigenv109 =  6.3063422185E+04
+  Eigenv110 =  6.4642201671E+04
+  Eigenv111 = -6.7872582334E+04
+  Eigenv112 = -6.8118260856E+04
+  Eigenv113 =  1.1016485824E+05
+  Eigenv114 =  1.1158801950E+05
+  Eigenv115 = -1.1572386445E+05
+  Eigenv116 = -1.1582207624E+05
+  Eigenv117 =  1.2995180176E+05
+  Eigenv118 =  1.3559312723E+05
+  Eigenv119 = -1.3835793842E+05
+  Eigenv120 = -1.4419241218E+05
+  Eigenv121 =  1.4577036227E+05
+  Eigenv122 = -1.5507175551E+05
+  Eigenv123 =  1.8705760499E+05
+  Eigenv124 = -1.9142429977E+05
+  Eigenv125 =  2.7212364871E+05
+  Eigenv126 = -2.8017999322E+05
+  Eigenv127 =  3.3406782533E+05
+  Eigenv128 = -3.4126979706E+05
+  Eigenv129 =  3.9408476098E+05
+  Eigenv130 = -4.0351396723E+05
+  Eigenv131 =  4.5516776480E+05
+  Eigenv132 = -4.6450408057E+05
+  Eigenv133 =  5.7696538762E+05
+  Eigenv134 =  5.7991194978E+05
+  Eigenv135 = -5.8563114733E+05
+  Eigenv136 = -5.8891693279E+05
+  Eigenv137 =  8.7601971485E+05
+  Eigenv138 = -8.8565719817E+05
+  Eigenv139 =  1.0131471849E+06
+  Eigenv140 = -1.0221856193E+06
+  Eigenv141 =  2.5554639682E+06
+  Eigenv142 = -2.5652862947E+06
+  Eigenv143 =  3.2020743595E+06
+  Eigenv144 = -3.2109235070E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+**********************************PL-Gemischt***********************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: D-tilde matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.8371630155E+00
+
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : CC
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -1.2797797087E+01
+  ny_crit  =  5.1191188347E+00
+  nxy_crit =  7.6786782520E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  1.2797797087E+01
+  Eigenv002 =  1.3383379123E+01
+  Eigenv003 =  1.8629132978E+01
+  Eigenv004 =  2.0566688079E+01
+  Eigenv005 = -2.2882906854E+01
+  Eigenv006 = -2.3188364820E+01
+  Eigenv007 =  2.8775192055E+01
+  Eigenv008 =  3.1140171241E+01
+  Eigenv009 = -4.2014189806E+01
+  Eigenv010 =  4.4160691281E+01
+  Eigenv011 =  4.5850962498E+01
+  Eigenv012 =  4.6592441672E+01
+  Eigenv013 =  4.8518201373E+01
+  Eigenv014 =  5.2558311753E+01
+  Eigenv015 =  5.2916313034E+01
+  Eigenv016 = -5.8679677465E+01
+  Eigenv017 =  6.4602941416E+01
+  Eigenv018 =  6.5321685041E+01
+  Eigenv019 = -7.1994788242E+01
+  Eigenv020 = -7.3993165243E+01
+  Eigenv021 =  8.6247948385E+01
+  Eigenv022 =  9.2605167940E+01
+  Eigenv023 =  9.5109083784E+01
+  Eigenv024 = -9.5652934175E+01
+  Eigenv025 =  9.7639251002E+01
+  Eigenv026 =  1.0203064046E+02
+  Eigenv027 =  1.0234325978E+02
+  Eigenv028 = -1.0337210712E+02
+  Eigenv029 =  1.1085962248E+02
+  Eigenv030 =  1.1136666577E+02
+  Eigenv031 = -1.1590441147E+02
+  Eigenv032 =  1.3355216807E+02
+  Eigenv033 =  1.3385981384E+02
+  Eigenv034 = -1.3393815547E+02
+  Eigenv035 = -1.3606229086E+02
+  Eigenv036 = -1.3799095126E+02
+  Eigenv037 = -1.6277986347E+02
+  Eigenv038 = -1.6737555221E+02
+  Eigenv039 = -1.7161201530E+02
+  Eigenv040 =  1.8457615865E+02
+  Eigenv041 =  1.8485817761E+02
+  Eigenv042 = -1.8761369538E+02
+  Eigenv043 =  1.9704790046E+02
+  Eigenv044 =  2.0402318042E+02
+  Eigenv045 =  2.0678543557E+02
+  Eigenv046 = -2.0838269439E+02
+  Eigenv047 =  2.1220294136E+02
+  Eigenv048 = -2.1697968862E+02
+  Eigenv049 =  2.3165668386E+02
+  Eigenv050 = -2.3448686520E+02
+  Eigenv051 = -2.3880633172E+02
+  Eigenv052 =  2.5564018042E+02
+  Eigenv053 = -2.6046871184E+02
+  Eigenv054 = -2.6758622442E+02
+  Eigenv055 = -2.7821669807E+02
+  Eigenv056 =  2.7949328461E+02
+  Eigenv057 = -2.7993112394E+02
+  Eigenv058 =  2.8521276415E+02
+  Eigenv059 = -2.9342102220E+02
+  Eigenv060 = -2.9730275233E+02
+  Eigenv061 =  3.2331488035E+02
+  Eigenv062 =  3.3616701715E+02
+  Eigenv063 =  3.4830894392E+02
+  Eigenv064 = -3.5312021054E+02
+  Eigenv065 = -3.5603998496E+02
+  Eigenv066 = -3.6105244543E+02
+  Eigenv067 =  3.6224867485E+02
+  Eigenv068 = -3.6271181207E+02
+  Eigenv069 =  3.8496371920E+02
+  Eigenv070 =  3.8602474522E+02
+  Eigenv071 = -4.0628086505E+02
+  Eigenv072 = -4.1177919874E+02
+  Eigenv073 = -4.7200867649E+02
+  Eigenv074 =  4.8085906558E+02
+  Eigenv075 =  4.8334683033E+02
+  Eigenv076 = -4.8538644822E+02
+  Eigenv077 = -4.9802748771E+02
+  Eigenv078 = -5.1475000280E+02
+  Eigenv079 = -5.2977405120E+02
+  Eigenv080 =  5.6672319919E+02
+  Eigenv081 = -5.7293811739E+02
+  Eigenv082 = -5.7587133959E+02
+  Eigenv083 =  5.7736561318E+02
+  Eigenv084 =  5.9153547189E+02
+  Eigenv085 = -6.2164619104E+02
+  Eigenv086 =  6.2979352334E+02
+  Eigenv087 = -6.3611217784E+02
+  Eigenv088 = -6.3828757085E+02
+  Eigenv089 = -6.6328374356E+02
+  Eigenv090 =  6.8715844969E+02
+  Eigenv091 =  6.9301959821E+02
+  Eigenv092 = -6.9445617111E+02
+  Eigenv093 = -7.0809766694E+02
+  Eigenv094 = -7.0959551132E+02
+  Eigenv095 =  7.5889106915E+02
+  Eigenv096 = -8.6120729574E+02
+  Eigenv097 =  8.6653627868E+02
+  Eigenv098 = -8.8488492150E+02
+  Eigenv099 = -9.3805563869E+02
+  Eigenv100 = -9.3819647317E+02
+  Eigenv101 = -1.0149482706E+03
+  Eigenv102 = -1.0199312701E+03
+  Eigenv103 = -1.1051119702E+03
+  Eigenv104 = -1.1182392040E+03
+  Eigenv105 =  1.2435153827E+03
+  Eigenv106 = -1.3177887128E+03
+  Eigenv107 = -1.4417236002E+03
+  Eigenv108 =  1.5842876709E+03
+  Eigenv109 = -1.9373345915E+03
+  Eigenv110 = -1.9488363306E+03
+  Eigenv111 =  1.9631600556E+03
+  Eigenv112 =  2.0453803314E+03
+  Eigenv113 = -2.4321576060E+03
+  Eigenv114 = -2.5188412363E+03
+  Eigenv115 = -2.9804730565E+03
+  Eigenv116 =  3.0244603152E+03
+  Eigenv117 = -3.4152837225E+03
+  Eigenv118 =  3.8171826154E+03
+  Eigenv119 = -3.8416209193E+03
+  Eigenv120 = -4.0323934438E+03
+  Eigenv121 = -4.1293041553E+03
+  Eigenv122 = -4.4414433571E+03
+  Eigenv123 =  4.4977760343E+03
+  Eigenv124 = -4.5447832323E+03
+  Eigenv125 = -4.7502984205E+03
+  Eigenv126 =  4.8163533238E+03
+  Eigenv127 = -5.2490509261E+03
+  Eigenv128 = -5.4528247702E+03
+  Eigenv129 = -5.5004038571E+03
+  Eigenv130 = -5.5314704007E+03
+  Eigenv131 = -5.8118034405E+03
+  Eigenv132 = -5.9061363218E+03
+  Eigenv133 = -6.2166945137E+03
+  Eigenv134 = -6.5051602775E+03
+  Eigenv135 = -7.1495462003E+03
+  Eigenv136 = -7.5995905393E+03
+  Eigenv137 = -7.7075468055E+03
+  Eigenv138 = -7.9346457267E+03
+  Eigenv139 = -9.0356483982E+03
+  Eigenv140 = -1.2424347890E+04
+  Eigenv141 =  3.2602189732E+04
+  Eigenv142 = -3.9652303302E+04
+  Eigenv143 =  1.1799587099E+05
+  Eigenv144 =  5.6095408182E+05
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PL-Schlank***********************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: D matrix with D_{16} = D_{26} = 0
+D-matrix used:
+      9001.1        4907.0           0.0
+      4907.0        6408.6           0.0
+         0.0           0.0        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.3778722616E+01
+
+Plate geometry:
+  length     =  1.5000000000E+03
+  width      =  1.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -4.7509876527E+01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 3.43 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  4.7509876527E+01
+  Eigenv002 =  4.9044056731E+01
+  Eigenv003 =  5.5087245918E+01
+  Eigenv004 =  6.1271257945E+01
+  Eigenv005 =  7.1672627081E+01
+  Eigenv006 =  7.5847671864E+01
+  Eigenv007 =  8.8641810748E+01
+  Eigenv008 =  8.8866142747E+01
+  Eigenv009 =  1.2030629209E+02
+  Eigenv010 =  1.8921038266E+02
+  Eigenv011 =  2.2013164218E+02
+  Eigenv012 =  2.2432326223E+02
+  Eigenv013 =  3.1190991396E+02
+  Eigenv014 =  3.6246200532E+02
+  Eigenv015 =  3.8667146083E+02
+  Eigenv016 =  4.7532582782E+02
+  Eigenv017 =  5.7342998985E+02
+  Eigenv018 =  5.8555848894E+02
+  Eigenv019 =  6.4100495218E+02
+  Eigenv020 =  7.5677778222E+02
+  Eigenv021 =  1.0346930312E+03
+  Eigenv022 =  1.1842289110E+03
+  Eigenv023 =  1.3221309916E+03
+  Eigenv024 =  1.4539088793E+03
+  Eigenv025 =  1.4574902266E+03
+  Eigenv026 =  1.5466858319E+03
+  Eigenv027 =  1.5630768018E+03
+  Eigenv028 =  2.0478539078E+03
+  Eigenv029 =  2.6098152513E+03
+  Eigenv030 =  2.6532970275E+03
+  Eigenv031 =  2.7239077300E+03
+  Eigenv032 =  3.3307702067E+03
+  Eigenv033 =  3.3379969049E+03
+  Eigenv034 =  3.4797022658E+03
+  Eigenv035 =  4.2082677912E+03
+  Eigenv036 =  4.8884280508E+03
+  Eigenv037 =  5.1105489497E+03
+  Eigenv038 =  5.8156355171E+03
+  Eigenv039 =  6.0831991416E+03
+  Eigenv040 =  6.3836430048E+03
+  Eigenv041 =  7.4818379652E+03
+  Eigenv042 =  7.7041843041E+03
+  Eigenv043 =  7.8612229128E+03
+  Eigenv044 =  9.2404860769E+03
+  Eigenv045 =  9.8335311718E+03
+  Eigenv046 =  1.0612103316E+04
+  Eigenv047 =  1.1720367548E+04
+  Eigenv048 =  1.3085179975E+04
+  Eigenv049 =  1.4417925814E+04
+  Eigenv050 =  1.5065319145E+04
+  Eigenv051 =  1.5487958451E+04
+  Eigenv052 =  1.5612472524E+04
+  Eigenv053 =  1.8761002784E+04
+  Eigenv054 =  1.9909531801E+04
+  Eigenv055 =  2.0004851303E+04
+  Eigenv056 =  2.2893210955E+04
+  Eigenv057 =  2.3262545616E+04
+  Eigenv058 =  2.5479498167E+04
+  Eigenv059 =  2.9095320660E+04
+  Eigenv060 =  2.9393829896E+04
+  Eigenv061 =  2.9426742894E+04
+  Eigenv062 =  3.6354520797E+04
+  Eigenv063 =  3.7967294080E+04
+  Eigenv064 =  3.8439742672E+04
+  Eigenv065 =  4.0972473384E+04
+  Eigenv066 =  4.1323273573E+04
+  Eigenv067 =  5.1258671737E+04
+  Eigenv068 =  5.2381661007E+04
+  Eigenv069 =  5.3712304159E+04
+  Eigenv070 =  5.6371995335E+04
+  Eigenv071 =  5.6419288143E+04
+  Eigenv072 =  6.6412048676E+04
+  Eigenv073 =  7.1507392682E+04
+  Eigenv074 =  7.3890894470E+04
+  Eigenv075 =  7.4948199091E+04
+  Eigenv076 =  9.1572858743E+04
+  Eigenv077 =  9.3392308117E+04
+  Eigenv078 =  9.9023895045E+04
+  Eigenv079 =  9.9618598955E+04
+  Eigenv080 =  1.0091655862E+05
+  Eigenv081 =  1.1555102795E+05
+  Eigenv082 =  1.1648556939E+05
+  Eigenv083 =  1.2990071502E+05
+  Eigenv084 =  1.4174880527E+05
+  Eigenv085 =  1.4465987094E+05
+  Eigenv086 =  1.7766152445E+05
+  Eigenv087 =  1.8441429495E+05
+  Eigenv088 =  2.0622414163E+05
+  Eigenv089 =  2.2318091456E+05
+  Eigenv090 =  2.2517610052E+05
+  Eigenv091 =  2.4885817823E+05
+  Eigenv092 =  2.5496583183E+05
+  Eigenv093 =  2.7623170189E+05
+  Eigenv094 =  3.2419439058E+05
+  Eigenv095 =  3.6315876205E+05
+  Eigenv096 =  3.6481588724E+05
+  Eigenv097 =  3.9725584020E+05
+  Eigenv098 =  3.9912529548E+05
+  Eigenv099 =  4.6262065186E+05
+  Eigenv100 =  4.8631864488E+05
+  Eigenv101 =  4.9761791424E+05
+  Eigenv102 =  6.3980562153E+05
+  Eigenv103 =  7.0466221184E+05
+  Eigenv104 =  7.1524834489E+05
+  Eigenv105 =  8.7721946946E+05
+  Eigenv106 =  8.9041836632E+05
+  Eigenv107 =  8.9612357797E+05
+  Eigenv108 =  1.0433347467E+06
+  Eigenv109 =  1.1158285111E+06
+  Eigenv110 =  1.2614878580E+06
+  Eigenv111 =  1.3791649499E+06
+  Eigenv112 =  1.5829667064E+06
+  Eigenv113 =  1.8471627544E+06
+  Eigenv114 =  1.8591215315E+06
+  Eigenv115 =  1.9687888680E+06
+  Eigenv116 =  1.9812495538E+06
+  Eigenv117 =  2.4591578695E+06
+  Eigenv118 =  3.4968551204E+06
+  Eigenv119 =  3.5799152433E+06
+  Eigenv120 =  3.7639299757E+06
+  Eigenv121 =  4.4538816432E+06
+  Eigenv122 =  4.9194015485E+06
+  Eigenv123 =  6.3258119113E+06
+  Eigenv124 =  6.7200266202E+06
+  Eigenv125 =  7.4059592067E+06
+  Eigenv126 =  7.8627592172E+06
+  Eigenv127 =  8.7845037920E+06
+  Eigenv128 =  9.7600014090E+06
+  Eigenv129 =  1.3227226340E+07
+  Eigenv130 =  1.3401228094E+07
+  Eigenv131 =  1.7433181678E+07
+  Eigenv132 =  1.7806095826E+07
+  Eigenv133 =  1.9294758815E+07
+  Eigenv134 =  2.3938942531E+07
+  Eigenv135 =  3.0142640180E+07
+  Eigenv136 =  3.1438642238E+07
+  Eigenv137 =  3.4468882719E+07
+  Eigenv138 =  5.3578598105E+07
+  Eigenv139 =  5.3850734649E+07
+  Eigenv140 =  9.5723635599E+07
+  Eigenv141 =  1.2053847783E+08
+  Eigenv142 =  2.1536049487E+08
+  Eigenv143 =  4.8212182933E+08
+  Eigenv144 =  8.6139953585E+08
+
+
+********************************************************************************
+************************************BUCKLING************************************
+**********************************PL-Ungleich***********************************
+********************************************************************************
+
+Laminate: PL-Anisotrop
+
+D-matrix option: Original D matrix
+D-matrix used:
+      9001.1        4907.0        2016.6
+      4907.0        6408.6        1366.5
+      2016.6        1366.5        5330.0
+
+Effective aspect ratio:
+  alpha_bar  =  1.1022978093E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.5000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : CC
+
+Number of terms:
+  n_x        =   9
+  n_y        =   7
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -7.4531114802E+00
+  ny_crit  = -3.7265557401E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  18 x 14 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 63
+  Eigenv001 =  7.4531114802E+00
+  Eigenv002 =  9.1565452204E+00
+  Eigenv003 =  1.3320167357E+01
+  Eigenv004 =  1.7973716543E+01
+  Eigenv005 =  1.9586953482E+01
+  Eigenv006 =  2.1523728179E+01
+  Eigenv007 =  2.6325173980E+01
+  Eigenv008 =  2.7488686222E+01
+  Eigenv009 =  3.2335731087E+01
+  Eigenv010 =  3.3562691062E+01
+  Eigenv011 =  3.6995131115E+01
+  Eigenv012 =  3.8742898676E+01
+  Eigenv013 =  4.3751270734E+01
+  Eigenv014 =  4.7183967399E+01
+  Eigenv015 =  5.1048999985E+01
+  Eigenv016 =  5.2193070352E+01
+  Eigenv017 =  5.2875846694E+01
+  Eigenv018 =  5.7638355524E+01
+  Eigenv019 =  6.3085468432E+01
+  Eigenv020 =  6.5400320941E+01
+  Eigenv021 =  6.7609922523E+01
+  Eigenv022 =  6.9663051382E+01
+  Eigenv023 =  7.4850649940E+01
+  Eigenv024 =  7.7706809959E+01
+  Eigenv025 =  8.0250989374E+01
+  Eigenv026 =  8.2954392447E+01
+  Eigenv027 =  8.9874916010E+01
+  Eigenv028 =  9.0372376369E+01
+  Eigenv029 =  9.4116206757E+01
+  Eigenv030 =  1.0519623685E+02
+  Eigenv031 =  1.0557993487E+02
+  Eigenv032 =  1.1789273960E+02
+  Eigenv033 =  1.2257650000E+02
+  Eigenv034 =  1.3827756774E+02
+  Eigenv035 =  1.4828593714E+02
+  Eigenv036 =  1.6726704984E+02
+  Eigenv037 =  1.6931134143E+02
+  Eigenv038 =  1.6997925560E+02
+  Eigenv039 =  1.7778637438E+02
+  Eigenv040 =  1.8692458240E+02
+  Eigenv041 =  2.0191076151E+02
+  Eigenv042 =  2.0800607788E+02
+  Eigenv043 =  2.4615821003E+02
+  Eigenv044 =  2.4676268465E+02
+  Eigenv045 =  2.5140269155E+02
+  Eigenv046 =  2.5384067244E+02
+  Eigenv047 =  2.5977305065E+02
+  Eigenv048 =  2.7470223380E+02
+  Eigenv049 =  2.8062182840E+02
+  Eigenv050 =  3.3750941582E+02
+  Eigenv051 =  3.4847514093E+02
+  Eigenv052 =  3.6510481477E+02
+  Eigenv053 =  3.9045570274E+02
+  Eigenv054 =  4.1902287728E+02
+  Eigenv055 =  4.6280956129E+02
+  Eigenv056 =  5.0078067447E+02
+  Eigenv057 =  5.0711797743E+02
+  Eigenv058 =  5.1420808862E+02
+  Eigenv059 =  5.2693467605E+02
+  Eigenv060 =  5.5159135884E+02
+  Eigenv061 =  5.7888838276E+02
+  Eigenv062 =  6.2091769503E+02
+  Eigenv063 =  6.6809651930E+02
+
+
+********************************************************************************
+******************************LAMINATE INFORMATION******************************
+***********************************PL-Steifen***********************************
+********************************************************************************
+Selected Lay-up :
+Lay-up is symmetric
+Total number of layers = 8
+Total thickness        = 1.0
+Layer   name                          thickness           angle
+                                      (nominal)           (deg)
+         ---top---
+   1 :  Lage 1                        0.12500              45.0
+   2 :  Lage 2                        0.12500             -45.0
+   3 :  Lage 3                        0.12500               0.0
+   4 :  Lage 4                        0.12500              90.0
+         ---mid-plane---
+
+_______________________________________________________________________________
+
+Material data :
+Layer 1 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 2 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 3 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 4 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+
+_______________________________________________________________________________
+
+ABD-Matrix (Stiffness matrix):
+     59415.1       18072.3           0.0           0.0           0.0           0.0
+     18072.3       59415.1           0.0           0.0          -0.0           0.0
+         0.0           0.0       20671.4           0.0           0.0           0.0
+         0.0           0.0           0.0        4504.8        2454.2         752.6
+         0.0          -0.0           0.0        2454.2        3501.3         752.6
+         0.0           0.0           0.0         752.6         752.6        2670.8
+
+_______________________________________________________________________________
+
+abd-Matrix (Flexibility matrix):
+   1.8546682563E-05    -5.6413627590E-06     4.9641507974E-22     6.3261904834E-22    -1.2111867358E-21     1.6304210750E-22
+  -5.6413627590E-06     1.8546682563E-05    -1.6320263909E-21    -2.0798138986E-21     3.9819272173E-21    -5.3602123128E-22
+   4.9641507974E-22    -1.6320263909E-21     4.8376090644E-05     1.8301446413E-37    -3.5039205978E-37     4.7167507858E-38
+   6.3261904834E-22    -2.0798138986E-21     1.8301446413E-37     3.6175393757E-04    -2.4659715367E-04    -3.2451526670E-05
+  -1.2111867358E-21     3.9819272173E-21    -3.5039205978E-37    -2.4659715367E-04     4.7212489473E-04    -6.3554393031E-05
+   1.6304210750E-22    -5.3602123128E-22     4.7167507858E-38    -3.2451526670E-05    -6.3554393031E-05     4.0147095890E-04
+
+_______________________________________________________________________________
+
+Effective Stiffness :
+
+          with Poisson effect        without Poisson effect
+         Membrane      Flexural      Membrane      Flexural
+  Exx  = 53918.0       33171.7       59415.1       54057.7   
+  Eyy  = 53918.0       25417.0       59415.1       42015.4   
+  Gxy  = 20671.4       29890.1       20671.4       32049.9   
+  vxy  = 0.30417       0.68167       -             -         
+  vyx  = 0.30417       0.52231       -             -         
+
+Non-dimensional parameters :
+  beta_D   =  1.9629706490E+00
+  nu_D     =  6.1796671281E-01
+  gamma_D  =  1.7794131931E-01
+  delta_D  =  2.0183734462E-01
+
+
+********************************************************************************
+************************************BUCKLING************************************
+*********************************PS-Laengs-BEAM*********************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -2.6839247284E+01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 6.03 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  2.6839247284E+01
+  Eigenv002 =  2.7722110033E+01
+  Eigenv003 =  2.7979687099E+01
+  Eigenv004 =  3.0257434092E+01
+  Eigenv005 =  3.2822057914E+01
+  Eigenv006 =  3.3525934445E+01
+  Eigenv007 =  3.7456946541E+01
+  Eigenv008 =  3.8092823743E+01
+  Eigenv009 =  3.8380621414E+01
+  Eigenv010 =  3.9399023803E+01
+  Eigenv011 =  3.9535396953E+01
+  Eigenv012 =  4.0426486354E+01
+  Eigenv013 =  4.0688720665E+01
+  Eigenv014 =  4.1235109154E+01
+  Eigenv015 =  4.2151634187E+01
+  Eigenv016 =  4.2371195156E+01
+  Eigenv017 =  4.3396189997E+01
+  Eigenv018 =  4.4128787829E+01
+  Eigenv019 =  4.7249331705E+01
+  Eigenv020 =  4.7546438191E+01
+  Eigenv021 =  4.7997725867E+01
+  Eigenv022 =  4.8587184666E+01
+  Eigenv023 =  4.9721290870E+01
+  Eigenv024 =  5.0609948494E+01
+  Eigenv025 =  5.1986126561E+01
+  Eigenv026 =  5.2367869281E+01
+  Eigenv027 =  5.4304073569E+01
+  Eigenv028 =  5.7398605375E+01
+  Eigenv029 =  5.7637650098E+01
+  Eigenv030 =  6.3661203485E+01
+  Eigenv031 =  6.4707193606E+01
+  Eigenv032 =  7.4412076589E+01
+  Eigenv033 =  7.6004729531E+01
+  Eigenv034 =  9.2501796010E+01
+  Eigenv035 =  9.2957445328E+01
+  Eigenv036 =  9.4590476619E+01
+  Eigenv037 =  9.5380973315E+01
+  Eigenv038 =  9.9052837850E+01
+  Eigenv039 =  9.9819937973E+01
+  Eigenv040 =  1.0517720250E+02
+  Eigenv041 =  1.1117375695E+02
+  Eigenv042 =  1.1163048002E+02
+  Eigenv043 =  1.3504875212E+02
+  Eigenv044 =  1.3950286699E+02
+  Eigenv045 =  1.3982426899E+02
+  Eigenv046 =  1.4186575550E+02
+  Eigenv047 =  1.4344404291E+02
+  Eigenv048 =  1.4803089316E+02
+  Eigenv049 =  1.4881314146E+02
+  Eigenv050 =  1.4907063469E+02
+  Eigenv051 =  1.5019618212E+02
+  Eigenv052 =  1.5081479337E+02
+  Eigenv053 =  1.5228324659E+02
+  Eigenv054 =  1.5337085351E+02
+  Eigenv055 =  1.5958386436E+02
+  Eigenv056 =  1.6721179542E+02
+  Eigenv057 =  1.7264358374E+02
+  Eigenv058 =  1.8603110779E+02
+  Eigenv059 =  1.8810426527E+02
+  Eigenv060 =  1.9248491543E+02
+  Eigenv061 =  1.9297118273E+02
+  Eigenv062 =  2.0009430278E+02
+  Eigenv063 =  2.1810365573E+02
+  Eigenv064 =  2.1997119609E+02
+  Eigenv065 =  2.2377225178E+02
+  Eigenv066 =  2.2933771354E+02
+  Eigenv067 =  2.4287360160E+02
+  Eigenv068 =  2.4397676802E+02
+  Eigenv069 =  2.5153501783E+02
+  Eigenv070 =  2.6448675027E+02
+  Eigenv071 =  2.9517096086E+02
+  Eigenv072 =  3.1247494960E+02
+  Eigenv073 =  3.2030395382E+02
+  Eigenv074 =  3.2492480323E+02
+  Eigenv075 =  3.3520808800E+02
+  Eigenv076 =  3.5166150421E+02
+  Eigenv077 =  3.5518887470E+02
+  Eigenv078 =  3.5537485483E+02
+  Eigenv079 =  3.6163838639E+02
+  Eigenv080 =  3.8560881201E+02
+  Eigenv081 =  4.2622650178E+02
+  Eigenv082 =  4.6226130325E+02
+  Eigenv083 =  4.9952374382E+02
+  Eigenv084 =  6.1397866369E+02
+  Eigenv085 =  6.1835286717E+02
+  Eigenv086 =  6.2463884793E+02
+  Eigenv087 =  6.5483974860E+02
+  Eigenv088 =  6.7339752176E+02
+  Eigenv089 =  8.1594823164E+02
+  Eigenv090 =  8.4556259135E+02
+  Eigenv091 =  1.1012017602E+03
+  Eigenv092 =  1.1768211739E+03
+  Eigenv093 =  1.3223723048E+03
+  Eigenv094 =  1.4897615099E+03
+  Eigenv095 =  1.4903350015E+03
+  Eigenv096 =  1.4933410093E+03
+  Eigenv097 =  1.5001262758E+03
+  Eigenv098 =  1.5123807952E+03
+  Eigenv099 =  1.5333146875E+03
+  Eigenv100 =  1.5690561905E+03
+  Eigenv101 =  1.6330981257E+03
+  Eigenv102 =  1.7594437887E+03
+  Eigenv103 =  1.8484495892E+03
+  Eigenv104 =  1.8504456675E+03
+  Eigenv105 =  1.8548735080E+03
+  Eigenv106 =  1.8637235298E+03
+  Eigenv107 =  1.8785342922E+03
+  Eigenv108 =  1.9034841814E+03
+  Eigenv109 =  1.9441900999E+03
+  Eigenv110 =  2.0176021770E+03
+  Eigenv111 =  2.0332485495E+03
+  Eigenv112 =  2.0527691383E+03
+  Eigenv113 =  2.1619834822E+03
+  Eigenv114 =  2.2862100022E+03
+  Eigenv115 =  2.4658745176E+03
+  Eigenv116 =  2.4681311325E+03
+  Eigenv117 =  2.8854783115E+03
+  Eigenv118 =  3.1977973694E+03
+  Eigenv119 =  3.6945673304E+03
+  Eigenv120 =  3.9464097354E+03
+  Eigenv121 =  4.0747118307E+03
+  Eigenv122 =  7.5509417550E+03
+  Eigenv123 =  7.6753634817E+03
+  Eigenv124 =  8.0870862725E+03
+  Eigenv125 =  9.3783379317E+03
+  Eigenv126 =  1.1666013939E+04
+  Eigenv127 =  1.3321030516E+04
+  Eigenv128 =  1.3502699684E+04
+  Eigenv129 =  2.0769535623E+04
+  Eigenv130 =  2.1039705498E+04
+  Eigenv131 =  2.9882859221E+04
+  Eigenv132 =  3.0265043062E+04
+  Eigenv133 =  4.0657318454E+04
+  Eigenv134 =  4.1173453507E+04
+  Eigenv135 =  5.3091521913E+04
+  Eigenv136 =  5.3762997014E+04
+  Eigenv137 =  6.7184830469E+04
+  Eigenv138 =  6.8032794845E+04
+  Eigenv139 =  8.2936915341E+04
+  Eigenv140 =  8.3982397630E+04
+  Eigenv141 =  1.0034759273E+05
+  Eigenv142 =  1.0161155487E+05
+  Eigenv143 =  1.1941675160E+05
+  Eigenv144 =  1.2092011634E+05
+
+
+********************************************************************************
+************************************BUCKLING************************************
+**********************************PS-Quer-BEAM**********************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : CC
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -3.9698197299E+00
+  ny_crit  = -1.9849098650E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 1.10 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  3.9698197299E+00
+  Eigenv002 =  6.1831032185E+00
+  Eigenv003 =  7.7431947384E+00
+  Eigenv004 =  7.9911021291E+00
+  Eigenv005 =  9.5099037744E+00
+  Eigenv006 =  1.0437825697E+01
+  Eigenv007 =  1.1438253848E+01
+  Eigenv008 =  1.3594672534E+01
+  Eigenv009 =  1.3975008332E+01
+  Eigenv010 =  1.4171520128E+01
+  Eigenv011 =  1.5757893937E+01
+  Eigenv012 =  1.6023661280E+01
+  Eigenv013 =  1.7864086139E+01
+  Eigenv014 =  1.9158953983E+01
+  Eigenv015 =  1.9192011687E+01
+  Eigenv016 =  1.9865948680E+01
+  Eigenv017 =  2.0629461614E+01
+  Eigenv018 =  2.1636839186E+01
+  Eigenv019 =  2.3595012075E+01
+  Eigenv020 =  2.5080277547E+01
+  Eigenv021 =  2.5308660218E+01
+  Eigenv022 =  2.5749459695E+01
+  Eigenv023 =  2.6011854207E+01
+  Eigenv024 =  2.8173563044E+01
+  Eigenv025 =  2.9164305717E+01
+  Eigenv026 =  3.0227888606E+01
+  Eigenv027 =  3.0593934560E+01
+  Eigenv028 =  3.1855233222E+01
+  Eigenv029 =  3.2254173513E+01
+  Eigenv030 =  3.2929453046E+01
+  Eigenv031 =  3.3130161452E+01
+  Eigenv032 =  3.3837754727E+01
+  Eigenv033 =  3.5151681478E+01
+  Eigenv034 =  3.5847193570E+01
+  Eigenv035 =  3.8263557233E+01
+  Eigenv036 =  3.8891809617E+01
+  Eigenv037 =  4.0063599147E+01
+  Eigenv038 =  4.0663059055E+01
+  Eigenv039 =  4.1164577204E+01
+  Eigenv040 =  4.1385870584E+01
+  Eigenv041 =  4.2135048105E+01
+  Eigenv042 =  4.4101261563E+01
+  Eigenv043 =  4.4419215360E+01
+  Eigenv044 =  4.6068561165E+01
+  Eigenv045 =  4.6597568959E+01
+  Eigenv046 =  4.7409737372E+01
+  Eigenv047 =  4.8443922954E+01
+  Eigenv048 =  4.9209251011E+01
+  Eigenv049 =  4.9635931145E+01
+  Eigenv050 =  5.0909482731E+01
+  Eigenv051 =  5.1664005881E+01
+  Eigenv052 =  5.2608060607E+01
+  Eigenv053 =  5.3420428863E+01
+  Eigenv054 =  5.4082757055E+01
+  Eigenv055 =  5.6886388982E+01
+  Eigenv056 =  5.7159659859E+01
+  Eigenv057 =  5.8543222525E+01
+  Eigenv058 =  5.9085266360E+01
+  Eigenv059 =  5.9544746380E+01
+  Eigenv060 =  5.9892484679E+01
+  Eigenv061 =  6.2997319698E+01
+  Eigenv062 =  6.3776371541E+01
+  Eigenv063 =  6.4523006356E+01
+  Eigenv064 =  6.5868804567E+01
+  Eigenv065 =  6.7865435129E+01
+  Eigenv066 =  6.9432895645E+01
+  Eigenv067 =  7.0184402795E+01
+  Eigenv068 =  7.0634948460E+01
+  Eigenv069 =  7.1537755997E+01
+  Eigenv070 =  7.2013134224E+01
+  Eigenv071 =  7.6021237947E+01
+  Eigenv072 =  7.6394143067E+01
+  Eigenv073 =  7.7410300259E+01
+  Eigenv074 =  7.9816910523E+01
+  Eigenv075 =  8.0468073556E+01
+  Eigenv076 =  8.2331715235E+01
+  Eigenv077 =  8.3269205149E+01
+  Eigenv078 =  8.4585708229E+01
+  Eigenv079 =  8.5346790622E+01
+  Eigenv080 =  8.6100403894E+01
+  Eigenv081 =  9.0225881633E+01
+  Eigenv082 =  9.0706179219E+01
+  Eigenv083 =  9.1833383309E+01
+  Eigenv084 =  9.4411746684E+01
+  Eigenv085 =  9.5826830937E+01
+  Eigenv086 =  9.6429462717E+01
+  Eigenv087 =  9.7096530215E+01
+  Eigenv088 =  9.8515880376E+01
+  Eigenv089 =  9.9520659406E+01
+  Eigenv090 =  1.0149441378E+02
+  Eigenv091 =  1.0204474017E+02
+  Eigenv092 =  1.0597641190E+02
+  Eigenv093 =  1.0761763746E+02
+  Eigenv094 =  1.0864679766E+02
+  Eigenv095 =  1.1073382632E+02
+  Eigenv096 =  1.1249405698E+02
+  Eigenv097 =  1.1372237886E+02
+  Eigenv098 =  1.1619929768E+02
+  Eigenv099 =  1.1753741644E+02
+  Eigenv100 =  1.1959612619E+02
+  Eigenv101 =  1.2032876797E+02
+  Eigenv102 =  1.2551879781E+02
+  Eigenv103 =  1.2844446969E+02
+  Eigenv104 =  1.2918141347E+02
+  Eigenv105 =  1.3021531404E+02
+  Eigenv106 =  1.3411981798E+02
+  Eigenv107 =  1.3804607131E+02
+  Eigenv108 =  1.3843072138E+02
+  Eigenv109 =  1.4179128260E+02
+  Eigenv110 =  1.4845652042E+02
+  Eigenv111 =  1.4959677280E+02
+  Eigenv112 =  1.5566231162E+02
+  Eigenv113 =  1.5924854825E+02
+  Eigenv114 =  1.6493691946E+02
+  Eigenv115 =  1.6726586567E+02
+  Eigenv116 =  1.7468540980E+02
+  Eigenv117 =  1.7616820428E+02
+  Eigenv118 =  1.9061021806E+02
+  Eigenv119 =  1.9544215049E+02
+  Eigenv120 =  2.0986244438E+02
+  Eigenv121 =  2.1155768392E+02
+  Eigenv122 =  2.9528598776E+02
+  Eigenv123 =  3.9370577213E+02
+  Eigenv124 =  5.7323287543E+02
+  Eigenv125 =  8.9534229882E+02
+  Eigenv126 =  1.2367925501E+03
+  Eigenv127 =  1.5801328965E+03
+  Eigenv128 =  1.9137640024E+03
+  Eigenv129 =  2.2305647446E+03
+  Eigenv130 =  2.5267067257E+03
+  Eigenv131 =  2.8006335377E+03
+  Eigenv132 =  3.0523415595E+03
+  Eigenv133 =  3.0704478988E+03
+  Eigenv134 =  3.2826552340E+03
+  Eigenv135 =  9.2575791122E+03
+  Eigenv136 =  1.9666470486E+04
+  Eigenv137 =  3.4712863976E+04
+  Eigenv138 =  5.4615419892E+04
+  Eigenv139 =  7.9475608075E+04
+  Eigenv140 =  1.0932684354E+05
+  Eigenv141 =  1.4416388870E+05
+  Eigenv142 =  1.8396068106E+05
+  Eigenv143 =  2.2868116772E+05
+  Eigenv144 =  2.7828578927E+05
+
+
+********************************************************************************
+************************************BUCKLING************************************
+*********************************PS-Kreuz-BEAM**********************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -6.6486103678E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  1.9945831103E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 1.79 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  6.6486103678E+00
+  Eigenv002 =  8.0291140183E+00
+  Eigenv003 =  8.3952215875E+00
+  Eigenv004 =  1.2538059735E+01
+  Eigenv005 =  1.3258183444E+01
+  Eigenv006 =  1.7605629339E+01
+  Eigenv007 =  2.1947557231E+01
+  Eigenv008 =  2.2723003139E+01
+  Eigenv009 =  2.3466515522E+01
+  Eigenv010 =  2.4626157275E+01
+  Eigenv011 =  2.5085542218E+01
+  Eigenv012 =  2.7866114397E+01
+  Eigenv013 =  2.9344637343E+01
+  Eigenv014 =  3.0932887128E+01
+  Eigenv015 =  3.1684714544E+01
+  Eigenv016 =  3.3849767128E+01
+  Eigenv017 =  3.4839210937E+01
+  Eigenv018 =  3.6100395811E+01
+  Eigenv019 =  3.6198036386E+01
+  Eigenv020 =  4.0071662886E+01
+  Eigenv021 =  4.0528219597E+01
+  Eigenv022 =  4.0935452559E+01
+  Eigenv023 =  4.2339555751E+01
+  Eigenv024 =  4.3615930548E+01
+  Eigenv025 =  4.4216579033E+01
+  Eigenv026 =  4.6147690982E+01
+  Eigenv027 =  4.8142781208E+01
+  Eigenv028 =  4.8656531731E+01
+  Eigenv029 =  5.0740772225E+01
+  Eigenv030 =  5.2131660513E+01
+  Eigenv031 =  5.2171019435E+01
+  Eigenv032 =  5.5144059767E+01
+  Eigenv033 =  5.7167757056E+01
+  Eigenv034 =  5.7345241282E+01
+  Eigenv035 =  5.9969724476E+01
+  Eigenv036 =  6.9018583556E+01
+  Eigenv037 =  7.0132985394E+01
+  Eigenv038 =  7.5648399348E+01
+  Eigenv039 =  7.7742533638E+01
+  Eigenv040 =  8.2263632415E+01
+  Eigenv041 =  8.2473727386E+01
+  Eigenv042 =  8.5419808085E+01
+  Eigenv043 =  8.7144980861E+01
+  Eigenv044 =  8.7736586589E+01
+  Eigenv045 =  9.6666915405E+01
+  Eigenv046 =  1.0142519802E+02
+  Eigenv047 =  1.2030727189E+02
+  Eigenv048 =  1.2137555882E+02
+  Eigenv049 =  1.2163920866E+02
+  Eigenv050 =  1.2266012968E+02
+  Eigenv051 =  1.3315899831E+02
+  Eigenv052 =  1.3612517159E+02
+  Eigenv053 =  1.4011170016E+02
+  Eigenv054 =  1.5042980813E+02
+  Eigenv055 =  1.5209450637E+02
+  Eigenv056 =  1.5359754227E+02
+  Eigenv057 =  1.5880525329E+02
+  Eigenv058 =  1.6130148011E+02
+  Eigenv059 =  1.7596144600E+02
+  Eigenv060 =  1.7865833452E+02
+  Eigenv061 =  1.8591845263E+02
+  Eigenv062 =  1.9286677027E+02
+  Eigenv063 =  2.0918703175E+02
+  Eigenv064 =  2.1928509165E+02
+  Eigenv065 =  2.3539991521E+02
+  Eigenv066 =  2.4518391639E+02
+  Eigenv067 =  2.6279461504E+02
+  Eigenv068 =  2.6578165771E+02
+  Eigenv069 =  2.7003196466E+02
+  Eigenv070 =  2.9464341489E+02
+  Eigenv071 =  3.2354840557E+02
+  Eigenv072 =  3.4878443952E+02
+  Eigenv073 =  3.7197187028E+02
+  Eigenv074 =  3.9404840834E+02
+  Eigenv075 =  4.2078551595E+02
+  Eigenv076 =  4.3888735483E+02
+  Eigenv077 =  4.6021443809E+02
+  Eigenv078 =  5.1087568496E+02
+  Eigenv079 =  5.4936695733E+02
+  Eigenv080 =  5.9481927116E+02
+  Eigenv081 =  6.2352397877E+02
+  Eigenv082 =  6.9400403772E+02
+  Eigenv083 = -6.9825093181E+02
+  Eigenv084 = -7.0783173368E+02
+  Eigenv085 =  7.2695412127E+02
+  Eigenv086 =  7.7955084280E+02
+  Eigenv087 =  9.6731689992E+02
+  Eigenv088 =  9.8484477691E+02
+  Eigenv089 = -9.9645333225E+02
+  Eigenv090 = -1.0107780362E+03
+  Eigenv091 =  1.0797560333E+03
+  Eigenv092 =  1.1125224229E+03
+  Eigenv093 =  1.2290730549E+03
+  Eigenv094 =  1.2319995086E+03
+  Eigenv095 =  1.3023866743E+03
+  Eigenv096 =  1.4803812831E+03
+  Eigenv097 = -1.5749783608E+03
+  Eigenv098 = -1.6198172005E+03
+  Eigenv099 = -1.6296665909E+03
+  Eigenv100 = -1.6494789908E+03
+  Eigenv101 =  1.7523755382E+03
+  Eigenv102 =  2.0082684155E+03
+  Eigenv103 =  2.1631099394E+03
+  Eigenv104 =  2.2908176230E+03
+  Eigenv105 =  2.5327340238E+03
+  Eigenv106 =  2.7969632303E+03
+  Eigenv107 =  2.8220889069E+03
+  Eigenv108 =  2.9793747359E+03
+  Eigenv109 =  3.0760015023E+03
+  Eigenv110 =  3.5098619166E+03
+  Eigenv111 = -4.1822745148E+03
+  Eigenv112 =  4.2090963161E+03
+  Eigenv113 = -4.2785287125E+03
+  Eigenv114 =  5.1207944582E+03
+  Eigenv115 = -5.2702633834E+03
+  Eigenv116 = -5.3307717752E+03
+  Eigenv117 =  6.8620704570E+03
+  Eigenv118 =  7.4095281611E+03
+  Eigenv119 =  8.5028551972E+03
+  Eigenv120 =  8.8347824645E+03
+  Eigenv121 =  1.0273242001E+04
+  Eigenv122 =  1.2204049520E+04
+  Eigenv123 = -1.3985701773E+04
+  Eigenv124 =  1.6483779863E+04
+  Eigenv125 =  2.0095009343E+04
+  Eigenv126 = -2.1013131056E+04
+  Eigenv127 = -3.2345528279E+04
+  Eigenv128 =  3.4450520580E+04
+  Eigenv129 =  3.6316800148E+04
+  Eigenv130 =  4.0880609108E+04
+  Eigenv131 =  5.0542732568E+04
+  Eigenv132 =  6.0299787010E+04
+  Eigenv133 = -6.3057686040E+04
+  Eigenv134 =  7.3085623440E+04
+  Eigenv135 = -7.8057035574E+04
+  Eigenv136 =  8.9685679150E+04
+  Eigenv137 =  1.0760722292E+05
+  Eigenv138 = -1.2087325868E+05
+  Eigenv139 =  1.2371470838E+05
+  Eigenv140 = -2.2771737049E+05
+  Eigenv141 = -2.7885530665E+05
+  Eigenv142 = -3.4936235627E+05
+  Eigenv143 = -4.1600160305E+05
+  Eigenv144 = -4.8425517268E+05
+
+
+********************************************************************************
+************************************BUCKLING************************************
+******************************PS-Nur-Biegung-BEAM*******************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+critical load
+  nx_crit  = -2.6839255362E+01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 6.03 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  2.6839255362E+01
+  Eigenv002 =  2.7722132596E+01
+  Eigenv003 =  2.7979699432E+01
+  Eigenv004 =  3.0257436280E+01
+  Eigenv005 =  3.2822221433E+01
+  Eigenv006 =  3.3525937088E+01
+  Eigenv007 =  3.7456949115E+01
+  Eigenv008 =  3.8092834796E+01
+  Eigenv009 =  3.8380627041E+01
+  Eigenv010 =  3.9399029931E+01
+  Eigenv011 =  3.9535405835E+01
+  Eigenv012 =  4.0426489224E+01
+  Eigenv013 =  4.0688757814E+01
+  Eigenv014 =  4.1235112642E+01
+  Eigenv015 =  4.2151666672E+01
+  Eigenv016 =  4.2371198772E+01
+  Eigenv017 =  4.3396193439E+01
+  Eigenv018 =  4.4128793649E+01
+  Eigenv019 =  4.7249337002E+01
+  Eigenv020 =  4.7546438898E+01
+  Eigenv021 =  4.7997727630E+01
+  Eigenv022 =  4.8588209485E+01
+  Eigenv023 =  4.9723414164E+01
+  Eigenv024 =  5.0610093405E+01
+  Eigenv025 =  5.1986130266E+01
+  Eigenv026 =  5.2367873085E+01
+  Eigenv027 =  5.4304087781E+01
+  Eigenv028 =  5.7398606032E+01
+  Eigenv029 =  5.7637651194E+01
+  Eigenv030 =  6.3661208162E+01
+  Eigenv031 =  6.4707203857E+01
+  Eigenv032 =  7.4416771448E+01
+  Eigenv033 =  7.6009124917E+01
+  Eigenv034 =  9.2501971183E+01
+  Eigenv035 =  9.2957455576E+01
+  Eigenv036 =  9.4590507358E+01
+  Eigenv037 =  9.5381196400E+01
+  Eigenv038 =  9.9052848076E+01
+  Eigenv039 =  9.9822093146E+01
+  Eigenv040 =  1.0518237047E+02
+  Eigenv041 =  1.1158198380E+02
+  Eigenv042 =  1.1163072204E+02
+  Eigenv043 =  1.3505496289E+02
+  Eigenv044 =  1.3950292667E+02
+  Eigenv045 =  1.3982428243E+02
+  Eigenv046 =  1.4186578882E+02
+  Eigenv047 =  1.4344454179E+02
+  Eigenv048 =  1.4803165522E+02
+  Eigenv049 =  1.4881370699E+02
+  Eigenv050 =  1.4907082412E+02
+  Eigenv051 =  1.5019641687E+02
+  Eigenv052 =  1.5081551737E+02
+  Eigenv053 =  1.5228328534E+02
+  Eigenv054 =  1.5337163113E+02
+  Eigenv055 =  1.5958454644E+02
+  Eigenv056 =  1.6722330269E+02
+  Eigenv057 =  1.7266682864E+02
+  Eigenv058 =  1.8768455458E+02
+  Eigenv059 =  1.8817188877E+02
+  Eigenv060 =  1.9297717819E+02
+  Eigenv061 =  1.9556163958E+02
+  Eigenv062 =  2.0009757372E+02
+  Eigenv063 =  2.1810386236E+02
+  Eigenv064 =  2.1997165499E+02
+  Eigenv065 =  2.2377244530E+02
+  Eigenv066 =  2.2934147968E+02
+  Eigenv067 =  2.4287391747E+02
+  Eigenv068 =  2.4401153920E+02
+  Eigenv069 =  2.5155586488E+02
+  Eigenv070 =  2.6448880481E+02
+  Eigenv071 =  2.9517237333E+02
+  Eigenv072 =  3.1247549844E+02
+  Eigenv073 =  3.2064850092E+02
+  Eigenv074 =  3.2492493694E+02
+  Eigenv075 =  3.3520903055E+02
+  Eigenv076 =  3.5168567277E+02
+  Eigenv077 =  3.5518919539E+02
+  Eigenv078 =  3.5539106898E+02
+  Eigenv079 =  3.6168322690E+02
+  Eigenv080 =  3.8561113780E+02
+  Eigenv081 =  4.2622844431E+02
+  Eigenv082 =  4.6227987368E+02
+  Eigenv083 =  4.9952900926E+02
+  Eigenv084 =  6.1793842837E+02
+  Eigenv085 =  6.2608022940E+02
+  Eigenv086 =  6.5569319942E+02
+  Eigenv087 =  6.7373166943E+02
+  Eigenv088 =  7.9086497384E+02
+  Eigenv089 =  8.4552156220E+02
+  Eigenv090 =  1.1681993815E+03
+  Eigenv091 =  1.3237037262E+03
+  Eigenv092 =  1.4897586484E+03
+  Eigenv093 =  1.4903363585E+03
+  Eigenv094 =  1.4933367523E+03
+  Eigenv095 =  1.5001292651E+03
+  Eigenv096 =  1.5123679942E+03
+  Eigenv097 =  1.5333236389E+03
+  Eigenv098 =  1.5689730711E+03
+  Eigenv099 =  1.6331458095E+03
+  Eigenv100 =  1.7039753674E+03
+  Eigenv101 =  1.7254220611E+03
+  Eigenv102 =  1.7625066769E+03
+  Eigenv103 =  1.8484657095E+03
+  Eigenv104 =  1.8504496934E+03
+  Eigenv105 =  1.8548969394E+03
+  Eigenv106 =  1.8637316608E+03
+  Eigenv107 =  1.8785844406E+03
+  Eigenv108 =  1.9035061829E+03
+  Eigenv109 =  1.9443504877E+03
+  Eigenv110 =  2.0177079645E+03
+  Eigenv111 =  2.0529452860E+03
+  Eigenv112 =  2.1624565174E+03
+  Eigenv113 =  2.4698907816E+03
+  Eigenv114 =  2.5824499058E+03
+  Eigenv115 =  2.6394597825E+03
+  Eigenv116 =  3.0249418727E+03
+  Eigenv117 =  3.4532785339E+03
+  Eigenv118 =  5.1428391755E+03
+  Eigenv119 =  6.4168556503E+03
+  Eigenv120 =  8.1260077458E+03
+  Eigenv121 =  1.2212719027E+04
+  Eigenv122 =  1.6452259723E+04
+  Eigenv123 =  2.0594491887E+04
+  Eigenv124 =  2.2585392619E+04
+  Eigenv125 =  4.4608644185E+04
+  Eigenv126 =  4.8287397982E+04
+  Eigenv127 =  7.8774531667E+04
+  Eigenv128 =  8.5099611462E+04
+  Eigenv129 =  1.2283605132E+05
+  Eigenv130 =  1.3262577442E+05
+  Eigenv131 =  1.7673891331E+05
+  Eigenv132 =  1.9078576606E+05
+  Eigenv133 =  2.4046518594E+05
+  Eigenv134 =  2.5955346078E+05
+  Eigenv135 =  3.1400748734E+05
+  Eigenv136 =  3.3891814706E+05
+  Eigenv137 =  3.9736231338E+05
+  Eigenv138 =  4.2887474973E+05
+  Eigenv139 =  4.9052782529E+05
+  Eigenv140 =  5.2942060769E+05
+  Eigenv141 =  5.9350298238E+05
+  Eigenv142 =  6.4055421534E+05
+  Eigenv143 =  7.0628715817E+05
+  Eigenv144 =  7.6227466761E+05
+
+
+********************************************************************************
+************************************BUCKLING************************************
+*******************************PS-Laengs-LEGENDRE*******************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -2.4280062638E+01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.57 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  2.4280062638E+01
+  Eigenv002 =  2.4742073667E+01
+  Eigenv003 =  2.5642863675E+01
+  Eigenv004 =  2.8531022608E+01
+  Eigenv005 =  2.8881986560E+01
+  Eigenv006 =  3.2518153736E+01
+  Eigenv007 =  3.5120754164E+01
+  Eigenv008 =  3.5122570311E+01
+  Eigenv009 =  3.5596887906E+01
+  Eigenv010 =  3.5598247498E+01
+  Eigenv011 =  3.7226351252E+01
+  Eigenv012 =  3.7234887539E+01
+  Eigenv013 =  3.7934548901E+01
+  Eigenv014 =  3.7935439390E+01
+  Eigenv015 =  4.1492882698E+01
+  Eigenv016 =  4.1493331029E+01
+  Eigenv017 =  4.2982320267E+01
+  Eigenv018 =  4.4847117829E+01
+  Eigenv019 =  4.4918473528E+01
+  Eigenv020 =  4.6415937219E+01
+  Eigenv021 =  5.5115676905E+01
+  Eigenv022 =  5.5115759632E+01
+  Eigenv023 =  5.8086125377E+01
+  Eigenv024 =  6.6516436107E+01
+  Eigenv025 =  6.6522773379E+01
+  Eigenv026 =  6.8683292795E+01
+  Eigenv027 =  6.9431067724E+01
+  Eigenv028 =  8.4013092463E+01
+  Eigenv029 =  8.4304348683E+01
+  Eigenv030 =  8.7871351597E+01
+  Eigenv031 =  9.2875536212E+01
+  Eigenv032 =  9.7454934875E+01
+  Eigenv033 =  1.0039071713E+02
+  Eigenv034 =  1.0275546727E+02
+  Eigenv035 =  1.1778397633E+02
+  Eigenv036 =  1.3049480925E+02
+  Eigenv037 =  1.3051078921E+02
+  Eigenv038 =  1.3298004722E+02
+  Eigenv039 =  1.3298148177E+02
+  Eigenv040 =  1.3743587164E+02
+  Eigenv041 =  1.3743594274E+02
+  Eigenv042 =  1.3892012240E+02
+  Eigenv043 =  1.3893015068E+02
+  Eigenv044 =  1.4929538557E+02
+  Eigenv045 =  1.4934087044E+02
+  Eigenv046 =  1.6326878162E+02
+  Eigenv047 =  1.7276762711E+02
+  Eigenv048 =  1.7279786946E+02
+  Eigenv049 =  1.7895184223E+02
+  Eigenv050 =  1.8713472734E+02
+  Eigenv051 =  2.1834778122E+02
+  Eigenv052 =  2.1853155676E+02
+  Eigenv053 =  2.8599983593E+02
+  Eigenv054 =  2.9532753846E+02
+  Eigenv055 =  3.0307770673E+02
+  Eigenv056 =  3.0308667322E+02
+  Eigenv057 =  3.1735131276E+02
+  Eigenv058 =  3.1761260402E+02
+  Eigenv059 =  3.3197486402E+02
+  Eigenv060 =  3.5947816451E+02
+  Eigenv061 =  3.5948383332E+02
+  Eigenv062 =  3.9519135079E+02
+  Eigenv063 =  4.0369093295E+02
+  Eigenv064 =  4.0369176832E+02
+  Eigenv065 =  4.3208110010E+02
+  Eigenv066 =  4.5895274266E+02
+  Eigenv067 =  4.5896009373E+02
+  Eigenv068 =  4.9906336506E+02
+  Eigenv069 =  4.9911314495E+02
+  Eigenv070 =  5.3332896433E+02
+  Eigenv071 =  5.3336105793E+02
+  Eigenv072 =  5.8895006680E+02
+  Eigenv073 =  5.9307630195E+02
+  Eigenv074 =  6.0080212686E+02
+  Eigenv075 =  6.4835925277E+02
+  Eigenv076 =  6.4843030151E+02
+  Eigenv077 =  6.7408839518E+02
+  Eigenv078 =  6.7427897295E+02
+  Eigenv079 =  7.3155703807E+02
+  Eigenv080 =  7.3170687439E+02
+  Eigenv081 =  8.2563353063E+02
+  Eigenv082 =  8.2964305897E+02
+  Eigenv083 =  8.3024610282E+02
+  Eigenv084 =  1.0292431998E+03
+  Eigenv085 =  1.0309210055E+03
+  Eigenv086 =  1.1052562818E+03
+  Eigenv087 =  1.3562936692E+03
+  Eigenv088 =  1.3602797351E+03
+  Eigenv089 =  1.9415887922E+03
+  Eigenv090 =  1.9528935451E+03
+  Eigenv091 =  2.0871613086E+03
+  Eigenv092 =  2.3631647129E+03
+  Eigenv093 =  3.1191937053E+03
+  Eigenv094 =  3.1481048036E+03
+  Eigenv095 =  3.1870921787E+03
+  Eigenv096 =  3.3592177567E+03
+  Eigenv097 =  5.7218456179E+03
+  Eigenv098 =  6.1225063262E+03
+  Eigenv099 =  6.1298497352E+03
+  Eigenv100 =  6.1432846187E+03
+  Eigenv101 =  6.1919201079E+03
+  Eigenv102 =  6.2392887835E+03
+  Eigenv103 =  6.3181451798E+03
+  Eigenv104 =  6.3291108995E+03
+  Eigenv105 =  6.4173032653E+03
+  Eigenv106 =  6.4365391026E+03
+  Eigenv107 =  6.6039361855E+03
+  Eigenv108 =  6.6172020999E+03
+  Eigenv109 =  7.5850055057E+03
+  Eigenv110 =  9.5002054739E+03
+  Eigenv111 =  1.1705743401E+04
+  Eigenv112 =  1.3085790963E+04
+  Eigenv113 =  1.3548480071E+04
+  Eigenv114 =  1.3581285522E+04
+  Eigenv115 =  1.3610174437E+04
+  Eigenv116 =  1.3708622983E+04
+  Eigenv117 =  1.3736709169E+04
+  Eigenv118 =  1.3806734305E+04
+  Eigenv119 =  1.3927384446E+04
+  Eigenv120 =  1.3940510423E+04
+  Eigenv121 =  1.4158205383E+04
+  Eigenv122 =  1.4483810508E+04
+  Eigenv123 =  1.5833931728E+04
+  Eigenv124 =  1.7249175485E+04
+  Eigenv125 =  2.0908912775E+04
+  Eigenv126 =  2.1193814735E+04
+  Eigenv127 =  2.1214522081E+04
+  Eigenv128 =  2.2488522000E+04
+  Eigenv129 =  3.0311041326E+04
+  Eigenv130 =  3.0337430434E+04
+  Eigenv131 =  3.6054120280E+04
+  Eigenv132 =  4.2395166140E+04
+  Eigenv133 =  4.2521889417E+04
+  Eigenv134 =  5.4691759042E+04
+  Eigenv135 =  5.6511491592E+04
+  Eigenv136 =  5.6753891629E+04
+  Eigenv137 =  1.0168690825E+05
+  Eigenv138 =  1.0228683406E+05
+  Eigenv139 =  1.3655915080E+05
+  Eigenv140 =  1.3743135033E+05
+  Eigenv141 =  8.4012160348E+05
+  Eigenv142 =  8.4642549154E+05
+  Eigenv143 =  1.1418068261E+06
+  Eigenv144 =  1.1504374581E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+********************************PS-Quer-LEGENDRE********************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : CC
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -3.8825883135E+00
+  ny_crit  = -1.9412941567E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  3.8825883135E+00
+  Eigenv002 =  6.0719722618E+00
+  Eigenv003 =  7.5309942173E+00
+  Eigenv004 =  7.7195693415E+00
+  Eigenv005 =  9.3894464605E+00
+  Eigenv006 =  1.0077062007E+01
+  Eigenv007 =  1.1226508188E+01
+  Eigenv008 =  1.3372874518E+01
+  Eigenv009 =  1.3723403213E+01
+  Eigenv010 =  1.3824462530E+01
+  Eigenv011 =  1.5248085146E+01
+  Eigenv012 =  1.5690381072E+01
+  Eigenv013 =  1.7614689786E+01
+  Eigenv014 =  1.8697446773E+01
+  Eigenv015 =  1.9036857963E+01
+  Eigenv016 =  1.9157163420E+01
+  Eigenv017 =  2.0307835887E+01
+  Eigenv018 =  2.1384466884E+01
+  Eigenv019 =  2.3471832898E+01
+  Eigenv020 =  2.4714523904E+01
+  Eigenv021 =  2.5000771683E+01
+  Eigenv022 =  2.5146593704E+01
+  Eigenv023 =  2.5520422788E+01
+  Eigenv024 =  2.8235770066E+01
+  Eigenv025 =  3.0623282095E+01
+  Eigenv026 =  3.1467618794E+01
+  Eigenv027 =  3.2259610497E+01
+  Eigenv028 =  3.2630463413E+01
+  Eigenv029 =  3.3734001804E+01
+  Eigenv030 =  3.4208706873E+01
+  Eigenv031 =  3.6352164158E+01
+  Eigenv032 =  3.7348183292E+01
+  Eigenv033 =  3.9736777694E+01
+  Eigenv034 =  4.0248424548E+01
+  Eigenv035 =  4.0532391942E+01
+  Eigenv036 =  4.1936364720E+01
+  Eigenv037 =  4.2810460749E+01
+  Eigenv038 =  4.2844661898E+01
+  Eigenv039 =  4.4124960601E+01
+  Eigenv040 =  4.5833431746E+01
+  Eigenv041 =  4.6722700608E+01
+  Eigenv042 =  4.9414444685E+01
+  Eigenv043 =  4.9982550017E+01
+  Eigenv044 =  5.0022572437E+01
+  Eigenv045 =  5.1621269760E+01
+  Eigenv046 =  5.1912971974E+01
+  Eigenv047 =  5.3793069960E+01
+  Eigenv048 =  5.6164204226E+01
+  Eigenv049 =  5.6272115701E+01
+  Eigenv050 =  5.8648088724E+01
+  Eigenv051 =  5.9289051976E+01
+  Eigenv052 =  5.9614204975E+01
+  Eigenv053 =  6.1014306573E+01
+  Eigenv054 =  6.1893103654E+01
+  Eigenv055 =  6.2793820013E+01
+  Eigenv056 =  6.4460549839E+01
+  Eigenv057 =  6.4549759086E+01
+  Eigenv058 =  6.7220125442E+01
+  Eigenv059 =  6.8411404150E+01
+  Eigenv060 =  6.8789696444E+01
+  Eigenv061 =  7.0816941312E+01
+  Eigenv062 =  7.1855156607E+01
+  Eigenv063 =  7.3696102647E+01
+  Eigenv064 =  7.3846614961E+01
+  Eigenv065 =  7.5525788879E+01
+  Eigenv066 =  7.7546539118E+01
+  Eigenv067 =  8.1660378646E+01
+  Eigenv068 =  8.1720262518E+01
+  Eigenv069 =  8.3512079882E+01
+  Eigenv070 =  8.5518773707E+01
+  Eigenv071 =  8.9619994733E+01
+  Eigenv072 =  9.1939762616E+01
+  Eigenv073 =  9.3399163451E+01
+  Eigenv074 =  9.6815432896E+01
+  Eigenv075 =  9.6887226576E+01
+  Eigenv076 =  9.7402185864E+01
+  Eigenv077 =  1.0241532353E+02
+  Eigenv078 =  1.0398957636E+02
+  Eigenv079 =  1.0601345194E+02
+  Eigenv080 =  1.1171762504E+02
+  Eigenv081 =  1.1424704326E+02
+  Eigenv082 =  1.1754540945E+02
+  Eigenv083 =  1.1780052871E+02
+  Eigenv084 =  1.2040545031E+02
+  Eigenv085 =  1.2727417277E+02
+  Eigenv086 =  1.2822564750E+02
+  Eigenv087 =  1.3230438291E+02
+  Eigenv088 =  1.3344285054E+02
+  Eigenv089 =  1.3679480147E+02
+  Eigenv090 =  1.4155822362E+02
+  Eigenv091 =  1.4873912759E+02
+  Eigenv092 =  1.4904256237E+02
+  Eigenv093 =  1.5384670552E+02
+  Eigenv094 =  1.5845904927E+02
+  Eigenv095 =  1.6602837304E+02
+  Eigenv096 =  1.6628715711E+02
+  Eigenv097 =  1.7907931050E+02
+  Eigenv098 =  1.8494644344E+02
+  Eigenv099 =  1.9883069887E+02
+  Eigenv100 =  2.0244562582E+02
+  Eigenv101 =  4.0602649593E+02
+  Eigenv102 =  5.7981862076E+02
+  Eigenv103 =  7.2877437073E+02
+  Eigenv104 =  7.2928440290E+02
+  Eigenv105 =  7.3637818763E+02
+  Eigenv106 =  7.4017692157E+02
+  Eigenv107 =  7.4512411326E+02
+  Eigenv108 =  7.5533953741E+02
+  Eigenv109 =  7.5536799415E+02
+  Eigenv110 =  7.6540307480E+02
+  Eigenv111 =  7.6919173670E+02
+  Eigenv112 =  7.7254981289E+02
+  Eigenv113 =  9.8841076752E+02
+  Eigenv114 =  9.8844795496E+02
+  Eigenv115 =  1.0014418623E+03
+  Eigenv116 =  1.0075008300E+03
+  Eigenv117 =  1.0147451810E+03
+  Eigenv118 =  1.0285549592E+03
+  Eigenv119 =  1.0287986544E+03
+  Eigenv120 =  1.0416317986E+03
+  Eigenv121 =  1.0463430859E+03
+  Eigenv122 =  1.0504659182E+03
+  Eigenv123 =  1.7653374318E+03
+  Eigenv124 =  3.1946166547E+03
+  Eigenv125 =  3.6549494246E+03
+  Eigenv126 =  6.1575202775E+03
+  Eigenv127 =  9.1797310050E+03
+  Eigenv128 =  9.7737164376E+03
+  Eigenv129 =  1.2624608677E+04
+  Eigenv130 =  1.6517178323E+04
+  Eigenv131 =  2.0693540037E+04
+  Eigenv132 =  2.1052309163E+04
+  Eigenv133 =  2.8374210224E+04
+  Eigenv134 =  3.4365325353E+04
+  Eigenv135 =  3.7627894010E+04
+  Eigenv136 =  5.9884828423E+04
+  Eigenv137 =  6.1744810140E+04
+  Eigenv138 =  6.9728506430E+04
+  Eigenv139 =  9.1109484764E+04
+  Eigenv140 =  1.2959065209E+05
+  Eigenv141 =  2.5521933516E+05
+  Eigenv142 =  3.5865909711E+05
+  Eigenv143 =  2.4424820960E+06
+  Eigenv144 =  3.3910367045E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+*******************************PS-Kreuz-LEGENDRE********************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -6.4489437585E+00
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  1.9346831276E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.01 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  6.4489437585E+00
+  Eigenv002 =  7.7430864014E+00
+  Eigenv003 =  8.1376604815E+00
+  Eigenv004 =  1.2283842863E+01
+  Eigenv005 =  1.2848305294E+01
+  Eigenv006 =  1.8128416968E+01
+  Eigenv007 =  2.2134484415E+01
+  Eigenv008 =  2.2682342288E+01
+  Eigenv009 =  2.3072554362E+01
+  Eigenv010 =  2.4373822514E+01
+  Eigenv011 =  2.8274667810E+01
+  Eigenv012 =  2.9470045127E+01
+  Eigenv013 =  2.9938015811E+01
+  Eigenv014 =  3.2064112612E+01
+  Eigenv015 =  3.3144290291E+01
+  Eigenv016 =  3.3849817749E+01
+  Eigenv017 =  3.7503402365E+01
+  Eigenv018 =  3.8238476930E+01
+  Eigenv019 =  3.8808759480E+01
+  Eigenv020 =  3.8996455294E+01
+  Eigenv021 =  4.4559197254E+01
+  Eigenv022 =  4.7120156477E+01
+  Eigenv023 =  4.9733268317E+01
+  Eigenv024 =  5.1041419594E+01
+  Eigenv025 =  5.1465222740E+01
+  Eigenv026 =  5.1983944930E+01
+  Eigenv027 =  5.5332592586E+01
+  Eigenv028 =  6.1272371260E+01
+  Eigenv029 =  6.4245161844E+01
+  Eigenv030 =  6.5608208236E+01
+  Eigenv031 =  7.6165670842E+01
+  Eigenv032 =  8.0821327040E+01
+  Eigenv033 =  9.2024127350E+01
+  Eigenv034 =  9.2854176711E+01
+  Eigenv035 =  9.6091443291E+01
+  Eigenv036 =  1.0050476480E+02
+  Eigenv037 =  1.0410653122E+02
+  Eigenv038 =  1.0451735327E+02
+  Eigenv039 =  1.1379463610E+02
+  Eigenv040 =  1.1755368075E+02
+  Eigenv041 =  1.2131168332E+02
+  Eigenv042 =  1.2531851181E+02
+  Eigenv043 =  1.3691561112E+02
+  Eigenv044 =  1.3878281009E+02
+  Eigenv045 =  1.5403627671E+02
+  Eigenv046 =  1.5460293521E+02
+  Eigenv047 =  1.5726701998E+02
+  Eigenv048 =  1.5770240578E+02
+  Eigenv049 =  1.6208063681E+02
+  Eigenv050 =  1.7046070199E+02
+  Eigenv051 =  1.7128343063E+02
+  Eigenv052 =  1.8284516503E+02
+  Eigenv053 =  2.0348884349E+02
+  Eigenv054 =  2.0518825322E+02
+  Eigenv055 =  2.1098148208E+02
+  Eigenv056 =  2.2020085800E+02
+  Eigenv057 =  2.2182834121E+02
+  Eigenv058 =  2.2549739750E+02
+  Eigenv059 =  2.2848553523E+02
+  Eigenv060 =  2.3589220543E+02
+  Eigenv061 =  2.3848756311E+02
+  Eigenv062 =  2.8825357676E+02
+  Eigenv063 =  2.9771821547E+02
+  Eigenv064 =  3.6095768164E+02
+  Eigenv065 =  3.6734792633E+02
+  Eigenv066 =  3.8479303133E+02
+  Eigenv067 =  3.9350550506E+02
+  Eigenv068 =  4.0159017804E+02
+  Eigenv069 =  4.1940478292E+02
+  Eigenv070 =  4.3848807492E+02
+  Eigenv071 =  5.7623510059E+02
+  Eigenv072 =  6.5785102625E+02
+  Eigenv073 =  6.7416788197E+02
+  Eigenv074 = -7.3042190798E+02
+  Eigenv075 =  7.3862236051E+02
+  Eigenv076 =  7.6716419737E+02
+  Eigenv077 = -7.6755714190E+02
+  Eigenv078 =  8.7049381664E+02
+  Eigenv079 =  9.4543802806E+02
+  Eigenv080 =  9.7617142285E+02
+  Eigenv081 =  1.1099707143E+03
+  Eigenv082 =  1.2068854988E+03
+  Eigenv083 =  1.2379925632E+03
+  Eigenv084 =  1.3348087272E+03
+  Eigenv085 =  1.3893745729E+03
+  Eigenv086 =  1.9857928139E+03
+  Eigenv087 = -2.0849973598E+03
+  Eigenv088 =  2.0985071143E+03
+  Eigenv089 =  2.3595004812E+03
+  Eigenv090 = -2.3673118091E+03
+  Eigenv091 =  2.7133957312E+03
+  Eigenv092 = -2.7542773979E+03
+  Eigenv093 =  2.8518217941E+03
+  Eigenv094 = -3.0796814552E+03
+  Eigenv095 =  3.1537824798E+03
+  Eigenv096 = -3.2709833767E+03
+  Eigenv097 =  3.7558471187E+03
+  Eigenv098 = -3.8802894279E+03
+  Eigenv099 =  3.8834843960E+03
+  Eigenv100 =  5.0512860041E+03
+  Eigenv101 =  6.3976503204E+03
+  Eigenv102 =  6.7172456804E+03
+  Eigenv103 =  7.0531097635E+03
+  Eigenv104 =  9.0511637170E+03
+  Eigenv105 = -1.0193833916E+04
+  Eigenv106 =  1.1286604528E+04
+  Eigenv107 =  1.2733622018E+04
+  Eigenv108 = -1.3886940386E+04
+  Eigenv109 =  1.4439918910E+04
+  Eigenv110 =  1.6745680661E+04
+  Eigenv111 =  1.9352720293E+04
+  Eigenv112 =  2.0248573586E+04
+  Eigenv113 =  2.3023217886E+04
+  Eigenv114 = -2.3186235061E+04
+  Eigenv115 =  2.4387738818E+04
+  Eigenv116 =  2.6156998571E+04
+  Eigenv117 =  2.6973346060E+04
+  Eigenv118 =  2.8810245503E+04
+  Eigenv119 =  3.0255254361E+04
+  Eigenv120 = -3.5991709729E+04
+  Eigenv121 =  3.7358719427E+04
+  Eigenv122 = -4.2722001465E+04
+  Eigenv123 =  4.4175296872E+04
+  Eigenv124 =  4.6146552427E+04
+  Eigenv125 =  5.3811635908E+04
+  Eigenv126 =  5.5584111780E+04
+  Eigenv127 = -5.9998837703E+04
+  Eigenv128 =  6.3923680127E+04
+  Eigenv129 = -7.3348901038E+04
+  Eigenv130 =  7.4940713477E+04
+  Eigenv131 =  8.0154321369E+04
+  Eigenv132 = -8.4746702705E+04
+  Eigenv133 =  9.8531716995E+04
+  Eigenv134 = -1.0554684641E+05
+  Eigenv135 =  1.1184987636E+05
+  Eigenv136 = -1.5491439331E+05
+  Eigenv137 =  2.6106323822E+05
+  Eigenv138 = -3.4172243559E+05
+  Eigenv139 =  3.6979029485E+05
+  Eigenv140 = -4.5476412392E+05
+  Eigenv141 =  4.7931325591E+05
+  Eigenv142 = -9.6102831677E+05
+  Eigenv143 = -1.6701181830E+06
+  Eigenv144 = -2.1320790663E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+****************************PS-Nur-Biegung-LEGENDRE*****************************
+********************************************************************************
+
+Laminate: PL-Steifen
+
+D-matrix option: Original D matrix
+D-matrix used:
+      4504.8        2454.2         752.6
+      2454.2        3501.3         752.6
+       752.6         752.6        2670.8
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  4.0000000000E+02
+  width      =  3.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -2.4280067289E+01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.57 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  2.4280067289E+01
+  Eigenv002 =  2.4742092680E+01
+  Eigenv003 =  2.5642868442E+01
+  Eigenv004 =  2.8531027659E+01
+  Eigenv005 =  2.8882069004E+01
+  Eigenv006 =  3.2518157200E+01
+  Eigenv007 =  3.5120761408E+01
+  Eigenv008 =  3.5122578009E+01
+  Eigenv009 =  3.5596893309E+01
+  Eigenv010 =  3.5598252181E+01
+  Eigenv011 =  3.7226381767E+01
+  Eigenv012 =  3.7234923134E+01
+  Eigenv013 =  3.7934551297E+01
+  Eigenv014 =  3.7935441949E+01
+  Eigenv015 =  4.1492885479E+01
+  Eigenv016 =  4.1493334454E+01
+  Eigenv017 =  4.2983710480E+01
+  Eigenv018 =  4.4847320696E+01
+  Eigenv019 =  4.4918824336E+01
+  Eigenv020 =  4.6415938896E+01
+  Eigenv021 =  5.5115677816E+01
+  Eigenv022 =  5.5115760780E+01
+  Eigenv023 =  5.8086141765E+01
+  Eigenv024 =  6.6516487295E+01
+  Eigenv025 =  6.6522814476E+01
+  Eigenv026 =  6.8686797571E+01
+  Eigenv027 =  6.9436466447E+01
+  Eigenv028 =  8.4013522238E+01
+  Eigenv029 =  8.4304394281E+01
+  Eigenv030 =  8.7872350389E+01
+  Eigenv031 =  9.2875555112E+01
+  Eigenv032 =  9.7455133306E+01
+  Eigenv033 =  1.0043639576E+02
+  Eigenv034 =  1.0299576591E+02
+  Eigenv035 =  1.1778902399E+02
+  Eigenv036 =  1.3049556990E+02
+  Eigenv037 =  1.3051243060E+02
+  Eigenv038 =  1.3298009687E+02
+  Eigenv039 =  1.3298152186E+02
+  Eigenv040 =  1.3743592989E+02
+  Eigenv041 =  1.3743601438E+02
+  Eigenv042 =  1.3892074389E+02
+  Eigenv043 =  1.3893122137E+02
+  Eigenv044 =  1.4929884198E+02
+  Eigenv045 =  1.4934537068E+02
+  Eigenv046 =  1.6327599937E+02
+  Eigenv047 =  1.7276807610E+02
+  Eigenv048 =  1.7279838001E+02
+  Eigenv049 =  1.8046998537E+02
+  Eigenv050 =  1.9024821516E+02
+  Eigenv051 =  2.1837612315E+02
+  Eigenv052 =  2.1860723688E+02
+  Eigenv053 =  2.8629118682E+02
+  Eigenv054 =  2.9535398936E+02
+  Eigenv055 =  3.0307780761E+02
+  Eigenv056 =  3.0308724163E+02
+  Eigenv057 =  3.1738436557E+02
+  Eigenv058 =  3.1764075509E+02
+  Eigenv059 =  3.3197497327E+02
+  Eigenv060 =  3.5947831528E+02
+  Eigenv061 =  3.5948407150E+02
+  Eigenv062 =  3.9519645937E+02
+  Eigenv063 =  4.0369232880E+02
+  Eigenv064 =  4.0369302738E+02
+  Eigenv065 =  4.3208532722E+02
+  Eigenv066 =  4.5895658764E+02
+  Eigenv067 =  4.5896363343E+02
+  Eigenv068 =  4.9906555971E+02
+  Eigenv069 =  4.9911611775E+02
+  Eigenv070 =  5.3335072867E+02
+  Eigenv071 =  5.3338977495E+02
+  Eigenv072 =  5.8990444909E+02
+  Eigenv073 =  5.9462712317E+02
+  Eigenv074 =  6.4836012351E+02
+  Eigenv075 =  6.4843077059E+02
+  Eigenv076 =  6.7408820736E+02
+  Eigenv077 =  6.7428072809E+02
+  Eigenv078 =  7.3155602412E+02
+  Eigenv079 =  7.3172985372E+02
+  Eigenv080 =  7.6324979205E+02
+  Eigenv081 =  8.2960988899E+02
+  Eigenv082 =  8.3025543032E+02
+  Eigenv083 =  1.0293718285E+03
+  Eigenv084 =  1.0308715957E+03
+  Eigenv085 =  1.3563493821E+03
+  Eigenv086 =  1.3603464872E+03
+  Eigenv087 =  1.6701758902E+03
+  Eigenv088 =  1.6708368404E+03
+  Eigenv089 =  1.9443006679E+03
+  Eigenv090 =  1.9580985095E+03
+  Eigenv091 =  3.1239416755E+03
+  Eigenv092 =  3.1946372789E+03
+  Eigenv093 =  4.4453154380E+03
+  Eigenv094 =  5.6951995484E+03
+  Eigenv095 =  6.1302583614E+03
+  Eigenv096 =  6.1439350355E+03
+  Eigenv097 =  6.1945304281E+03
+  Eigenv098 =  6.2440123869E+03
+  Eigenv099 =  6.3184427525E+03
+  Eigenv100 =  6.3300044848E+03
+  Eigenv101 =  6.3309729187E+03
+  Eigenv102 =  6.4172686408E+03
+  Eigenv103 =  6.4705693255E+03
+  Eigenv104 =  6.7293502047E+03
+  Eigenv105 =  6.8774854254E+03
+  Eigenv106 =  7.2930389821E+03
+  Eigenv107 =  8.4300245760E+03
+  Eigenv108 =  1.3548897128E+04
+  Eigenv109 =  1.3581868035E+04
+  Eigenv110 =  1.3709097284E+04
+  Eigenv111 =  1.3737862762E+04
+  Eigenv112 =  1.3809008574E+04
+  Eigenv113 =  1.3943374120E+04
+  Eigenv114 =  1.4178562085E+04
+  Eigenv115 =  1.4567928674E+04
+  Eigenv116 =  1.4779824455E+04
+  Eigenv117 =  1.5286008629E+04
+  Eigenv118 =  1.6787966401E+04
+  Eigenv119 =  1.7969356302E+04
+  Eigenv120 =  2.1603751519E+04
+  Eigenv121 =  2.6356935190E+04
+  Eigenv122 =  2.7429717306E+04
+  Eigenv123 =  4.5286392768E+04
+  Eigenv124 =  4.7941869844E+04
+  Eigenv125 =  4.8595113560E+04
+  Eigenv126 =  5.8757035464E+04
+  Eigenv127 =  8.2219138765E+04
+  Eigenv128 =  8.4786782006E+04
+  Eigenv129 =  1.2697566144E+05
+  Eigenv130 =  1.3182664281E+05
+  Eigenv131 =  1.8197161839E+05
+  Eigenv132 =  1.8954212712E+05
+  Eigenv133 =  2.5478742604E+05
+  Eigenv134 =  2.6591248261E+05
+  Eigenv135 =  3.3976199391E+05
+  Eigenv136 =  3.5501320469E+05
+  Eigenv137 =  6.1155948589E+05
+  Eigenv138 =  6.3995548681E+05
+  Eigenv139 =  8.2133219938E+05
+  Eigenv140 =  8.5986234172E+05
+  Eigenv141 =  5.0532120749E+06
+  Eigenv142 =  5.2959708536E+06
+  Eigenv143 =  6.8678108540E+06
+  Eigenv144 =  7.1981354664E+06
+
+
+********************************************************************************
+******************************LAMINATE INFORMATION******************************
+************************************PL-Unsym************************************
+********************************************************************************
+Selected Lay-up :
+Lay-up is not symmetric
+Total number of layers = 3
+Total thickness        = 0.375
+Layer   name                          thickness           angle
+                                      (nominal)           (deg)
+         ---top---
+   1 :  Lage 1                        0.12500               0.0
+   2 :  Lage 2                        0.12500              45.0
+   3 :  Lage 3                        0.12500              90.0
+         ---bottom---
+
+_______________________________________________________________________________
+
+Material data :
+Layer 1 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 2 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+Layer 3 : 
+  E11      = 138000.0        E22      = 10300.0   
+  v12      = 0.28000         v21      = 0.02090   
+  G12      = 5500.0          rho      = 0.00000   
+  a11      = 2.0000E-07      a22      = 2.8000E-05
+  b11      = 0.0000E+00      b22      = 2.5000E-01
+  S11T     = 2280.0          S22T     = 57.0      
+  S11C     = 1440.0          S22C     = 228.0     
+  S12      = 71.0            Crit.    = maximum Stress                
+  alpha (Autodesk Helius Hashin) = 0.70000   
+  G1c(LS-DYNA Daimler-Camanho) = 0.28000   
+  lambda_min (Puck)          = 0.50000   
+  F12_star (TsaiWu)          = -0.50000  
+  alpha_0 (LaRC03 ANSYS)     = 51.60000  
+  p_spc (Puck)               = 0.25000   
+  beta (Chang-Chang MAT054 LS-DYNA) = 0.40000   
+  F12_star (ZTL)             = -0.50000  
+  G1c(LaRC03 ANSYS)          = 0.31000   
+  R_mt (Rotem)               = 50.00000  
+  F12_star (Tsai-Wu Autodesk Helius) = -0.50000  
+  eps_x (MaxStrain)          = 0.01650   
+  eps_y (MaxStrain)          = 0.00550   
+  F12_star (TsaiWu Abaqus)   = -0.50000  
+  beta (TsaiWu MAT055 LS-DYNA) = 0.60000   
+  R_mc (Rotem)               = 50.00000  
+  gamma_xy (MaxStrain)       = 0.01290   
+  G2c(LS-DYNA Daimler-Camanho) = 0.79000   
+  mue_sp (FMC)               = 0.15000   
+  sigma_biax (Tsai-Wu Autodesk Helius) = 0.00000   
+  G2c(LaRC03 ANSYS)          = 0.85000   
+  Global (MaxStrain)         = 0.30000   
+  p_spt (Puck)               = 0.30000   
+  E_m (Rotem)                = 4500.00000
+  alpha_0 (Daimler-Pinho LS-DYNA) = 52.40000  
+  m (FMC)                    = 3.10000   
+  a0 (Puck)                  = 0.50000   
+  R23(Helius Hashin)         = 67.00000  
+  sigma_biax (TsaiWu Abaqus) = 0.00000   
+
+_______________________________________________________________________________
+
+ABD-Matrix (Stiffness matrix):
+     24177.1        4880.7        4014.1        2007.1           0.0          -0.0
+      4880.7       24177.1        4014.1           0.0       -2007.1          -0.0
+      4014.1        4014.1        5855.3          -0.0          -0.0           0.0
+      2007.1           0.0          -0.0         322.8          17.7           5.2
+         0.0       -2007.1          -0.0          17.7         322.8           5.2
+        -0.0          -0.0           0.0           5.2           5.2          29.1
+
+_______________________________________________________________________________
+
+abd-Matrix (Flexibility matrix):
+   1.1585344536E-04    -1.9262553834E-05    -6.6217624371E-05    -7.1805515768E-04    -8.2743292306E-05     1.4379096599E-04
+  -1.9262553834E-05     1.1585344536E-04    -6.6217624371E-05     8.2743292306E-05     7.1805515768E-04    -1.4379096599E-04
+  -6.6217624371E-05    -6.6217624371E-05     2.6157483950E-04     4.3553633055E-04    -4.3553633055E-04    -1.8136880808E-19
+  -7.1805515768E-04     8.2743292306E-05     4.3553633055E-04     7.5774311732E-03     1.2165369441E-04    -1.3824437977E-03
+  -8.2743292306E-05     7.1805515768E-04    -4.3553633055E-04     1.2165369441E-04     7.5774311732E-03    -1.3824437977E-03
+   1.4379096599E-04    -1.4379096599E-04    -1.8136880808E-19    -1.3824437977E-03    -1.3824437977E-03     3.4850666516E-02
+
+_______________________________________________________________________________
+
+Effective Stiffness :
+
+          with Poisson effect        without Poisson effect
+         Membrane      Flexural      Membrane      Flexural
+  Exx  = 23017.6       30030.7       64472.2       73462.6   
+  Eyy  = 23017.6       30030.7       64472.2       73462.6   
+  Gxy  = 10194.7       6529.4        15614.2       6623.8    
+  vxy  = 0.16627       -0.01605      -             -         
+  vyx  = 0.16627       -0.01605      -             -         
+
+Non-dimensional parameters :
+  beta_D   =  2.3511800690E-01
+  nu_D     =  5.4786761822E-02
+  gamma_D  =  1.6190093730E-02
+  delta_D  =  1.6190093730E-02
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PU-Dtilde************************************
+********************************************************************************
+
+Laminate: PL-Unsym
+
+D-matrix option: D-tilde matrix
+D-matrix used:
+       132.9          -1.2           5.2
+        -1.2         132.9           5.2
+         5.2           5.2          29.1
+
+Effective aspect ratio:
+  alpha_bar  =  1.5000000000E+00
+
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+critical load
+  nx_crit  = -1.0439426283E-01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  1.0439426283E-01
+  Eigenv002 =  1.1609896778E-01
+  Eigenv003 =  1.6680575290E-01
+  Eigenv004 =  2.6486262512E-01
+  Eigenv005 =  3.7358040068E-01
+  Eigenv006 =  4.0866964379E-01
+  Eigenv007 =  4.3239016833E-01
+  Eigenv008 =  4.6484598986E-01
+  Eigenv009 =  5.4665280765E-01
+  Eigenv010 =  6.2342924511E-01
+  Eigenv011 =  7.2989048289E-01
+  Eigenv012 =  8.5708347641E-01
+  Eigenv013 =  8.7677913093E-01
+  Eigenv014 =  9.9473488333E-01
+  Eigenv015 =  1.0451255305E+00
+  Eigenv016 =  1.3052596867E+00
+  Eigenv017 =  1.5230033187E+00
+  Eigenv018 =  1.5659991319E+00
+  Eigenv019 =  1.8048749168E+00
+  Eigenv020 =  1.8334970859E+00
+  Eigenv021 =  1.8589822492E+00
+  Eigenv022 =  1.9332553163E+00
+  Eigenv023 =  2.1404352198E+00
+  Eigenv024 =  2.4388632287E+00
+  Eigenv025 =  2.5674070242E+00
+  Eigenv026 =  2.6533596695E+00
+  Eigenv027 =  2.6618672706E+00
+  Eigenv028 =  2.7253833408E+00
+  Eigenv029 =  2.8515543968E+00
+  Eigenv030 =  2.9658513414E+00
+  Eigenv031 =  3.1878998941E+00
+  Eigenv032 =  3.2885900619E+00
+  Eigenv033 =  3.7277320233E+00
+  Eigenv034 =  4.1453660227E+00
+  Eigenv035 =  4.3086335745E+00
+  Eigenv036 =  4.3861369817E+00
+  Eigenv037 =  4.9138061810E+00
+  Eigenv038 =  5.2167450928E+00
+  Eigenv039 =  5.9428822696E+00
+  Eigenv040 =  6.2567460575E+00
+  Eigenv041 =  6.5721313313E+00
+  Eigenv042 =  8.4324190817E+00
+  Eigenv043 =  1.0954224190E+01
+  Eigenv044 =  1.2787008411E+01
+  Eigenv045 =  1.3505469978E+01
+  Eigenv046 =  1.3991863336E+01
+  Eigenv047 =  1.7725549561E+01
+  Eigenv048 =  1.9397199509E+01
+  Eigenv049 =  2.1104982398E+01
+  Eigenv050 =  2.1835215233E+01
+  Eigenv051 =  2.3775795470E+01
+  Eigenv052 =  2.3862637075E+01
+  Eigenv053 =  2.4014606715E+01
+  Eigenv054 =  2.4241706840E+01
+  Eigenv055 =  2.4593199564E+01
+  Eigenv056 =  2.5089402682E+01
+  Eigenv057 =  2.6489512519E+01
+  Eigenv058 =  2.6575887493E+01
+  Eigenv059 =  2.6725965819E+01
+  Eigenv060 =  2.6947235274E+01
+  Eigenv061 =  2.7254170320E+01
+  Eigenv062 =  2.7284824192E+01
+  Eigenv063 =  2.7749127452E+01
+  Eigenv064 =  2.9606199340E+01
+  Eigenv065 =  3.0324608159E+01
+  Eigenv066 =  3.1285272424E+01
+  Eigenv067 =  3.1533147925E+01
+  Eigenv068 =  3.2169727832E+01
+  Eigenv069 =  4.2335073124E+01
+  Eigenv070 =  4.7313102470E+01
+  Eigenv071 =  5.2180110201E+01
+  Eigenv072 =  5.9588451861E+01
+  Eigenv073 =  8.2112524100E+01
+  Eigenv074 =  9.2638440480E+01
+  Eigenv075 =  1.1510177442E+02
+  Eigenv076 =  1.3072120925E+02
+  Eigenv077 =  1.4339207138E+02
+  Eigenv078 =  1.5931750885E+02
+  Eigenv079 =  1.6195531396E+02
+  Eigenv080 =  1.7049249869E+02
+  Eigenv081 =  1.7053276044E+02
+  Eigenv082 =  1.7057797096E+02
+  Eigenv083 =  1.7072226147E+02
+  Eigenv084 =  1.7092555877E+02
+  Eigenv085 =  1.7121126066E+02
+  Eigenv086 =  1.7159810578E+02
+  Eigenv087 =  1.7303734024E+02
+  Eigenv088 =  1.7354946450E+02
+  Eigenv089 =  1.7363492297E+02
+  Eigenv090 =  1.7377904320E+02
+  Eigenv091 =  1.7398189886E+02
+  Eigenv092 =  1.7426059835E+02
+  Eigenv093 =  1.7446017482E+02
+  Eigenv094 =  1.7463002584E+02
+  Eigenv095 =  1.7616371671E+02
+  Eigenv096 =  1.7724501182E+02
+  Eigenv097 =  1.8182054021E+02
+  Eigenv098 =  2.1034357207E+02
+  Eigenv099 =  2.1466544247E+02
+  Eigenv100 =  2.2729645479E+02
+  Eigenv101 =  2.4014871342E+02
+  Eigenv102 =  3.6029175712E+02
+  Eigenv103 =  7.0151831835E+02
+  Eigenv104 =  7.2025710032E+02
+  Eigenv105 =  9.3874137377E+02
+  Eigenv106 =  9.7942711949E+02
+  Eigenv107 =  1.1137225440E+03
+  Eigenv108 =  1.1398402198E+03
+  Eigenv109 =  1.1645805447E+03
+  Eigenv110 =  1.1923460697E+03
+  Eigenv111 =  1.3131060212E+03
+  Eigenv112 =  1.4315743716E+03
+  Eigenv113 =  1.9350241036E+03
+  Eigenv114 =  2.5996024388E+03
+  Eigenv115 =  2.8299536372E+03
+  Eigenv116 =  3.8032578785E+03
+  Eigenv117 =  4.5037673675E+03
+  Eigenv118 =  6.0543684437E+03
+  Eigenv119 =  6.6567942037E+03
+  Eigenv120 =  7.0313711620E+03
+  Eigenv121 =  7.9940539017E+03
+  Eigenv122 =  8.0561981612E+03
+  Eigenv123 =  8.5107447610E+03
+  Eigenv124 =  1.0748233465E+04
+  Eigenv125 =  1.7964976629E+04
+  Eigenv126 =  2.4157485422E+04
+  Eigenv127 =  4.4650589934E+04
+  Eigenv128 =  4.7194759862E+04
+  Eigenv129 =  6.2985214636E+04
+  Eigenv130 =  6.6575645766E+04
+  Eigenv131 =  7.1807579513E+04
+  Eigenv132 =  9.6566653808E+04
+  Eigenv133 =  1.2593101129E+05
+  Eigenv134 =  1.3311341801E+05
+  Eigenv135 =  1.8467648510E+05
+  Eigenv136 =  1.9521104024E+05
+  Eigenv137 =  2.9452859699E+05
+  Eigenv138 =  3.1133150774E+05
+  Eigenv139 =  5.2355336939E+05
+  Eigenv140 =  5.5342482100E+05
+  Eigenv141 =  1.1778165292E+06
+  Eigenv142 =  1.2450213048E+06
+  Eigenv143 =  4.7107809137E+06
+  Eigenv144 =  4.9795824465E+06
+
+
+********************************************************************************
+************************************BUCKLING************************************
+***********************************PU-Steife************************************
+********************************************************************************
+
+Laminate: PL-Unsym
+
+D-matrix option: D-tilde matrix
+D-matrix used:
+       132.9          -1.2           5.2
+        -1.2         132.9           5.2
+         5.2           5.2          29.1
+
+Effective aspect ratio:
+  alpha_bar  = - (stiffeners specified)
+Plate geometry:
+  length     =  3.0000000000E+02
+  width      =  2.0000000000E+02
+
+Boundary conditions:
+  x          : SS
+  y          : SS
+
+Number of terms:
+  n_x        =  12
+  n_y        =  12
+
+Shape functions: Legendre polynomials
+
+Stiffeners carry load: yes (the loads are the force flows in the plate only)
+
+critical load
+  nx_crit  = -2.1814699116E-01
+  ny_crit  =  0.0000000000E+00
+  nxy_crit =  0.0000000000E+00
+
+Accuracy (the error is at least this large):
+  24 x 24 terms: critical load 0.00 % lower
+
+Eigenvalues 1 to 144
+  Eigenv001 =  2.1814699116E-01
+  Eigenv002 =  2.2946058472E-01
+  Eigenv003 =  3.0929112995E-01
+  Eigenv004 =  4.2950115475E-01
+  Eigenv005 =  5.0256336225E-01
+  Eigenv006 =  5.8292179657E-01
+  Eigenv007 =  7.0897529419E-01
+  Eigenv008 =  7.3664359921E-01
+  Eigenv009 =  7.8605125635E-01
+  Eigenv010 =  8.3180557226E-01
+  Eigenv011 =  8.4558219627E-01
+  Eigenv012 =  1.0009788630E+00
+  Eigenv013 =  1.0501743915E+00
+  Eigenv014 =  1.2328615990E+00
+  Eigenv015 =  1.3973916797E+00
+  Eigenv016 =  1.4952281587E+00
+  Eigenv017 =  1.5536608611E+00
+  Eigenv018 =  1.5826370139E+00
+  Eigenv019 =  1.6844086338E+00
+  Eigenv020 =  1.8301666055E+00
+  Eigenv021 =  1.8991555466E+00
+  Eigenv022 =  2.0200060806E+00
+  Eigenv023 =  2.3400393953E+00
+  Eigenv024 =  2.4396218874E+00
+  Eigenv025 =  2.6077148108E+00
+  Eigenv026 =  2.6351327461E+00
+  Eigenv027 =  2.6412350480E+00
+  Eigenv028 =  2.7718267135E+00
+  Eigenv029 =  2.8998651088E+00
+  Eigenv030 =  2.9335674355E+00
+  Eigenv031 =  3.0886415126E+00
+  Eigenv032 =  3.4496767596E+00
+  Eigenv033 =  3.4878425517E+00
+  Eigenv034 =  3.5389382835E+00
+  Eigenv035 =  3.6336484279E+00
+  Eigenv036 =  3.8451658813E+00
+  Eigenv037 =  4.0330086807E+00
+  Eigenv038 =  4.2241637951E+00
+  Eigenv039 =  4.2492397094E+00
+  Eigenv040 =  4.4645291352E+00
+  Eigenv041 =  4.5732075572E+00
+  Eigenv042 =  4.6299678419E+00
+  Eigenv043 =  4.7352750837E+00
+  Eigenv044 =  4.7925617823E+00
+  Eigenv045 =  5.4978663431E+00
+  Eigenv046 =  5.5456096678E+00
+  Eigenv047 =  5.6844149539E+00
+  Eigenv048 =  6.8318747790E+00
+  Eigenv049 =  7.1263640949E+00
+  Eigenv050 =  7.1399310807E+00
+  Eigenv051 =  7.4244803262E+00
+  Eigenv052 =  8.0926550703E+00
+  Eigenv053 =  8.5051815914E+00
+  Eigenv054 =  9.9945299797E+00
+  Eigenv055 =  1.0198320236E+01
+  Eigenv056 =  1.1041419786E+01
+  Eigenv057 =  1.2246115813E+01
+  Eigenv058 =  1.2782377848E+01
+  Eigenv059 =  1.3468832594E+01
+  Eigenv060 =  1.4766640375E+01
+  Eigenv061 =  1.4920842633E+01
+  Eigenv062 =  1.5199317995E+01
+  Eigenv063 =  1.5485433775E+01
+  Eigenv064 =  1.5661904571E+01
+  Eigenv065 =  1.5889120677E+01
+  Eigenv066 =  1.6359074298E+01
+  Eigenv067 =  1.6630579621E+01
+  Eigenv068 =  1.6888382418E+01
+  Eigenv069 =  1.7219025887E+01
+  Eigenv070 =  1.7835982137E+01
+  Eigenv071 =  1.9670553306E+01
+  Eigenv072 =  2.0052832720E+01
+  Eigenv073 =  2.0200341777E+01
+  Eigenv074 =  2.0446804320E+01
+  Eigenv075 =  2.0477260234E+01
+  Eigenv076 =  2.0900820720E+01
+  Eigenv077 =  2.1079367026E+01
+  Eigenv078 =  2.1499361689E+01
+  Eigenv079 =  2.1548853635E+01
+  Eigenv080 =  2.2803158800E+01
+  Eigenv081 =  2.3708804477E+01
+  Eigenv082 =  2.4227576225E+01
+  Eigenv083 =  2.4901234403E+01
+  Eigenv084 =  2.5559078284E+01
+  Eigenv085 =  2.7293548689E+01
+  Eigenv086 =  2.8996747006E+01
+  Eigenv087 =  3.2824812202E+01
+  Eigenv088 =  3.4948743332E+01
+  Eigenv089 =  3.6178674846E+01
+  Eigenv090 =  3.7871573242E+01
+  Eigenv091 =  4.3771563539E+01
+  Eigenv092 =  4.6375121505E+01
+  Eigenv093 =  4.8411386101E+01
+  Eigenv094 =  5.1654146742E+01
+  Eigenv095 =  5.7522735967E+01
+  Eigenv096 =  5.9015643488E+01
+  Eigenv097 =  5.9547047147E+01
+  Eigenv098 =  7.8983847917E+01
+  Eigenv099 =  9.5784386708E+01
+  Eigenv100 =  9.6786343765E+01
+  Eigenv101 =  1.0018605630E+02
+  Eigenv102 =  1.1126391346E+02
+  Eigenv103 =  1.1161035651E+02
+  Eigenv104 =  1.2192048116E+02
+  Eigenv105 =  1.4051531594E+02
+  Eigenv106 =  1.7176837475E+02
+  Eigenv107 =  1.7724806074E+02
+  Eigenv108 =  2.2139109551E+02
+  Eigenv109 =  2.3084402171E+02
+  Eigenv110 =  3.0161129168E+02
+  Eigenv111 =  3.1397312320E+02
+  Eigenv112 =  3.7393473518E+02
+  Eigenv113 =  4.4880624597E+02
+  Eigenv114 =  6.4960439926E+02
+  Eigenv115 =  6.6983328354E+02
+  Eigenv116 =  6.9707598517E+02
+  Eigenv117 =  9.0640077694E+02
+  Eigenv118 =  1.2332310758E+03
+  Eigenv119 =  2.6468996631E+03
+  Eigenv120 =  2.6513341523E+03
+  Eigenv121 =  2.8134164982E+03
+  Eigenv122 =  6.0411872840E+03
+  Eigenv123 =  1.0731756577E+04
+  Eigenv124 =  1.0989902065E+04
+  Eigenv125 =  1.6765514466E+04
+  Eigenv126 =  2.4147381293E+04
+  Eigenv127 =  3.3896416207E+04
+  Eigenv128 =  4.5239999561E+04
+  Eigenv129 =  7.8294027953E+04
+  Eigenv130 =  8.0806645413E+04
+  Eigenv131 =  8.1136123339E+04
+  Eigenv132 =  8.1140754368E+04
+  Eigenv133 =  8.1515729008E+04
+  Eigenv134 =  8.1542652814E+04
+  Eigenv135 =  8.1545888964E+04
+  Eigenv136 =  8.1627255106E+04
+  Eigenv137 =  8.1808700862E+04
+  Eigenv138 =  8.2223006839E+04
+  Eigenv139 =  8.3432451622E+04
+  Eigenv140 =  8.4944000897E+04
+  Eigenv141 =  9.0097258239E+04
+  Eigenv142 =  1.1057806351E+05
+  Eigenv143 =  6.7838876719E+05
+  Eigenv144 =  9.2200559796E+05
+
+
