@@ -19,6 +19,7 @@ import type { BoundaryCondition } from "../generated/BoundaryCondition";
 import type { Vec3 } from "../gl/mat4";
 import { add, meshBuilder, scaled, type AnnotationMesh } from "./annotation";
 import { SYMBOL_SIZE, type PlateFrame } from "./frame";
+import type { HeightAt } from "./loads";
 
 /** How one single edge is held. */
 export type EdgeCondition = "S" | "C" | "F";
@@ -119,6 +120,33 @@ export function supportMesh(
     }
   }
 
+  return mesh.build();
+}
+
+/**
+ * Supports right across the plate, a prism under the body at each place: a
+ * specimen rests on two of them and overhangs. They follow the drawn body,
+ * whose underside they touch.
+ *
+ * @param places - from the centre of the plate along x, in its own unit
+ */
+export function lineSupportMesh(places: readonly number[], frame: PlateFrame, height: HeightAt, size = SYMBOL_SIZE): AnnotationMesh {
+  const mesh = meshBuilder();
+  const y = frame.halfWidth;
+  for (const place of places) {
+    const x = place * frame.scale;
+    const ridge = height(0.5 + x / (2 * frame.halfLength), 0.5) - frame.halfThickness;
+    const foot = ridge - size;
+    const half = size / 2;
+    const [a, b]: Vec3[] = [[x, -y, ridge], [x, y, ridge]];
+    const [c, d]: Vec3[] = [[x - half, -y, foot], [x - half, y, foot]];
+    const [e, f]: Vec3[] = [[x + half, -y, foot], [x + half, y, foot]];
+    mesh.quad(a, b, d, c);
+    mesh.quad(a, b, f, e);
+    mesh.quad(c, d, f, e);
+    mesh.triangle(a, c, e);
+    mesh.triangle(b, d, f);
+  }
   return mesh.build();
 }
 

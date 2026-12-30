@@ -386,3 +386,56 @@ fn raw_data_holds_everything() {
     close("reactions", -0.01 * 500.0 * 300.0, sum, 1e-3);
     assert!(raw.notes.iter().any(|n| n.en.contains("stiffness matrix is missing")));
 }
+
+/// The kernel holds a specimen at three corners of its overhang. What is shown
+/// must count from the supports instead, as the deflection of the summary does.
+#[test]
+fn a_specimen_rests_on_its_supports() {
+    // Not symmetric to the middle in y: the faces couple bending and twisting
+    let mut r = request(laminate("cfk", 0.25, &[30.0, 0.0]));
+    r.input = SandwichInput {
+        structure: SandwichStructure::Bending,
+        mesh: SandwichMesh::Coarse,
+        width: 60.0,
+        support_span: 400.0,
+        load_span: 200.0,
+        force: 600.0,
+        ..r.input
+    };
+    let s = run(&r);
+    let (nx, ny) = (s.x.len(), s.y.len());
+    let deflection = s.summary.deflection;
+    let w = |i: usize, j: usize| s.output.displacement[((nx + i) * ny + j) * 3 + 2];
+    let at = |x: f64| s.x.iter().position(|v| (v - x).abs() < 1e-9).unwrap();
+    let (left, centre, right) = (at(-200.0), at(0.0), at(200.0));
+    for i in [left, right] {
+        close("support", 0.0, w(i, ny / 2), 1e-9 * deflection.abs());
+    }
+    close("same reference", deflection, w(centre, ny / 2), 1e-9 * deflection.abs());
+    close("no tilt", 0.0, w(left, ny - 1) - w(left, 0) + w(right, ny - 1) - w(right, 0), 1e-9 * deflection.abs());
+
+    // The nodes of the raw data move with it
+    let raw = &s.output.raw;
+    let nodes: Vec<_> = raw.nodes.as_chunks::<3>().0.iter().zip(raw.displacement.as_chunks::<3>().0).collect();
+    let node = |x: f64, y: f64, z: f64| *nodes.iter().find(|(p, _)| (p[0] - x).abs() + (p[1] - y).abs() + (p[2] - z).abs() < 1e-9).unwrap().1;
+    close("node", 0.0, node(-200.0, 0.0, 0.0)[2], 1e-9 * deflection.abs());
+    close("node", deflection, node(0.0, 0.0, 0.0)[2], 1e-9 * deflection.abs());
+}
+
+/// The supports of a specimen are pressures in the model, but not loads.
+#[test]
+fn the_supports_of_a_specimen_carry_the_load() {
+    for (load_span, force) in [(200.0, 600.0), (0.0, -250.0)] {
+        let mut r = request(laminate("iso", 1.0, &[0.0]));
+        r.input = SandwichInput { structure: SandwichStructure::Bending, width: 60.0, support_span: 400.0, load_span, force, ..r.input };
+        let raw = &run(&r).output.raw;
+        let sum = |forces: &[f64], left: bool| -> f64 {
+            let all = raw.nodes.as_chunks::<3>().0.iter().zip(forces.as_chunks::<3>().0);
+            all.filter(|(p, _)| (p[0] < 0.0) == left).map(|(_, f)| f[2]).sum()
+        };
+        for left in [true, false] {
+            close("support", force / 2.0, sum(&raw.reaction, left), 1e-6 * f64::abs(force));
+        }
+        close("load", -force, sum(&raw.load, true) + sum(&raw.load, false), 1e-6 * f64::abs(force));
+    }
+}

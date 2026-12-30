@@ -94,6 +94,9 @@ export interface PlateView3DProps {
   bcX?: BoundaryConditionId;
   /** Condition of the two edges normal to y. */
   bcY?: BoundaryConditionId;
+  /** Supports right across the plate instead, at these places along x from its
+   *  centre. Hold it stable like `load`. */
+  lineSupports?: readonly number[];
   /**
    * What loads the plate. Hold this stable across renders - a fresh object
    * every time would rebuild the arrows and re-upload their buffers for a
@@ -147,6 +150,7 @@ export const PlateView3D = memo(function PlateView3D({
   scale = "diverging",
   bcX,
   bcY,
+  lineSupports,
   load,
   stiffeners,
   layers,
@@ -227,8 +231,8 @@ export const PlateView3D = memo(function PlateView3D({
   const loadArrows = useMemo(() => plateLoadArrows(load, body.frame, sampler), [load, body, sampler]);
 
   const annotation = useMemo(
-    () => plateAnnotation(body.frame, sampler, loadArrows, bcX, bcY, stiffeners),
-    [bcX, bcY, body, loadArrows, stiffeners, sampler],
+    () => plateAnnotation(body.frame, sampler, loadArrows, bcX, bcY, stiffeners, lineSupports),
+    [bcX, bcY, lineSupports, body, loadArrows, stiffeners, sampler],
   );
 
   const requestRender = useCallback(() => {
@@ -535,7 +539,7 @@ export const PlateView3D = memo(function PlateView3D({
         layers={layers}
         onToggle={onToggleLayer}
         available={{
-          supports: Boolean(bcX && bcY),
+          supports: Boolean((bcX && bcY) || lineSupports),
           loads: loadArrows.arrows.length > 0,
           stiffeners: Boolean(stiffeners?.length),
         }}
