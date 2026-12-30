@@ -299,42 +299,9 @@ export const ABAQUS_TSAI_WU_KEYS = {
   sigBiax: "abaqus_tsai_wu.sig_biax",
 } as const;
 
-// Sensible starting values for every criterion's additional parameters, so a
-// newly created material works with any criterion the user picks without
-// first hitting a "missing additional value" error - the Rust core requires
-// each key to be explicitly present (it never assumes a default), and 0 would
-// be a *wrong* default for some of these (e.g. Puck's p_spd is a divisor).
-export const DEFAULT_ADDITIONAL_VALUES: Record<string, number> = {
-  [MAX_STRAIN_KEYS.epsX]: 0.01,
-  [MAX_STRAIN_KEYS.epsY]: 0.01,
-  [MAX_STRAIN_KEYS.gammaXy]: 0.02,
-  [MAX_STRAIN_KEYS.globalLocal]: 0,
-  [TSAI_WU_KEYS.f12Star]: -0.5,
-  [PUCK_KEYS.pSpd]: 0.3,
-  [PUCK_KEYS.pSpz]: 0.35,
-  [PUCK_KEYS.a0]: 0.5,
-  [PUCK_KEYS.lambdaMin]: 0.5,
-  [ROTEM_KEYS.em]: 4500,
-  [ROTEM_KEYS.rmc]: 50,
-  [ROTEM_KEYS.rmt]: 50,
-  [FMC_KEYS.mueSp]: 0.3,
-  [FMC_KEYS.m]: 1.5,
-  [ZTL_KEYS.f12Star]: -0.5,
-  [ABAQUS_TSAI_WU_KEYS.f12Star]: -0.5,
-  [ABAQUS_TSAI_WU_KEYS.sigBiax]: 0,
-  [AUTODESK_TSAI_WU_KEYS.f12Star]: -0.5,
-  [AUTODESK_TSAI_WU_KEYS.sigBiax]: 0,
-  [AUTODESK_HASHIN_KEYS.alpha]: 1,
-  [AUTODESK_HASHIN_KEYS.r23]: 150,
-  [LS_DYNA_KEYS.changChangBeta]: 0,
-  [LS_DYNA_KEYS.tsaiWuBeta]: 0,
-  [LS_DYNA_KEYS.camanhoG1c]: 0.28,
-  [LS_DYNA_KEYS.camanhoG2c]: 0.79,
-  [LS_DYNA_KEYS.pinhoAlpha0]: 53,
-  [ANSYS_LARC03_KEYS.g1c]: 0.28,
-  [ANSYS_LARC03_KEYS.g2c]: 0.79,
-  [ANSYS_LARC03_KEYS.alpha0]: 53,
-};
+// The starting values of every criterion's parameters, so that a new material
+// works with any criterion. They are the core's, and with that eLamX's.
+export { DEFAULT_ADDITIONAL_VALUES } from "./generated/defaultAdditionalValues";
 
 export const emptyLoads = (): LoadsDto => ({
   n_x: 0,
