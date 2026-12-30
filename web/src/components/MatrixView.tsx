@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleCheck, CircleX } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleX } from "lucide-react";
 import type { FailureMetric } from "../lib/failureMetric";
 import { isFailing } from "../lib/failureMetric";
 import type { PointResult } from "../lib/study/evaluate";
 import type { MatrixAxis, MatrixLayout } from "../lib/study/plan";
 import { axisLabel, matrixValue } from "../lib/study/tables";
 import { QuantityDisplay } from "./QuantityDisplay";
+import { useIsNarrow } from "../lib/useIsMobile";
 import { useT } from "../i18n";
 
 // The criteria matrix of F4.1: many laminates against many load cases (or
@@ -23,6 +24,8 @@ import { useT } from "../i18n";
 // without a mouse.
 
 const ROW_HEIGHT = 34;
+/** A cell is a button, and below the desktop a finger presses it. */
+const TOUCH_ROW_HEIGHT = 45;
 const VIRTUAL_FROM = 50;
 const OVERSCAN = 8;
 
@@ -32,11 +35,13 @@ export interface MatrixViewProps {
   metric: FailureMetric;
   transpose: boolean;
   corner: string;
+  materialName: (id: string) => string;
   onOpen: (row: number, col: number) => void;
 }
 
-export function MatrixView({ layout, points, metric, transpose, corner, onOpen }: MatrixViewProps) {
+export function MatrixView({ layout, points, metric, transpose, corner, materialName, onOpen }: MatrixViewProps) {
   const t = useT();
+  const rowHeight = useIsNarrow() ? TOUCH_ROW_HEIGHT : ROW_HEIGHT;
   const rowAxes: MatrixAxis[] = transpose ? layout.cols : layout.rows;
   const colAxes: MatrixAxis[] = transpose ? layout.rows : layout.cols;
   // Back to the plan's orientation, where the points are.
@@ -49,9 +54,9 @@ export function MatrixView({ layout, points, metric, transpose, corner, onOpen }
   const pendingFocus = useRef(false);
 
   const virtual = rowAxes.length >= VIRTUAL_FROM;
-  const first = virtual ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN) : 0;
+  const first = virtual ? Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN) : 0;
   const last = virtual
-    ? Math.min(rowAxes.length, Math.ceil((scrollTop + viewport) / ROW_HEIGHT) + OVERSCAN)
+    ? Math.min(rowAxes.length, Math.ceil((scrollTop + viewport) / rowHeight) + OVERSCAN)
     : rowAxes.length;
 
   useLayoutEffect(() => {
@@ -83,9 +88,9 @@ export function MatrixView({ layout, points, metric, transpose, corner, onOpen }
     const c = Math.min(colAxes.length - 1, Math.max(0, focus[1] + delta[1]));
     const el = scroller.current;
     if (el && virtual) {
-      const top = r * ROW_HEIGHT;
-      if (top < el.scrollTop + ROW_HEIGHT) el.scrollTop = Math.max(0, top - ROW_HEIGHT);
-      else if (top > el.scrollTop + el.clientHeight - 2 * ROW_HEIGHT) el.scrollTop = top - el.clientHeight + 2 * ROW_HEIGHT;
+      const top = r * rowHeight;
+      if (top < el.scrollTop + rowHeight) el.scrollTop = Math.max(0, top - rowHeight);
+      else if (top > el.scrollTop + el.clientHeight - 2 * rowHeight) el.scrollTop = top - el.clientHeight + 2 * rowHeight;
     }
     pendingFocus.current = true;
     setFocus([r, c]);
@@ -120,6 +125,16 @@ export function MatrixView({ layout, points, metric, transpose, corner, onOpen }
       );
     }
     const value = matrixValue(layout, points, pr, pc, metric);
+    if (value === null && point.missingStrengths) {
+      const reason = `${t("comparison.strength.unknown")}: ${t("verdict.missingStrengths", { names: point.missingStrengths.map(materialName).join(", ") })}`;
+      return (
+        <td key={c} className="matrix-cell unknown">
+          <button type="button" className="matrix-cell-button" {...common} title={reason} aria-label={reason}>
+            <CircleHelp size={14} aria-hidden="true" /> ?
+          </button>
+        </td>
+      );
+    }
     if (value === null) {
       return (
         <td key={c} className="matrix-cell gap">
@@ -139,9 +154,9 @@ export function MatrixView({ layout, points, metric, transpose, corner, onOpen }
           title={`${axisLabel(rowAxes[r], t)} · ${axisLabel(colAxes[c], t)}`}
         >
           {failing ? (
-            <CircleX size={13} aria-label={t("compare.fails")} />
+            <CircleX size={13} aria-label={t("comparison.strength.fails")} />
           ) : (
-            <CircleCheck size={13} aria-label={t("compare.holds")} />
+            <CircleCheck size={13} aria-label={t("comparison.strength.holds")} />
           )}
           <QuantityDisplay category="reserveFactor" value={value} />
         </button>
@@ -170,11 +185,11 @@ export function MatrixView({ layout, points, metric, transpose, corner, onOpen }
           </tr>
         </thead>
         <tbody>
-          {first > 0 && <tr aria-hidden="true" style={{ height: first * ROW_HEIGHT }} />}
+          {first > 0 && <tr aria-hidden="true" style={{ height: first * rowHeight }} />}
           {rowAxes.slice(first, last).map((axis, i) => {
             const r = first + i;
             return (
-              <tr key={axis.id} style={virtual ? { height: ROW_HEIGHT } : undefined}>
+              <tr key={axis.id} style={virtual ? { height: rowHeight } : undefined}>
                 <th scope="row" title={axisLabel(axis, t)}>
                   {axisLabel(axis, t)}
                 </th>
@@ -182,7 +197,7 @@ export function MatrixView({ layout, points, metric, transpose, corner, onOpen }
               </tr>
             );
           })}
-          {last < rowAxes.length && <tr aria-hidden="true" style={{ height: (rowAxes.length - last) * ROW_HEIGHT }} />}
+          {last < rowAxes.length && <tr aria-hidden="true" style={{ height: (rowAxes.length - last) * rowHeight }} />}
         </tbody>
       </table>
     </div>

@@ -337,7 +337,7 @@ export async function collectResults(
     for (const study of project.studies ?? []) {
       const plan = studyRunner.plan(study);
       try {
-        studies.push({ study, plan, points: plan.layout ? await studyRunner.run(study, plan) : [] });
+        studies.push({ study, plan, points: plan.layout ? await studyRunner.run(study, plan) : [], materials: project.materials });
       } catch (error) {
         studies.push({ study, plan, points: [], error: message(error) });
       }

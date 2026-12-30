@@ -16,6 +16,8 @@ export interface CollectedStudy {
   study: StudyDef;
   plan: StudyPlan;
   points: (PointResult | undefined)[];
+  /** The project's materials, for the names of those that lack strengths. */
+  materials?: readonly { id: string; name: string }[];
   /** Why there are no results, when there are none. */
   error?: string;
 }
@@ -23,7 +25,7 @@ export interface CollectedStudy {
 export function studiesSection(studies: CollectedStudy[], ctx: ReportContext): Block[] {
   const { t } = ctx;
   const blocks: Block[] = [];
-  for (const { study, plan, points, error } of studies) {
+  for (const { study, plan, points, error, materials } of studies) {
     blocks.push({ t: "heading", level: 2, text: study.name });
     if (error || !plan.layout) {
       blocks.push({ t: "paragraph", text: t("report.error", { message: error ?? t("study.problem.unknownKind") }) });
@@ -55,6 +57,11 @@ export function studiesSection(studies: CollectedStudy[], ctx: ReportContext): B
           request: { kind: "sweep", layout: plan.layout, points, output, metric: ctx.metric },
         });
       }
+    }
+    const lacking = points.flatMap((p) => (p?.ok && p.missingStrengths ? [p.missingStrengths] : []));
+    if (lacking.length > 0) {
+      const names = [...new Set(lacking.flat())].map((id) => materials?.find((m) => m.id === id)?.name ?? id);
+      blocks.push({ t: "paragraph", text: t("comparison.study.unknown.count", { count: lacking.length, names: names.join(", ") }) });
     }
     if (gaps > 0) blocks.push({ t: "paragraph", text: t("report.study.gaps", { count: gaps }), muted: true });
   }
