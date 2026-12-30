@@ -174,6 +174,15 @@ const CORE_WORDS: Record<CoreErrorKey, readonly string[]> = {
   "coreError.input": [
     "{text} at line {line} column {column}",
   ],
+  "coreError.levels": [
+    "the load levels of ply {ply} must be greater than 0 and at most {max}",
+  ],
+  "coreError.isTube": [
+    "axial force, bending, torque and length need the calculation of a tube",
+  ],
+  "coreError.file.value": [
+    "{context}: der Wert '{text}' ist nicht zulässig",
+  ],
   "coreError.plyThickness": [
     "the thickness of ply {value} must not be negative",
   ],
@@ -357,6 +366,9 @@ const PLACES: [RegExp, string][] = [
   [/Biegesteifigkeit/g, "bending stiffness"],
   [/Verfahren/g, "method"],
   [/Modell/g, "model"],
+  [/Bolzenverbindung/g, "Bolted joint"],
+  [/Klebverbindung/g, "Bonded joint"],
+  [/Versuchsreihe/g, "Test series"],
   [/Profil/g, "profile"],
   [/Form$/g, "shape"],
 ];

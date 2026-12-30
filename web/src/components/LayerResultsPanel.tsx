@@ -1,13 +1,14 @@
-import { Fragment, memo, useEffect, useRef, useState } from "react";
-import { useAtomValue } from "jotai";
+import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { atom, useAtomValue } from "jotai";
 import { Crosshair, TriangleAlert } from "lucide-react";
 import { layerContributionsFamily } from "../store/derivedAtoms";
 import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
-import { criterionName } from "../lib/types";
+import { checkName } from "../lib/types";
 import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
-import { plyStateTable } from "../lib/rawData";
+import { plyPlaces, plyStateTable } from "../lib/rawData";
+import { strengthDetail } from "../store/detailAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
@@ -18,6 +19,7 @@ import { Panel } from "./Panel";
 import { reserveFactorNotes } from "../lib/reserveFactorNotes";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 
+const NOTHING = atom({ state: "hasData" as const, data: null });
 const SYMBOLS = { stress: ["σ∥", "σ⊥", "τ"], strain: ["ε∥", "ε⊥", "γ"] } as const;
 
 /**
@@ -44,9 +46,20 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
     if (selected !== null) detail.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  const results = known?.layers;
-  if (!results || !contributions || results.length === 0) return null;
+  // Plies whose middle was asked for; a request of its own, and only then.
+  const [middle, setMiddle] = useState(false);
+  const strength = useAtomValue(useMemo(() => (middle ? strengthDetail.result(laminateId) : NOTHING), [middle, laminateId]));
+  const middles = strength.state === "hasData" ? strength.data?.layers : undefined;
+
+  const results = useMemo(() => {
+    const layers = known?.layers;
+    return middles && layers && middles.length === layers.length ? layers.map((layer, i) => ({ ...layer, middle: middles[i].middle })) : layers;
+  }, [known, middles]);
+  if (!known || !results || !contributions || results.length === 0) return null;
   const critical = criticalLayerIndex(results);
+  const lowest = Math.min(...results.map((r) => r.middle?.rr.minimal_reserve_factor ?? Infinity).filter((rf) => !Number.isNaN(rf)));
+  // Between the surfaces a ply may be worse than at both of them.
+  const inMiddle = critical >= 0 && lowest < governingSurface(results[critical]).rf.minimal_reserve_factor;
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
   return (
@@ -69,6 +82,9 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
               </button>
             ))}
           </div>
+          <button type="button" aria-pressed={middle} className={middle ? "toggle active" : "toggle"} onClick={() => setMiddle(!middle)}>
+            {t("strength.middle")}
+          </button>
           <MetricToggle />
           <TableActions
             table={() => plyStateTable(results, contributions, { t, locale, quantity, system: "local" })}
@@ -100,11 +116,11 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
             const governing = governingSurface(r).position;
             return (
               <Fragment key={r.layer_number}>
-                {(["upper", "lower"] as const).map((side) => {
-                  const rf = side === "upper" ? r.rr_upper : r.rr_lower;
-                  const state = side === "upper" ? r.sss_upper : r.sss_lower;
+                {plyPlaces(r).map(({ side, offset, local: state, rf, governing: criterion, level }, _, places) => {
                   const shown = toMetric(rf.minimal_reserve_factor, metric);
-                  const decides = index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
+                  const decides = inMiddle
+                    ? side === "middle" && rf.minimal_reserve_factor === lowest
+                    : index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
                   const className = [
                     side,
                     decides ? "critical" : null,
@@ -117,7 +133,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                     <tr key={side} className={className} onClick={() => setSelected((s) => (s === index ? null : index))}>
                       {side === "upper" && (
                         <>
-                          <td rowSpan={2}>
+                          <td rowSpan={places.length}>
                             <button
                               type="button"
                               className="ply-open"
@@ -127,13 +143,13 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                               {r.layer_number}
                             </button>
                           </td>
-                          <td rowSpan={2} className="num">
+                          <td rowSpan={places.length} className="num">
                             <QuantityDisplay category="angle" value={ply.angle_deg} />
                           </td>
                         </>
                       )}
                       <td className="num wide-only">
-                        {formatSignificant(ply.zm + ((side === "upper" ? 1 : -1) * ply.thickness) / 2, 4, locale)}
+                        {formatSignificant(ply.zm + (offset * ply.thickness) / 2, 4, locale)}
                       </td>
                       {state[quantity].map((value, i) => (
                         <td className="num" key={i}>
@@ -146,7 +162,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                       </td>
                       <td className="wide-only">{failureModeLabel(locale, rf.failure_name) || "–"}</td>
                       <td className="wide-only widest-only">
-                        {criterionName(side === "upper" ? r.governing_upper : r.governing_lower, t)}
+                        {checkName(criterion, level, t, locale)}
                       </td>
                     </tr>
                   );

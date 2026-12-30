@@ -12,6 +12,7 @@ import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
 import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import type { PressureVesselInputDto, PressureVesselResponse } from "../lib/types";
+import { isTube } from "../lib/isTube";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
 
@@ -44,9 +45,11 @@ export const pressureVesselInputFamily = activeInputFamily("pressureVessel", pre
 setDefaultInput("pressureVessel", defaultPressureVesselInput);
 
 export const pressureVesselResponseFamily = atomFamily((laminateId: string) =>
-  atom<Promise<PressureVesselResponse>>(async (get) => {
+  atom<Promise<PressureVesselResponse | null>>(async (get) => {
     const { laminate, materials } = get(laminateRequestFamily(laminateId));
     const input = get(pressureVesselInputFamily(laminateId));
+    // A tube is a calculation of its own: `tubeDetail`.
+    if (isTube(input)) return null;
     const json = await elamx.compute_pressure_vessel(
       JSON.stringify({ laminate, materials, input }),
       laminateId,
@@ -62,7 +65,7 @@ export const loadablePressureVesselFamily = atomFamily((laminateId: string) =>
 function selectFromResult<T>(laminateId: string, selector: (r: PressureVesselResponse) => T) {
   return selectAtom(
     loadablePressureVesselFamily(laminateId),
-    (state) => (state.state === "hasData" ? selector(state.data) : null),
+    (state) => (state.state === "hasData" && state.data ? selector(state.data) : null),
     equal,
   );
 }

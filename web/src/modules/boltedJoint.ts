@@ -1,7 +1,9 @@
+import { lazyPage } from "../lib/lazyPage";
 import type { LaminateModule } from "./types";
 
-// Nothing to show yet: set `Content` once there is.
 export const boltedJoint: LaminateModule = {
   scope: "laminate",
-  Content: null,
+  Content: lazyPage(() => import("../components/details/BoltedJointContent").then((m) => m.BoltedJointContent)),
+  Summary: lazyPage(() => import("../components/details/BoltedJointSummary").then((m) => m.BoltedJointSummary), true),
+  raw: { entry: "compute_bolted_joint" },
 };

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { NotchSection } from "./details/NotchSection";
 import { useAtom, useAtomValue } from "jotai";
 import { cutoutFormula, howProps } from "../lib/formulas";
 import { cutoutErrorFamily, cutoutInputFamily, loadableCutoutFamily } from "../store/cutoutAtoms";
@@ -239,6 +240,7 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
             )}
           </Panel>
         )}
+        <NotchSection laminateId={laminateId} />
       </div>
     </CalculationPage>
   );

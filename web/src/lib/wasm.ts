@@ -327,6 +327,8 @@ async function call(
   });
 }
 
+const live = (fn: WasmEntryPoint) => (request: string, slot?: string) => call(fn, [request], slot ?? null);
+
 /** The calculation core. Every method takes and returns JSON, and rejects with
  *  the core's own message - the same contract the direct calls had.
  *
@@ -378,12 +380,29 @@ export const elamx = {
   resolve_micromechanics: (request: string, slot?: string) =>
     call("resolve_micromechanics", [request], slot ?? null),
 
+  // The details. Their errors are a `DetailError` as JSON.
+  compute_notch: live("compute_notch"),
+  compute_bolted_joint: live("compute_bolted_joint"),
+  compute_bonded_joint: live("compute_bonded_joint"),
+  compute_profile: live("compute_profile"),
+  compute_strength: live("compute_strength"),
+  compute_load_cases: live("compute_load_cases"),
+  compute_interlaminar_shear: live("compute_interlaminar_shear"),
+  compute_corner_unfolding: live("compute_corner_unfolding"),
+  compute_tube: live("compute_tube"),
+  compute_coupon_test: live("compute_coupon_test"),
+  compute_ply_thickness: live("compute_ply_thickness"),
+
   // One-shot user actions, never superseded: each is asked for once, by a
   // click, and its answer is the only one that was ever wanted.
   /** The numbers behind a calculation: `method` is the name of its entry point,
    *  `request` the same request; answers with `RawData`. */
   compute_raw: (method: WasmEntryPoint, request: string, options: Partial<RawOptions> = {}) =>
     call("compute_raw", [method, request, JSON.stringify(options)]),
+  calibrate_notch_distance: live("calibrate_notch_distance"),
+  compute_first_ply_failure_stress: live("compute_first_ply_failure_stress"),
+  profile_to_stiffener: live("profile_to_stiffener"),
+  take_over_strength: live("take_over_strength"),
   core_version: () => call("core_version", []),
   optimize: (request: string) => call("optimize", [request]),
   import_elamx: (xml: string) => call("import_elamx", [xml]),

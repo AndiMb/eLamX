@@ -17,6 +17,7 @@ import { Sym } from "./Sym";
 import { SpringInOutlineView } from "./charts/SpringInOutlineView";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { formatSignificant } from "../lib/numberFormat";
+import { CornerSection } from "./details/CornerSection";
 import { useLocale, useT } from "../i18n";
 
 // How far a corner cured from this laminate closes when it leaves the tool.
@@ -229,6 +230,7 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
             </HowWasThisComputed>
           </Panel>
         )}
+        <CornerSection laminateId={laminateId} />
       </div>
     </CalculationPage>
   );

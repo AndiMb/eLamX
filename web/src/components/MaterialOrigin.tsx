@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { Info } from "./Info";
 import { BASIS_KEYS, originOf } from "../lib/materialOrigin";
 import type { CatalogBasis } from "../lib/materialCatalog";
@@ -34,6 +35,18 @@ export function OriginList({
   );
 }
 
+/** The strengths by the core's names. */
+const SYMBOLS: Record<string, string> = {
+  r_par_ten: "R∥,t",
+  r_par_com: "R∥,c",
+  r_nor_ten: "R⊥,t",
+  r_nor_com: "R⊥,c",
+  r_shear: "R∥⊥",
+  r13: "R13",
+  r23: "R23",
+  r33t: "R33,t",
+};
+
 export function MaterialOrigin({ material }: { material: MaterialDto }) {
   const t = useT();
   const origin = originOf(material);
@@ -51,6 +64,16 @@ export function MaterialOrigin({ material }: { material: MaterialDto }) {
         </>
       ) : (
         <p className="hint">{t("materialPage.origin.none")}</p>
+      )}
+      {(material.origins ?? []).length > 0 && (
+        <dl>
+          {material.origins!.map(({ strength, source, basis }) => (
+            <Fragment key={`${strength}|${source}`}>
+              <dt>{t("materialPage.origin.test", { strength: SYMBOLS[strength] ?? strength })}</dt>
+              <dd>{[source, basis].filter(Boolean).join(" · ")}</dd>
+            </Fragment>
+          ))}
+        </dl>
       )}
     </section>
   );

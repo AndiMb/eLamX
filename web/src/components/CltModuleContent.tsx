@@ -3,6 +3,9 @@ import { laminateConfigFamily, loadCasesOf } from "../store/laminateAtoms";
 import { ResultsSection } from "./ResultsSection";
 import { EquationPanel } from "./EquationPanel";
 import { LoadCaseBar } from "./LoadCaseBar";
+import { lazyPage } from "../lib/lazyPage";
+
+const ShearSection = lazyPage(() => import("./details/ShearSection").then((m) => m.ShearSection), true);
 
 // The content behind the "clt" entry in MODULE_REGISTRY - eLamX's
 // "Berechnung". The failure criterion is set per ply (LaminatePage), its
@@ -16,6 +19,7 @@ export function CltModuleContent({ laminateId }: { laminateId: string }) {
       {cases.length > 1 && <LoadCaseBar laminateId={laminateId} />}
       <EquationPanel laminateId={laminateId} />
       <ResultsSection laminateId={laminateId} />
+      <ShearSection laminateId={laminateId} />
     </div>
   );
 }

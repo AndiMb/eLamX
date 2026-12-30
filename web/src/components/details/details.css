@@ -1,0 +1,198 @@
+/* The pages of the details: joints, profiles, notches, tubes, tests. */
+
+.details-notes {
+  display: grid;
+  gap: var(--s-1);
+  max-width: var(--measure);
+  margin: var(--s-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.details-notes li {
+  display: flex;
+  gap: var(--s-2);
+}
+
+.details-notes .warned {
+  color: var(--text);
+}
+
+.details-notes svg {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--warn);
+}
+
+.details-tips {
+  display: grid;
+  gap: var(--s-2);
+  margin: 0;
+}
+
+.details-tips dt {
+  font-weight: 600;
+}
+
+.details-tips dd {
+  margin: 0;
+}
+
+.details-incomplete {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.details-sketch {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.details-sketch text {
+  fill: var(--text-2);
+  font-size: 11px;
+}
+
+.details-sketch .plate {
+  fill: color-mix(in srgb, var(--viz-series-1, var(--accent)) 24%, var(--card));
+  stroke: var(--viz-series-1, var(--accent));
+}
+
+.details-sketch .plate.other {
+  fill: var(--inset);
+  stroke: var(--border-strong, var(--text-muted));
+}
+
+.details-sketch .bolt {
+  fill: var(--text-2);
+}
+
+.details-sketch .bolt.critical {
+  fill: var(--danger);
+}
+
+.details-sketch .guide {
+  stroke: var(--text-muted);
+  fill: none;
+}
+
+.details-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-4);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+
+.details-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.details-legend i {
+  width: 18px;
+  border-top: 2px solid;
+}
+
+.details-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: var(--s-4);
+  align-items: start;
+}
+
+.details-pair > * {
+  min-width: 0;
+}
+
+.details-values {
+  width: 100%;
+  min-height: 150px;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin-top: var(--s-3);
+}
+
+.panel.details-fold {
+  padding: 0;
+}
+
+.details-fold > h2 {
+  margin: 0;
+}
+
+.details-fold > h2 button {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--s-4);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.details-fold > h2 svg {
+  flex: 0 0 auto;
+  transition: transform 120ms;
+}
+
+.details-fold > h2 [aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.details-fold > .details-notes {
+  margin: 0 var(--s-4) var(--s-3);
+}
+
+.details-fold-body {
+  display: grid;
+  gap: var(--s-4);
+  padding: 0 var(--s-4) var(--s-4);
+}
+
+.details-fold-body > * {
+  min-width: 0;
+}
+
+.details-dialog .calc-fields {
+  margin: 0;
+}
+
+.details-dialog.wide {
+  width: min(960px, calc(100vw - 24px));
+}
+
+.details-dialog .calc-wide {
+  overflow-x: auto;
+}
+
+@media (max-width: 1023px) {
+  .details-actions button,
+  .details-dialog button:not(.info-button, .sign-button),
+  .details-dialog select,
+  .details-dialog input:not([type="checkbox"]) {
+    min-height: 44px;
+  }
+}
+
+.details-sketch .plate.deciding {
+  fill: color-mix(in srgb, var(--danger) 30%, var(--card));
+  stroke: var(--danger);
+}

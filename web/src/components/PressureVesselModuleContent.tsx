@@ -21,6 +21,8 @@ import { Quantity } from "./Quantity";
 import { Sym } from "./Sym";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { Panel } from "./Panel";
+import { TubeSection } from "./details/TubeSection";
+import { isTube } from "../lib/isTube";
 import { useLocale, useT } from "../i18n";
 
 // The content behind the "pressureVessel" entry in MODULE_REGISTRY: a
@@ -58,6 +60,9 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
   ) => setInput((c) => ({ ...c, [key]: value }));
 
   const missing = known?.missing ?? [];
+  // A tube has results of its own: those for the pressure alone would
+  // contradict them.
+  const tube = isTube(input);
 
   return (
     <CalculationPage>
@@ -88,15 +93,19 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
               <p>{t("vessel.radiusType.hint")}</p>
             </Info>
           </div>
-          <label>
-            {t("parts.vessel.length")}
-            <Quantity category="thickness" value={length} onChange={setLength} />
-          </label>
-          <label>
-            {t("parts.vessel.diameter")}
-            <Quantity category="thickness" value={diameter} onChange={setDiameter} />
-          </label>
-          <div className="calc-note">{t("parts.vessel.sizeNote")}</div>
+          {!tube && (
+            <>
+              <label>
+                {t("parts.vessel.length")}
+                <Quantity category="thickness" value={length} onChange={setLength} />
+              </label>
+              <label>
+                {t("parts.vessel.diameter")}
+                <Quantity category="thickness" value={diameter} onChange={setDiameter} />
+              </label>
+              <div className="calc-note">{t("parts.vessel.sizeNote")}</div>
+            </>
+          )}
         </div>
       </section>
 
@@ -104,7 +113,7 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
         {error && <p className="error">{t("vessel.error", { message: error })}</p>}
         {loadableState.state === "loading" && <p className="hint">{t("results.computing")}</p>}
 
-        {summary && (
+        {summary && !tube && (
           <Panel title={t("parts.vessel.result")}>
             <ResultValues>
               <ResultValue label={<Sym base="ε" sub={t("parts.vessel.axialSub")} />}>
@@ -144,7 +153,7 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
           </Panel>
         )}
 
-        {known && plies && known.layers.length > 0 && (
+        {!tube && known && plies && known.layers.length > 0 && (
           <Panel title={t("parts.plies")}>
             {missing.length > 0 && (
               <p className="hint">
@@ -155,6 +164,7 @@ export function PressureVesselModuleContent({ laminateId }: { laminateId: string
             <p className="hint">{t("parts.plies.hint")}</p>
           </Panel>
         )}
+        <TubeSection laminateId={laminateId} />
       </div>
     </CalculationPage>
   );
