@@ -102,7 +102,7 @@ describe("der FE-Export", () => {
     expect(abaqus).toContain("0.25, , mat1, 90.0");
 
     store.set(solverSettingsAtom, { ...defaultSolverSettings(), solver: "ansys" });
-    expect(await store.get(deckFamily(ID))).toContain("RMODIF,1,13,1,0.0,0.25");
+    expect(await store.get(deckFamily(ID))).toContain("RMODIF,1,13,1,90.0,0.25\nRMODIF,1,16,1,0.0,0.25");
 
     store.set(solverSettingsAtom, { ...defaultSolverSettings(), solver: "ls_dyna" });
     const lsDyna = await store.get(deckFamily(ID));
