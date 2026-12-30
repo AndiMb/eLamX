@@ -3,7 +3,7 @@
 
 use elamx_core::draping::{drape, DrapingInput};
 use elamx_core::failure::default_additional_values;
-use elamx_core::sandwich::{calculate, SandwichCheck, SandwichRequest, SandwichWarning};
+use elamx_core::sandwich::{calculate, SandwichCheck, SandwichRequest};
 use serde_json::Value;
 
 fn number(v: &Value) -> f64 {
