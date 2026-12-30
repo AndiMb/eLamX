@@ -1,6 +1,7 @@
 // What the raw data view and the ply table share: the state of every ply as a
 // table, and the formulas behind a result. The numbers of the raw data
 // themselves come from the core - see ./rawTables.
+import { withoutLengthNoise } from "./numberFormat";
 import type { Cell, Column, TableModel } from "./export/table";
 import type { Formula } from "./formulas";
 import {
@@ -78,7 +79,7 @@ export function plyStateTable(
         r.layer_number,
         ply.angle_deg,
         t(PLACE_KEYS[side]),
-        ply.zm + half,
+        withoutLengthNoise(ply.zm + half),
         ...state[quantity],
         reserveCell(rf.minimal_reserve_factor, t),
         failureModeLabel(locale, rf.failure_name) || null,

@@ -375,6 +375,16 @@ function proofBlocks(proof: Proof, config: LaminateConfig, ctx: ReportContext): 
   ];
 }
 
+/** What each of the checks comes to, for the overview; those without one, a
+ *  spring-in angle for instance, are not in it. */
+export function proofAnswers({ proofs, config }: LaminateResults, ctx: ReportContext): { name: string; answer: ProofAnswer }[] {
+  const t = translator(ctx);
+  return proofs.flatMap((proof) => {
+    const answer = say(proof, config, ctx)?.answer;
+    return answer ? [{ name: calculationTitle(t(NAMES[proof.proof]), proof.name), answer }] : [];
+  });
+}
+
 export function proofsSection(results: LaminateResults, ctx: ReportContext): Block[] {
   return results.proofs.flatMap((proof) => proofBlocks(proof, results.config, ctx));
 }

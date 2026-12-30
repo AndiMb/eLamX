@@ -1,5 +1,6 @@
 // The shear between the plies next to the strength of the plies: what the page,
 // its head and the report say about a load case with transverse forces.
+import { withoutLengthNoise } from "../numberFormat";
 import type { DetailT } from "../../i18n/details";
 import type { InterlaminarPly } from "../generated/InterlaminarPly";
 import type { InterlaminarResult } from "../generated/InterlaminarResult";
@@ -53,7 +54,7 @@ export function shearTable(result: InterlaminarResult, angles: readonly number[]
       ply.tau_13.extreme,
       ply.tau_23.extreme,
       ply.reserve_factor,
-      ply.critical_z,
+      ply.critical_z === null ? null : withoutLengthNoise(ply.critical_z),
     ]),
   };
 }

@@ -71,7 +71,8 @@ struct CltRequest {
 
 /// All of `CltLaminate`'s engineering-constant getters, bundled for the JSON
 /// boundary. "Simple"/"fixed" = without/with Poisson restraint; "bend" =
-/// derived from bending rather than extensional stiffness.
+/// derived from bending rather than extensional stiffness. With the restraint
+/// there is no Poisson's ratio, so none is given.
 #[derive(Serialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct EngineeringConstantsDto {
@@ -83,8 +84,6 @@ struct EngineeringConstantsDto {
     ex_fixed: f64,
     ey_fixed: f64,
     g_fixed: f64,
-    nuxy_fixed: f64,
-    nuyx_fixed: f64,
     ex_bend_simple: f64,
     ey_bend_simple: f64,
     g_bend_simple: f64,
@@ -93,8 +92,6 @@ struct EngineeringConstantsDto {
     ex_bend_fixed: f64,
     ey_bend_fixed: f64,
     g_bend_fixed: f64,
-    nuxy_bend_fixed: f64,
-    nuyx_bend_fixed: f64,
     /// Seydel's orthotropy parameter.
     beta_d: f64,
     /// Transverse contraction parameter.
@@ -115,8 +112,6 @@ impl From<&CltLaminate> for EngineeringConstantsDto {
             ex_fixed: clt.ex_fixed(),
             ey_fixed: clt.ey_fixed(),
             g_fixed: clt.g_fixed(),
-            nuxy_fixed: clt.nuxy_fixed(),
-            nuyx_fixed: clt.nuyx_fixed(),
             ex_bend_simple: clt.ex_bend_simple(),
             ey_bend_simple: clt.ey_bend_simple(),
             g_bend_simple: clt.g_bend_simple(),
@@ -125,8 +120,6 @@ impl From<&CltLaminate> for EngineeringConstantsDto {
             ex_bend_fixed: clt.ex_bend_fixed(),
             ey_bend_fixed: clt.ey_bend_fixed(),
             g_bend_fixed: clt.g_bend_fixed(),
-            nuxy_bend_fixed: clt.nuxy_bend_fixed(),
-            nuyx_bend_fixed: clt.nuyx_bend_fixed(),
             beta_d: clt.beta_d(),
             nu_d: clt.nu_d(),
             gamma_d: clt.gamma_d(),

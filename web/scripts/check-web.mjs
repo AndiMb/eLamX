@@ -106,18 +106,31 @@ async function main() {
       const text = await readFile(path.join(WEB, "src", "modules", file), "utf8");
       if (/Content: null/.test(text)) continue;
       const id = file.replace(".ts", "");
+      // Those of a laminate are added below, as their address alone adds none.
+      if (/scope: "laminate"/.test(text)) continue;
       routes.push(
-        /scope: "laminate"/.test(text)
-          ? `/laminates/${laminate}/modules/${id}`
-          : /scope: "material"/.test(text)
+        /scope: "material"/.test(text)
             ? `/materials/${material}/modules/${id}`
             : `/modules/${id}`,
       );
     }
     routes.push(`/laminates/${laminate}`, "/materials/database", "/settings/format");
     const broken = [];
+    const ITEMS = `[...document.querySelectorAll("[role=menuitem]")]`;
+    const openAdd = async () => {
+      await page.evaluate(`location.hash = "/laminates/${laminate}/modules/clt"`);
+      await page.until(`location.hash.includes("/modules/clt") && document.querySelector(".result-line") && (() => { const b = document.querySelector(".calculation-tabs .add, .calculation-tabs .add button"); b?.click(); return !!b; })()`, "the button that adds a calculation");
+      return page.until(`${ITEMS}.length`, "the calculations to add");
+    };
+    const count = await openAdd();
+    // The next press of the button would only close the menu.
+    await page.evaluate(`document.querySelector("[role=menu]:popover-open").hidePopover()`);
+    for (let i = 0; i < count; i++) routes.push(i);
     for (const route of routes) {
-      await page.evaluate(`location.hash = ${JSON.stringify(route)}`);
+      if (typeof route === "number") {
+        await openAdd();
+        await page.evaluate(`${ITEMS}[${route}].click()`);
+      } else await page.evaluate(`location.hash = ${JSON.stringify(route)}`);
       const shown = await page
         .until(
           `(() => {
@@ -129,9 +142,34 @@ async function main() {
           10_000,
         )
         .catch(() => "nothing");
-      if (shown !== "shown") broken.push(`${route}: ${shown}`);
+      if (shown !== "shown") broken.push(`${typeof route === "number" ? await page.evaluate("location.hash") : route}: ${shown}`);
     }
     check(`all ${routes.length} pages open offline`, broken.length === 0, broken.join("; "));
+
+    // Typed into a field that was entered with Tab or by a press: the number is
+    // replaced, not added to.
+    await page.evaluate(`location.hash = "/materials/${material}"`);
+    const FIELDS = `[...document.querySelectorAll(".content input[inputmode=decimal]")].filter((f) => f.offsetParent)`;
+    await page.until(`${FIELDS}.length > 3`, "the material's fields");
+    const typed = [];
+    for (const press of ["Tab", "touch"]) {
+      if (press === "Tab") {
+        await page.evaluate(`${FIELDS}[1].focus()`);
+        for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 });
+      } else {
+        const at = await page.evaluate(`(() => { const f = ${FIELDS}[3]; f.scrollIntoView({ block: "center" }); const r = f.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+        await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
+        await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await page.until(`document.activeElement === ${FIELDS}[3]`, "the field's focus");
+      }
+      const before = await page.until(`document.activeElement.matches("input[inputmode=decimal]") && document.activeElement.value`, "a number field");
+      const digits = before.replace(/[^\d,].*$/, "").slice(0, 2);
+      for (const text of digits) await page.send("Input.dispatchKeyEvent", { type: "char", text });
+      typed.push([digits, await page.evaluate(`document.activeElement.value`)]);
+      await page.evaluate(`document.activeElement.blur()`);
+      await page.evaluate(`document.querySelector('[data-command="undo"], .topbar-history button')?.click()`);
+    }
+    check("what is typed replaces the number", typed.every(([a, b]) => a === b), typed.map(([a, b]) => `${a} → ${b}`).join(", "));
 
     // Both calculate with the modules' own core, which no page before needed.
     await page.evaluate(`location.hash = "/modules/draping"`);
@@ -159,7 +197,7 @@ async function main() {
     // where the browser would download it.
     await page.evaluate(`URL.createObjectURL = (blob) => { window.__pdf = blob.size; return "blob:none"; }; HTMLAnchorElement.prototype.click = () => {};
       document.querySelector(".topbar-menu").click()`);
-    await page.until(`(() => { const b = [...document.querySelectorAll("button")].find((x) => /^Report erstellen/.test(x.textContent.trim())); b?.click(); return !!b; })()`, "the report's menu entry");
+    await page.until(`(() => { const b = [...document.querySelectorAll("button")].find((x) => /^Bericht erstellen/.test(x.textContent.trim())); b?.click(); return !!b; })()`, "the report's menu entry");
     await page.until(`(() => { const b = document.querySelector("dialog button[type=submit]"); b?.click(); return !!b; })()`, "the report's button");
     const pdf = await page.until("window.__pdf", "the report", 60_000);
     check("a report is made offline", pdf > 10_000, `${Math.round(pdf / 1000)} kB`);

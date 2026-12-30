@@ -4,6 +4,13 @@ exports[`the reference project's report > has the structure the template asks fo
 [
   {
     "blocks": [
+      "table Übersicht der Reservefaktoren (5x12)",
+    ],
+    "id": "overview",
+    "title": "Übersicht der Reservefaktoren",
+  },
+  {
+    "blocks": [
       "table Materialien (11x2)",
       "paragraph",
     ],
@@ -39,7 +46,6 @@ exports[`the reference project's report > has the structure the template asks fo
       "formula Dehnung und Spannung über die Dicke +values",
       "h2 Versagensreihenfolge",
       "keyValue Last | RF erster Zwischenfaserbruch | RF erster Faserbruch | RF Grenzdehnung | Lastfaktor beim Endversagen",
-      "figure sequence: Versagensreihenfolge",
       "table Degradationspfad (7x1)",
       "formula Fortschreitende Degradation +values",
       "paragraph",

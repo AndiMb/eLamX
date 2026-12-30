@@ -399,7 +399,10 @@ export function coreMessage(
         // The point is the English page's.
         if (name === "context") return [name, decimal === "." ? inEnglish(text) : text];
         if (name === "id" && OF_MATERIAL.has(key)) return [name, materialName(text) || text];
-        return [name, NUMBER.test(text) ? text.replace(".", decimal) : text];
+        if (!NUMBER.test(text)) return [name, text];
+        // The core writes every digit it has; what stood in a file stays.
+        const digits = name !== "text" && text.includes(".") ? String(Number(Number(text).toPrecision(6))) : text;
+        return [name, digits.replace(".", decimal)];
       }),
     );
     return { key, params };

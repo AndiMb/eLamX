@@ -30,7 +30,8 @@ export function TubeSection({ laminateId }: { laminateId: string }) {
       <SafeNumberInput optional
         value={input[key] ?? null}
         signed={key !== "length"}
-        {...(key === "length" ? { category: "thickness" as const, min: 0 } : { unit })}
+        {...(key === "length" ? { category: "thickness" as const, min: 0 } : {})}
+        unit={unit}
         onChange={(value) => set(key, value)}
       />
     </Field>

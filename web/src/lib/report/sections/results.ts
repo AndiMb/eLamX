@@ -15,6 +15,8 @@ import { translateDetail, type DetailT } from "../../../i18n/details";
 import type { LaminateConfig } from "../../../store/laminateAtoms";
 import type { LaminateResults, LoadCaseResults } from "../collect";
 import type { Block } from "../model";
+import type { ProofAnswer } from "../../../components/details/results";
+import { governingText } from "../../strengthText";
 
 const VERDICT_KEYS = {
   holds: "report.results.holds",
@@ -46,6 +48,23 @@ function strengthWithShear({ shear, verdict }: LoadCaseResults, config: Laminate
     rows.push([t("report.results.governing", { metric: t(METRIC_LABEL_KEYS[ctx.metric]) }), value + place]);
   }
   return [{ t: "keyValue", rows }];
+}
+
+/** What a load case comes to, for the overview. */
+export function strengthAnswer({ verdict, shear }: LoadCaseResults, config: LaminateConfig, ctx: ReportContext): ProofAnswer {
+  const nothing = { reserve: null, complete: false, detail: "" };
+  if (!verdict || (shear && "error" in shear && verdict.state !== "fails")) return nothing;
+  if (shear && !("error" in shear)) {
+    const { reserve, state, shear: between } = shearVerdict(verdict, shear.result);
+    if (between) {
+      const detail = translateDetail(ctx.locale, "shear.governing", { ply: plyName(between.layer_number, config, ctx.t) });
+      return { reserve, complete: state !== "unknown", detail };
+    }
+    if (state === "unknown") return nothing;
+  }
+  if (verdict.state === "unloaded") return { ...nothing, unloaded: true };
+  if (verdict.state !== "holds" && verdict.state !== "fails") return nothing;
+  return { reserve: verdict.rf.minimal_reserve_factor, complete: true, detail: governingText(verdict, config, ctx.t, ctx.locale) };
 }
 
 /** The shear between the plies from the transverse forces of a load case. */
@@ -277,7 +296,8 @@ function failureSequence(
     fibreFailedCount: iteration.fibre_failed.filter(Boolean).length,
     plyCount: iteration.matrix_failed.length,
   }));
-  if (path.length > 0) {
+  // Without a finite factor there is nothing on the axis.
+  if (path.some((p) => Number.isFinite(p.reserveFactor))) {
     const angles = results.base?.layer_contributions ?? [];
     blocks.push({
       t: "figure",
@@ -301,8 +321,8 @@ function failureSequence(
         lpf: r.exceedance_factor?.reserve_factor ?? null,
       },
     });
-    blocks.push({ t: "table", table: lpfPathTable(path, t, locale) });
   }
+  if (path.length > 0) blocks.push({ t: "table", table: lpfPathTable(path, t, locale) });
   blocks.push(...derivation(ctx, lastPlyFailureFormula(outcome.input.degradation_factor, r.iterations.length, ctx)));
   blocks.push({
     t: "paragraph",
