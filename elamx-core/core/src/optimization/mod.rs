@@ -996,6 +996,49 @@ mod tests {
         );
     }
 
+    /// Reserve factors that decide nothing are not calculated exactly. Seeds,
+    /// plates and constraints of all kinds: the answer is the same to the last
+    /// bit as with every one calculated.
+    #[test]
+    fn saving_calculations_does_not_change_the_genetic_search() {
+        let (materials, criteria) = (carbon(), default_criterion_registry());
+        let buckling = |bc, d_matrix, terms, ansatz| Constraint::Buckling {
+            input: BucklingInput { ansatz, ..plate([-20.0, -5.0, 8.0], bc, d_matrix, terms) },
+        };
+        use crate::plate::Ansatz::{Beam, Legendre};
+        use BoundaryCondition::{ClampedClamped, ClampedFree, SimplySimply};
+        let cases = [
+            vec![buckling(SimplySimply, DMatrixKind::Standard, 12, Legendre)],
+            vec![buckling(ClampedFree, DMatrixKind::Standard, 6, Legendre)],
+            vec![buckling(ClampedClamped, DMatrixKind::ALL[1], 6, Beam)],
+            vec![load_case(loads(900.0, 200.0, 0.0)), buckling(SimplySimply, DMatrixKind::ALL[2], 6, Legendre)],
+            vec![load_case(loads(900.0, 200.0, 100.0)), load_case(loads(-300.0, 0.0, 200.0))],
+        ];
+        let (mut few, mut all) = (0, 0);
+        for (case, constraints) in cases.into_iter().enumerate() {
+            let input = OptimizationInput { n_candidates: Some(5), max_layers: 40, ..base(constraints) };
+            for seed in 1..=2 {
+                let parameters =
+                    GeneticParameters { parents: 10, children: 12, max_generations: 8, delta_max_layers: 1, seed, ..Default::default() };
+                let run = |thorough| {
+                    let monitor: &mut Monitor = &mut |_| true;
+                    let mut search = Evaluator::new(&input, &materials, &criteria, false, 100_000, monitor).unwrap();
+                    search.thorough = thorough;
+                    genetic::run(&mut search, &parameters).unwrap()
+                };
+                let (quick, thorough) = (run(false), run(true));
+                few += quick.constraint_evaluations;
+                all += thorough.constraint_evaluations;
+                assert_eq!(
+                    OptimizationResult { constraint_evaluations: thorough.constraint_evaluations, ..quick },
+                    thorough,
+                    "case {case}, seed {seed}"
+                );
+            }
+        }
+        assert!(few < all, "{few} of {all}");
+    }
+
     /// Extra criteria make every candidate's reserve factor the minimum over
     /// the list, so the thinnest stack that carries the load under the list
     /// can be no thinner than under any one of its criteria - checked against

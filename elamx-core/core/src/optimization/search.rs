@@ -67,7 +67,7 @@ pub(super) fn sequential(search: &mut Evaluator) -> Result<(Vec<f64>, f64), Opti
         let mut best = (choices[0], f64::NEG_INFINITY);
         for choice in choices {
             angles[at] = *choice;
-            let factor = search.reserve_factor_of(&angles, f64::NEG_INFINITY)?;
+            let factor = search.reserve_factor_of(&angles, best.1)?;
             if factor > best.1 {
                 best = (*choice, factor);
             }
