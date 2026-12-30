@@ -5,7 +5,7 @@ use super::java_number::java_double;
 use super::{layer_order_comment, ExportOptions, Stack};
 use crate::model::Material;
 
-/// eLamX's own warning, word for word.
+/// eLamX's own warning, word for word, for a deck with invented values in it.
 ///
 /// It is the first thing in the file because it is the most important thing in
 /// it: a shell section needs transverse shear stiffnesses, eLamX has none
@@ -25,7 +25,8 @@ pub(super) fn export(
     materials: &[&Material],
     options: ExportOptions,
 ) -> String {
-    let mut out = String::from(WARNING);
+    let invented = materials.iter().any(|m| m.g13 == 0.0 || m.g23 == 0.0);
+    let mut out = String::from(if invented { WARNING } else { "" });
     for (index, material) in materials.iter().enumerate() {
         out.push_str(&material_block(material, index + 1, options));
     }
@@ -159,6 +160,15 @@ mod tests {
         )
         .unwrap();
         assert!(text.contains("141000.0, 9340.0, 0.35, 4500.0, 4500.0, 3000.0\n"), "{text}");
+        // The other material still has invented ones.
+        assert!(text.starts_with("** WARNING"), "{text}");
+        for material in materials.values_mut() {
+            (material.g13, material.g23) = (4500.0, 3000.0);
+        }
+        let text =
+            export_deck(&laminate, &materials, ExportTarget::Abaqus, ExportOptions::default())
+                .unwrap();
+        assert!(text.starts_with("*MATERIAL, NAME=mat1\n"), "{text}");
     }
 
     #[test]
