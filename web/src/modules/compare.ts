@@ -1,7 +1,7 @@
-import { ComparePage } from "../routes/ComparePage";
+import { lazyPage } from "../lib/lazyPage";
 import type { ProjectModule } from "./types";
 
 export const compare: ProjectModule = {
   scope: "project",
-  Content: ComparePage,
+  Content: lazyPage(() => import("../routes/ComparePage").then((m) => m.ComparePage)),
 };

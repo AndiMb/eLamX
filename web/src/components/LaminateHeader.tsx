@@ -11,12 +11,14 @@ import { isAvailable } from "../modules";
 import { Menu } from "./Menu";
 import { useCalculationMenu } from "./useCalculationMenu";
 import { useRawDataOpen } from "./rawDataOpen";
-import { RawDataPanel } from "./RawDataPanel";
+import { lazyPage } from "../lib/lazyPage";
 import { StackViz } from "./StackViz";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ResultBar } from "./ResultBar";
 import { useIsNarrow } from "../lib/useIsMobile";
 import { useT } from "../i18n";
+
+const RawDataPanel = lazyPage(() => import("./RawDataPanel").then((m) => m.RawDataPanel));
 
 /**
  * The head of every page about a laminate: which one, what it says right now,

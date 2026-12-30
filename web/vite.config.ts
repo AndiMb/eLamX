@@ -2,6 +2,9 @@ import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { packedCore } from './vite/packedCore.ts'
+import { onlyWoff2, release } from './vite/release.ts'
+import { startChunks } from './vite/startChunk.ts'
 
 // The version and the commit a build was made from, for the report's header:
 // a PDF that names the build it came from can be traced back to the code.
@@ -44,7 +47,12 @@ const contentSecurityPolicy: Plugin = {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), contentSecurityPolicy],
+  // Relative addresses: the same build runs at the root of a server, under a
+  // path such as /eLamX/ and in the desktop shell.
+  base: './',
+  plugins: [react(), packedCore(), onlyWoff2(), contentSecurityPolicy, release()],
+  build: { rolldownOptions: { output: { codeSplitting: { groups: startChunks() } } } },
+  worker: { format: 'es', plugins: () => [packedCore()] },
   // MathJax's font ranges are loaded by path (see lib/report/pdf/math.ts) and
   // register themselves with the font module they import. Pre-bundled, the
   // font module the app imports would be a second copy the ranges never see,

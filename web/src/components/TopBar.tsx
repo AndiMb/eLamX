@@ -1,4 +1,4 @@
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useNavigate } from "react-router-dom";
 import {
   Columns3,
@@ -6,6 +6,7 @@ import {
   FilePlus,
   FileText,
   GraduationCap,
+  Info,
   Languages,
   Menu as MenuIcon,
   Moon,
@@ -23,6 +24,9 @@ import { useIsNarrow } from "../lib/useIsMobile";
 import { Menu, type MenuItem } from "./Menu";
 import { ProjectActions } from "./ProjectActions";
 import { HistoryButtons } from "./HistoryButtons";
+import { aboutOpenAtom } from "./aboutOpen";
+import { updateStateAtom } from "../lib/offline/serviceWorker";
+import { VERSION } from "../lib/version";
 
 const JAVA_VERSION_URL = "https://github.com/AndiMb/eLamX2";
 
@@ -51,6 +55,8 @@ export function TopBar() {
   const narrow = useIsNarrow();
   const [studentMode, setStudentMode] = useAtom(studentModeAtom);
   const [theme, setTheme] = useAtom(themeAtom);
+  const update = useAtomValue(updateStateAtom);
+  const openAbout = useSetAtom(aboutOpenAtom);
 
   // "System" resolves to what the OS prefers, so the first press always flips.
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -93,6 +99,14 @@ export function TopBar() {
       icon: ExternalLink,
       group: "eLamX",
       onSelect: () => void window.open(JAVA_VERSION_URL, "_blank", "noopener"),
+    },
+    {
+      id: "about",
+      label: t("offline.about", { version: VERSION }),
+      hint: t(update ? "offline.about.update" : "offline.about.hint"),
+      icon: Info,
+      group: "eLamX",
+      onSelect: () => openAbout(true),
     },
   ];
 

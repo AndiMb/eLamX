@@ -68,7 +68,9 @@ jobs:
 
       - name: Build the WASM core
         working-directory: elamx-core/wasm
-        run: wasm-pack build --target web --out-dir ../../web/src/wasm-pkg -- --locked
+        run: |
+          wasm-pack build --target web --out-dir ../../web/src/wasm-pkg -- --locked
+          wasm-pack build --target web --out-dir ../../web/src/wasm-pkg/start -- --locked --no-default-features
 
       # web/src/wasm-pkg/ is gitignored, so the packaging jobs cannot check it
       # out - they take it from here instead.

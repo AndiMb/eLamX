@@ -13,10 +13,15 @@
 // mid-eigenvalue problem stops right there instead of at the next check.
 
 import init, * as core from "../wasm-pkg/elamx_wasm.js";
+import { coreModule, fetchCore } from "../lib/core/coreBinary";
 import { evaluatePoint } from "../lib/study/evaluate";
 import { runBatchCall, type BatchRequest, type BatchResponse } from "../lib/batchProtocol";
 
-const ready = init();
+const ready = fetchCore()
+  .then(coreModule)
+  .then((module_or_path) => init({ module_or_path }));
+// Reported by the job that waits for it.
+ready.catch(() => {});
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
 /** Progress messages at most this often: a CLT matrix does hundreds of points

@@ -33,3 +33,7 @@ class MemoryStorage implements Storage {
 }
 
 globalThis.localStorage = new MemoryStorage();
+
+// The app loads the language it starts in; a test may ask for either.
+const { loadCatalog } = await import("../i18n");
+await Promise.all([loadCatalog("en"), loadCatalog("de")]);

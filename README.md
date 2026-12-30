@@ -74,7 +74,10 @@ bar, tables become cards and the heavier panels fold away.
 ```sh
 cd elamx-core/wasm
 wasm-pack build --target web --out-dir ../../web/src/wasm-pkg
+wasm-pack build --target web --out-dir ../../web/src/wasm-pkg/start -- --no-default-features
 ```
+
+The second is the same core with the strength calculation only. The browser starts with it, a quarter of the size, and loads the whole core after the first result.
 
 This regenerates `web/src/wasm-pkg/`, which is gitignored and must be rebuilt after any change under `elamx-core/`.
 
@@ -141,6 +144,99 @@ The executables are **not code-signed**, so Windows SmartScreen and macOS
 Gatekeeper will warn about them on another machine. That needs a certificate,
 not a change here.
 
+## On a web server
+
+`npm run build` leaves the complete web version in `web/dist/`: static files
+with relative addresses, for the root of a server or any path below it. There
+is nothing to install on the server and nothing to configure in the app.
+
+| Way | For | Remarks |
+| --- | --- | --- |
+| GitHub Pages | everyone, and phones in particular | free, https, compresses; no response headers of one's own; GitHub logs visitors' IP addresses |
+| ZIP on a server of one's own | universities and companies, also without internet access | any static server; headers and logs are yours |
+| [Desktop program](#a-desktop-program) | work without a browser, files opened by double click | around 110 MB per platform |
+
+**The ZIP.** Unpack `elamx-web-<version>.zip` (the workflow "Web release" makes
+it) into the server's web folder and open the address, e.g.
+`https://server.example/eLamX/`. Two things matter:
+
+- **https.** Browsers allow use without a network, installing as an app and
+  protected storage only there (and on `localhost`). Over plain http eLamX
+  calculates all the same, but only with the server at hand.
+- **Not as a file.** Opened from a folder (`file://`) browsers refuse its
+  modules. `node web/scripts/serve.mjs` or `python -m http.server` will do for
+  a try.
+
+An update replaces the whole folder. Whoever has eLamX open keeps the old
+version until they accept the new one; a half finished upload is recognised
+and not used.
+
+Pages are addressed behind a `#` (`…/eLamX/#/laminates/…`), a part of the
+address no server sees, so direct links need no rewrite rule.
+
+**Headers.** The content security policy is in the page itself. Two things can
+only be sent by the server, and are worth it where that is possible:
+
+```nginx
+location /eLamX/ {
+    add_header X-Content-Type-Options nosniff;
+    add_header Content-Security-Policy "frame-ancestors 'none'";
+    add_header Cache-Control no-cache;     # ask before using an old copy
+    gzip on;
+    gzip_types text/css text/javascript application/javascript application/json image/svg+xml;
+}
+```
+
+```apache
+<Directory "/var/www/html/eLamX">
+    Header set X-Content-Type-Options nosniff
+    Header set Content-Security-Policy "frame-ancestors 'none'"
+    Header set Cache-Control no-cache
+    AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript application/json image/svg+xml
+</Directory>
+```
+
+Compression is the one that is felt: over 1.6 Mbit/s with a slowed-down
+processor the first result takes 4.6 s with it and 7.6 s without. The
+calculation core is packed already and needs none.
+
+**GitHub Pages.** The workflow "Web release" publishes only when it is started
+by hand with "publish" ticked, on `main`, and after Pages has been switched on
+(Settings → Pages → Source: GitHub Actions).
+
+### Without a network
+
+After the first visit a service worker has stored the whole program, about
+10 MB, and eLamX starts and calculates without a network - every page, the
+formulas and the report included. A new version is loaded in the background,
+checked file by file against the digests of its build, and offered; it takes
+over when you say so. The menu's last entry names the version and the state.
+The desktop program needs none of this and does not use it.
+
+### Your data
+
+- **All calculations run on your device.** eLamX sends no project data, sets no
+  cookies, counts nothing and calls no server but the one it came from.
+  `npm run check:web` records every request the app makes and fails on any
+  other; the content security policy forbids them as well. What the server's
+  operator logs of an ordinary page view is up to them - GitHub states that it
+  [stores visitors' IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages).
+- **The project is kept in this browser only, and a browser may delete it.**
+  Save what matters as an `.elamx` file.
+  - Safari, and every browser on an iPhone or iPad, deletes a site's data after
+    [seven days of use without a visit](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)
+    to it. An app on the home screen is exempt; it has a storage of its own.
+  - Every browser may [delete it when space runs out](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria),
+    unless it has granted protected storage. eLamX asks for that after your
+    first change (in Firefox, which puts the question to you, by a button in
+    the window behind the menu's last entry).
+  - Private windows and "delete browser data" remove it in any case.
+
+`npm run check:web` (after `npm run build`) checks all of this from a plain
+server under `/eLamX/` with the Chrome or Edge on the machine. It also holds the
+start to a size: a page that is not needed for the first result belongs in a
+file of its own, by `lazyPage()`.
+
 ## Languages
 
 The UI ships in English and German, switchable at runtime via the picker in the
@@ -162,7 +258,7 @@ Translations live in `web/src/i18n/`:
   core (which stay language-neutral on that side).
 
 To add a language, create `xx.ts` typed as `Messages`, register it in
-`CATALOGS`, and add an entry to `LOCALES`. TypeScript then lists every key you
+`LOADERS`, and add an entry to `LOCALES`. TypeScript then lists every key you
 still have to translate.
 
 Note that numbers are formatted per locale (`1,234.5` vs `1.234,5`); parsing
@@ -221,6 +317,10 @@ the macOS one is build-verified only, because starting a windowed application
 on a hosted macOS runner needs a login session that is not reliably present,
 and a failure for that reason would say nothing about the build.
 
+`.github/workflows/web.yml` makes the ZIP for [a web server](#on-a-web-server)
+and, only if asked to in the same form, publishes it to GitHub Pages. It never
+runs by itself.
+
 `.github/dependabot.yml` opens the dependency updates as pull requests, grouped
 by ecosystem so a week's patches arrive as one reviewable change per project
 rather than a dozen. Majors are deliberately left out of those groups: a major
@@ -234,4 +334,8 @@ SmartScreen and Gatekeeper on a stranger's machine.
 
 ## License
 
-GPL-3.0-only, matching the original eLamX project.
+GPL-3.0-only, matching the original eLamX project; the text is in
+[LICENSE](LICENSE). The licences of the components are in every build as
+`THIRD-PARTY-LICENSES.txt`: those of the npm packages are collected when it is
+made, those of the core's crates and the report's fonts are kept in
+`web/vite/third-party.txt` and want a look when `elamx-core/Cargo.lock` changes.

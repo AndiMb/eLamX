@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
 import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
+import { lazyPage } from "./lib/lazyPage";
 import { useIsNarrow } from "./lib/useIsMobile";
 import { useApplyTheme } from "./lib/useApplyTheme";
 import { useApplyLocale } from "./i18n/useApplyLocale";
@@ -13,18 +13,19 @@ import { ReportLauncher } from "./components/ReportLauncher";
 import { BottomTabs } from "./components/BottomTabs";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { IndexPage } from "./routes/IndexPage";
-import { LaminatePage } from "./routes/LaminatePage";
 import { ModulePage, MaterialModulePage, ProjectModulePage } from "./routes/ModulePage";
-import { MaterialPage } from "./routes/MaterialPage";
-import { MaterialCatalogPage } from "./routes/MaterialCatalogPage";
-import { FibrePage, MatrixPage } from "./routes/ConstituentPage";
-import { FormatSettingsPage } from "./routes/FormatSettingsPage";
 import "./App.css";
 import "./workbench.css";
 
-// Its own chunk: studies are an occasional tool, and the page with its
-// editors and charts need not be in the bundle every start pays for.
-const StudyPage = lazy(() => import("./routes/StudyPage"));
+// Their own chunks: a start opens on a calculation, and the bundle it waits
+// for should hold that and no other page.
+const LaminatePage = lazyPage(() => import("./routes/LaminatePage").then((m) => m.LaminatePage));
+const MaterialPage = lazyPage(() => import("./routes/MaterialPage").then((m) => m.MaterialPage));
+const MaterialCatalogPage = lazyPage(() => import("./routes/MaterialCatalogPage").then((m) => m.MaterialCatalogPage));
+const FibrePage = lazyPage(() => import("./routes/ConstituentPage").then((m) => m.FibrePage));
+const MatrixPage = lazyPage(() => import("./routes/ConstituentPage").then((m) => m.MatrixPage));
+const FormatSettingsPage = lazyPage(() => import("./routes/FormatSettingsPage").then((m) => m.FormatSettingsPage));
+const StudyPage = lazyPage(() => import("./routes/StudyPage").then((m) => m.default));
 
 function AppRoutes() {
   return (
@@ -39,14 +40,7 @@ function AppRoutes() {
       <Route path="/fibres/:fibreId" element={<FibrePage />} />
       <Route path="/matrices/:matrixId" element={<MatrixPage />} />
       <Route path="/settings/format" element={<FormatSettingsPage />} />
-      <Route
-        path="/studies/:studyId"
-        element={
-          <Suspense fallback={null}>
-            <StudyPage />
-          </Suspense>
-        }
-      />
+      <Route path="/studies/:studyId" element={<StudyPage />} />
     </Routes>
   );
 }

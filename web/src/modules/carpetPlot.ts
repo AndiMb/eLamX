@@ -1,8 +1,8 @@
-import { CarpetPlotModuleContent } from "../components/CarpetPlotModuleContent";
+import { lazyPage } from "../lib/lazyPage";
 import type { MaterialModule } from "./types";
 
 export const carpetPlot: MaterialModule = {
   scope: "material",
-  Content: CarpetPlotModuleContent,
+  Content: lazyPage(() => import("../components/CarpetPlotModuleContent").then((m) => m.CarpetPlotModuleContent)),
   raw: { entry: "compute_carpet_plot" },
 };

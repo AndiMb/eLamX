@@ -31,8 +31,9 @@
 //
 // Calls with no slot (import, export, an optimisation run) are never
 // superseded: they are one-shot user actions, not live recomputation.
+import { coreModule, fetchCore, START_CALLS, type CorePart } from "./core/coreBinary";
 import type { RawOptions } from "./generated/RawOptions";
-import type { WasmEntryPoint, WasmRequest, WasmResponse } from "./wasm.worker";
+import type { WasmCore, WasmEntryPoint, WasmRequest, WasmResponse } from "./wasm.worker";
 
 type Pending = { resolve: (value: string) => void; reject: (error: unknown) => void };
 
@@ -55,6 +56,9 @@ let inFlight = false;
 /** The call the worker is on, kept so its question can be filed with its
  *  answer. */
 let current: Queued | null = null;
+/** Whether the current worker has been handed the whole core: `asked` while
+ *  the file is on its way. Until then it can do only what a start needs. */
+let whole: "no" | "asked" | "yes" = "no";
 
 /** One finished calculation: what went into the core and what came out. */
 export interface CoreCall {
@@ -93,13 +97,12 @@ let fallback: Promise<typeof import("../wasm-pkg/elamx_wasm.js")> | null = null;
 function loadInThread() {
   if (!fallback) {
     fallback = import("../wasm-pkg/elamx_wasm.js").then(async (mod) => {
-      // wasm-bindgen's `--target web` init fetches the .wasm beside the JS.
-      // Under Node that fetch fails ("not implemented... yet..."), so the test
-      // suite could not call the core at all and every wasm-backed atom went
-      // unchecked. Reading the file and handing over the bytes is the same
-      // init, and it is what lets a store test compare against the real
-      // calculation instead of a stand-in for it.
-      await mod.default(isNode() ? { module_or_path: await readWasm() } : undefined);
+      // Under Node there is nothing to fetch from, and without the core the
+      // test suite would leave every wasm-backed atom unchecked. Reading the
+      // file and handing over the bytes is the same init, and it is what lets
+      // a store test compare against the real calculation instead of a
+      // stand-in for it.
+      await mod.default({ module_or_path: isNode() ? await readWasm() : await coreModule(await coreFile("full")) });
       return mod;
     });
   }
@@ -135,6 +138,54 @@ async function readWasm(): Promise<Uint8Array> {
   return readFile(fileURLToPath(new URL("../wasm-pkg/elamx_wasm_bg.wasm", import.meta.url)));
 }
 
+/** The core's files, fetched once and kept: a worker that replaces one that
+ *  trapped then starts from the same bytes, whatever the server or the
+ *  network has come to meanwhile. */
+const files: Partial<Record<CorePart, Promise<ArrayBuffer>>> = {};
+
+function coreFile(part: CorePart): Promise<ArrayBuffer> {
+  const file = (files[part] ??= fetchCore(part));
+  // Not kept when it failed: the next calculation tries again.
+  file.catch(() => delete files[part]);
+  return file;
+}
+
+/**
+ * Loads the core before anything asks for it.
+ *
+ * Asked for with the first calculation, it would start only when the program
+ * has loaded, run and drawn. The whole core follows once there is a result to
+ * look at, or with the first call that needs it.
+ */
+export function startCore() {
+  if (worker === null) worker = startWorker();
+  void afterFirstResult().then(() => worker && loadWhole(worker));
+}
+
+/** Hands the worker the whole core. The calls that wait for it fail when it
+ *  does not arrive; the ones the start can do go on. */
+function loadWhole(active: Worker) {
+  if (active !== worker || whole !== "no") return;
+  whole = "asked";
+  coreFile("full").then(
+    (core) => {
+      if (active !== worker) return;
+      active.postMessage({ core, part: "full" } satisfies WasmCore);
+      whole = "yes";
+      pump(active);
+    },
+    (error: unknown) => {
+      if (active !== worker) return;
+      whole = "no";
+      const reason = error instanceof Error ? error.message : String(error);
+      for (const lost of queue.filter((entry) => !START_CALLS.includes(entry.fn))) {
+        queue.splice(queue.indexOf(lost), 1);
+        for (const entry of lost.waiting) entry.reject(reason);
+      }
+    },
+  );
+}
+
 function startWorker(): Worker | null {
   if (typeof Worker === "undefined") return null;
   try {
@@ -143,6 +194,7 @@ function startWorker(): Worker | null {
     const created = new Worker(new URL("./wasm.worker.ts", import.meta.url), {
       type: "module",
     });
+    whole = "no";
     created.onmessage = (event: MessageEvent<WasmResponse>) => {
       // A late answer from a worker that has since been replaced: its callers
       // were already rejected when it died, and letting it through would clear
@@ -170,16 +222,27 @@ function startWorker(): Worker | null {
     // and panels stuck on "computing" - and `worker` is cleared, so the next
     // call builds a fresh one (or falls back in-thread) instead of posting
     // into the void, which would hang exactly as this is meant to prevent.
-    created.onerror = () => {
+    const stopped = (reason: string) => {
+      if (created !== worker) return;
       const stranded = [...pending.values(), ...queue.map((entry) => entry.waiting)];
       worker = null;
       inFlight = false;
       pending.clear();
       queue.length = 0;
       for (const group of stranded) {
-        for (const entry of group) entry.reject("calculation worker stopped");
+        for (const entry of group) entry.reject(reason);
       }
     };
+    created.onerror = () => stopped("calculation worker stopped");
+    coreFile("start").then(
+      (core) => {
+        if (created === worker) created.postMessage({ core, part: "start" } satisfies WasmCore);
+      },
+      (error: unknown) => {
+        stopped(error instanceof Error ? error.message : String(error));
+        created.terminate();
+      },
+    );
     return created;
   } catch {
     return null;
@@ -210,10 +273,16 @@ function replaceTrapped(trapped: Worker) {
   }
 }
 
-/** Hands the worker the next waiting call, if it is free to take one. */
+/** Hands the worker the next waiting call it can do, if it is free to take
+ *  one. */
 function pump(active: Worker) {
   if (active !== worker || inFlight || queue.length === 0) return;
-  const next = queue.shift()!;
+  const at = whole === "yes" ? 0 : queue.findIndex((entry) => START_CALLS.includes(entry.fn));
+  if (at === -1) {
+    loadWhole(active);
+    return;
+  }
+  const [next] = queue.splice(at, 1);
   const id = nextId++;
   pending.set(id, next.waiting);
   inFlight = true;
@@ -323,3 +392,18 @@ export const elamx = {
   /** Returns the deck as TEXT, not JSON - it is what the solver reads. */
   export_solver_deck: (request: string) => call("export_solver_deck", [request]),
 };
+
+/** Resolves when the first result has been drawn, or when none has come for a
+ *  while - a start on a page that calculates nothing. */
+export function afterFirstResult(giveUpMs = 15_000): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      stop();
+      // Past the drawing of it.
+      setTimeout(resolve, 500);
+    };
+    const timer = setTimeout(done, giveUpMs);
+    const stop = subscribeLastCalls(done);
+  });
+}
