@@ -22,7 +22,8 @@ import org.openide.filesystems.XMLFileSystem;
 
 /**
  * Loads a project into eLamX and saves it into a file that was empty: all that
- * is in it then was written by eLamX. Needs a file
+ * is in it then was written by eLamX. With "keep" as third argument it saves
+ * as the application does, into what the file holds. Needs a file
  * META-INF/services/org.openide.filesystems.Repository with the line
  * "ResaveProject$Layers" on the class path; the application itself is not
  * started, so its registrations are read from the modules here.
@@ -71,7 +72,8 @@ public class ResaveProject {
         }
         System.out.println("report: " + LoadReport.drain());
         String empty = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><elamx><laminates></laminates><materials></materials></elamx>";
-        byte[] saved = ProjectXml.store(new ByteArrayInputStream(empty.getBytes(StandardCharsets.UTF_8)));
+        byte[] old = args.length > 2 && args[2].equals("keep") ? Files.readAllBytes(Path.of(args[0])) : empty.getBytes(StandardCharsets.UTF_8);
+        byte[] saved = ProjectXml.store(new ByteArrayInputStream(old));
         Files.writeString(Path.of(args[1]), new String(saved, StandardCharsets.UTF_8).replace("\r\n", "\n"));
         System.exit(0);
     }

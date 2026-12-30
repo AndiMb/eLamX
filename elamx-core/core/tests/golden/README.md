@@ -32,6 +32,7 @@ and would stay green even if a formula were mistranscribed.
 | `java/{notch,bolted_joint,bonded_joint,profile}_java.txt` | **the expected values for them**, inputs included | `java/dump.sh` |
 | `java/*example1.elamx` | eLamX's own examples of the functions new in 3.3 | copied from `eLamX2/Example_Files/` |
 | `java/version/*.elamx` | **one file for each element that makes a file version 2**, named after it, and two that stay 1 (`ohne`, `coupontests`) | written by this crate, then opened and saved by the eLamX that introduced version 2 |
+| `java/optimization_shear_{3_4,3_2}.elamx` | a file of the web core with transverse forces in optimisations, opened and saved by eLamX 3.4 and 3.2 | `write_optimization_shear_for_java` in `project_file.rs`, then `java/ResaveProject.java` with `keep` |
 | `java/sign_change_java.csv` | **reserve factors for stresses that are 0 or a rounding error away from it**, all criteria | eLamX's own classes, see `robust_failure.rs` |
 | `java/examples_java.txt` | **the raw data of these examples** | eLamX batch mode, then `java/examples.sh` |
 | `with_extension.elamx` | `reference.elamx` plus a `<webExtension>`, to show eLamX ignores it | by hand, see below |

@@ -429,7 +429,7 @@ unknown: Default::default(),
         })
         .collect();
 
-    let optimizations = (0..r.some(1))
+    let optimizations: Vec<_> = (0..r.some(1))
         .map(|_| {
             let constraints = vec![
                 Constraint::Clt {
@@ -463,7 +463,10 @@ unknown: Default::default(),
         .collect();
 
     // Only what eLamX has no place for needs the extension.
-    let extended = laminates.iter().any(|l| l.laminate.layers.iter().any(|layer| layer.extra_criteria.len() > 1));
+    let extended = laminates.iter().any(|l| l.laminate.layers.iter().any(|layer| layer.extra_criteria.len() > 1))
+        || optimizations.iter().any(|o| {
+            o.input.constraints.iter().any(|c| matches!(c, Constraint::Clt { transverse, .. } if !transverse.is_zero()))
+        });
     let sandwiches = (0..r.some(2))
         .map(|_| NamedSandwich {
             name: r.pick(&NAMES).into(),

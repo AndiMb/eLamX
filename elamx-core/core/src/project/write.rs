@@ -8,7 +8,7 @@
 use super::{details, naming};
 use super::unknown::{self, Unknown};
 use super::web_extension::{
-    collect_layer_criteria, to_cdata, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
+    collect_layer_criteria, collect_optimization_shear, to_cdata, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
 use super::{
     NamedBuckling, NamedCalculation, NamedDeformation, NamedLastPlyFailure, NamedPressureVessel,
@@ -68,10 +68,19 @@ pub fn write_elamx(project: &Project) -> String {
             with_id(out, start, "matrix", &matrix.id);
         }
     });
+    // Only when there is something in it, so a project that uses no web-only
+    // feature is written exactly as eLamX 3.x would write it. And not at all
+    // when the file already carried one this build could not read: that is a
+    // newer version's data, it travels below as it came, and a second element
+    // beside it would leave the next reader to guess which one counts.
+    let foreign_extension = project
+        .unsupported_sections
+        .iter()
+        .any(|s| s.tag == WEB_EXTENSION_TAG);
     section(project, "optimizations", !project.optimizations.is_empty(), &mut out, |out| {
         for optimization in &project.optimizations {
             let start = out.len();
-            write_optimization(optimization, out);
+            write_optimization(optimization, foreign_extension, out);
             unknown::insert(out, start, Some(&optimization.unknown));
         }
     });
@@ -89,20 +98,12 @@ pub fn write_elamx(project: &Project) -> String {
         super::sandwich::write(&project.sandwiches, &project.unsupported_sandwiches, out);
     });
 
-    // Only when there is something in it, so a project that uses no web-only
-    // feature is written exactly as eLamX 3.x would write it. And not at all
-    // when the file already carried one this build could not read: that is a
-    // newer version's data, it travels below as it came, and a second element
-    // beside it would leave the next reader to guess which one counts.
-    let foreign_extension = project
-        .unsupported_sections
-        .iter()
-        .any(|s| s.tag == WEB_EXTENSION_TAG);
-    // The layers' extra criteria are written from the layers themselves; any
-    // `layer_criteria` a caller left in the extension is not the truth.
+    // Built afresh from the layers and the optimisations; what a caller left of
+    // them in the extension is not the truth.
     let extension = WebExtension {
         schema: WEB_EXTENSION_SCHEMA,
         layer_criteria: collect_layer_criteria(&project.laminates),
+        optimization_shear: collect_optimization_shear(&project.optimizations),
         ..project.web_extension.clone().unwrap_or_default()
     };
     if !extension.is_empty() && !foreign_extension {
@@ -445,7 +446,10 @@ fn write_vibration(analysis: &NamedVibration, out: &mut String) {
 /// body is written by the very same functions the laminate modules use - which
 /// is the whole reason those were split out. Both sit four levels deep, so the
 /// bodies are taken as they are.
-fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
+///
+/// `with_shear` writes the transverse forces into the optimisation, where eLamX
+/// deletes them: only for a file whose `<webExtension>` has to stay as it is.
+fn write_optimization(optimization: &NamedOptimization, with_shear: bool, out: &mut String) {
     let input = &optimization.input;
     out.push_str(&format!(
         "        <optimization name=\"{}\">\n",
@@ -492,7 +496,9 @@ fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
         match constraint {
             Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant, transverse } => {
                 write_clt_input(loads, strains, use_strain, *keep_hygrothermal_constant, &mut body);
-                write_transverse(transverse, &mut body);
+                if with_shear {
+                    write_transverse(transverse, &mut body);
+                }
             }
             Constraint::Buckling { input } => write_buckling_input(input, &mut body),
             Constraint::Deformation { input } => write_deformation_input(input, &mut body),

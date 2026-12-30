@@ -187,6 +187,8 @@ export const en = {
     "Layer “{layer}” in “{laminate}”: its failure criterion was changed in eLamX 3.x. The extra criteria ({criteria}) belonged to the old one and were dropped.",
   "project.notice.staleLayerCriteria.missing":
     "A layer with extra criteria ({criteria}) no longer exists in “{laminate}”, probably deleted in eLamX 3.x. The extra criteria were dropped.",
+  "project.notice.staleOptimizationShear":
+    "Optimisation “{optimization}”: the load cases were changed in eLamX², and the transverse forces {forces} no longer clearly belong to one of them. They were dropped.",
   "project.notice.unknownLayerCriterion":
     "Layer “{layer}” in “{laminate}”: this version does not know the extra criterion “{criterion}”; it was removed.",
   "project.notice.keptElement":
@@ -1038,6 +1040,7 @@ export const en = {
   "optimization.constraints.hint": "Each requirement gives a reserve factor. The stack has to meet all of them at once, so the weakest always governs. A buckling or deflection requirement forces a symmetric stack \u2014 it solves on the D matrix and wants no B matrix under it.",
   "optimization.constraint.add": "Add a requirement",
   "optimization.constraint.pick": "pick a kind \u2026",
+  "optimization.constraint.shear": "Java eLamX² does not take these transverse forces into account in the optimisation. It keeps them in the file.",
   "optimization.constraint.remove": "Remove requirement",
   "constraint.clt": "Load case (CLT)",
   "constraint.buckling": "Buckling",

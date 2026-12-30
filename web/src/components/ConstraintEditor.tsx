@@ -34,34 +34,38 @@ export function ConstraintEditor({
   const t = useT();
 
   if (constraint.kind === "clt") {
+    const sheared = Boolean(constraint.transverse?.q_x || constraint.transverse?.q_y);
     return (
-      <div className="field-grid">
-        {LOADS.map(([key, base, sub, unit]) => (
-          <Field key={key} label={<Sym base={base} sub={sub} />}>
-            <SafeNumberInput
-              signed
-              unit={unit}
-              value={constraint.loads[key]}
-              onChange={(v) => onChange({ ...constraint, loads: { ...constraint.loads, [key]: v } })}
-            />
-          </Field>
-        ))}
-        {(["q_x", "q_y"] as const).map((key) => (
-          <Field key={key} label={<Sym base="Q" sub={key.slice(2)} />}>
-            <SafeNumberInput
-              signed
-              unit="N/mm"
-              value={constraint.transverse?.[key] ?? 0}
-              onChange={(v) => onChange({ ...constraint, transverse: { q_x: 0, q_y: 0, ...constraint.transverse, [key]: v } })}
-            />
-          </Field>
-        ))}
-        <CheckLine
-          label={t("strength.keep")}
-          checked={Boolean(constraint.keep_hygrothermal_constant)}
-          onChange={(keep_hygrothermal_constant) => onChange({ ...constraint, keep_hygrothermal_constant })}
-        />
-      </div>
+      <>
+        <div className="field-grid">
+          {LOADS.map(([key, base, sub, unit]) => (
+            <Field key={key} label={<Sym base={base} sub={sub} />}>
+              <SafeNumberInput
+                signed
+                unit={unit}
+                value={constraint.loads[key]}
+                onChange={(v) => onChange({ ...constraint, loads: { ...constraint.loads, [key]: v } })}
+              />
+            </Field>
+          ))}
+          {(["q_x", "q_y"] as const).map((key) => (
+            <Field key={key} label={<Sym base="Q" sub={key.slice(2)} />}>
+              <SafeNumberInput
+                signed
+                unit="N/mm"
+                value={constraint.transverse?.[key] ?? 0}
+                onChange={(v) => onChange({ ...constraint, transverse: { q_x: 0, q_y: 0, ...constraint.transverse, [key]: v } })}
+              />
+            </Field>
+          ))}
+          <CheckLine
+            label={t("strength.keep")}
+            checked={Boolean(constraint.keep_hygrothermal_constant)}
+            onChange={(keep_hygrothermal_constant) => onChange({ ...constraint, keep_hygrothermal_constant })}
+          />
+        </div>
+        {sheared && <p className="hint">{t("optimization.constraint.shear")}</p>}
+      </>
     );
   }
 

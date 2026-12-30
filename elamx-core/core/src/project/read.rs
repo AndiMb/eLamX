@@ -14,7 +14,7 @@ use super::{
     RawElement,
 };
 use super::web_extension::{
-    apply_layer_criteria, ImportNotice, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
+    apply_layer_criteria, apply_optimization_shear, ImportNotice, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
 use crate::failure::DEFAULT_ADDITIONAL_VALUES;
 use crate::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
@@ -313,6 +313,14 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         apply_layer_criteria(&mut laminates, entries, &mut import_notices);
     }
 
+    // This program wrote the forces into the optimisation itself for a while;
+    // those are read there.
+    let mut optimizations = read_optimizations(root)?;
+    if let Some(extension) = web_extension.as_mut() {
+        let entries = std::mem::take(&mut extension.optimization_shear);
+        apply_optimization_shear(&mut optimizations, entries, &mut import_notices);
+    }
+
     let mut project = Project {
         version,
         materials,
@@ -320,7 +328,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         matrices,
         laminates,
         unsupported_sections,
-        optimizations: read_optimizations(root)?,
+        optimizations,
         coupon_tests: details::read_coupon_tests(root)?,
         sandwiches,
         unsupported_sandwiches,

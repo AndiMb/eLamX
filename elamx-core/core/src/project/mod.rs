@@ -36,7 +36,7 @@ pub use reduced::read_elamxb;
 pub use web_extension::{
     ComparisonState, ComparisonVariant, ReportTemplate, ImportNotice, LayerCriteriaEntry,
     LoadCaseRef, MatrixSpec, SavedDraping, SavedDrapingInput, SavedDrapingVariant, Snapshot, SnapshotLoadCase, StaleLayerCriteriaReason, Study, SweepSpec,
-    Variation, WebExtension,
+    Variation, WebExtension, OptimizationShearEntry,
     WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
 pub use unknown::{Unknown, UnknownAttribute, UnknownInside};

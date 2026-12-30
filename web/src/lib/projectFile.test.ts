@@ -447,6 +447,19 @@ describe("the names of calculations", () => {
   });
 });
 
+describe("transverse forces of an optimisation", () => {
+  it("come back from a file eLamX saved, and are not where it would delete them", async () => {
+    const saved = readFileSync(new URL("../../../elamx-core/core/tests/golden/java/optimization_shear_3_4.elamx", import.meta.url), "utf8");
+    const opened = await importProject(saved);
+    expect(opened.importNotices?.filter((n) => n.kind === "stale_optimization_shear")).toEqual([]);
+    const forces = opened.optimization?.input.constraints.map((c) => (c.kind === "clt" ? c.transverse : null));
+    expect(forces).toEqual([undefined, { q_x: 12.5, q_y: 0 }]);
+    const written = await exportProject(opened);
+    expect(written).not.toContain("<q_x>");
+    expect((await importProject(written)).optimization).toEqual(opened.optimization);
+  });
+});
+
 describe("the version of the file", () => {
   it("is 2 only while the project holds what older versions of eLamX get wrong", async () => {
     const snapshot = await importProject(REFERENCE);

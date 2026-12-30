@@ -17,7 +17,7 @@ layer: string | null, reason: StaleLayerCriteriaReason,
 /**
  * The criteria that were dropped.
  */
-extra: Array<string>, } | { "kind": "unknown_layer_criterion", laminate: string, layer: string, criterion: string, } | { "kind": "kept_element", 
+extra: Array<string>, } | { "kind": "stale_optimization_shear", optimization: string, q_x: number, q_y: number, } | { "kind": "unknown_layer_criterion", laminate: string, layer: string, criterion: string, } | { "kind": "kept_element", 
 /**
  * The tag it stands in, e.g. `buckling`.
  */

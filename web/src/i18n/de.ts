@@ -181,6 +181,8 @@ export const de: Messages = {
     "Lage „{layer}“ in „{laminate}“: Ihr Versagenskriterium wurde in eLamX 3.x geändert. Die Zusatzkriterien ({criteria}) gehörten zum alten und wurden verworfen.",
   "project.notice.staleLayerCriteria.missing":
     "In „{laminate}“ gibt es eine Lage mit Zusatzkriterien ({criteria}) nicht mehr, vermutlich in eLamX 3.x gelöscht. Die Zusatzkriterien wurden verworfen.",
+  "project.notice.staleOptimizationShear":
+    "Optimierung „{optimization}“: Die Lastfälle wurden in eLamX² geändert, die Querkräfte {forces} lassen sich keinem mehr sicher zuordnen. Sie wurden verworfen.",
   "project.notice.unknownLayerCriterion":
     "Lage „{layer}“ in „{laminate}“: Das Zusatzkriterium „{criterion}“ kennt diese Version nicht; es wurde entfernt.",
   "project.notice.keptElement":
@@ -1016,6 +1018,7 @@ export const de: Messages = {
   "optimization.constraints.hint": "Jede Anforderung liefert einen Reservefaktor. Der Aufbau muss alle zugleich erf\u00fcllen, ma\u00dfgebend ist also immer die schw\u00e4chste. Eine Beul- oder Verformungsbedingung erzwingt einen symmetrischen Aufbau \u2014 sie rechnet mit der D-Matrix und will keine B-Matrix darunter.",
   "optimization.constraint.add": "Anforderung hinzuf\u00fcgen",
   "optimization.constraint.pick": "Art w\u00e4hlen \u2026",
+  "optimization.constraint.shear": "Java eLamX² berücksichtigt diese Querkräfte in der Optimierung nicht. Sie bleiben dort in der Datei erhalten.",
   "optimization.constraint.remove": "Anforderung entfernen",
   "constraint.clt": "Lastfall (CLT)",
   "constraint.buckling": "Beulen",

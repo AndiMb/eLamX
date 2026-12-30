@@ -15,7 +15,9 @@
 //! the reader reports what it could not use as an [`ImportNotice`] rather than
 //! quietly dropping it.
 
+use crate::clt::Loads;
 use crate::detail::interlaminar::TransverseForces;
+use crate::optimization::Constraint;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -67,6 +69,13 @@ pub struct WebExtension {
     /// Drapings, which eLamX 3.x does not store at all.
     #[serde(default)]
     pub drapings: Vec<SavedDraping>,
+    /// Transverse forces of the optimisations' load cases. eLamX reads them in
+    /// a `<calculation>` only and would delete them from an `<optimization>`.
+    ///
+    /// Only the file's view, like [`layer_criteria`](Self::layer_criteria).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<OptimizationShearEntry>>"))]
+    pub optimization_shear: Vec<OptimizationShearEntry>,
 }
 
 impl WebExtension {
@@ -90,7 +99,23 @@ impl WebExtension {
             && self.comparison.is_none()
             && self.stacking_rule_settings.is_none()
             && self.drapings.is_empty()
+            && self.optimization_shear.is_empty()
     }
+}
+
+/// The transverse forces of one load case an optimisation has to carry.
+///
+/// Optimisations have no id in the file. The name and the loads find the load
+/// case; where several are alike, `number` says which of the `alike` it is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct OptimizationShearEntry {
+    pub optimization: String,
+    pub number: usize,
+    pub alike: usize,
+    /// N_x, N_y, N_xy, M_x, M_y, M_xy, ΔT and Δc beside the forces.
+    pub loads: [f64; 8],
+    pub transverse: TransverseForces,
 }
 
 /// The extra criteria of one layer.
@@ -493,6 +518,9 @@ pub enum ImportNotice {
         /// The criteria that were dropped.
         extra: Vec<String>,
     },
+    /// The transverse forces of an optimisation's load case were dropped: the
+    /// file was changed in eLamX since, and no load case has these loads now.
+    StaleOptimizationShear { optimization: String, q_x: f64, q_y: f64 },
     /// An extra criterion this build does not know - written by a newer one.
     /// Dropped from the layer; the layer's other criteria stay.
     UnknownLayerCriterion { laminate: String, layer: String, criterion: String },
@@ -648,6 +676,75 @@ pub(super) fn collect_layer_criteria(laminates: &[super::ProjectLaminate]) -> Ve
             })
         })
         .collect()
+}
+
+fn load_values(loads: &Loads) -> [f64; 8] {
+    [loads.n_x, loads.n_y, loads.n_xy, loads.m_x, loads.m_y, loads.m_xy, loads.delta_t, loads.delta_h]
+}
+
+/// Where the load cases with these loads are in the optimisations of that name.
+fn alike(optimizations: &[super::NamedOptimization], name: &str, values: &[f64; 8]) -> Vec<(usize, usize)> {
+    // JSON may give a number back one unit in the last place off.
+    let same = |loads: &Loads| {
+        load_values(loads).iter().zip(values).all(|(a, b)| (a - b).abs() <= 1e-12 * a.abs().max(b.abs()))
+    };
+    let mut found = Vec::new();
+    for (i, optimization) in optimizations.iter().enumerate().filter(|(_, o)| o.name == name) {
+        for (k, constraint) in optimization.input.constraints.iter().enumerate() {
+            if matches!(constraint, Constraint::Clt { loads, .. } if same(loads)) {
+                found.push((i, k));
+            }
+        }
+    }
+    found
+}
+
+/// Moves the transverse forces of `entries` onto the load cases they belong
+/// to. Those whose load case is gone or has other loads are reported, and so
+/// are those that could belong to another one now: of several alike load cases
+/// one was added or deleted.
+pub(super) fn apply_optimization_shear(
+    optimizations: &mut [super::NamedOptimization],
+    entries: Vec<OptimizationShearEntry>,
+    notices: &mut Vec<ImportNotice>,
+) {
+    for entry in entries {
+        let found = alike(optimizations, &entry.optimization, &entry.loads);
+        let place = found.get(entry.number).filter(|_| found.len() == entry.alike);
+        let Some(&(i, k)) = place else {
+            let TransverseForces { q_x, q_y } = entry.transverse;
+            notices.push(ImportNotice::StaleOptimizationShear { optimization: entry.optimization, q_x, q_y });
+            continue;
+        };
+        if let Constraint::Clt { transverse, .. } = &mut optimizations[i].input.constraints[k] {
+            *transverse = entry.transverse;
+        }
+    }
+}
+
+/// The reverse: one entry per load case with transverse forces.
+pub(super) fn collect_optimization_shear(optimizations: &[super::NamedOptimization]) -> Vec<OptimizationShearEntry> {
+    let mut entries = Vec::new();
+    for (i, optimization) in optimizations.iter().enumerate() {
+        for (k, constraint) in optimization.input.constraints.iter().enumerate() {
+            let Constraint::Clt { loads, transverse, .. } = constraint else { continue };
+            if transverse.is_zero() {
+                continue;
+            }
+            let loads = load_values(loads);
+            let found = alike(optimizations, &optimization.name, &loads);
+            // Not finite, and so equal to nothing: such loads are no load case.
+            let Some(number) = found.iter().position(|place| *place == (i, k)) else { continue };
+            entries.push(OptimizationShearEntry {
+                optimization: optimization.name.clone(),
+                number,
+                alike: found.len(),
+                loads,
+                transverse: *transverse,
+            });
+        }
+    }
+    entries
 }
 
 /// The element's body: the JSON, as a CDATA section.

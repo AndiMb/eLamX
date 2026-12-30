@@ -12,6 +12,7 @@ import { registerCommand } from "../lib/commands";
 import { historyAtom, historyStep, undoProject } from "../lib/history";
 import { isQuotaError } from "../lib/offline/storage";
 import type { ImportNotice } from "../lib/webExtension";
+import { forcesText } from "../lib/strengthText";
 import { criterionName } from "../lib/types";
 import {
   foreignProjectAtom,
@@ -22,7 +23,7 @@ import {
   projectNameAtom,
   projectSnapshotAtom,
 } from "../store/projectAtoms";
-import { useLocale, useT } from "../i18n";
+import { useLocale, useT, type Locale } from "../i18n";
 
 /** Where the notices stand: in the page, between the bar and the work, so that
  *  they push it down instead of covering a result. */
@@ -46,7 +47,7 @@ function formatOf(name: string): ProjectFormat {
 }
 
 /** One notice as a sentence. */
-function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
+function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>, locale: Locale): string {
   switch (notice.kind) {
     case "unknown_web_extension_schema":
       return t("project.notice.unknownWebExtensionSchema", { schema: notice.schema });
@@ -69,6 +70,11 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
           })
         : t("project.notice.staleLayerCriteria.missing", { laminate: notice.laminate, criteria });
     }
+    case "stale_optimization_shear":
+      return t("project.notice.staleOptimizationShear", {
+        optimization: notice.optimization,
+        forces: forcesText(notice, locale),
+      });
     case "unknown_layer_criterion":
       return t("project.notice.unknownLayerCriterion", {
         laminate: notice.laminate,
@@ -368,13 +374,13 @@ export function ProjectActions() {
             )}
             {savedNewer && <p>{t("project.savedNewer")}</p>}
             {foreign && <p>{t("project.foreign", { name: projectName })}</p>}
-            {notices.length === 1 && <p>{noticeText(notices[0], t)}</p>}
+            {notices.length === 1 && <p>{noticeText(notices[0], t, locale)}</p>}
             {notices.length > 1 && (
               <details>
                 <summary>{t("project.notices.title", { count: notices.length })}</summary>
                 <ul>
                   {notices.map((item, i) => (
-                    <li key={i}>{noticeText(item, t)}</li>
+                    <li key={i}>{noticeText(item, t, locale)}</li>
                   ))}
                 </ul>
               </details>

@@ -1441,6 +1441,122 @@ fn transverse_forces_and_opening_moments_round_trip() {
     assert_eq!(write_elamx(&read_elamx(&zero).unwrap()), plain);
 }
 
+/// Two optimisations of the same name with transverse forces in some of their
+/// load cases. The numbers have more digits than JSON always gives back.
+fn with_optimization_shear() -> Project {
+    use elamx_core::clt::Loads;
+    use elamx_core::detail::interlaminar::TransverseForces;
+    let clt = |n_x: f64, q_x: f64, q_y: f64| Constraint::Clt {
+        loads: Loads { n_x, m_xy: -10.0 / 3.0, delta_t: -80.1, ..Default::default() },
+        strains: Default::default(),
+        use_strain: Default::default(),
+        keep_hygrothermal_constant: false,
+        transverse: TransverseForces { q_x, q_y },
+    };
+    let mut project = read_elamx(&reference_xml()).unwrap();
+    let optimization = |constraints| elamx_core::project::NamedOptimization {
+        name: "Optimierung ]]> 1".into(),
+        optimizer: "sequential".into(),
+        angle_type: 0,
+        input: elamx_core::optimization::OptimizationInput {
+            angles: vec![0.0, 45.0, -45.0, 90.0],
+            thickness: 0.125,
+            material_id: project.materials[0].id.clone(),
+            criterion_id: "puck".into(),
+            constraints,
+            symmetric: true,
+            ..Default::default()
+        },
+        unknown: Default::default(),
+    };
+    let deformation = Constraint::Deformation { input: DeformationInput::default() };
+    project.optimizations = vec![
+        optimization(vec![clt(100.0 / 3.0, 0.0, 0.0), clt(100.0 / 3.0, 12.5, 0.0)]),
+        optimization(vec![deformation, clt(100.0 / 3.0, -2.5, 3.5), clt(200.0, 7.0, 0.0)]),
+    ];
+    project
+}
+
+fn optimization_shear(project: &Project) -> Vec<Vec<[f64; 2]>> {
+    let forces = |c: &Constraint| match c {
+        Constraint::Clt { transverse, .. } => Some([transverse.q_x, transverse.q_y]),
+        _ => None,
+    };
+    project.optimizations.iter().map(|o| o.input.constraints.iter().filter_map(forces).collect()).collect()
+}
+
+fn stale_shear(project: &Project) -> Vec<ImportNotice> {
+    let stale = |n: &&ImportNotice| matches!(n, ImportNotice::StaleOptimizationShear { .. });
+    project.import_notices.iter().filter(stale).cloned().collect()
+}
+
+/// eLamX does not know transverse forces in an optimisation and deletes them
+/// there, so they stand in the web extension, which it gives back.
+#[test]
+fn the_transverse_forces_of_an_optimisation_survive_elamx() {
+    let project = with_optimization_shear();
+    let expected = vec![vec![[0.0, 0.0], [12.5, 0.0]], vec![[-2.5, 3.5], [7.0, 0.0]]];
+    assert_eq!(optimization_shear(&project), expected);
+    let xml = write_elamx(&project);
+    assert!(!xml.contains("<q_x>") && xml.contains("<elamx version=\"1\""));
+    // What eLamX 3.4 and 3.2 made of this very file.
+    for (version, saved) in [
+        ("3.4", include_str!("golden/java/optimization_shear_3_4.elamx")),
+        ("3.2", include_str!("golden/java/optimization_shear_3_2.elamx")),
+        ("web", &xml),
+    ] {
+        let back = read_elamx(saved).unwrap();
+        assert_eq!(optimization_shear(&back), expected, "{version}");
+        assert_eq!(stale_shear(&back), [], "{version}");
+        // One place while the project is open, and the same file again.
+        assert!(back.web_extension.as_ref().unwrap().optimization_shear.is_empty());
+        assert_eq!(optimization_shear(&read_elamx(&write_elamx(&back)).unwrap()), expected, "{version}");
+    }
+}
+
+/// Writes the project for eLamX to open and save, see golden/README.md.
+#[test]
+#[ignore]
+fn write_optimization_shear_for_java() {
+    std::fs::write(std::env::var("ELAMX_WRITE_TO").unwrap(), write_elamx(&with_optimization_shear())).unwrap();
+}
+
+/// Files that have the forces in the optimisation itself are read; a file with
+/// a newer web extension, which stays as it is, keeps them there.
+#[test]
+fn transverse_forces_inside_an_optimisation_are_read() {
+    let mut project = with_optimization_shear();
+    let expected = optimization_shear(&project);
+    project.unsupported_sections.push(elamx_core::project::RawElement {
+        tag: WEB_EXTENSION_TAG.into(),
+        xml: format!("<{WEB_EXTENSION_TAG} schema=\"99\"/>"),
+    });
+    let xml = write_elamx(&project);
+    assert_eq!(xml.matches("<q_x>").count(), 3);
+    assert_eq!(optimization_shear(&read_elamx(&xml).unwrap()), expected);
+}
+
+/// Loads changed or an optimisation deleted in eLamX: the forces do not move
+/// to a load case they were not given for.
+#[test]
+fn transverse_forces_of_changed_load_cases_are_dropped_with_a_notice() {
+    let xml = write_elamx(&with_optimization_shear());
+    let at = xml.find("<optimizations>").unwrap();
+    let edited = xml[at..].replacen("<n_x>200.0</n_x>", "<n_x>201.0</n_x>", 1);
+    let changed = read_elamx(&format!("{}{edited}", &xml[..at])).unwrap();
+    assert_eq!(optimization_shear(&changed)[1], [[-2.5, 3.5], [0.0, 0.0]]);
+    let notice = ImportNotice::StaleOptimizationShear { optimization: "Optimierung ]]> 1".into(), q_x: 7.0, q_y: 0.0 };
+    assert_eq!(stale_shear(&changed), [notice]);
+
+    // The first one deleted: only the load case with loads of its own is
+    // certain to be the one the forces were given for.
+    let start = xml.find("<optimization ").unwrap();
+    let end = xml.find("</optimization>").unwrap() + "</optimization>".len();
+    let deleted = read_elamx(&format!("{}{}", &xml[..start], &xml[end..])).unwrap();
+    assert_eq!(stale_shear(&deleted).len(), 2);
+    assert_eq!(optimization_shear(&deleted), [[[0.0, 0.0], [7.0, 0.0]]]);
+}
+
 /// A criterion id a newer build wrote is dropped on its own; the layer keeps
 /// the criteria this build knows.
 #[test]
