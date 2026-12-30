@@ -179,6 +179,42 @@ async function main() {
     }
     check("what is typed replaces the number", typed.every(([a, b]) => a === b), typed.map(([a, b]) => `${a} → ${b}`).join(", "));
 
+    // With the mouse: the press that enters the field marks all of it, the next
+    // one sets the caret, and a part marked by dragging stays marked.
+    const mouse = async (type, x, y) => page.send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    const marked = `(() => { const f = document.activeElement; return [f.selectionStart, f.selectionEnd, f.value.length].join(); })()`;
+    const spot = await page.evaluate(`(() => {
+      const f = ${FIELDS}[1], r = f.getBoundingClientRect(), s = getComputedStyle(f), pen = document.createElement("canvas").getContext("2d");
+      pen.font = s.font;
+      return { x: r.x + parseFloat(s.paddingLeft) + parseFloat(s.borderLeftWidth), y: r.y + r.height / 2, digit: pen.measureText("0").width, length: f.value.length };
+    })()`);
+    const press = async (x) => { await mouse("mousePressed", x, spot.y); await mouse("mouseReleased", x, spot.y); return page.evaluate(marked); };
+    const entered = await press(spot.x + 2 * spot.digit);
+    await sleep(600);
+    const [caret, caretEnd] = (await press(spot.x + 2 * spot.digit)).split(",");
+    await sleep(600);
+    await mouse("mousePressed", spot.x + 1, spot.y);
+    await mouse("mouseMoved", spot.x + 2.1 * spot.digit, spot.y);
+    await mouse("mouseReleased", spot.x + 2.1 * spot.digit, spot.y);
+    const [from, to, all] = (await page.evaluate(marked)).split(",").map(Number);
+    check(
+      "a press marks the number, a second one sets the caret, dragging marks a part",
+      entered === `0,${spot.length},${spot.length}` && caret === caretEnd && to > from && to - from < all,
+      `${entered}; ${caret},${caretEnd}; ${from},${to},${all}`,
+    );
+
+    // Safari's own undo takes the typing back in a field that was left, and the
+    // focus with it. The event it asks with has to become the project's undo.
+    const materials = `localStorage.getItem("elamx.materials")`;
+    const untouched = await page.evaluate(materials);
+    await page.evaluate(`${FIELDS}[1].select()`);
+    await page.send("Input.dispatchKeyEvent", { type: "char", text: "7" });
+    await page.until(`${materials} !== ${JSON.stringify(untouched)}`, "the typed number in the project");
+    await page.evaluate(`document.activeElement.blur()`);
+    const stopped = await page.evaluate(`!${FIELDS}[1].dispatchEvent(new InputEvent("beforeinput", { inputType: "historyUndo", bubbles: true, cancelable: true }))`);
+    const back = await page.until(`${materials} === ${JSON.stringify(untouched)}`, "the number from before").catch(() => false);
+    check("the browser's own undo is the project's in a field that was left", stopped && back === true);
+
     // A text that turns out to be no number changes nothing, although what was
     // typed on the way to it was calculated with.
     const project = `localStorage.getItem("elamx.materials")`;

@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { desktop } from "../desktop";
 import { runCommand } from "./registry";
-import { handleKeydown, isMacPlatform, menuCommandTarget } from "./shortcuts";
+import { handleKeydown, isMacPlatform, keyStaysWithField, menuCommandTarget } from "./shortcuts";
 
 export function useGlobalShortcuts() {
   useEffect(() => {
@@ -19,6 +19,18 @@ export function useGlobalShortcuts() {
     };
     const onInput = (event: Event) => {
       edited = event.target;
+    };
+    // The browser's own undo by another way than the key: its menu, or a shake
+    // or a gesture on an iPad. Safari undoes the last typing even in a field
+    // that was left and puts the focus back there, so that the next click only
+    // set the caret and what was typed was added to the number.
+    const onBeforeInput = (event: InputEvent) => {
+      const id = event.inputType === "historyUndo" ? "edit.undo" : event.inputType === "historyRedo" ? "edit.redo" : null;
+      if (!id || !event.cancelable) return;
+      const focused = document.activeElement as HTMLElement | null;
+      if (event.target === focused && keyStaysWithField(id, focused, edited === focused)) return;
+      event.preventDefault();
+      runCommand(id);
     };
     const onKeyDown = (event: KeyboardEvent) => {
       // An IME composition owns the keyboard until it ends, and a handler
@@ -51,6 +63,7 @@ export function useGlobalShortcuts() {
     });
     document.addEventListener("focusin", onFocusIn, true);
     document.addEventListener("input", onInput, true);
+    document.addEventListener("beforeinput", onBeforeInput, true);
     // Bubbling phase on the window: a component that handles a key itself and
     // stops it keeps it.
     window.addEventListener("keydown", onKeyDown);
@@ -58,6 +71,7 @@ export function useGlobalShortcuts() {
       stopMenu?.();
       document.removeEventListener("focusin", onFocusIn, true);
       document.removeEventListener("input", onInput, true);
+      document.removeEventListener("beforeinput", onBeforeInput, true);
       window.removeEventListener("keydown", onKeyDown);
     };
   }, []);
