@@ -92,7 +92,7 @@ export function SandwichPicture({ result }: { result: SandwichResult }) {
     if (input.structure === "bending") {
       const [each, places] = input.load_span > 0 ? [input.force / 2, [-input.load_span / 2, input.load_span / 2]] : [input.force, [0]];
       // The force counts downwards, the picture's upwards
-      return { kind: "transverse", loads: places.map((x) => ({ name: "F", kind: "Point", x, y: 0, force: -each })) };
+      return { kind: "lines", loads: places.map((x) => ({ name: "F", x, force: -each })) };
     }
     // The deflection belongs to the loads across the plate, a mode to those in it
     return mode === null && input.pressure !== 0
@@ -107,6 +107,10 @@ export function SandwichPicture({ result }: { result: SandwichResult }) {
   }, [thickness, total]);
   const [x, y] = [grid.x[grid.x.length - 1], grid.y[grid.y.length - 1]];
   const supports = input.structure === "plate" ? input.edges.map((e) => EDGES[e]) : null;
+  const lineSupports = useMemo(
+    () => (input.structure === "bending" ? [-input.support_span / 2, input.support_span / 2] : undefined),
+    [input],
+  );
   const pair = (i: number) => (supports ? (`${supports[i]}${supports[i + 1]}` as BoundaryConditionId) : undefined);
 
   const options: FieldId[] = ["deflection", "face_top", "face_bottom", "core", ...eigenvalues.map((_, i) => `mode${i}` as const)];
@@ -141,6 +145,7 @@ export function SandwichPicture({ result }: { result: SandwichResult }) {
           bounds={reserve ? [0, RESERVE_END] : undefined}
           bcX={pair(0)}
           bcY={pair(2)}
+          lineSupports={lineSupports}
           load={load}
           layers={layers}
           onToggleLayer={(layer) => setLayers((v) => ({ ...v, [layer]: !v[layer] }))}
