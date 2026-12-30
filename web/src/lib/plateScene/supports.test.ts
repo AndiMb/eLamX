@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { plateFrame } from "./frame";
-import { supportEdges, supportMesh, type SupportEdge } from "./supports";
+import { lineSupportMesh, supportEdges, supportMesh, type SupportEdge } from "./supports";
 import type { BoundaryCondition } from "../generated/BoundaryCondition";
 
 const frame = plateFrame({ length: 400, width: 200, thickness: 2, thicknessScale: 10 });
@@ -65,6 +65,26 @@ describe("supportEdges", () => {
     const edges = supportEdges("SS", "SS", frame);
     // y0 runs the 400 mm length, x0 the 200 mm width.
     expect(edgeOf(edges, "y0").marks.length).toBeGreaterThan(edgeOf(edges, "x0").marks.length);
+  });
+});
+
+describe("lineSupportMesh", () => {
+  const beam = plateFrame({ length: 500, width: 60, thickness: 20, thicknessScale: 1 });
+
+  it("stands under the body at the given places, right across it", () => {
+    const { positions } = lineSupportMesh([-200, 200], beam, () => 0);
+    const points = Array.from({ length: positions.length / 3 }, (_, i) => positions.slice(3 * i, 3 * i + 3));
+    const top = points.filter((p) => Math.abs(p[2] + beam.halfThickness) < 1e-6);
+    expect(new Set(top.map((p) => p[0].toFixed(3)))).toEqual(new Set(["-0.400", "0.400"]));
+    expect(Math.min(...top.map((p) => p[1]))).toBeCloseTo(-beam.halfWidth, 6);
+    expect(Math.max(...top.map((p) => p[1]))).toBeCloseTo(beam.halfWidth, 6);
+    // Never into it
+    expect(Math.max(...points.map((p) => p[2]))).toBeCloseTo(-beam.halfThickness, 6);
+  });
+
+  it("touches the body where it is drawn", () => {
+    const { positions } = lineSupportMesh([0], beam, () => -0.1);
+    expect(Math.max(...positions.filter((_, i) => i % 3 === 2))).toBeCloseTo(-0.1 - beam.halfThickness, 6);
   });
 });
 

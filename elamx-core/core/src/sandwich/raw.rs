@@ -1,7 +1,7 @@
 //! Everything a sandwich calculation worked out, in the shape of [`crate::raw`].
 
 use super::calculate::{position, SandwichSolution};
-use super::SandwichRequest;
+use super::{SandwichRequest, SandwichStructure};
 use crate::raw::{Axis, Quantity, RawData, RawOptions, Text};
 
 const DISPLACEMENTS: [&str; 3] = ["u", "v", "w"];
@@ -203,6 +203,12 @@ pub fn raw_data(method: &str, request: &SandwichRequest, solution: &SandwichSolu
     }
     if modes > 0 && !options.eigenvectors {
         raw.notes.push(Text::new("Die Beulformen sind nicht enthalten.", "The buckling modes are not included."));
+    }
+    if request.input.structure == SandwichStructure::Bending {
+        raw.notes.push(Text::new(
+            "Die Verschiebungen zählen ab den Auflagern (Mittelebene, Probenmitte). Die Auflager drücken gleichmäßig über die Stempelbreite; ihre Kräfte stehen bei den Reaktionskräften.",
+            "The displacements count from the supports (middle surface, centre line). The supports press evenly over the pad width; their forces are among the reaction forces.",
+        ));
     }
     raw.notes.push(Text::new(
         "Lasten in der Ebene gehen als gleichmäßige Dehnung ein und stehen nicht in den Knotenlasten.",
