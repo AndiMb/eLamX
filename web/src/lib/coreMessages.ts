@@ -364,6 +364,14 @@ const inEnglish = (place: string) => PLACES.reduce((text, [german, english]) => 
 
 const NUMBER = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
 
+/** Requests go without the names of materials (see laminateRequestFamily), so
+ *  the core can only say which id it means. */
+const OF_MATERIAL: ReadonlySet<CoreErrorKey> = new Set(["coreError.stiffnesses", "coreError.poisson", "coreError.parameter"]);
+let materialName: (id: string) => string | undefined = () => undefined;
+export function nameMaterialsWith(find: (id: string) => string | undefined) {
+  materialName = find;
+}
+
 /** The translation's key and parameters for a message of the core, or null
  *  for one that is not known here. */
 export function coreMessage(
@@ -378,6 +386,7 @@ export function coreMessage(
         const text = match[i + 1];
         // The point is the English page's.
         if (name === "context") return [name, decimal === "." ? inEnglish(text) : text];
+        if (name === "id" && OF_MATERIAL.has(key)) return [name, materialName(text) || text];
         return [name, NUMBER.test(text) ? text.replace(".", decimal) : text];
       }),
     );

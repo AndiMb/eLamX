@@ -1,3 +1,4 @@
+import { Symbols } from "./Symbols";
 import { Plus, X } from "lucide-react";
 import { Info } from "./Info";
 import { CheckLine } from "./CheckLine";
@@ -90,7 +91,7 @@ export function StiffenerPanel({
 
       {carry && (
         <CheckLine label={t("plates.stiffener.carry")} checked={carry.value} onChange={carry.onChange}>
-          <p>{t("plates.stiffener.carry.info")}</p>
+          <p><Symbols>{t("plates.stiffener.carry.info")}</Symbols></p>
         </CheckLine>
       )}
 

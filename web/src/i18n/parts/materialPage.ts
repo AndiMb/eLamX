@@ -160,7 +160,7 @@ export const de: Record<keyof typeof en, string> = {
 
   "materialPage.db.title": "Materialdatenbank",
   "materialPage.db.intro":
-    "{count} Einzelschichten: {literature} aus der Literatur und {ncamp} aus öffentlichen NCAMP-Berichten. Was du übernimmst, wird ein gewöhnliches Material dieses Projekts.",
+    "{count} Einzelschichten: {literature} aus der Literatur und {ncamp} aus öffentlichen NCAMP-Berichten. Übernommenes wird ein gewöhnliches Material dieses Projekts.",
   "materialPage.db.hint":
     "Werte aus der Literatur sind ein erster Anhalt, und Mittelwerte sind keine Auslegungswerte. 0 oder ein Strich heißt: Die Quelle nennt keinen Wert.",
   "materialPage.db.condition": "Prüfklima",

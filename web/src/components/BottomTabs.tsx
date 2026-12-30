@@ -29,12 +29,12 @@ export function BottomTabs() {
         to === null ? (
           <span key={labelKey} className="bottom-tab" aria-disabled="true">
             <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-            {t(labelKey)}
+            <span className="bottom-tab-text">{t(labelKey)}</span>
           </span>
         ) : (
           <Link key={labelKey} to={to} className={active ? "bottom-tab active" : "bottom-tab"} aria-current={active ? "page" : undefined}>
             <Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-            {t(labelKey)}
+            <span className="bottom-tab-text">{t(labelKey)}</span>
           </Link>
         ),
       )}

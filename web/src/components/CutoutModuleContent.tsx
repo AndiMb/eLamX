@@ -170,7 +170,7 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
                       ? `${t("strength.cutout.alongForce")} [${q.unit}]`
                       : q.id === "m_theta"
                         ? `${t("strength.cutout.alongMoment")} [${q.unit}]`
-                        : `${q.base}_${q.sub} [${q.unit}]`}
+                        : `${q.base}${q.sub} [${q.unit}]`}
                   </option>
                 ))}
               </select>

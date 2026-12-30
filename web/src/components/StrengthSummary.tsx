@@ -25,6 +25,7 @@ export function StrengthSummary({ laminateId }: { laminateId: string }) {
   if (!layers || !plies) return null;
   return (
     <StrengthLine
+      laminateId={laminateId}
       result={strengthVerdict(layers, plies, materials)}
       about={cases > 1 ? loadCase.name : null}
       scope={scope}

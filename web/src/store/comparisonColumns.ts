@@ -9,7 +9,8 @@ import { strengthVerdict, type StrengthVerdict } from "../lib/strengthVerdict";
 import { lackingStrengths } from "../lib/study/evaluate";
 import type { CltResponse, LaminateDto, MaterialDto } from "../lib/types";
 import { comparisonLoadChoiceAtom, comparisonVariantsAtom, snapshotsAtom, type Variant } from "./comparisonAtoms";
-import { columnKey, laminateDtoOf, loadableVariantFamily, loadCaseByIdFamily } from "./derivedAtoms";
+import type { CltRequest } from "../lib/types";
+import { buildCltRequest, columnKey, laminateDtoOf, loadableVariantFamily, loadCaseByIdFamily } from "./derivedAtoms";
 import { isLoaded, laminateConfigFamily, loadCasesOf, type LoadCase } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, visibleModuleFiguresAtom, type ModuleFigureId } from "./moduleFigureAtoms";
@@ -28,6 +29,8 @@ export interface CompareColumn {
   deltaH: number;
   keepHygrothermalConstant?: boolean;
   result: CltResponse | null;
+  /** What that is the answer to. */
+  request: CltRequest;
   /** Why there is no result, when the core refused. */
   error: string | null;
   verdict: StrengthVerdict | null;
@@ -127,6 +130,13 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
       ),
       result,
       error: state.state === "hasError" ? (state.error instanceof Error ? state.error.message : String(state.error)) : null,
+      request: buildCltRequest(laminate, Object.fromEntries(used.filter((m) => laminate.layers.some((l) => l.material_id === m.id)).map((m) => [m.id, m])), {
+        ...load,
+        id: "",
+        name: load.loadCaseName,
+        dofValues: [...load.dofValues],
+        useStrain: [...load.useStrain],
+      }),
       verdict: result && strengthVerdict(result.layer_results, result.layer_contributions, byId),
       missing: missing.map((id) => byId[id]?.name ?? id),
       areaWeight: result && laminate.layers.every((l) => (byId[l.material_id]?.rho ?? 0) > 0) ? result.area_weight : null,

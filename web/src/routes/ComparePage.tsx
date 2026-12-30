@@ -41,6 +41,7 @@ import { DOF_NAMES } from "../lib/constants";
 import type { CltResponse } from "../lib/types";
 import { formatFixed, formatScientific, formatSignificant, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
 import { Field, FieldSelect } from "../components/Field";
+import { RawDataOf } from "../components/RawDataOf";
 import { Panel } from "../components/Panel";
 import { Info } from "../components/Info";
 import { TableActions } from "../components/TableActions";
@@ -78,12 +79,19 @@ const FIGURE_ROWS: Record<ModuleFigureId, { labelKey: MessageKey; digits: number
   lpfFinal: { labelKey: "compare.row.lpfFinal", digits: 3 },
 };
 
+const requestOf = ({ laminateName, request }: CompareColumn) => ({ name: laminateName, request });
+
 export function ComparePage() {
   const t = useT();
   const columns = useAtomValue(compareColumnsAtom);
   return (
     <>
       <h1 className="visually-hidden">{t("compare.title")}</h1>
+      <RawDataOf
+        title={t("compare.title")}
+        request={columns.length > 0 ? JSON.stringify(columns.map(requestOf)) : null}
+        load={async () => (await import("../lib/rawProject")).rawComparison(columns.map(requestOf))}
+      />
       <VariantPicker />
       {columns.length > 0 && <ComparisonLoad columns={columns} />}
       {columns.length === 0 ? <p className="empty-note">{t("comparison.empty")}</p> : <CompareTable columns={columns} />}

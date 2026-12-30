@@ -5,6 +5,11 @@
   margin-left: var(--s-3);
 }
 
+/* What follows stands beside the button and not under it. */
+.raw-data-bar + .panel {
+  display: flow-root;
+}
+
 .raw-data-about {
   display: flex;
   flex-wrap: wrap;

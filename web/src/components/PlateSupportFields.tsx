@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Ansatz } from "../lib/generated/Ansatz";
 import { BOUNDARY_CONDITIONS, D_MATRIX_KINDS, MAX_RITZ_TERMS, withAnsatz, type BoundaryConditionId, type DMatrixKindId } from "../lib/types";
 import { Info } from "./Info";
@@ -93,13 +94,24 @@ export function AnsatzField({
   onChange: (patch: Pick<PlateBasics, "ansatz" | "m" | "n">) => void;
 }) {
   const t = useT();
+  const [lowered, setLowered] = useState<Ansatz | null>(null);
+  const choose = (ansatz: Ansatz) => {
+    const next = withAnsatz(ansatz, input);
+    setLowered(next.m < input.m || next.n < input.n ? ansatz : null);
+    onChange(next);
+  };
   return (
     <label className="full">
       {t("plates.ansatz")}
-      <select value={input.ansatz} onChange={(e) => onChange(withAnsatz(e.target.value as Ansatz, input))}>
+      <select value={input.ansatz} onChange={(e) => choose(e.target.value as Ansatz)}>
         <option value="legendre">{t("plates.ansatz.legendre")}</option>
         <option value="beam">{t("plates.ansatz.beam")}</option>
       </select>
+      {lowered === input.ansatz && (
+        <span className="field-note" role="status">
+          {t("plates.ansatz.lowered", { max: MAX_RITZ_TERMS[lowered] })}
+        </span>
+      )}
     </label>
   );
 }

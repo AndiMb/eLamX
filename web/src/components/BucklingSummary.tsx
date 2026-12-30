@@ -18,7 +18,10 @@ export function BucklingSummary({ laminateId }: { laminateId: string }) {
   if (error || hasBlockingCheck(plateChecks(input))) return <ResultLine tone="fails" verdict={t("results.none")} scope={scope} />;
   if (!summary) return null;
   if (summary.criticalFactor == null) {
-    return <ResultLine tone="neutral" icon={Waves} verdict={t("buckling.none")} scope={scope} stale={stale} />;
+    const detail = Number.isFinite(summary.reversed)
+      ? t("buckling.reversed", { factor: formatSignificant(summary.reversed, 4, locale) })
+      : undefined;
+    return <ResultLine tone="neutral" icon={Waves} verdict={t("buckling.none")} detail={detail} scope={scope} stale={stale} />;
   }
   // The load flows that are applied, at buckling: the others are zero anyway.
   const applied = ([["x", input.n_x], ["y", input.n_y], ["xy", input.n_xy]] as const).flatMap(([sub, n], i) =>

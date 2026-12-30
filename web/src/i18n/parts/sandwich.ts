@@ -155,7 +155,9 @@ export const en = {
   "sandwich.verdict.unknown.wrinkling": "Wrinkling check missing",
   "sandwich.verdict.unknown.both": "Buckling and wrinkling check missing",
   "sandwich.verdict.unloaded": "Enter a load",
-  "sandwich.missing": "Missing: {checks}",
+  "sandwich.missing": "Not checked: {checks}",
+  "sandwich.governing": "Governing: {place}",
+  "sandwich.changed": "Input changed, calculation cancelled.",
   "sandwich.missing.mesh": "{check} (mesh too coarse)",
   "sandwich.scope": "Linear finite element calculation with first ply failure of the faces, core strength, buckling under loads in the plane, wrinkling and dimpling. Not covered: bonding of the faces, local load introduction, fatigue, temperature and moisture, large deflections.",
 } as const;
@@ -316,7 +318,9 @@ export const de: Record<keyof typeof en, string> = {
   "sandwich.verdict.unknown.wrinkling": "Knitternachweis fehlt",
   "sandwich.verdict.unknown.both": "Beul- und Knitternachweis fehlen",
   "sandwich.verdict.unloaded": "Last eingeben",
-  "sandwich.missing": "Es fehlt: {checks}",
+  "sandwich.missing": "Nicht geprüft: {checks}",
+  "sandwich.governing": "Maßgebend: {place}",
+  "sandwich.changed": "Eingaben geändert, Rechnung abgebrochen.",
   "sandwich.missing.mesh": "{check} (Netz zu grob)",
   "sandwich.scope": "Lineare FE-Berechnung mit Erstbruch der Deckschichten, Kernfestigkeit, Beulen unter Lasten in der Ebene, Knittern und Zellbeulen. Nicht enthalten: Klebung der Deckschichten, örtliche Krafteinleitung, Ermüdung, Temperatur und Feuchte, große Verformungen.",
 };

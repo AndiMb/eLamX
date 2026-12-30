@@ -1,3 +1,4 @@
+import { Symbols } from "./Symbols";
 import { useState, type ReactNode } from "react";
 import { lastPlyFailureFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
@@ -141,7 +142,7 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
             <div className="calc-note">
               {t("lpf.degradation")}
               <Info about={t("lpf.degradation")}>
-                <p>{t("strength.lpf.degradationInfo")}</p>
+                <p><Symbols>{t("strength.lpf.degradationInfo")}</Symbols></p>
               </Info>
             </div>
           </Expert>
@@ -167,7 +168,7 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
             <ResultValues>
               {factor(t("lpf.rfIff"), summary.firstMatrixFailure)}
               {factor(t("lpf.rfFf"), summary.firstFibreFailure)}
-              {factor(t("strength.lpf.epsRf"), summary.firstEpsilon)}
+              {factor(<Symbols>{t("strength.lpf.epsRf")}</Symbols>, summary.firstEpsilon)}
               {factor(t("lpf.efLpf"), summary.exceedanceFactor)}
             </ResultValues>
 

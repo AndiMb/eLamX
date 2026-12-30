@@ -125,7 +125,7 @@ export const de: Record<keyof typeof en, string> = {
   "comparison.study.unknown.count": "{count} Punkt(e) ohne Reservefaktor, weil Festigkeitswerte fehlen bei: {names}.",
   "comparison.study.setup": "Was gerechnet wird",
 
-  "comparison.opt.question": "Was suchst du?",
+  "comparison.opt.question": "Was suchen Sie?",
   "comparison.opt.question.thickness": "Kleinste Dicke",
   "comparison.opt.question.thickness.hint": "Der dünnste Aufbau, der alle Anforderungen erfüllt.",
   "comparison.opt.question.reserve": "Höchste Reserve",
