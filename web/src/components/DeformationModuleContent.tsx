@@ -14,6 +14,7 @@ import {
 import type { DeformationInputDto, NamedLoadDto } from "../lib/types";
 import { formatSignificant } from "../lib/numberFormat";
 import { hasTransverseLoad, isLargeDeflection } from "../lib/deflectionVerdict";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
@@ -223,20 +224,18 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
                 {t("deformation.load.name")}
                 <input type="text" value={load.name} onChange={(e) => updateLoad(index, { name: e.target.value })} />
               </label>
-              <label>
-                {load.kind === "Surface" ? `${t("plates.load.pressure")} [MPa]` : `${t("plates.load.force")} [N]`}
+              <Field label={load.kind === "Surface" ? `${t("plates.load.pressure")} [MPa]` : `${t("plates.load.force")} [N]`}>
                 <SafeNumberInput value={load.force} signed onChange={(v) => updateLoad(index, { force: v })} />
-              </label>
+              </Field>
               {load.kind === "Point" &&
                 (["x", "y"] as const).map((axis) => (
-                  <label key={axis}>
-                    {t(`plates.load.${axis}`)} [mm]
+                  <Field key={axis} label={<>{t(`plates.load.${axis}`)} [mm]</>}>
                     <SafeNumberInput
                       value={load[axis]}
                       signed
                       onChange={(v) => updateLoad(index, { [axis]: v } as Partial<NamedLoadDto>)}
                     />
-                  </label>
+                  </Field>
                 ))}
             </div>
           </div>
@@ -252,14 +251,13 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
 
         <PlateSupportFields input={input} onChange={(patch) => setInput((c) => ({ ...c, ...patch }))} />
 
-        <label>
-          {t("plates.limit.label")}
+        <Field label={t("plates.limit.label")}>
           <Quantity
             category="thickness"
             value={input.max_displacement_z}
             onChange={(v) => update("max_displacement_z", v)}
           />
-        </label>
+        </Field>
         <div className="calc-note">
           {t("plates.limit.note")}
           <Info about={t("plates.limit.label")}>

@@ -1,3 +1,4 @@
+import { Symbols } from "./Symbols";
 import { useState, type ReactNode } from "react";
 import { lastPlyFailureFormula, howProps } from "../lib/formulas";
 import { useAtom, useAtomValue } from "jotai";
@@ -20,6 +21,7 @@ import { Expert } from "./Expert";
 import { Info } from "./Info";
 import { LoadFlowFields } from "./LoadFlowFields";
 import { PlyStateTable } from "./PlyStateTable";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
@@ -97,14 +99,12 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
             values={input.loads}
             onChange={setLoad}
           />
-          <label>
-            ΔT
+          <Field label="ΔT">
             <Quantity category="temperatureDelta" signed value={input.loads.delta_t} onChange={(v) => setLoad("delta_t", v)} />
-          </label>
-          <label>
-            Δc
+          </Field>
+          <Field label="Δc">
             <Quantity category="percent" signed value={input.loads.delta_h} onChange={(v) => setLoad("delta_h", v)} />
-          </label>
+          </Field>
           <div className="calc-note">
             {t("strength.lpf.loadNote")}
             <Info about={t("lpf.loads")}>
@@ -113,22 +113,15 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
             </Info>
           </div>
           <Expert title={t("strength.lpf.expert")}>
-            <label>
-              <span>
-                <Sym base="j" sub="A" />
-              </span>
+            <Field label={<Sym base="j" sub="A" />}>
               <SafeNumberInput value={input.j_a} onChange={(v) => update("j_a", v)} />
-            </label>
-            <label>
-              {t("strength.lpf.degradationFactor")}
+            </Field>
+            <Field label={t("strength.lpf.degradationFactor")}>
               <SafeNumberInput value={input.degradation_factor} onChange={(v) => update("degradation_factor", v)} />
-            </label>
-            <label>
-              <span>
-                <Sym base="ε" sub={t("strength.lpf.epsAllow")} />
-              </span>
+            </Field>
+            <Field label={<Sym base="ε" sub={t("strength.lpf.epsAllow")} />}>
               <Quantity category="strain" value={input.epsilon_crit} onChange={(v) => update("epsilon_crit", v)} />
-            </label>
+            </Field>
             <label className="calc-check">
               <input
                 type="checkbox"
@@ -149,7 +142,7 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
             <div className="calc-note">
               {t("lpf.degradation")}
               <Info about={t("lpf.degradation")}>
-                <p>{t("strength.lpf.degradationInfo")}</p>
+                <p><Symbols>{t("strength.lpf.degradationInfo")}</Symbols></p>
               </Info>
             </div>
           </Expert>
@@ -175,7 +168,7 @@ export function LastPlyFailureModuleContent({ laminateId }: { laminateId: string
             <ResultValues>
               {factor(t("lpf.rfIff"), summary.firstMatrixFailure)}
               {factor(t("lpf.rfFf"), summary.firstFibreFailure)}
-              {factor(t("strength.lpf.epsRf"), summary.firstEpsilon)}
+              {factor(<Symbols>{t("strength.lpf.epsRf")}</Symbols>, summary.firstEpsilon)}
               {factor(t("lpf.efLpf"), summary.exceedanceFactor)}
             </ResultValues>
 

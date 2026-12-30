@@ -1,4 +1,6 @@
 import { useAtomValue } from "jotai";
+import { plyName } from "../lib/plyName";
+import { laminateConfigFamily } from "../store/laminateAtoms";
 import { materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
@@ -10,12 +12,14 @@ import { failureModeLabel, useLocale, useT } from "../i18n";
 /** A `strengthVerdict` in one line, for every calculation that ends in the
  *  reserve factors of the plies. */
 export function StrengthLine({
+  laminateId,
   result,
   about,
   unloaded,
   scope,
   stale,
 }: {
+  laminateId: string;
   result: StrengthVerdict;
   /** What the verdict is about, where that is not plain - the load case. */
   about?: string | null;
@@ -27,6 +31,7 @@ export function StrengthLine({
   const t = useT();
   const locale = useLocale();
   const materials = useAtomValue(materialsByIdAtom);
+  const config = useAtomValue(laminateConfigFamily(laminateId));
   const metric = useAtomValue(failureMetricAtom);
   const line = (detail?: string) => [about, detail].filter(Boolean).join(" · ");
   switch (result.state) {
@@ -64,7 +69,8 @@ export function StrengthLine({
               </strong>
             </span>
           }
-          detail={line(t("verdict.governing", { nr: result.layerNumber, mode: failureModeLabel(locale, result.rf.failure_name) || "–" }))}
+          detail={line(t("verdict.governing", { ply: plyName(result.layerNumber, config, t), mode: failureModeLabel(locale, result.rf.failure_name) || "–" }))}
+          about={t("verdict.rfHelp")}
           scope={scope}
           stale={stale}
         />

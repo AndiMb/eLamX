@@ -7,7 +7,7 @@ import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTab
 import { criterionMatrixFormula, lastPlyFailureFormula, sheetFormula } from "../../formulas";
 import { formatSignificant } from "../../numberFormat";
 import { isNumber } from "../../chartPath";
-import { derivation, quantity, type ReportContext } from "../context";
+import { calculationTitle, derivation, quantity, type ReportContext } from "../context";
 import type { LaminateResults, LoadCaseResults } from "../collect";
 import type { Block } from "../model";
 
@@ -142,15 +142,20 @@ export function layerResultsSection(results: LaminateResults, ctx: ReportContext
 }
 
 export function failureSequenceSection(results: LaminateResults, ctx: ReportContext): Block[] {
+  return results.lastPlyFailure.flatMap((calculation) => failureSequence(results, calculation, ctx));
+}
+
+function failureSequence(
+  results: LaminateResults,
+  { name, outcome, missing }: LaminateResults["lastPlyFailure"][number],
+  ctx: ReportContext,
+): Block[] {
   const { t, locale } = ctx;
-  const outcome = results.lastPlyFailure;
-  if (!outcome) return [];
-  const blocks: Block[] = [{ t: "heading", level: 2, text: t("lpf.sequence.title") }];
+  const blocks: Block[] = [{ t: "heading", level: 2, text: calculationTitle(t("lpf.sequence.title"), name) }];
   if ("error" in outcome) {
     blocks.push({ t: "paragraph", text: t("lpf.error", { message: outcome.error }) });
     return blocks;
   }
-  const missing = results.lastPlyFailureMissing ?? [];
   if (missing.length > 0) {
     blocks.push({
       t: "paragraph",

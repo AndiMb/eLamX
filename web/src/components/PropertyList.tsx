@@ -4,6 +4,7 @@ import type { MaterialCheck } from "../lib/materialChecks";
 import { formatSignificant } from "../lib/numberFormat";
 import type { QuantityCategory } from "../lib/units";
 import { useLocale, useT } from "../i18n";
+import { FieldScope } from "./Field";
 import { Quantity } from "./Quantity";
 import { QuantityDisplay } from "./QuantityDisplay";
 import "./PropertyList.css";
@@ -39,20 +40,39 @@ export function Property({
 }) {
   return (
     <div className={check ? `property ${check.level}` : "property"}>
-      <label className="property-row">
-        <span className="property-name">{name}</span>
-        <span className="property-symbol">{symbol}</span>
-        {onChange ? (
+      {onChange ? (
+        <PropertyRow name={name} symbol={symbol}>
           <Quantity category={category} value={value} onChange={onChange} signed={signed} />
-        ) : (
+        </PropertyRow>
+      ) : (
+        <div className="property-row">
+          <span className="property-name">{name}</span>
+          <span className="property-symbol">{symbol}</span>
           <span className="property-computed">
             <QuantityDisplay category={category} value={value} />
           </span>
-        )}
-      </label>
+        </div>
+      )}
       {model}
       {check && <CheckText check={check} />}
     </div>
+  );
+}
+
+/** Name, symbol and number field of one value. */
+export function PropertyRow({ name, symbol, children }: { name: string; symbol: ReactNode; children: ReactNode }) {
+  return (
+    <FieldScope>
+      {(id) => (
+        <div className="property-row">
+          <label className="property-name" htmlFor={id}>
+            {name}
+          </label>
+          <span className="property-symbol">{symbol}</span>
+          {children}
+        </div>
+      )}
+    </FieldScope>
   );
 }
 

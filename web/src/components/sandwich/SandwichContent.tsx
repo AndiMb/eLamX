@@ -1,3 +1,4 @@
+import { Symbols } from "../Symbols";
 import { useEffect, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { Calculator, History, Square, TriangleAlert } from "lucide-react";
@@ -15,6 +16,7 @@ import { activeAnalysisIndex } from "../../store/analysisAtoms";
 import { materialsAtom } from "../../store/materialsAtoms";
 import {
   calculateSandwichAtom,
+  cancelOutdatedSandwichAtom,
   sandwichFailureAtom,
   sandwichInputFamily,
   sandwichResultsAtom,
@@ -53,10 +55,10 @@ const COARSER: Partial<Record<SandwichMesh, SandwichMesh>> = { fine: "medium", m
 /** Each sandwich has its own page state: what one shows is not the old result of another. */
 export function SandwichContent() {
   const index = useAtomValue(activeAnalysisIndex("sandwich"));
-  return <SandwichPage key={index} />;
+  return <SandwichPage key={index} index={index} />;
 }
 
-function SandwichPage() {
+function SandwichPage({ index }: { index: number }) {
   const t = useT();
   const locale = useLocale();
   const narrow = useIsNarrow();
@@ -67,6 +69,7 @@ function SandwichPage() {
   const results = useAtomValue(sandwichResultsAtom);
   const failure = useAtomValue(sandwichFailureAtom);
   const calculate = useSetAtom(calculateSandwichAtom);
+  const cancelOutdated = useSetAtom(cancelOutdatedSandwichAtom);
   const materials = useAtomValue(materialsAtom);
   const texts: Texts = { t, locale, materialName: (id) => materials.find((m) => m.id === id)?.name ?? id };
 
@@ -80,6 +83,11 @@ function SandwichPage() {
   const mine = run !== null && run.key === key;
   const percent = run ? Math.floor(100 * run.done) : 0;
   const failed = failure !== null && failure.key === key && !run ? failure.error : null;
+  // It is still this one that is being calculated, with values it no longer has.
+  const outdated = run !== null && run.index === index && !mine;
+  useEffect(() => {
+    if (outdated) cancelOutdated();
+  }, [outdated, cancelOutdated]);
   const mesh = panel.values.mesh;
   const setMesh = (next: SandwichMesh) => setPanel((p) => ({ ...p, values: { ...p.values, mesh: next } }));
 
@@ -125,6 +133,11 @@ function SandwichPage() {
         </section>
 
         <div className="module-results">
+          {failure?.outdated === index && !run && fresh === null && (
+            <p className="warning" role="status">
+              {t("sandwich.changed")}
+            </p>
+          )}
           {failed !== null &&
             (wasCancelled(failed) ? (
               <p className="warning" role="status">
@@ -191,7 +204,7 @@ function Failure({
   const coarser = reason === null || reason.code === "memory" ? COARSER[mesh] : undefined;
   return (
     <div className="error" role="alert">
-      <TriangleAlert size={14} aria-hidden="true" /> {errorText(reason, info?.ranges ?? {}, texts)}
+      <TriangleAlert size={14} aria-hidden="true" /> <Symbols>{errorText(reason, info?.ranges ?? {}, texts)}</Symbols>
       {reason === null && mesh === "fine" && ` ${t("sandwich.error.fine")}`}
       {coarser && (
         <p>
@@ -229,7 +242,7 @@ function Summary({ result, stale, running, texts }: { result: SandwichResult | n
           </span>
         )
       }
-      detail={[lacking, governing].filter(Boolean).join(" · ")}
+      detail={[governing && t("sandwich.governing", { place: governing }), lacking].filter(Boolean).join(" | ")}
       scope={scope}
     />
   );
@@ -274,7 +287,7 @@ function Results({ result, stale, texts }: { result: SandwichResult; stale: bool
         ),
       ].map((message) => (
         <p key={message} className="warning">
-          <TriangleAlert size={14} aria-hidden="true" /> {message}
+          <TriangleAlert size={14} aria-hidden="true" /> <Symbols>{message}</Symbols>
         </p>
       ))}
       <Panel title={t("sandwich.result")}>

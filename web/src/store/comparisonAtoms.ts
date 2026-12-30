@@ -51,6 +51,16 @@ export const comparisonVariantsAtom = atomWithStorage<Variant[]>("elamx.comparis
   getOnInit: true,
 });
 
+/** The load of the comparison: the id of a load case, "own" for every column
+ *  under the load case it was chosen with, or null to leave it to
+ *  `comparisonLoadAtom` (./comparisonColumns). */
+export const comparisonLoadChoiceAtom = atomWithStorage<string | null>(
+  "elamx.comparison.load",
+  null,
+  createJSONStorage<string | null>(() => localStorage),
+  { getOnInit: true },
+);
+
 /** Whether the rows that are the same in every column are shown too. */
 export const compareShowAllRowsAtom = atom(false);
 

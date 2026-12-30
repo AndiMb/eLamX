@@ -38,6 +38,9 @@ const listKey = ({ axes: [axis] }: Quantity) => JSON.stringify([axis.name, axis.
  * with the last axis across.
  */
 export function quantityTables(quantities: readonly Quantity[], { t, locale }: RawTablesContext): TableModel[] {
+  // The core's R∥t is R∥,z on the German pages.
+  const name = (label: string) =>
+    label.replace(/^(R[∥⊥])([tc])$/, (_, base, sense) => `${base},${t(sense === "t" ? "material.sym.tension" : "material.sym.compression")}`);
   const tables: TableModel[] = [];
   const single = quantities.filter((q) => q.axes.length === 0);
   if (single.length > 0) {
@@ -73,7 +76,7 @@ export function quantityTables(quantities: readonly Quantity[], { t, locale }: R
             label: alone ? withUnit(entry.symbol || t("raw.value"), entry.unit) : heading(entry, locale),
           })),
         ],
-        rows: axis.labels.map((label, i) => [label, ...together.map((entry) => cellOf(entry.values[i]))]),
+        rows: axis.labels.map((label, i) => [name(label), ...together.map((entry) => cellOf(entry.values[i]))]),
       });
       continue;
     }
@@ -84,7 +87,7 @@ export function quantityTables(quantities: readonly Quantity[], { t, locale }: R
       title: heading(q, locale),
       columns: [
         ...down.map((axis, i) => ({ key: `axis${i}`, label: axis.name[locale] })),
-        ...across.map((label, i) => ({ key: `c${i}`, label })),
+        ...across.map((label, i) => ({ key: `c${i}`, label: name(label) })),
       ],
       rows: Array.from({ length: count }, (_, row) => {
         const labels: string[] = [];

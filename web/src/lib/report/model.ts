@@ -167,7 +167,8 @@ export function defaultReportTemplate(): ReportTemplate {
     // study is set up for a question, and not every report asks it.
     sections: SECTION_KINDS.filter((k) => k !== "comparison" && k !== "studies"),
     laminates: [],
-    loadCases: "active",
+    // A result that is left out is easily taken for one that does not exist.
+    loadCases: "all",
     detail: "results",
     paper: "a4",
     author: "",

@@ -32,7 +32,7 @@ class MemoryStorage implements Storage {
   }
 }
 
-globalThis.localStorage = new MemoryStorage();
+Object.defineProperty(globalThis, "localStorage", { value: new MemoryStorage(), configurable: true, writable: true });
 
 // The app loads the language it starts in; a test may ask for either.
 const { loadCatalog } = await import("../i18n");

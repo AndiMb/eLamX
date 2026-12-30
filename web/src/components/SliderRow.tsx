@@ -7,8 +7,8 @@ import "./SliderRow.css";
  * A number to play with: a slider for the finger, a field for the exact value.
  *
  * `dragging` tells the caller that more is to come, so that it can work roughly
- * until the slider is let go (`onRelease`). What is typed is kept within the
- * limits when it is taken over.
+ * until the slider is let go (`onRelease`). What is typed is held to the
+ * limits by the field.
  */
 export function SliderRow({
   label,
@@ -68,7 +68,9 @@ export function SliderRow({
         signed={minimum < 0}
         unit={unit ?? ""}
         aria-label={label}
-        onChange={(v) => onChange(Math.min(maximum, Math.max(minimum, v)), false)}
+        min={minimum}
+        max={maximum}
+        onChange={(v) => onChange(v, false)}
       />
     </div>
   );

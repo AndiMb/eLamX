@@ -10,6 +10,7 @@ import { catalogName } from "../lib/materialOrigin";
 import { formatSignificant } from "../lib/numberFormat";
 import { CRITERIA, type CriterionId } from "../lib/types";
 import type { LayerRow } from "../lib/constants";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { useLocale, useT } from "../i18n";
 
@@ -65,8 +66,7 @@ export function AllPlies({ laminateId }: { laminateId: string }) {
           </optgroup>
         </select>
       </label>
-      <label>
-        {t("layers.column.thickness")}
+      <Field label={t("layers.column.thickness")}>
         {shared.thickness === null ? (
           <button type="button" onClick={() => setAll((l) => ({ ...l, thickness: config.layers[0].thickness }))}>
             {t("allPlies.unify")}
@@ -74,7 +74,7 @@ export function AllPlies({ laminateId }: { laminateId: string }) {
         ) : (
           <Quantity category="thickness" value={shared.thickness} onChange={(thickness) => setAll((l) => ({ ...l, thickness }))} />
         )}
-      </label>
+      </Field>
       <label>
         {t("layers.column.criterion")}
         <select value={shared.criterionId ?? ""} onChange={(e) => setAll((l) => withPrimary(l, e.target.value as CriterionId))}>

@@ -5,6 +5,21 @@
   margin-left: var(--s-3);
 }
 
+/* What follows stands beside the button and not under it. */
+.raw-data-bar + .panel {
+  display: flow-root;
+}
+
+@media (max-width: 640px) {
+  .raw-data-bar + .panel {
+    clear: both;
+  }
+
+  .raw-data-bar {
+    margin-bottom: var(--s-3);
+  }
+}
+
 .raw-data-about {
   display: flex;
   flex-wrap: wrap;

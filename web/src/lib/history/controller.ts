@@ -12,11 +12,11 @@
 import { atom, getDefaultStore } from "jotai";
 import equal from "fast-deep-equal";
 import {
-  projectGenerationAtom,
   projectSnapshotV2Atom,
   restoreProjectAtom,
   type ProjectSnapshotV2,
 } from "../../store/projectAtoms";
+import { t } from "../../i18n";
 import { isTextField } from "../commands/shortcuts";
 import { describeChange } from "./changePath";
 import {
@@ -92,9 +92,6 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
   };
   active = controller;
 
-  const reset = () =>
-    store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
-
   const onChange = () => {
     if (controller.restoring) return;
     const state = store.get(historyAtom);
@@ -104,7 +101,9 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
     // Mounting a storage atom re-reads it, which hands out a new object with
     // the same content; that is not an edit.
     if (next === previous || equal(next, previous) || equal(asStored(next), asStored(previous))) return;
-    const change = describeChange(previous, next);
+    // Another file is a step of its own, whatever was being typed.
+    const opened = next.document !== previous.document;
+    const change = opened ? { label: t("history.label.opened"), path: `document:${next.document}` } : describeChange(previous, next);
     const labelled = controller.label !== null;
     store.set(
       historyAtom,
@@ -115,16 +114,13 @@ export function installHistory(store: Store = getDefaultStore(), options: Histor
         windowMs: labelled || controller.fieldActive() ? Infinity : COALESCE_MS,
       }),
     );
+    if (opened) checkpointHistory();
   };
 
-  reset();
+  store.set(historyAtom, initialHistory(store.get(projectSnapshotV2Atom), controller.now()));
   const stopProject = store.sub(projectSnapshotV2Atom, onChange);
-  // A new document starts a new history - after its content is in, so the
-  // starting point is the document and not what was open before.
-  const stopGeneration = store.sub(projectGenerationAtom, reset);
   return () => {
     stopProject();
-    stopGeneration();
     if (active === controller) active = null;
   };
 }

@@ -1,3 +1,4 @@
+import { Symbols } from "../Symbols";
 import { memo, useRef, useState, type Ref } from "react";
 import { useAtomValue } from "jotai";
 import { lastPlyFailurePathFamily, lastPlyFailureSummaryFamily } from "../../store/lastPlyFailureAtoms";
@@ -256,7 +257,7 @@ export const FailureSequenceChart = memo(function FailureSequenceChart({ laminat
           mode: (name) => failureModeLabel(locale, name),
         }}
       />
-      <p className="hint">{t("lpf.sequence.hint")}</p>
+      <p className="hint"><Symbols>{t("lpf.sequence.hint")}</Symbols></p>
       <div className="chart-actions">
         <ChartSnapshotButton
           target={svgRef}

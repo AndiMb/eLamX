@@ -26,7 +26,9 @@ import type {
 import type { ProjectSnapshot } from "../projectFile";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
-import type { ReportTemplate } from "./model";
+import type { ReportTemplate, SectionKind } from "./model";
+import type { ModuleType } from "../moduleRegistry";
+import { CARRIED, CARRIED_KINDS, type AnalysisEntry, type CarriedKind } from "../../store/analysisAtoms";
 import { snapshotCltRequest } from "../compare/snapshot";
 import type { StudyDef } from "../study/model";
 import type { StudyPlan } from "../study/plan";
@@ -81,14 +83,6 @@ export interface CriticalFailureBody {
   envelope: FailureEnvelopeResponse;
 }
 
-/** What the plate figures draw, sampled on the grids the modules sample on:
- *  the first buckling mode, the first natural mode and the deflection. */
-export interface PlateShapes {
-  buckling: number[][] | null;
-  vibration: number[][] | null;
-  deflection: PlateFieldResponse | null;
-}
-
 export interface LaminateResults {
   config: LaminateConfig;
   /** The first load case's response - the stack's own properties, which do
@@ -96,14 +90,61 @@ export interface LaminateResults {
   base: CltResponse | null;
   cases: LoadCaseResults[];
   sweep: AngleSweepResponse | null;
-  lastPlyFailure?: ModuleOutcome<LastPlyFailureInputDto, LastPlyFailureResponse>;
-  /** Names of the materials without the strengths that analysis needs. */
-  lastPlyFailureMissing?: string[];
-  buckling?: ModuleOutcome<BucklingInputDto, BucklingResponse>;
-  vibration?: ModuleOutcome<VibrationInputDto, VibrationResponse>;
-  deformation?: ModuleOutcome<DeformationInputDto, DeformationResponse>;
-  shapes?: PlateShapes;
+  /** `missing` names the materials without the strengths the analysis needs. */
+  lastPlyFailure: (Named & { outcome: ModuleOutcome<LastPlyFailureInputDto, LastPlyFailureResponse>; missing: string[] })[];
+  /** `shape` is the first mode, or the deflection, for the figure; null where
+   *  it could not be computed. */
+  buckling: (Named & { outcome: ModuleOutcome<BucklingInputDto, BucklingResponse>; shape: number[][] | null })[];
+  vibration: (Named & { outcome: ModuleOutcome<VibrationInputDto, VibrationResponse>; shape: number[][] | null })[];
+  deformation: (Named & { outcome: ModuleOutcome<DeformationInputDto, DeformationResponse>; shape: PlateFieldResponse | null })[];
+  /** The laminate's calculations a report has no part for. */
+  notCovered: CalculationOf[];
 }
+
+/** One of several calculations of a kind; the name tells them apart and is
+ *  empty for the only one. */
+interface Named {
+  name: string;
+}
+
+/** A calculation of a laminate as the report lists it. */
+export interface CalculationOf {
+  kind: ModuleType;
+  /** As stored: empty for one that was never named. */
+  name: string;
+  input: unknown;
+  /** Names it for `CollectOptions.without`. */
+  key: string;
+}
+
+const FIRST_INPUT = {
+  lastPlyFailure: "lastPlyFailures",
+  buckling: "bucklings",
+  deformation: "deformations",
+  vibration: "vibrations",
+  cutout: "cutouts",
+  pressureVessel: "pressureVessels",
+  springIn: "springIns",
+} as const satisfies Record<CarriedKind, keyof ProjectSnapshot>;
+
+export const REPORTED_KINDS = ["lastPlyFailure", "buckling", "vibration", "deformation"] as const satisfies readonly ModuleType[];
+
+/** A laminate's calculations of one kind, or all of them, as the tree has
+ *  them. */
+export function calculationsOf(project: ReportProject, config: LaminateConfig, only?: ModuleType): CalculationOf[] {
+  const carry = config.carryOver ?? {};
+  const carried = CARRIED_KINDS.map((kind): [ModuleType, AnalysisEntry[]] => {
+    const first = project[FIRST_INPUT[kind]]?.[config.id];
+    const extras = (carry[CARRIED[kind].extras] ?? []) as AnalysisEntry[];
+    return [kind, first ? [{ name: carry[CARRIED[kind].name] ?? "", input: first }, ...extras] : extras];
+  });
+  const listed = Object.entries(config.analyses ?? {}) as [ModuleType, AnalysisEntry[]][];
+  return [...carried, ...listed]
+    .filter(([kind]) => !only || kind === only)
+    .flatMap(([kind, entries]) => entries.map(({ name, input }, i) => ({ kind, name, input, key: `${config.id}|${kind}|${i}` })));
+}
+
+export const loadCaseKey = (laminateId: string, loadCaseId: string) => `${laminateId}|clt|${loadCaseId}`;
 
 export interface ComparisonColumn {
   laminateName: string;
@@ -134,19 +175,19 @@ export interface StudyRunner {
 export type ReportProject = Pick<
   ProjectSnapshot,
   "materials" | "laminates" | "bucklings" | "vibrations" | "deformations" | "lastPlyFailures" | "comparison" | "studies" | "snapshots"
->;
+> &
+  Partial<Pick<ProjectSnapshot, "cutouts" | "pressureVessels" | "springIns">>;
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
 async function run<I, R>(
-  input: I | undefined,
+  input: I,
   call: (request: string) => Promise<string>,
   request: object,
   parse: (json: string) => R = parseReserves<R>,
-): Promise<ModuleOutcome<I, R> | undefined> {
-  if (!input) return undefined;
+): Promise<ModuleOutcome<I, R>> {
   try {
     return { input, result: parse(await call(JSON.stringify({ ...request, input }))) };
   } catch (error) {
@@ -164,44 +205,40 @@ async function optional<T>(call: () => Promise<string>): Promise<T | null> {
   }
 }
 
-/** The first mode of each plate analysis - the lowest positive load factor,
- *  as the buckling module lists its modes - and the deflection, for the
- *  figures. */
-async function plateShapes(
-  plate: { laminate: unknown; materials: unknown },
-  buckling: ModuleOutcome<BucklingInputDto, BucklingResponse> | undefined,
-  vibration: ModuleOutcome<VibrationInputDto, VibrationResponse> | undefined,
-  deformation: ModuleOutcome<DeformationInputDto, DeformationResponse> | undefined,
+// What the plate figures draw, sampled on the grids the modules sample on: the
+// lowest positive buckling mode, as the module lists them, the first natural
+// mode and the deflection.
+
+async function bucklingShape(outcome: ModuleOutcome<BucklingInputDto, BucklingResponse>, compute: ReportCompute) {
+  const mode = "result" in outcome ? outcome.result.modes.find((m) => m.eigenvalue >= 0 && Number.isFinite(m.eigenvalue)) : undefined;
+  if (!mode) return null;
+  const request = { input: outcome.input, shape: mode.shape, samples: SURFACE_SAMPLES };
+  return optional<number[][]>(() => compute.compute_buckling_surface(JSON.stringify(request)));
+}
+
+async function vibrationShape(outcome: ModuleOutcome<VibrationInputDto, VibrationResponse>, compute: ReportCompute) {
+  const mode = "result" in outcome ? outcome.result.modes[0] : undefined;
+  if (!mode) return null;
+  const request = { input: outcome.input, shape: mode.shape, samples: SURFACE_SAMPLES };
+  return optional<number[][]>(() => compute.compute_vibration_surface(JSON.stringify(request)));
+}
+
+async function deflectionField(
+  plate: object,
+  outcome: ModuleOutcome<DeformationInputDto, DeformationResponse>,
   compute: ReportCompute,
-): Promise<PlateShapes> {
-  const shapes: PlateShapes = { buckling: null, vibration: null, deflection: null };
-  if (buckling && "result" in buckling) {
-    const mode = buckling.result.modes.find((m) => m.eigenvalue >= 0 && Number.isFinite(m.eigenvalue));
-    if (mode) {
-      const request = { input: buckling.input, shape: mode.shape, samples: SURFACE_SAMPLES };
-      shapes.buckling = await optional(() => compute.compute_buckling_surface(JSON.stringify(request)));
-    }
-  }
-  if (vibration && "result" in vibration) {
-    const mode = vibration.result.modes[0];
-    if (mode) {
-      const request = { input: vibration.input, shape: mode.shape, samples: SURFACE_SAMPLES };
-      shapes.vibration = await optional(() => compute.compute_vibration_surface(JSON.stringify(request)));
-    }
-  }
-  if (deformation && "result" in deformation) {
-    const request = {
-      ...plate,
-      input: deformation.input,
-      coefficients: deformation.result.coefficients,
-      field: "Deflection",
-      layer: 0,
-      position: "Upper",
-      samples: PLATE_SAMPLES,
-    };
-    shapes.deflection = await optional(() => compute.compute_deformation_field(JSON.stringify(request)));
-  }
-  return shapes;
+) {
+  if (!("result" in outcome)) return null;
+  const request = {
+    ...plate,
+    input: outcome.input,
+    coefficients: outcome.result.coefficients,
+    field: "Deflection",
+    layer: 0,
+    position: "Upper",
+    samples: PLATE_SAMPLES,
+  };
+  return optional<PlateFieldResponse>(() => compute.compute_deformation_field(JSON.stringify(request)));
 }
 
 /** A ply calculation, its reserves unknown where the strengths are missing. */
@@ -252,19 +289,28 @@ export function laminatesOf(template: ReportTemplate, project: ReportProject): L
     : project.laminates.filter((l) => template.laminates.includes(l.id));
 }
 
+export interface CollectOptions {
+  /** Called after each laminate. */
+  onProgress?: (done: number, total: number) => void;
+  studies?: StudyRunner;
+  /** The one load the comparison's columns share, if they do. */
+  comparisonLoad?: LoadCase | null;
+  /** Keys (`calculationsOf`, `loadCaseKey`) of what was ticked off. */
+  without?: readonly string[];
+}
+
 /**
  * Computes everything the template asks for. `activeLoadCase` names each
  * laminate's active case, for a template that covers only those.
- * `onProgress` is called after each laminate.
  */
 export async function collectResults(
   template: ReportTemplate,
   project: ReportProject,
   compute: ReportCompute,
   activeLoadCase: (laminateId: string) => string | undefined,
-  onProgress?: (done: number, total: number) => void,
-  studyRunner?: StudyRunner,
+  { onProgress, studies: studyRunner, comparisonLoad, without: left = [] }: CollectOptions = {},
 ): Promise<CollectedResults> {
+  const without = new Set(left);
   const materials = Object.fromEntries(project.materials.map((m) => [m.id, m]));
   const wants = (kind: ReportTemplate["sections"][number]) => template.sections.includes(kind);
   const configs = laminatesOf(template, project);
@@ -275,9 +321,10 @@ export async function collectResults(
     const all = loadCasesOf(config);
     const activeId = activeLoadCase(config.id) ?? all[0].id;
     const chosen = template.loadCases === "all" ? all : all.filter((c) => c.id === activeId).slice(0, 1);
+    const kept = (chosen.length > 0 ? chosen : all.slice(0, 1)).filter((c) => !without.has(loadCaseKey(config.id, c.id)));
     const cases: LoadCaseResults[] = [];
     const envelopes = new Map<string, Promise<FailureEnvelopeResponse | null>>();
-    for (const loadCase of chosen.length > 0 ? chosen : all.slice(0, 1)) {
+    for (const loadCase of kept) {
       try {
         const request = buildCltRequest(laminate, materials, loadCase);
         const { clt, missingStrengths } = await solvePlies(compute, request, materials);
@@ -299,42 +346,46 @@ export async function collectResults(
       }
     }
     const plate = { laminate, materials };
-    const buckling = wants("buckling")
-      ? await run<BucklingInputDto, BucklingResponse>(project.bucklings[config.id], compute.compute_buckling, plate)
-      : undefined;
-    const vibration = wants("vibration")
-      ? await run<VibrationInputDto, VibrationResponse>(project.vibrations[config.id], compute.compute_vibration, plate)
-      : undefined;
-    const deformation = wants("deformation")
-      ? await run<DeformationInputDto, DeformationResponse>(
-          project.deformations[config.id],
-          compute.compute_deformation,
-          plate,
-        )
-      : undefined;
-    const lastPlyFailure = wants("failureSequence")
-      ? await run<LastPlyFailureInputDto, LastPlyFailureResponse>(
-          project.lastPlyFailures[config.id],
-          compute.compute_last_ply_failure,
-          plate,
-          parseLastPlyFailure,
-        )
-      : undefined;
     const base = cases.find((c) => c.clt)?.clt ?? null;
+    const calculations = calculationsOf(project, config).filter((c) => !without.has(c.key));
+    /** Those of one kind that the template wants, one after the other. */
+    const each = async <T>(kind: (typeof REPORTED_KINDS)[number], section: SectionKind, solve: (input: never) => Promise<T>) => {
+      const solved: (T & Named)[] = [];
+      const own = wants(section) ? calculations.filter((c) => c.kind === kind) : [];
+      for (const { name, input, key } of own) {
+        solved.push({ name: own.length > 1 ? name || `${own.findIndex((c) => c.key === key) + 1}` : "", ...(await solve(input as never)) });
+      }
+      return solved;
+    };
     laminates.push({
       config,
       base,
       cases,
       sweep,
-      lastPlyFailure,
-      lastPlyFailureMissing:
-        lastPlyFailure && "result" in lastPlyFailure
-          ? namesOf(lpfMissingStrengths(lastPlyFailure.result.iterations, base?.layer_contributions ?? [], materials), materials)
-          : [],
-      buckling,
-      vibration,
-      deformation,
-      shapes: await plateShapes(plate, buckling, vibration, deformation, compute),
+      lastPlyFailure: await each("lastPlyFailure", "failureSequence", async (input: LastPlyFailureInputDto) => {
+        const outcome = await run<LastPlyFailureInputDto, LastPlyFailureResponse>(
+          input,
+          compute.compute_last_ply_failure,
+          plate,
+          parseLastPlyFailure,
+        );
+        const lacking =
+          "result" in outcome ? lpfMissingStrengths(outcome.result.iterations, base?.layer_contributions ?? [], materials) : [];
+        return { outcome, missing: namesOf(lacking, materials) };
+      }),
+      buckling: await each("buckling", "buckling", async (input: BucklingInputDto) => {
+        const outcome = await run<BucklingInputDto, BucklingResponse>(input, compute.compute_buckling, plate);
+        return { outcome, shape: await bucklingShape(outcome, compute) };
+      }),
+      vibration: await each("vibration", "vibration", async (input: VibrationInputDto) => {
+        const outcome = await run<VibrationInputDto, VibrationResponse>(input, compute.compute_vibration, plate);
+        return { outcome, shape: await vibrationShape(outcome, compute) };
+      }),
+      deformation: await each("deformation", "deformation", async (input: DeformationInputDto) => {
+        const outcome = await run<DeformationInputDto, DeformationResponse>(input, compute.compute_deformation, plate);
+        return { outcome, shape: await deflectionField(plate, outcome, compute) };
+      }),
+      notCovered: calculations.filter((c) => !(REPORTED_KINDS as readonly string[]).includes(c.kind)),
     });
     onProgress?.(index + 1, configs.length);
   }
@@ -346,12 +397,14 @@ export async function collectResults(
         const snapshot = (project.snapshots ?? []).find((s) => s.id === variant.snapshotId);
         if (!snapshot) continue;
         const own = Object.fromEntries(snapshot.materials.map((m) => [m.id, m]));
-        const solved = await solvePlies(compute, snapshotCltRequest(snapshot), own).catch(() => ({ clt: null }));
-        comparison.push({ laminateName: snapshot.name, loadCaseName: snapshot.load_case.name, ...solved });
+        const { laminate } = snapshotCltRequest(snapshot);
+        const request = comparisonLoad ? buildCltRequest(laminate, own, comparisonLoad) : snapshotCltRequest(snapshot);
+        const solved = await solvePlies(compute, request, own).catch(() => ({ clt: null }));
+        comparison.push({ laminateName: snapshot.name, loadCaseName: comparisonLoad?.name ?? snapshot.load_case.name, ...solved });
         continue;
       }
       const config = project.laminates.find((l) => l.id === variant.laminateId);
-      const loadCase = config && loadCasesOf(config).find((c) => c.id === variant.loadCaseId);
+      const loadCase = comparisonLoad ?? (config && loadCasesOf(config).find((c) => c.id === variant.loadCaseId));
       if (!config || !loadCase) continue;
       const request = buildCltRequest(laminateDtoOf(config), materials, loadCase);
       const solved = await solvePlies(compute, request, materials).catch(() => ({ clt: null }));

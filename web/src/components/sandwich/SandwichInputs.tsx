@@ -8,6 +8,7 @@ import type { QuantityCategory } from "../../lib/units";
 import { laminateConfigFamily, laminateIdsAtom } from "../../store/laminateAtoms";
 import { useT } from "../../i18n";
 import { Info } from "../Info";
+import { Field as LabelledField, FieldSelect } from "../Field";
 import { Quantity } from "../Quantity";
 import { SafeNumberInput } from "../SafeNumberInput";
 import { Tabs } from "../Tabs";
@@ -128,14 +129,13 @@ export function SandwichInputs({
           </div>
           <div className="sandwich-fields core">
             {CORE.map(([field, symbol, unit]) => (
-              <label key={field} title={t(`sandwich.input.${field}.tip` as "sandwich.input.core_el.tip")}>
-                <span className="sandwich-field-name">{symbol}</span>
+              <Field key={field} title={t(`sandwich.input.${field}.tip` as "sandwich.input.core_el.tip")} label={symbol}>
                 {unit === "density" ? (
                   <Quantity category="density" value={values[field]} onChange={(v) => set({ [field]: v })} />
                 ) : (
                   <SafeNumberInput unit={unit} value={values[field]} onChange={(v) => set({ [field]: v })} />
                 )}
-              </label>
+              </Field>
             ))}
             {number("core_cell", "thickness", t("sandwich.input.core_cell"), t("sandwich.input.core_cell.tip"))}
             {number("core_angle", "angle", t("sandwich.input.core_angle"), t("sandwich.input.core_angle.tip"), true)}
@@ -179,9 +179,11 @@ function Field({
   label,
   about,
   tip,
+  title,
   wide = false,
   children,
 }: {
+  title?: string;
   label: ReactNode;
   /** The label as plain text, where it is not. */
   about?: string;
@@ -192,10 +194,9 @@ function Field({
   // The explanation is beside the label, not in it: a tap on it must not go to the field
   return (
     <div className={wide ? "sandwich-field wide" : "sandwich-field"}>
-      <label>
-        <span className="sandwich-field-name">{label}</span>
+      <LabelledField label={<span className="sandwich-field-name">{label}</span>} title={title}>
         {children}
-      </label>
+      </LabelledField>
       {tip && (
         <Info about={about ?? String(label)}>
           <p>{tip}</p>
@@ -215,13 +216,13 @@ function Select<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as T)}>
+    <FieldSelect value={value} onChange={(e) => onChange(e.target.value as T)}>
       {options.map(([id, text]) => (
         <option key={id} value={id}>
           {text}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }
 
@@ -232,7 +233,7 @@ function LaminateSelect({ value, disabled, onChange }: { value: string | null; d
   const laminates = useAtomValue(laminateNamesAtom);
   const gone = value !== null && !laminates.some((l) => l.id === value);
   return (
-    <select value={value ?? ""} disabled={disabled} aria-invalid={gone || undefined} onChange={(e) => onChange(e.target.value || null)}>
+    <FieldSelect value={value ?? ""} disabled={disabled} aria-invalid={gone || undefined} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">{t("sandwich.noLaminate")}</option>
       {gone && <option value={value}>{t("sandwich.laminate.gone")}</option>}
       {laminates.map(({ id, name }) => (
@@ -240,7 +241,7 @@ function LaminateSelect({ value, disabled, onChange }: { value: string | null; d
           {name}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }
 
@@ -249,7 +250,7 @@ function TemplateSelect({ info, values, onChange }: { info: SandwichInfo | null;
   const templates = info?.templates ?? [];
   const current = templates.find(({ values: v }) => Object.entries(v).every(([field, value]) => values[field as NumberField] === value));
   return (
-    <select
+    <FieldSelect
       value={current?.id ?? ""}
       onChange={(e) => {
         const chosen = templates.find((template) => template.id === e.target.value);
@@ -262,6 +263,6 @@ function TemplateSelect({ info, values, onChange }: { info: SandwichInfo | null;
           {t(`sandwich.template.${id}` as "sandwich.template.foam")}
         </option>
       ))}
-    </select>
+    </FieldSelect>
   );
 }

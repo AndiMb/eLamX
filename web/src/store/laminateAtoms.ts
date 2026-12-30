@@ -24,7 +24,8 @@ import {
   defaultLayers,
   type LayerRow,
 } from "../lib/constants";
-import { DEFAULT_MATERIAL_ID } from "./materialsAtoms";
+import { emptyLoads, type LoadsDto } from "../lib/types";
+import { DEFAULT_MATERIAL_ID, lastMaterialAtom, materialsAtom } from "./materialsAtoms";
 import { t } from "../i18n";
 import type { AnalysisEntry } from "./analyses";
 import { comparisonVariantsAtom } from "./comparisonAtoms";
@@ -91,11 +92,12 @@ export interface LoadCase {
   unknown?: Unknown;
 }
 
+/** Without a load: a number nobody entered would decide the verdict. */
 export function defaultLoadCase(name: string): LoadCase {
   return {
     id: crypto.randomUUID(),
     name,
-    dofValues: [1000, 0, 0, 0, 0, 0],
+    dofValues: [0, 0, 0, 0, 0, 0],
     useStrain: [false, false, false, false, false, false],
     deltaT: 0,
     deltaH: 0,
@@ -111,7 +113,7 @@ export interface LaminateConfig {
   invertZ: boolean;
   /** Reference-plane offset (z0 = tges/2 + offset), as in the file format. */
   offset: number;
-  /** Always at least one - see `loadCasesOf`. */
+  /** None in a file that has no calculation - see `loadCasesOf`. */
   loadCases: LoadCase[];
   carryOver?: CarryOver;
   /** Analyses of the kinds kept as lists, by kind - see ./analyses. */
@@ -154,14 +156,28 @@ export function exampleLaminateConfig(id: string, materialId: string): LaminateC
 
 /** A laminate's load cases, guaranteed non-empty.
  *
- *  Everything downstream indexes into this list, so an empty one would mean a
- *  laminate with no load at all - which the UI has no way to produce and the
- *  file format has no way to express, but a hand-edited storage entry could. */
+ *  A laminate of a file may have no calculation. It is shown with one that has
+ *  no load yet, which becomes the laminate's own with the first change -
+ *  opening and saving the file adds nothing to it. */
 export function loadCasesOf(config: LaminateConfig): LoadCase[] {
   return config.loadCases.length > 0
     ? config.loadCases
-    : [defaultLoadCase(t("default.loadCaseName", { nr: 1 }))];
+    : [{ ...defaultLoadCase(t("default.loadCaseName", { nr: 1 })), id: unsavedLoadCaseId(config.id) }];
 }
+
+/** The id of the load case shown for a laminate that has none. */
+export const unsavedLoadCaseId = (laminateId: string) => `${laminateId}:load`;
+
+/** A load case as the loads of an analysis of its own, or null where it
+ *  prescribes strains: there is then no load to take over. */
+export function loadsOf(loadCase: LoadCase): LoadsDto | null {
+  if (loadCase.useStrain.some(Boolean)) return null;
+  const loads = { ...emptyLoads(), delta_t: loadCase.deltaT, delta_h: loadCase.deltaH };
+  LOAD_FIELDS.forEach((field, i) => (loads[field] = loadCase.dofValues[i]));
+  return loads;
+}
+
+export const isLoaded = (loadCase: LoadCase) => [...loadCase.dofValues, loadCase.deltaT, loadCase.deltaH].some((v) => v !== 0);
 
 /** The stored shape before load cases existed: the four load fields sat
  *  directly on the laminate. A session saved then still has to open. */
@@ -176,13 +192,13 @@ interface LegacyLaminateConfig {
 
 function migrate(value: LaminateConfig): LaminateConfig {
   const legacy = value as LaminateConfig & LegacyLaminateConfig;
-  if (Array.isArray(legacy.loadCases) && legacy.loadCases.length > 0) return value;
+  if (Array.isArray(legacy.loadCases)) return value;
 
   const carry = legacy.carryOver;
   const first: LoadCase = {
     id: crypto.randomUUID(),
     name: carry?.calculationName ?? t("default.loadCaseName", { nr: 1 }),
-    dofValues: legacy.dofValues ?? [1000, 0, 0, 0, 0, 0],
+    dofValues: legacy.dofValues ?? [0, 0, 0, 0, 0, 0],
     useStrain: legacy.useStrain ?? [false, false, false, false, false, false],
     deltaT: legacy.deltaT ?? 0,
     deltaH: legacy.deltaH ?? 0,
@@ -229,7 +245,14 @@ const storage = {
 
 export const laminateStorageKey = (id: string) => `elamx.laminate.${id}`;
 
-export const laminateIdsAtom = atomWithStorage<string[]>("elamx.laminateIds", [DEFAULT_LAMINATE_ID]);
+// Read at once: on a reload the page of a laminate must not take it for one
+// that is gone.
+export const laminateIdsAtom = atomWithStorage<string[]>(
+  "elamx.laminateIds",
+  [DEFAULT_LAMINATE_ID],
+  createJSONStorage<string[]>(() => localStorage),
+  { getOnInit: true },
+);
 
 export const laminateConfigFamily = atomFamily((id: string) =>
   atomWithStorage<LaminateConfig>(
@@ -323,7 +346,12 @@ export const laminateExistsFamily = atomFamily((id: string) =>
   atom((get) => get(laminateIdsAtom).includes(id)),
 );
 
-export const addLaminateAtom = atom(null, (get, set, materialId: string) => {
+/** Without a material it takes the one last looked at - which is the one just
+ *  created - or the first. */
+export const addLaminateAtom = atom(null, (get, set, chosen?: string) => {
+  const materials = get(materialsAtom);
+  const last = get(lastMaterialAtom);
+  const materialId = chosen ?? (materials.some((m) => m.id === last) ? last! : (materials[0]?.id ?? ""));
   const id = crypto.randomUUID();
   const name = t("default.laminateName", { nr: get(laminateIdsAtom).length + 1 });
   set(laminateConfigFamily(id), defaultLaminateConfig(id, name, materialId));

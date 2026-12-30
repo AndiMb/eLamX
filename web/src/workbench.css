@@ -502,8 +502,8 @@
 }
 
 .layup-notation > label,
-.all-plies label,
-.plate-fields label {
+.all-plies :is(label, .field),
+.plate-fields :is(label, .field) {
   display: grid;
   gap: 4px;
   font-size: var(--fs-sm);
@@ -539,8 +539,8 @@
   gap: var(--s-2);
 }
 
-.all-plies > label,
-.plate-fields > label {
+.all-plies > :is(label, .field),
+.plate-fields > :is(label, .field) {
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
 }
@@ -650,8 +650,11 @@
 }
 
 .offset-field {
-  display: grid !important;
-  grid-template-columns: auto 1fr auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
 }
 
 /* --- Loads --- */
@@ -750,15 +753,15 @@
   gap: var(--s-3);
 }
 
-.plate-fields > label {
+.plate-fields > :is(label, .field) {
   grid-column: span 3;
 }
 
-.plate-fields > label:nth-of-type(n + 3):nth-of-type(-n + 5) {
+.plate-fields > .field.third {
   grid-column: span 2;
 }
 
-.plate-fields > label:nth-of-type(8),
+.plate-fields > label.full,
 .plate-fields > .plate-note {
   grid-column: 1 / -1;
 }
@@ -1022,6 +1025,11 @@
   padding: 0 var(--s-3);
 }
 
+/* Opened, the line says the same; a row of its own would cost the page 48 px. */
+.result-bar.docked > .info-button {
+  display: none;
+}
+
 .result-bar.docked .result-more {
   margin-left: auto;
   transform: rotate(180deg);
@@ -1230,6 +1238,13 @@
     min-height: var(--touch-min);
   }
 
+  .warning a,
+  .hint a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-min);
+  }
+
   /* The room the wider handle, checkbox and criteria button take. */
   .layer-table.layer-table th,
   .layer-table.layer-table td {
@@ -1245,5 +1260,35 @@
     align-items: center;
     justify-content: center;
     min-width: var(--touch-min);
+  }
+}
+
+/* --- A phone held sideways ---
+
+   Head, tabs, result and bottom bar took half of its height. The bar keeps
+   its icons, which have their names for a screen reader, and the rest is one
+   finger high and no more. */
+@media (max-height: 480px) and (orientation: landscape) {
+  :root {
+    --tabbar-h: 40px;
+    --resultbar-h: 36px;
+    --topbar-height: 40px;
+  }
+
+  .bottom-tab {
+    flex-direction: row;
+    min-height: var(--tabbar-h);
+  }
+
+  .bottom-tab-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .app.mobile .laminate-header {
+    padding-block: 0;
   }
 }

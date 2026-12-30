@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Calculator,
   ChartSpline,
@@ -58,7 +58,6 @@ function TreeRow({
   icon: Icon,
   name,
   detail,
-  onOpen,
   onRename,
   actions,
   current,
@@ -67,7 +66,6 @@ function TreeRow({
   icon: LucideIcon;
   name: string;
   detail?: string;
-  onOpen?: () => void;
   onRename?: (name: string) => void;
   actions: MenuItem[];
   /** Overrides the link's own idea of being the open one. */
@@ -107,7 +105,9 @@ function TreeRow({
         <NavLink
           to={to}
           end
-          onClick={onOpen}
+          // The address says which of several is open, the link's own check only
+          // that it is one of them.
+          aria-current={current === false ? "false" : "page"}
           className={({ isActive }) => `tree-node${(current ?? true) && isActive ? " active" : ""}`}
           onDoubleClick={onRename && (() => setDraft(name))}
           title={onRename ? t("tree.renameHint", { name }) : name}
@@ -163,6 +163,7 @@ function ProjectModuleNodes({ mod }: { mod: ModuleDefinition }) {
 function LaminateNode({ id }: { id: string }) {
   const t = useT();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const store = useStore();
   const [config, setConfig] = useAtom(laminateConfigFamily(id));
   const activeCase = useAtomValue(activeLoadCaseFamily(id));
@@ -215,14 +216,13 @@ function LaminateNode({ id }: { id: string }) {
         ]}
       />
       <ul className="tree-children">
-        {cases.map((loadCase) => (
+        {cases.map((loadCase, i) => (
           <li key={loadCase.id}>
             <TreeRow
-              to={cltPath}
+              to={cases.length > 1 ? modulePath(MODULE_REGISTRY.clt, id, i) : cltPath}
               icon={Calculator}
-              name={cases.length === 1 ? t(MODULE_REGISTRY.clt.labelKey) : loadCase.name}
+              name={loadCase.name}
               current={loadCase.id === activeCase.id}
-              onOpen={() => selectCase(loadCase.id)}
               onRename={(name) =>
                 setConfig((c) => ({
                   ...c,
@@ -237,7 +237,7 @@ function LaminateNode({ id }: { id: string }) {
                   onSelect: () => {
                     selectCase(loadCase.id);
                     addLoadCase(id);
-                    navigate(cltPath);
+                    if (pathname !== cltPath) navigate(cltPath);
                   },
                 },
                 {
@@ -351,6 +351,7 @@ function ConstituentSection<T extends { id: string; name: string }>({
 export function ProjectTree() {
   const t = useT();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const laminateIds = useAtomValue(laminateIdsAtom);
   const [materials, setMaterials] = useAtom(materialsAtom);
   const [fibres, setFibres] = useAtom(fibresAtom);
@@ -456,7 +457,7 @@ export function ProjectTree() {
           <button
             type="button"
             className="icon-button"
-            onClick={() => navigate(`/laminates/${addLaminate(materials[0]?.id ?? "")}`)}
+            onClick={() => navigate(`/laminates/${addLaminate()}`)}
             aria-label={t("laminate.add")}
             title={t("laminate.add")}
           >
@@ -487,7 +488,7 @@ export function ProjectTree() {
                 group: t("calculation.add"),
                 onSelect: () => {
                   historyStep(t("calculation.add"), () => addAnalysis({ kind: mod.id, label: t(mod.labelKey) }));
-                  navigate(modulePath(mod));
+                  if (pathname !== modulePath(mod)) navigate(modulePath(mod));
                 },
               })),
             ]}

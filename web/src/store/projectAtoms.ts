@@ -185,10 +185,29 @@ export const projectSnapshotAtom = atom<ProjectSnapshot>((get) => {
   };
 });
 
-/** Counts the projects opened in this session - a file, or a new one. The
- *  undo history listens to it: what was done to the previous project cannot
- *  be undone into this one. */
-export const projectGenerationAtom = atom(0);
+/** Which of the projects opened in this session - files, or new ones - is
+ *  the current one. */
+const documentAtom = atom(0);
+
+/** Where the projects opened before came from, by their number. Opening is a
+ *  step like any other and can be undone; saving must then write to the file
+ *  the work came back from, not to the one that was opened over it. */
+const leftDocumentsAtom = atom<Record<number, { name: string; filePath: string | null }>>({});
+
+/** Moves to another document, remembering where the current one belongs. */
+const switchDocumentAtom = atom(null, (get, set, to: number) => {
+  const from = get(documentAtom);
+  if (from === to) return;
+  const left = { ...get(leftDocumentsAtom), [from]: { name: get(projectNameAtom), filePath: get(projectFilePathAtom) } };
+  set(leftDocumentsAtom, left);
+  set(documentAtom, to);
+  // What an import could not use is about the file it read.
+  set(importNoticesAtom, []);
+  if (left[to]) {
+    set(projectNameAtom, left[to].name);
+    set(projectFilePathAtom, left[to].filePath);
+  }
+});
 
 /** Replaces the whole session with a project read from a file.
  *
@@ -196,6 +215,7 @@ export const projectGenerationAtom = atom(0);
  *  same way and reuse ids, so merging would produce a laminate silently
  *  pointing at the wrong material. Opening a file is opening a document. */
 export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) => {
+  set(switchDocumentAtom, Math.max(get(documentAtom), ...Object.keys(get(leftDocumentsAtom)).map(Number)) + 1);
   const opened = new Set(project.laminates.map((l) => l.id));
   for (const id of get(laminateIdsAtom)) {
     if (opened.has(id)) forgetModules(set, id);
@@ -254,7 +274,6 @@ export const loadProjectAtom = atom(null, (get, set, project: ProjectSnapshot) =
     laminateIdsAtom,
     project.laminates.map((l) => l.id),
   );
-  set(projectGenerationAtom, (n) => n + 1);
 });
 
 /** A project as a first start has it: one material, one laminate, nothing
@@ -383,9 +402,11 @@ const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
  * configured" as its own value, the optimisation as stored rather than as
  * resolved, and the web-only parts of the project beside them. What it leaves
  * out on purpose is everything about the session rather than the project -
- * the file path, the project name, what is selected and shown.
+ * what is selected and shown. The file path and the project's name stay out as
+ * well; only which opened project it is belongs to it (`document`).
  */
 export interface ProjectSnapshotV2 {
+  document: number;
   materials: ProjectSnapshot["materials"];
   fibres: ProjectSnapshot["fibres"];
   matrices: ProjectSnapshot["matrices"];
@@ -442,6 +463,7 @@ export const projectSnapshotV2Atom = atom<ProjectSnapshotV2>((get) => {
   // Read unconditionally, for the same reason as a module's input.
   const searchInput = get(optimizationInputAtom);
   return {
+    document: get(documentAtom),
     materials: get(materialsAtom),
     fibres: get(fibresAtom),
     matrices: get(matricesAtom),
@@ -490,11 +512,11 @@ function restoreInput(get: Getter, set: Setter, module: ModuleKey, id: string, v
  * Two differences from opening a file. It sets only what differs, compared by
  * content: every atom set is a recomputation downstream, and an undo that
  * touched every laminate would re-run every open module, buckling included.
- * And it leaves the session alone - file path, project name, what is shown,
- * the import notices - because an undo changes the project, not where it
- * came from.
+ * And it leaves the session alone - file path, project name, what is shown -
+ * unless it goes back over the opening of a file.
  */
 export const restoreProjectAtom = atom(null, (get, set, snapshot: ProjectSnapshotV2) => {
+  set(switchDocumentAtom, snapshot.document);
   setIfChanged(get, set, materialsAtom, snapshot.materials);
   setIfChanged(get, set, fibresAtom, snapshot.fibres);
   setIfChanged(get, set, matricesAtom, snapshot.matrices);

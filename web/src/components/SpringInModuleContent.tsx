@@ -8,6 +8,7 @@ import {
   springInInputFamily,
 } from "../store/springInAtoms";
 import { SPRING_IN_MODELS, type SpringInInputDto, type SpringInModelId } from "../lib/types";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
@@ -16,6 +17,7 @@ import { Panel } from "./Panel";
 import { Sym } from "./Sym";
 import { SpringInOutlineView } from "./charts/SpringInOutlineView";
 import { HowWasThisComputed } from "./HowWasThisComputed";
+import { cornerChange } from "../lib/springIn";
 import { formatSignificant } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 
@@ -98,55 +100,39 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
           </div>
           {enhanced && (
             <>
-              <label>
-                <span>
-                  <Sym base="ε" sub={t("parts.springIn.shrinkSubR")} /> [–]
-                </span>
+              <Field label={<><Sym base="ε" sub={t("parts.springIn.shrinkSubR")} /> [–]</>}>
                 <SafeNumberInput
                   value={enhanced.eps_thickness}
                   signed
                   onChange={(v) => setShrinkage("eps_thickness", v)}
                 />
-              </label>
-              <label>
-                <span>
-                  <Sym base="ε" sub={t("parts.springIn.shrinkSubU")} /> [–]
-                </span>
+              </Field>
+              <Field label={<><Sym base="ε" sub={t("parts.springIn.shrinkSubU")} /> [–]</>}>
                 <SafeNumberInput
                   value={enhanced.eps_circumferential}
                   signed
                   onChange={(v) => setShrinkage("eps_circumferential", v)}
                 />
-              </label>
+              </Field>
               <div className="calc-note">{t("parts.springIn.shrinkNote")}</div>
             </>
           )}
-          <label>
-            {t("parts.springIn.angle")}
-            <Quantity category="angle" value={input.angle} onChange={(v) => update("angle", v)} />
-          </label>
-          <label>
-            {t("parts.springIn.radius")}
+          <Field label={t("parts.springIn.angle")}>
+            <Quantity category="angle" value={input.angle} min={1} max={179} onChange={(v) => update("angle", v)} />
+            <span className="field-note">{t("parts.springIn.innerNote", { angle: formatSignificant(180 - input.angle, 5, locale) })}</span>
+          </Field>
+          <Field label={t("parts.springIn.radius")}>
             <Quantity category="thickness" value={input.radius} onChange={(v) => update("radius", v)} />
-          </label>
-          <label className="full">
-            <span>
-              <Sym base="α" sub={t("parts.springIn.thickSub")} />
-            </span>
+          </Field>
+          <Field className="full" label={<Sym base="α" sub={t("parts.springIn.thickSub")} />}>
             <Quantity category="thermalExpansion" value={input.alphat_thick} signed onChange={(v) => update("alphat_thick", v)} />
-          </label>
-          <label>
-            <span>
-              <Sym base="T" sub={t("parts.springIn.baseSub")} />
-            </span>
+          </Field>
+          <Field label={<Sym base="T" sub={t("parts.springIn.baseSub")} />}>
             <Quantity category="temperature" value={input.base_temp} signed onChange={(v) => update("base_temp", v)} />
-          </label>
-          <label>
-            <span>
-              <Sym base="T" sub={t("parts.springIn.cureSub")} />
-            </span>
+          </Field>
+          <Field label={<Sym base="T" sub={t("parts.springIn.cureSub")} />}>
             <Quantity category="temperature" value={input.hardening_temp} signed onChange={(v) => update("hardening_temp", v)} />
-          </label>
+          </Field>
           <label className="full">
             {t("parts.springIn.circum")}
             <select
@@ -195,7 +181,7 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
           >
             <ResultValues>
               <ResultValue
-                label={t("parts.springIn.delta")}
+                label={t("parts.springIn.change")}
                 note={
                   enhanced &&
                   t("springIn.split", {
@@ -204,9 +190,9 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
                   })
                 }
               >
-                {formatSignificant(result.delta_angle, 4, locale)}°
+                {cornerChange(result, t, locale).change}
               </ResultValue>
-              <ResultValue label={t("parts.springIn.angle")}>{formatSignificant(result.final_angle, 5, locale)}°</ResultValue>
+              <ResultValue label={t("parts.springIn.inner")}>{cornerChange(result, t, locale).inner}</ResultValue>
               <ResultValue label={t("springIn.alphaCircum")}>
                 {formatSignificant(result.alpha_circumferential * 1e6, 4, locale)} ppm/K
               </ResultValue>

@@ -14,6 +14,13 @@ import {
 import { BatchCancelled, batchClient } from "../lib/batchClient";
 import { defaultMaterial } from "../lib/constants";
 import { elamx } from "../lib/wasm";
+import { emptyLoads } from "../lib/types";
+
+/** The default search, with a load to carry. */
+const underTension = (materialId: string) => ({
+  ...defaultOptimizationInput(materialId),
+  constraints: [{ kind: "clt" as const, loads: { ...emptyLoads(), n_x: 1000 } }],
+});
 
 // The search runs on the batch worker now (in this thread under Node, on the
 // same evaluator). What must not change is its answer.
@@ -22,7 +29,7 @@ describe("the optimisation on the batch worker", () => {
     const store = createStore();
     const material = defaultMaterial();
     store.set(materialsAtom, [material]);
-    store.set(optimizationInputAtom, defaultOptimizationInput(material.id));
+    store.set(optimizationInputAtom, underTension(material.id));
     store.set(optimizerAtom, "sequential");
     await store.set(runOptimizationAtom);
     const state = store.get(optimizationStateAtom);
@@ -31,7 +38,7 @@ describe("the optimisation on the batch worker", () => {
       await elamx.optimize(
         JSON.stringify({
           materials: { [material.id]: material },
-          input: { ...defaultOptimizationInput(material.id), n_candidates: 10 },
+          input: { ...underTension(material.id), n_candidates: 10 },
           optimizer: "sequential",
           genetic: defaultGeneticParameters(),
           budget: DEFAULT_BUDGET,
@@ -45,7 +52,7 @@ describe("the optimisation on the batch worker", () => {
     const store = createStore();
     const material = defaultMaterial();
     store.set(materialsAtom, [material]);
-    store.set(optimizationInputAtom, defaultOptimizationInput(material.id));
+    store.set(optimizationInputAtom, underTension(material.id));
     const best = { angles: [0], symmetric: true, layer_count: 2, min_reserve_factor: 1.5, thickness: 0.25 };
     vi.spyOn(batchClient, "run").mockImplementationOnce((_job, callbacks) => {
       let cancel = () => {};
@@ -70,7 +77,7 @@ describe("the optimisation on the batch worker", () => {
     const store = createStore();
     const material = defaultMaterial();
     store.set(materialsAtom, [material]);
-    store.set(optimizationInputAtom, defaultOptimizationInput(material.id));
+    store.set(optimizationInputAtom, underTension(material.id));
     store.set(optimizerAtom, "sequential");
     await store.set(runOptimizationAtom);
     const first = store.get(optimizationStateAtom);
@@ -89,7 +96,7 @@ describe("the optimisation on the batch worker", () => {
     const store = createStore();
     const material = defaultMaterial();
     store.set(materialsAtom, [material]);
-    store.set(optimizationInputAtom, { ...defaultOptimizationInput(material.id), angles: [] });
+    store.set(optimizationInputAtom, { ...underTension(material.id), angles: [] });
     await store.set(runOptimizationAtom);
     expect(store.get(optimizationStateAtom).status).toBe("failed");
   });

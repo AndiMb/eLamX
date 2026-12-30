@@ -1,6 +1,8 @@
+import { useState } from "react";
 import type { Ansatz } from "../lib/generated/Ansatz";
-import { BOUNDARY_CONDITIONS, clampTerms, D_MATRIX_KINDS, MAX_RITZ_TERMS, withAnsatz, type BoundaryConditionId, type DMatrixKindId } from "../lib/types";
+import { BOUNDARY_CONDITIONS, D_MATRIX_KINDS, MAX_RITZ_TERMS, withAnsatz, type BoundaryConditionId, type DMatrixKindId } from "../lib/types";
 import { Info } from "./Info";
+import { Field } from "./Field";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
 import { useT } from "../i18n";
@@ -26,14 +28,12 @@ export function PlateSizeFields({ input, onChange }: PlateFieldsProps) {
   const t = useT();
   return (
     <>
-      <label>
-        {t("plate.length")}
+      <Field label={t("plate.length")}>
         <Quantity category="thickness" value={input.length} onChange={(length) => onChange({ length })} />
-      </label>
-      <label>
-        {t("plate.width")}
+      </Field>
+      <Field label={t("plate.width")}>
         <Quantity category="thickness" value={input.width} onChange={(width) => onChange({ width })} />
-      </label>
+      </Field>
     </>
   );
 }
@@ -66,14 +66,12 @@ export function PlateSupportFields({ input, onChange }: PlateFieldsProps) {
           ))}
         </select>
       </label>
-      <label>
-        {t("plate.termsX")}
-        <SafeNumberInput value={input.m} onChange={(v) => onChange({ m: clampTerms(v, input.ansatz) })} />
-      </label>
-      <label>
-        {t("plate.termsY")}
-        <SafeNumberInput value={input.n} onChange={(v) => onChange({ n: clampTerms(v, input.ansatz) })} />
-      </label>
+      <Field label={t("plate.termsX")}>
+        <SafeNumberInput value={input.m} min={1} max={MAX_RITZ_TERMS[input.ansatz]} integer onChange={(m) => onChange({ m })} />
+      </Field>
+      <Field label={t("plate.termsY")}>
+        <SafeNumberInput value={input.n} min={1} max={MAX_RITZ_TERMS[input.ansatz]} integer onChange={(n) => onChange({ n })} />
+      </Field>
       <AnsatzField input={input} onChange={onChange} />
       <div className="calc-note">
         {t("plate.terms.note", { max: MAX_RITZ_TERMS[input.ansatz] })}
@@ -96,13 +94,24 @@ export function AnsatzField({
   onChange: (patch: Pick<PlateBasics, "ansatz" | "m" | "n">) => void;
 }) {
   const t = useT();
+  const [lowered, setLowered] = useState<Ansatz | null>(null);
+  const choose = (ansatz: Ansatz) => {
+    const next = withAnsatz(ansatz, input);
+    setLowered(next.m < input.m || next.n < input.n ? ansatz : null);
+    onChange(next);
+  };
   return (
     <label className="full">
       {t("plates.ansatz")}
-      <select value={input.ansatz} onChange={(e) => onChange(withAnsatz(e.target.value as Ansatz, input))}>
+      <select value={input.ansatz} onChange={(e) => choose(e.target.value as Ansatz)}>
         <option value="legendre">{t("plates.ansatz.legendre")}</option>
         <option value="beam">{t("plates.ansatz.beam")}</option>
       </select>
+      {lowered === input.ansatz && (
+        <span className="field-note" role="status">
+          {t("plates.ansatz.lowered", { max: MAX_RITZ_TERMS[lowered] })}
+        </span>
+      )}
     </label>
   );
 }

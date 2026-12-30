@@ -10,7 +10,7 @@ import type { SandwichRequest } from "../lib/generated/SandwichRequest";
 import { ModuleCancelled, sandwichClient } from "../lib/modules/client";
 import type { SandwichData } from "../lib/modules/protocol";
 import { sandwichRequest, type RequestProblem } from "../lib/sandwich/request";
-import { listedInputFamily } from "./analysisAtoms";
+import { activeAnalysisIndex, listedInputFamily } from "./analysisAtoms";
 import { sandwichKind } from "./analyses/sandwich";
 import { laminateRequestFamily } from "./derivedAtoms";
 import { laminateIdsAtom } from "./laminateAtoms";
@@ -33,9 +33,12 @@ export const sandwichTaskFamily = atomFamily((ownerId: string) => atom((get) => 
 
 export interface SandwichRun {
   key: string;
+  /** Which sandwich it was started for. */
+  index: number;
   /** 0 to 1. */
   done: number;
   cancel: () => void;
+  outdated?: boolean;
 }
 
 export interface SandwichResult extends SandwichTask {
@@ -49,7 +52,20 @@ const KEPT = 4;
 export const sandwichRunAtom = atom<SandwichRun | null>(null);
 export const sandwichResultsAtom = atom<readonly SandwichResult[]>([]);
 /** Why the last run gave no result. */
-export const sandwichFailureAtom = atom<{ key: string; error: unknown } | null>(null);
+export const sandwichFailureAtom = atom<{
+  key: string;
+  error: unknown;
+  /** The sandwich whose input was changed meanwhile, where that ended it. */
+  outdated?: number;
+} | null>(null);
+
+/** Ends a run whose input has been changed: nobody asks for its result. */
+export const cancelOutdatedSandwichAtom = atom(null, (get, set) => {
+  const run = get(sandwichRunAtom);
+  if (!run) return;
+  set(sandwichRunAtom, { ...run, outdated: true });
+  run.cancel();
+});
 
 export const calculateSandwichAtom = atom(null, async (get, set, task: SandwichTask) => {
   if (get(sandwichRunAtom)) return;
@@ -57,12 +73,13 @@ export const calculateSandwichAtom = atom(null, async (get, set, task: SandwichT
   const { promise, cancel } = sandwichClient.run("sandwich", [task.request], {
     onProgress: (done) => set(sandwichRunAtom, (run) => run && { ...run, done }),
   });
-  set(sandwichRunAtom, { key: task.key, done: 0, cancel });
+  set(sandwichRunAtom, { key: task.key, index: get(activeAnalysisIndex("sandwich")), done: 0, cancel });
   try {
     const data = await promise;
     set(sandwichResultsAtom, (all) => [{ ...task, data }, ...all.filter((r) => r.key !== task.key)].slice(0, KEPT));
   } catch (error) {
-    set(sandwichFailureAtom, { key: task.key, error });
+    const run = get(sandwichRunAtom);
+    set(sandwichFailureAtom, { key: task.key, error, ...(run?.outdated ? { outdated: run.index } : {}) });
   } finally {
     set(sandwichRunAtom, null);
   }

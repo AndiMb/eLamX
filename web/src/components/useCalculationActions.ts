@@ -1,7 +1,7 @@
 import { useStore } from "jotai";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Copy, Trash2 } from "lucide-react";
-import { addAnalysisAtom, analysesOf, removeAnalysisAtom, renameAnalysisAtom, selectAnalysisAtom, type AnalysisRef } from "../store/analysisAtoms";
+import { addAnalysisAtom, analysesOf, removeAnalysisAtom, renameAnalysisAtom, type AnalysisRef } from "../store/analysisAtoms";
 import { historyStep } from "../lib/history";
 import { MODULE_REGISTRY, modulePath } from "../lib/moduleRegistry";
 import type { MenuItem } from "./Menu";
@@ -12,9 +12,12 @@ export function useCalculationActions() {
   const t = useT();
   const store = useStore();
   const navigate = useNavigate();
+  // On the page itself the new one becomes the address (see useOpenEntry).
+  const { pathname } = useLocation();
   return ({ kind, ownerId, index }: AnalysisRef) => {
     const mod = MODULE_REGISTRY[kind];
     const path = modulePath(mod, ownerId);
+    const several = store.get(analysesOf(kind, ownerId)).length > 1;
     const actions: MenuItem[] = [
       {
         id: "copy",
@@ -24,7 +27,7 @@ export function useCalculationActions() {
           historyStep(t("calculation.copy"), () =>
             store.set(addAnalysisAtom, { kind, ownerId, label: t(mod.labelKey), from: index }),
           );
-          navigate(path);
+          if (pathname !== path) navigate(path);
         },
       },
       {
@@ -40,10 +43,9 @@ export function useCalculationActions() {
       },
     ];
     return {
-      to: path,
+      to: several ? modulePath(mod, ownerId, index) : path,
       icon: mod.icon,
       actions,
-      onOpen: () => store.set(selectAnalysisAtom, { kind, ownerId, index }),
       onRename: (name: string) =>
         historyStep(t("calculation.rename"), () => store.set(renameAnalysisAtom, { kind, ownerId, index, name })),
     };

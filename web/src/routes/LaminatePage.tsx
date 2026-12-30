@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCopy, ClipboardPaste, Copy, Layers, ListChecks, MoreVertical, RotateCw, Trash2 } from "lucide-react";
 import { laminateConfigFamily, laminateExistsFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
+import { Field } from "../components/Field";
 import { Quantity } from "../components/Quantity";
 import { SafeNumberInput } from "../components/SafeNumberInput";
 import { AllPlies } from "../components/AllPlies";
@@ -50,12 +51,12 @@ import { criteriaOf, withCriteria, withPrimary } from "../lib/criteriaList";
 import { useT } from "../i18n";
 
 export function LaminatePage() {
-  const t = useT();
   const { laminateId } = useParams<{ laminateId: string }>();
   const exists = useAtomValue(laminateExistsFamily(laminateId ?? ""));
 
   if (!laminateId || !exists) {
-    return <p className="empty-note">{t("laminate.notFound")}</p>;
+    // Undone, deleted, or of a project that was closed: on to what is there.
+    return <Navigate to="/" replace />;
   }
   return <LaminateEditor id={laminateId} />;
 }
@@ -375,6 +376,7 @@ function LaminateEditor({ id }: { id: string }) {
         const parsed = parseClipboard({
           html: e.clipboardData.getData("text/html"),
           text: e.clipboardData.getData("text/plain"),
+          locale,
         });
         if (!parsed) return;
         e.preventDefault();
@@ -434,7 +436,7 @@ function LaminateEditor({ id }: { id: string }) {
             if (item.types.includes("text/html")) html = await (await item.getType("text/html")).text();
             if (item.types.includes("text/plain")) text = await (await item.getType("text/plain")).text();
           }
-          return parseClipboard({ html, text });
+          return parseClipboard({ html, text, locale });
         };
         read()
           .then((parsed) => setPasteDraft({ parsed }))
@@ -849,8 +851,7 @@ function LaminateEditor({ id }: { id: string }) {
                 />
                 {t("layers.withMiddleLayer")}
               </label>
-              <label className="offset-field">
-                {t("layers.offset")}
+              <Field className="offset-field" label={t("layers.offset")}>
                 <Quantity
                   category="thickness"
                   signed
@@ -860,7 +861,7 @@ function LaminateEditor({ id }: { id: string }) {
                 <Info about={t("layers.offset")}>
                   <p>{t("layers.offset.hint")}</p>
                 </Info>
-              </label>
+              </Field>
               <label>
                 <input
                   type="checkbox"

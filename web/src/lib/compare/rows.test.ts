@@ -12,6 +12,7 @@ let store = createStore();
 /** Two laminates under one load, the second with its own material. */
 async function columns(second: Partial<ReturnType<typeof defaultMaterial>> = {}, n_x = 100) {
   // Mounted first: without a window the catalogue starts over when it is.
+  store.sub(laminateIdsAtom, () => {});
   store.sub(compareColumnsAtom, () => {});
   store.set(materialsAtom, [
     { ...defaultMaterial(), id: "a" },
