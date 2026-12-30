@@ -1259,6 +1259,8 @@ export const de: Messages = {
   "report.dialog.template.save": "Als Vorlage speichern",
   "report.dialog.sections": "Inhalt",
   "report.dialog.section.layerResults": "Lagenergebnisse",
+  "report.notCovered": "Nicht im Bericht enthalten: {names}.",
+  "report.dialog.calculations": "Lastfälle und Berechnungen ({count} von {total})",
   "report.dialog.scope": "Laminate und Lastfälle",
   "report.dialog.loadCases.active": "Aktiver Lastfall",
   "report.dialog.loadCases.all": "Alle Lastfälle",

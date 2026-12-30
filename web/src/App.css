@@ -4715,6 +4715,15 @@ input[aria-invalid="true"],
   font-size: var(--fs-md);
 }
 
+.report-laminate details {
+  margin-left: 24px;
+}
+
+.report-laminate summary {
+  color: var(--text-2);
+  cursor: pointer;
+}
+
 .report-options {
   flex-direction: row !important;
   flex-wrap: wrap;

@@ -21,7 +21,7 @@ export type { AnalysisEntry } from "./analyses";
 
 /** Where the seven older kinds keep the first analysis' name, what the file
  *  has on it beyond its input, and the rest. */
-const CARRIED = {
+export const CARRIED = {
   lastPlyFailure: { name: "lastPlyFailureName", unknown: "lastPlyFailureUnknown", extras: "extraLastPlyFailures" },
   buckling: { name: "bucklingName", unknown: "bucklingUnknown", extras: "extraBucklings" },
   deformation: { name: "deformationName", unknown: "deformationUnknown", extras: "extraDeformations" },

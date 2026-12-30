@@ -1281,6 +1281,8 @@ export const en = {
   "report.dialog.template.save": "Save as template",
   "report.dialog.sections": "Contents",
   "report.dialog.section.layerResults": "Ply results",
+  "report.notCovered": "Not included in this report: {names}.",
+  "report.dialog.calculations": "Load cases and calculations ({count} of {total})",
   "report.dialog.scope": "Laminates and load cases",
   "report.dialog.loadCases.active": "Active load case",
   "report.dialog.loadCases.all": "All load cases",

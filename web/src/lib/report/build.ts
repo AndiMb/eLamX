@@ -8,7 +8,8 @@
 import { createQuantityFormatter } from "../quantityFormat";
 import { CATEGORY_DEFINITIONS, type QuantityCategory } from "../units";
 import type { CollectedResults, LaminateResults } from "./collect";
-import type { ReportContext } from "./context";
+import { MODULE_REGISTRY } from "../moduleRegistry";
+import { calculationTitle, type ReportContext } from "./context";
 import type { Block, ReportDoc, ReportSection, ReportTemplate, SectionKind } from "./model";
 import { abdSection, laminateCriteria, laminateNotation, laminateSection, loadCasesSection } from "./sections/laminate";
 import { failureSequenceSection, layerResultsSection } from "./sections/results";
@@ -67,6 +68,10 @@ export function buildReport(
     const blocks = LAMINATE_PARTS.filter(([kind]) => wants(kind)).flatMap(([, build]) =>
       build(laminate, collected, ctx),
     );
+    if (blocks.length > 0 && laminate.notCovered.length > 0) {
+      const names = laminate.notCovered.map((c) => calculationTitle(t(MODULE_REGISTRY[c.kind].labelKey), c.name));
+      blocks.push({ t: "paragraph", text: t("report.notCovered", { names: names.join("; ") }) });
+    }
     if (blocks.length > 0) {
       sections.push({
         id: `laminate:${laminate.config.id}`,

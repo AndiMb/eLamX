@@ -42,3 +42,7 @@ export function derivation(ctx: ReportContext, ...formulas: (Formula | null | un
     .filter((f): f is Formula => !!f)
     .map((f) => ({ t: "formula" as const, title: f.title, tex: f.tex, substituted: f.substituted, note: f.note }));
 }
+
+/** The title of a calculation, with its name where it has one to tell it from
+ *  others of its kind. */
+export const calculationTitle = (kind: string, name: string) => (name ? `${kind}: ${name}` : kind);

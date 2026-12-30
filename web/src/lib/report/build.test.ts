@@ -8,14 +8,15 @@ import { describe, expect, test } from "vitest";
 import { importProject } from "../projectFile";
 import { elamx } from "../wasm";
 import { translate } from "../../i18n";
-import { collectResults } from "./collect";
+import { calculationsOf, collectResults } from "./collect";
 import { buildReport } from "./build";
 import { defaultFormats, type ReportContext } from "./context";
-import { SECTION_KINDS, type Block, type ReportDoc, type ReportTemplate } from "./model";
+import { defaultReportTemplate, SECTION_KINDS, type Block, type ReportDoc, type ReportTemplate } from "./model";
 import { BatchClient } from "../batchClient";
 import { planStudy } from "../study/plan";
 import { defaultMatrix, defaultSweep, defaultVariation, type StudyDef } from "../study/model";
 import type { PointResult } from "../study/evaluate";
+import { defaultCutoutInput } from "../../store/cutoutAtoms";
 import { defaultVibrationInput } from "../../store/vibrationAtoms";
 
 const REFERENCE = readFileSync(
@@ -121,6 +122,32 @@ describe("the reference project's report", () => {
     ]);
   }, 120000);
 
+  test("has every calculation of a laminate, and names those it cannot show", async () => {
+    const id = FULL.laminates[0];
+    const reference = await importProject(REFERENCE);
+    const project = { ...reference, cutouts: { ...reference.cutouts, [id]: defaultCutoutInput() } };
+    const bucklings = calculationsOf(project, project.laminates.find((l) => l.id === id)!, "buckling");
+    expect(bucklings.length).toBeGreaterThan(1);
+    const ctx: ReportContext = { t: (k, p) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf", detail: "results" };
+    const template = { ...defaultReportTemplate(), laminates: [id] };
+    const report = async (without: string[] = []) => {
+      const collected = await collectResults(template, project, elamx, () => undefined, { without });
+      const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
+      return doc.sections.flatMap((s) => s.blocks);
+    };
+    const headings = (blocks: Block[]) => blocks.flatMap((b) => (b.t === "heading" && b.level === 2 ? [b.text] : []));
+    const title = translate("de", "report.section.buckling");
+    const full = await report();
+    for (const { name } of bucklings) expect(headings(full)).toContain(`${title}: ${name}`);
+    // Every load case without having to ask for it.
+    expect(headings(full).filter((h) => h.startsWith("Lagenergebnisse"))).toHaveLength(5);
+    expect(full.at(-1)).toEqual({ t: "paragraph", text: "Nicht im Bericht enthalten: Ausschnitt." });
+    // What is ticked off is out, and only that.
+    const less = headings(await report([bucklings[1].key]));
+    expect(less).not.toContain(`${title}: ${bucklings[1].name}`);
+    expect(less).toHaveLength(headings(full).length - 1);
+  }, 120000);
+
   test("hands the canvas figures their data: mode shape, deflection and failure body", async () => {
     const project = await importProject(REFERENCE);
     // The reference has no vibration on a laminate that can vibrate; one with
@@ -128,6 +155,8 @@ describe("the reference project's report", () => {
     const symmetric = FULL.laminates[1];
     const withVibration = {
       ...project,
+      // One calculation of each kind is enough here.
+      laminates: project.laminates.map((l) => ({ ...l, carryOver: {} })),
       vibrations: { ...project.vibrations, [symmetric]: { ...defaultVibrationInput() } },
     };
     const template = { ...FULL, laminates: [symmetric], detail: "results" as const };
@@ -205,14 +234,14 @@ describe("the reference project's report", () => {
     const ctx: ReportContext = { t: (k, p) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf", detail: "results" };
     const client = new BatchClient({ createWorker: () => null });
     const template = { ...FULL, sections: ["studies" as const] };
-    const collected = await collectResults(template, { ...project, studies }, elamx, () => undefined, undefined, {
+    const collected = await collectResults(template, { ...project, studies }, elamx, () => undefined, { studies: {
       plan: (study) => planStudy(study, project, { lpfNeedsLoads: "", fractionsExceedOne: "", fractionsUndetermined: "", noLayers: "" }),
       run: async (_study, plan) => {
         const points: (PointResult | undefined)[] = [];
         await client.run({ kind: "points", points: plan.points }, { onPoint: (i, v) => (points[i] = v) }).promise;
         return points;
       },
-    });
+    } });
     const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
     const [section] = outline(doc);
     expect(section.id).toBe("studies");
