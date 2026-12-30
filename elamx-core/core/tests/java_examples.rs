@@ -51,7 +51,15 @@ fn compare(quantities: &[Quantity], expected: &HashMap<String, Vec<f64>>, what: 
         let reference = &expected[&q.id];
         assert_eq!(q.values.len(), reference.len(), "{what} {}", q.id);
         let columns = if q.axes.len() == 2 { q.axes[1].labels.len() } else { 1 };
-        for (i, (value, java)) in q.values.iter().zip(reference).enumerate() {
+        // At places loaded by rounding errors only, everything is arbitrary.
+        let unloaded = |i: usize| match q.id.as_str() {
+            "strength.criterion" | "strength.level" => {
+                let place = ["strength.rf_top", "strength.rf_mid", "strength.rf_bottom"][i % 3];
+                expected[place][i / 3] > 1e10
+            }
+            id => id.starts_with("strength.rf") && reference[i] > 1e10 && q.values[i].0 > 1e10,
+        };
+        for (i, (value, java)) in q.values.iter().zip(reference).enumerate().filter(|(i, _)| !unloaded(*i)) {
             let column = reference.iter().skip(i % columns).step_by(columns).filter(|v| v.is_finite());
             let size = column.fold(0.0f64, |m, v| m.max(v.abs()));
             let same = value.0 == *java || value.0.is_nan() && java.is_nan();
@@ -116,6 +124,33 @@ fn check(name: &str, list: &str, kind: &str, method: &str, second: &str) {
     }
     assert_eq!(count, expected.len());
     assert!(count > 0);
+}
+
+/// Strength and shear of the calculations and the unfolding of the corners.
+#[test]
+fn the_strength_example() {
+    let (project, json) = example("strength");
+    let materials: HashMap<&str, _> = project.materials.iter().map(|m| (m.id.as_str(), m)).collect();
+    let mut expected = sections("strength").into_iter();
+    let mut compare_with = |laminate: &Value, method: &str, input: &Value, kind: &str, name: &Value| {
+        let (title, reference) = expected.next().unwrap();
+        assert_eq!(title, format!("{kind} | {}", name.as_str().unwrap()));
+        let request = json!({"laminate": laminate["laminate"], "materials": materials, "input": input});
+        let (_, _, quantities) = requests::raw(method, &request.to_string()).unwrap().unwrap();
+        compare(&quantities, &reference, &title);
+    };
+    for laminate in json["laminates"].as_array().unwrap() {
+        for calculation in laminate["calculations"].as_array().unwrap() {
+            compare_with(laminate, "compute_strength", calculation, "STRENGTH", &calculation["name"]);
+            if let Some(forces) = calculation.get("transverse") {
+                compare_with(laminate, "compute_interlaminar_shear", forces, "INTERLAMINAR SHEAR", &calculation["name"]);
+            }
+        }
+        for corner in laminate["spring_ins"].as_array().unwrap() {
+            compare_with(laminate, "compute_corner_unfolding", &corner["input"], "CORNER UNFOLDING", &corner["name"]);
+        }
+    }
+    assert!(expected.next().is_none());
 }
 
 #[test]

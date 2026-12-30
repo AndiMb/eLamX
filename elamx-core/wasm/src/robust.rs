@@ -95,6 +95,16 @@ fn entries() -> Vec<(&'static str, Entry, Value, &'static [&'static str])> {
         ("bonded joint", detail!(compute_bonded_joint), of(json!({"joint_type": "single", "load": 100.0, "overlap": 25.0,
             "bond_thickness": 0.2, "adhesive_e": 2800.0, "adhesive_g": 1000.0, "allow_shear": 40.0, "allow_peel": 50.0})),
             &["/max_shear", "/max_peel"]),
+        ("strength", detail!(compute_strength), of(json!({"loads": loads(100.0), "use_strain": [false, false, false, false, false, false], "keep_hygrothermal_constant": true})),
+            // A factor that cannot be determined is explained by its note.
+            &["/strains/epsilon_x", "/critical/level"]),
+        ("load cases", detail!(compute_load_cases), json!({"laminate": laminate(), "materials": {"mat": material()},
+            "cases": [{"loads": loads(100.0)}, {"loads": loads(-50.0), "transverse": {"q_x": 5.0, "q_y": 1.0}}]}),
+            &["/cases/0/unloaded"]),
+        ("interlaminar shear", detail!(compute_interlaminar_shear), of(json!({"q_x": 5.0, "q_y": -2.0})), &["/plies/0/tau_xz/extreme"]),
+        ("corner", detail!(compute_corner_unfolding), of(json!({"model": {"model": "simple_radford"}, "angle": 90.0, "radius": 5.0,
+            "alphat_thick": 3e-5, "base_temp": 20.0, "hardening_temp": 180.0, "use_auto_calc_alphat_thick": false,
+            "zero_deg_as_circum_dir": true, "opening_moment": 100.0})), &["/maximum"]),
         ("profile", detail!(compute_profile), of(json!({"shape": "i", "web_height": 60.0, "flange_width_top": 40.0,
             "flange_width_bottom": 30.0, "length": 500.0, "fixity": 1.0, "force_n": -1000.0, "moment_y": 1000.0,
             "moment_z": 0.0, "torque": 10.0})), &["/ea", "/ei_y", "/ei_z", "/gj", "/column_load"]),
@@ -227,7 +237,8 @@ fn every_calculation_has_raw_data() {
         ("body, laminate", "compute_laminate_envelope"), ("carpet", "compute_carpet_plot"), ("sweep", "compute_angle_sweep"),
         ("micromechanics", "resolve_micromechanics"), ("sequential", "optimize"),
         ("notch", "compute_notch"), ("bolted joint", "compute_bolted_joint"), ("bonded joint", "compute_bonded_joint"),
-        ("profile", "compute_profile"),
+        ("profile", "compute_profile"), ("strength", "compute_strength"),
+        ("interlaminar shear", "compute_interlaminar_shear"), ("corner", "compute_corner_unfolding"),
     ];
     for (name, entry, mut request, _) in entries() {
         let Some((_, method)) = methods.iter().find(|(n, _)| *n == name) else { continue };

@@ -26,11 +26,35 @@ pub struct Layer {
     /// Further criteria the ply is checked against besides `criterion_id`, in
     /// the user's order. The layer's reserve factor is the minimum over all of
     /// them, a tie going to the one listed first (so `criterion_id` wins ties).
-    /// eLamX 3.x knows only the one criterion; these travel in the
-    /// `<webExtension>` of the project file and are empty for everything the
-    /// Java original wrote.
+    /// eLamX knows the first of them since 3.3 (`<criterion2>`); the others
+    /// travel in the `<webExtension>` of the project file.
     #[serde(default)]
     pub extra_criteria: Vec<String>,
+    /// Share of the load at which `criterion_id` has to hold, above 0 and at
+    /// most [`MAX_LEVEL`]: the reserve factor at full load is divided by it.
+    /// 2/3 for a criterion that need only hold at limit load.
+    #[serde(default = "full_load", skip_serializing_if = "is_full_load")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<f64>"))]
+    pub criterion_level: f64,
+    /// The same for `extra_criteria`, in their order; 1 where the list ends.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<f64>>"))]
+    pub extra_levels: Vec<f64>,
+}
+
+/// The largest load level of a criterion.
+pub const MAX_LEVEL: f64 = 10.0;
+
+pub fn is_level(level: f64) -> bool {
+    level > 0.0 && level <= MAX_LEVEL
+}
+
+fn full_load() -> f64 {
+    1.0
+}
+
+fn is_full_load(level: &f64) -> bool {
+    *level == 1.0
 }
 
 impl Layer {
@@ -49,6 +73,8 @@ impl Layer {
             material_id: material_id.into(),
             criterion_id: None,
             extra_criteria: Vec::new(),
+            criterion_level: 1.0,
+            extra_levels: Vec::new(),
         }
     }
 

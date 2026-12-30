@@ -21,6 +21,8 @@ use crate::micromechanics::{Fibre, MatrixMaterial};
 use crate::model::{Laminate, Material};
 use crate::cutout::CutoutGeometry;
 use crate::optimization::Constraint;
+use crate::detail::interlaminar::TransverseForces;
+use crate::model::{R13, R23, R33T};
 use crate::spring_in::SpringInModel;
 use std::collections::BTreeMap;
 
@@ -170,6 +172,13 @@ fn write_laminate(
             .and_then(naming::criterion_to_java)
             .unwrap_or_else(|| naming::criterion_to_java(crate::failure::PUCK_ID).unwrap());
         tag(out, 16, "criterion", criterion);
+        if layer.criterion_level != 1.0 {
+            tag(out, 16, "criterion_level", &num(layer.criterion_level));
+        }
+        if let Some(java) = second_criterion(layer) {
+            let level = layer.extra_levels.first().copied().unwrap_or(1.0);
+            out.push_str(&format!("                <criterion2 level=\"{}\">{java}</criterion2>\n", num(level)));
+        }
         out.push_str("            </layer>\n");
         if !unknown_by_key.is_empty() {
             let key = unknown::layer_key(&lam.id, &layer.id);
@@ -265,7 +274,18 @@ fn write_calculation(calculation: &NamedCalculation, out: &mut String) {
         escape(&calculation.name)
     ));
     write_clt_input(l, s, &calculation.use_strain, calculation.keep_hygrothermal_constant, out);
+    let TransverseForces { q_x, q_y } = calculation.transverse;
+    for (name, value) in [("q_x", q_x), ("q_y", q_y)] {
+        if value != 0.0 {
+            tag(out, 16, name, &num(value));
+        }
+    }
     out.push_str("            </calculation>\n");
+}
+
+/// The Java name of a layer's first extra criterion, which eLamX 3.3 knows.
+pub(super) fn second_criterion(layer: &crate::model::Layer) -> Option<&'static str> {
+    naming::criterion_to_java(layer.extra_criteria.first()?)
 }
 
 /// The tags a `<calculation>` carries, shared with the optimisation's CLT
@@ -562,6 +582,9 @@ fn write_spring_in(analysis: &NamedSpringIn, out: &mut String) {
         "zeroDegAsCircumDir",
         &input.zero_deg_as_circum_dir.to_string(),
     );
+    if input.opening_moment != 0.0 {
+        tag(out, 16, "opening_moment", &num(input.opening_moment));
+    }
     out.push_str(&format!(
         "                <SpringInModel name=\"{}\" classname=\"{}\">
 ",
@@ -763,7 +786,9 @@ fn write_material(material: &Material, out: &mut String) {
         // Keys this crate does not know were read from the file under their
         // Java name and go back out unchanged.
         let java = naming::additional_value_to_java(key).unwrap_or(key.as_str());
-        if is_tag_name(java) {
+        // Of these, 0 means not given.
+        let missing = *value == 0.0 && [R13, R23, R33T].contains(&key.as_str());
+        if is_tag_name(java) && !missing {
             tag(out, 12, java, &num(*value));
         }
     }

@@ -7,6 +7,7 @@ use elamx_core::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusTyp
 use elamx_core::cutout::{CutoutGeometry, CutoutInput};
 use elamx_core::detail::bolted_joint::{BoltedJointInput, BoltedPartner, Fastener};
 use elamx_core::detail::bonded_joint::{BondedJointInput, LapType};
+use elamx_core::detail::interlaminar::TransverseForces;
 use elamx_core::detail::notch::{NotchInput, NotchMethod};
 use elamx_core::detail::profile::{ProfileInput, ProfileShape};
 use elamx_core::micromechanics::{self, Fibre, MatrixMaterial, MicroMechanics, Model};
@@ -279,7 +280,7 @@ fn build(r: &mut Random) -> Project {
     let (fibres, matrices) = (vec![fibre], vec![matrix]);
     micromechanics::resolve(&mut materials, &fibres, &matrices).unwrap();
 
-    let laminates = (0..1 + r.below(3))
+    let laminates: Vec<ProjectLaminate> = (0..1 + r.below(3))
         .map(|l| {
             let mut laminate = Laminate::new(uuid(r), format!("{} {l}", r.pick(&NAMES)));
             laminate.symmetric = r.yes();
@@ -296,6 +297,13 @@ fn build(r: &mut Random) -> Project {
                     r.between(0.1, 0.3),
                 );
                 layer.criterion_id = Some(r.pick(&CRITERIA).to_string());
+                layer.criterion_level = r.pick(&[1.0, 0.6]);
+                for _ in 0..r.below(4) {
+                    layer.extra_criteria.push(r.pick(&CRITERIA).to_string());
+                }
+                if r.yes() && !layer.extra_criteria.is_empty() {
+                    layer.extra_levels = vec![0.75; layer.extra_criteria.len()];
+                }
                 laminate.layers.push(layer);
             }
             ProjectLaminate {
@@ -308,6 +316,7 @@ unknown: Default::default(),
                         strains: strains(r),
                         use_strain: std::array::from_fn(|_| r.below(4) == 0 || r.full),
                         keep_hygrothermal_constant: r.yes(),
+                        transverse: TransverseForces { q_x: r.pick(&[0.0, 12.5]), q_y: r.pick(&[0.0, -3.0]) },
                     })
                     .collect(),
                 bucklings: (0..r.some(1))
@@ -362,6 +371,7 @@ unknown: Default::default(),
                             },
                             angle: r.between(10.0, 170.0),
                             zero_deg_as_circum_dir: r.yes(),
+                            opening_moment: r.pick(&[0.0, 100.0]),
                             ..Default::default()
                         },
                     })
@@ -435,8 +445,11 @@ unknown: Default::default(),
         })
         .collect();
 
+    // Only what eLamX has no place for needs the extension.
+    let extended = laminates.iter().any(|l| l.laminate.layers.iter().any(|layer| layer.extra_criteria.len() > 1));
     Project {
         version: "1".into(),
+        web_extension: extended.then(WebExtension::new),
         materials,
         fibres,
         matrices,

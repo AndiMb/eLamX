@@ -45,6 +45,7 @@ use crate::micromechanics::{Fibre, MatrixMaterial};
 use crate::model::{Laminate, Material};
 use crate::plate::{BucklingInput, DeformationInput, VibrationInput};
 use crate::cutout::CutoutInput;
+use crate::detail::interlaminar::TransverseForces;
 use crate::detail::bolted_joint::BoltedJointInput;
 use crate::detail::bonded_joint::BondedJointInput;
 use crate::detail::profile::ProfileInput;
@@ -163,6 +164,11 @@ pub struct NamedCalculation {
     #[serde(default)]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     pub keep_hygrothermal_constant: bool,
+    /// For the shear between the plies; the rest of the calculation does not
+    /// use it.
+    #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+    pub transverse: TransverseForces,
     /// What the file has here beyond the input, to be handed back as it came.
     #[serde(default, skip_serializing_if = "Unknown::is_empty")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]

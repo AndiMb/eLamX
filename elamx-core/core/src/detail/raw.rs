@@ -3,8 +3,12 @@
 
 use super::bolted_joint::{BoltCheck, BoltedJointInput, BoltedJointResult, BoltedPartner};
 use super::bonded_joint::{self, BondedJointInput, BondedJointResult, LapType};
+use super::corner::{CornerResult, Smeared};
+use super::interlaminar::{InterlaminarResult, TransverseForces};
 use super::notch::{NotchMethod, NotchResult};
 use super::profile::{ProfileInput, ProfileResult, ProfileSide};
+use super::strength::{PlyPosition, StrengthResult};
+use crate::clt::{CltLaminate, LayerResult};
 use crate::cutout::CutoutInput;
 use crate::raw::{Axis, Quantity, Text};
 
@@ -238,5 +242,100 @@ pub(super) fn profile(input: &ProfileInput, result: &ProfileResult) -> Vec<Quant
         )],
         vec![s.e, s.g, s.a, s.i_own, s.i(ProfileSide::Lower), s.i(ProfileSide::Upper), s.j, s.rho, s.lower, s.upper],
     );
+    out.quantities
+}
+
+fn plies(numbers: impl Iterator<Item = usize>) -> Axis {
+    Axis::new("Lage", "Ply", numbers.map(|n| n.to_string()))
+}
+
+fn place<const N: usize>(columns: [&str; N]) -> Axis {
+    Axis::new("Stelle", "Place", columns)
+}
+
+/// `laminate` tells which of its criteria governs a place.
+pub(super) fn strength(laminate: &CltLaminate, result: &StrengthResult) -> Vec<Quantity> {
+    let mut out = Out::new("strength");
+    let rows = || plies(result.layers.iter().map(|l| l.layer_number));
+    let each = |value: &dyn Fn(usize, &LayerResult, PlyPosition) -> f64| -> Vec<f64> {
+        let all = result.layers.iter().enumerate();
+        all.flat_map(|(i, layer)| PlyPosition::ALL.map(|position| value(i, layer, position))).collect()
+    };
+    let number = |i: usize, layer: &LayerResult, position: PlyPosition| {
+        let ply = &laminate.layers()[i];
+        let checks = ply.checks(ply.criterion_id().unwrap_or(crate::failure::PUCK_ID));
+        let governing = position.of(layer).map(|(_, id, level)| (id, level));
+        checks.iter().position(|check| Some(*check) == governing).map_or(f64::NAN, |n| (n + 1) as f64)
+    };
+    let columns = || place(["top", "middle", "bottom"]);
+    out.add(("criterion", "", "Nummer des maßgebenden Kriteriums der Lage", "Number of the governing criterion of the ply", ""), vec![rows(), columns()], each(&number));
+    let level = |_: usize, layer: &LayerResult, position: PlyPosition| position.of(layer).map_or(f64::NAN, |(_, _, level)| level);
+    out.add(("level", "j", "Lastniveau des maßgebenden Kriteriums", "Load level of the governing criterion", ""), vec![rows(), columns()], each(&level));
+    for (position, id, de, en) in [
+        (PlyPosition::Top, "rf_top", "Reservefaktor oben", "Reserve factor at the top"),
+        (PlyPosition::Middle, "rf_mid", "Reservefaktor in der Mitte", "Reserve factor in the middle"),
+        (PlyPosition::Bottom, "rf_bottom", "Reservefaktor unten", "Reserve factor at the bottom"),
+    ] {
+        let values = result.layers.iter().map(|l| position.of(l).map_or(f64::NAN, |(rf, _, _)| rf.minimal_reserve_factor)).collect();
+        out.add((id, "RF", de, en, ""), vec![rows()], values);
+    }
+    out.one(("rf_min", "RF", "Kleinster Reservefaktor", "Smallest reserve factor", ""), result.critical.reserve_factor.minimal_reserve_factor);
+    out.quantities
+}
+
+pub(super) fn interlaminar(forces: &TransverseForces, result: &InterlaminarResult) -> Vec<Quantity> {
+    let mut out = Out::new("ilss");
+    let rows = || plies(result.plies.iter().map(|p| p.layer_number));
+    let direction = || Axis::new("Richtung", "Direction", ["x", "y"]);
+    out.add(("q", "Q", "Querkraft", "Transverse shear force", "N/mm"), vec![direction()], vec![forces.q_x, forces.q_y]);
+    let columns = ["top", "middle", "bottom"].into_iter().flat_map(|place| (0..9).map(move |i| format!("{place} {}{}", i / 3 + 1, i % 3 + 1)));
+    out.add(
+        ("f_matrix", "F", "Schubspannung je Momentenänderung; Zeile: Spannung x, y, xy, Spalte: Moment x, y, xy", "Shear stress per change of the moment; row: stress x, y, xy, column: moment x, y, xy", "1/mm"),
+        vec![rows(), Axis::new("Stelle und Element", "Place and element", columns)],
+        result.flow.iter().flatten().flatten().flatten().copied().collect(),
+    );
+    type Stress = fn(&super::interlaminar::InterlaminarPly) -> super::interlaminar::ShearStress;
+    let stresses: [(&str, &str, Stress); 4] =
+        [("tau_xz", "τ_xz", |p| p.tau_xz), ("tau_yz", "τ_yz", |p| p.tau_yz), ("tau_13", "τ₁₃", |p| p.tau_13), ("tau_23", "τ₂₃", |p| p.tau_23)];
+    for (id, symbol, stress) in stresses {
+        let values = result.plies.iter().map(stress).flat_map(|s| [s.top, s.middle, s.bottom, s.extreme]).collect();
+        out.add((id, symbol, "Interlaminare Schubspannung", "Interlaminar shear stress", "MPa"), vec![rows(), place(["top", "middle", "bottom", "max"])], values);
+    }
+    if let (Some(h), Some(k)) = (result.stiffness, result.correction) {
+        let index = || Axis::new("Index", "Index", ["1", "2"]);
+        out.add(("h_matrix", "H", "Schubsteifigkeit", "Shear stiffness", "N/mm"), vec![index(), index()], h.concat());
+        out.add(("k", "k", "Schubkorrekturfaktoren", "Shear correction factors", ""), vec![index()], k.to_vec());
+    }
+    if result.plies.iter().any(|p| p.reserve_factor.is_some()) {
+        let row = |p: &super::interlaminar::InterlaminarPly| match (p.reserve_factor, p.critical_z) {
+            (Some(rf), Some(z)) => [rf, z],
+            _ if p.strength_missing => [f64::NAN, p.z],
+            _ => [f64::INFINITY, p.z - 0.5 * p.thickness],
+        };
+        out.add(("rf", "RF", "Reservefaktor gegen interlaminaren Schub und seine Höhe z in mm", "Reserve factor against interlaminar shear and its height z in mm", ""), vec![rows(), Axis::new("Größe", "Quantity", ["rf", "z"])], result.plies.iter().flat_map(row).collect());
+    }
+    out.quantities
+}
+
+pub(super) fn corner(moment: f64, smeared: &Smeared, result: &CornerResult) -> Vec<Quantity> {
+    let mut out = Out::new("corner");
+    let (inner, outer) = (result.inner_radius, result.outer_radius);
+    out.one(("opening_moment", "M", "Öffnendes Moment je Breite", "Opening moment per width", "N"), moment);
+    out.add(("radius", "r", "Radius", "Radius", "mm"), vec![place(["inner", "outer"])], vec![inner, outer]);
+    out.one(("e_theta", "E_θ", "Biegemodul in Umfangsrichtung, verschmiert", "Flexural modulus around the corner, smeared", "MPa"), smeared.e_theta);
+    out.one(("e_r", "E_r", "Modul der weichsten Lage quer zur Faser", "Transverse modulus of the softest ply", "MPa"), smeared.e_r);
+    out.one(("kappa", "κ", "√(E_θ/E_r)", "√(E_θ/E_r)", ""), smeared.kappa);
+    out.one(("g", "g", "Beiwert der verschmierten Lösung", "Coefficient of the smeared solution", ""), smeared.g);
+    let curve = result.radii.iter().zip(&result.stresses).flat_map(|(r, s)| [*r, *s, smeared.stress(*r)]).collect();
+    let axes = vec![Axis::numbered("Stelle", "Point", result.radii.len()), Axis::new("Größe", "Quantity", ["r", "layered", "smeared"])];
+    out.add(("sigma_r", "σ_r", "Spannung quer zu den Lagen über dem Radius in mm, lagenweise und verschmiert", "Stress across the plies over the radius in mm, ply by ply and smeared", "MPa"), axes, curve);
+    out.one(("sigma_r_max", "σ_r,max", "Größte Zugspannung quer zu den Lagen", "Largest tensile stress across the plies", "MPa"), result.maximum);
+    if let Some(radius) = result.radius {
+        out.one(("sigma_r_max_radius", "r", "Radius der größten Zugspannung", "Radius of the largest tensile stress", "mm"), radius);
+        out.one(("sigma_r_max_smeared", "σ_r,max", "Größte Zugspannung der verschmierten Lösung; bei Lagenblöcken zu klein", "Largest tensile stress of the smeared solution; too small for blocks of plies", "MPa"), smeared.peak());
+        let estimate = 1.5 * moment / ((outer - inner) * (inner * outer).sqrt());
+        out.one(("sigma_r_max_estimate", "σ_r,max", "Näherung 3M/(2t√(r_i r_a))", "Estimate 3M/(2t√(r_i r_o))", "MPa"), estimate);
+    }
+    out.one(("rf", "RF", "Reservefaktor gegen Aufreißen", "Reserve factor against unfolding", ""), result.reserve_factor);
     out.quantities
 }

@@ -1229,6 +1229,7 @@ fn with_layer_criteria() -> Project {
             layer.extra_criteria = vec!["tsai_wu".into(), "hashin".into()];
         } else if layer.id == THIRD_LAYER {
             layer.extra_criteria = vec!["puck".into()];
+            layer.extra_levels = vec![0.75];
         }
     }
     project
@@ -1245,15 +1246,18 @@ fn extras_of(project: &Project, layer: &str) -> Vec<String> {
 }
 
 /// Web -> file -> web: the criteria come back on the layers they were on, in
-/// their order; the file carries them with the primary criterion as it stands
-/// in the layer's own `<criterion>`; and a second save is the same file.
+/// their order; the second one stands in the layer, where eLamX 3.3 reads it,
+/// the others in the extension with the primary criterion as it stands in the
+/// layer's own `<criterion>`; and a second save is the same file.
 #[test]
 fn extra_criteria_round_trip_through_the_web_extension() {
     let xml = write_elamx(&with_layer_criteria());
     assert!(xml.contains(&format!(
-        r#"{{"laminate_uuid":"{LAMINATE}","layer_uuid":"{FIRST_LAYER}","primary":"max_stress","extra":["tsai_wu","hashin"]}}"#
+        r#"{{"laminate_uuid":"{LAMINATE}","layer_uuid":"{FIRST_LAYER}","primary":"max_stress","extra":["hashin"]}}"#
     )));
-    assert!(xml.contains(r#""primary":"tsai_hill","extra":["puck"]"#));
+    assert!(xml.contains(r#"<criterion2 level="1.0">de.elamx.laminate.addFailureCriteria.TsaiWu</criterion2>"#));
+    assert!(xml.contains(r#"<criterion2 level="0.75">de.elamx.laminate.failure.Puck</criterion2>"#));
+    assert!(!xml.contains(r#""primary":"tsai_hill""#));
 
     let back = read_elamx(&xml).unwrap();
     assert!(back.import_notices.is_empty(), "{:?}", back.import_notices);
@@ -1281,6 +1285,7 @@ fn the_writer_takes_the_layer_criteria_from_the_layers() {
             layer_uuid: "weg".into(),
             primary: "puck".into(),
             extra: vec!["hashin".into()],
+            levels: Vec::new(),
         }],
         ..WebExtension::new()
     };
@@ -1306,7 +1311,7 @@ fn extra_criteria_are_dropped_when_the_criterion_was_changed_in_java() {
     );
     assert_ne!(edited, xml);
     let back = read_elamx(&edited).unwrap();
-    assert!(extras_of(&back, FIRST_LAYER).is_empty());
+    assert_eq!(extras_of(&back, FIRST_LAYER), ["tsai_wu"], "eLamX knows this one and shows it");
     assert_eq!(extras_of(&back, THIRD_LAYER), ["puck"], "the untouched layer keeps its own");
     assert_eq!(
         back.import_notices,
@@ -1314,7 +1319,7 @@ fn extra_criteria_are_dropped_when_the_criterion_was_changed_in_java() {
             laminate: "GM-Kriterien".into(),
             layer: Some("Lage 1".into()),
             reason: StaleLayerCriteriaReason::CriterionChanged,
-            extra: vec!["tsai_wu".into(), "hashin".into()],
+            extra: vec!["hashin".into()],
         }]
     );
     // Saved again, the dropped entry is gone for good.
@@ -1326,7 +1331,10 @@ fn extra_criteria_are_dropped_when_the_criterion_was_changed_in_java() {
 /// A layer deleted in eLamX 3.x takes its extra criteria with it.
 #[test]
 fn extra_criteria_are_dropped_when_the_layer_was_deleted() {
-    let xml = write_elamx(&with_layer_criteria());
+    let mut project = with_layer_criteria();
+    let layers = &mut project.laminates[0].laminate.layers;
+    layers.iter_mut().find(|l| l.id == THIRD_LAYER).unwrap().extra_criteria.push("hashin".into());
+    let xml = write_elamx(&project);
     let start = xml.find(&format!(r#"<layer name="Lage 3" uuid="{THIRD_LAYER}">"#)).unwrap();
     let end = start + xml[start..].find("</layer>").unwrap() + "</layer>".len();
     let edited = format!("{}{}", &xml[..start], &xml[end..]);
@@ -1338,23 +1346,85 @@ fn extra_criteria_are_dropped_when_the_layer_was_deleted() {
             laminate: "GM-Kriterien".into(),
             layer: None,
             reason: StaleLayerCriteriaReason::LayerMissing,
-            extra: vec!["puck".into()],
+            extra: vec!["hashin".into()],
         }]
     );
+}
+
+/// Files of web versions from before eLamX had a second criterion list all
+/// extra criteria in the extension.
+#[test]
+fn extra_criteria_of_older_web_versions_are_read() {
+    let xml = write_elamx(&with_layer_criteria());
+    let old = xml.replace(r#""extra":["hashin"]"#, r#""extra":["tsai_wu","hashin"]"#);
+    assert_ne!(old, xml);
+    let second = r#"<criterion2 level="1.0">de.elamx.laminate.addFailureCriteria.TsaiWu</criterion2>"#;
+    let back = read_elamx(&old.replace(second, "")).unwrap();
+    assert_eq!(extras_of(&back, FIRST_LAYER), ["tsai_wu", "hashin"]);
+    assert_eq!(back.import_notices, []);
+    assert_eq!(write_elamx(&back), xml);
+}
+
+/// The levels of all criteria come back, and a file with one that eLamX
+/// refuses is refused.
+#[test]
+fn load_levels_round_trip() {
+    let mut project = with_layer_criteria();
+    let layer = project.laminates[0].laminate.layers.iter_mut().find(|l| l.id == FIRST_LAYER).unwrap();
+    layer.criterion_level = 0.6;
+    layer.extra_levels = vec![1.5, 2.0 / 3.0];
+    let expected = layer.clone();
+    let xml = write_elamx(&project);
+    assert!(xml.contains("<criterion_level>0.6</criterion_level>"));
+    let back = read_elamx(&xml).unwrap();
+    assert_eq!(*back.laminates[0].laminate.layers.iter().find(|l| l.id == FIRST_LAYER).unwrap(), expected);
+    assert_eq!(write_elamx(&back), xml);
+    for wrong in ["0.0", "-1.0", "10.1", "NaN", "viel"] {
+        for (old, new) in [("<criterion_level>0.6", format!("<criterion_level>{wrong}")), (r#"level="1.5""#, format!(r#"level="{wrong}""#))] {
+            let error = read_elamx(&xml.replace(old, &new)).unwrap_err();
+            assert!(matches!(error, elamx_core::project::ReadError::NotAllowed { .. }), "{error}");
+        }
+    }
+}
+
+/// What the shear between the plies and the unfolding of corners need stands
+/// in the file only where it is given.
+#[test]
+fn transverse_forces_and_opening_moments_round_trip() {
+    let mut project = read_elamx(&reference_xml()).unwrap();
+    let plain = write_elamx(&project);
+    for tag in ["q_x", "q_y", "opening_moment", "Interlaminar", "criterion_level", "criterion2"] {
+        assert!(!plain.contains(tag), "{tag}");
+    }
+    let calculation = project.laminates.iter_mut().flat_map(|l| &mut l.calculations).next().unwrap();
+    calculation.transverse.q_y = -3.5;
+    let values = &mut project.materials[0].additional_values;
+    values.insert(elamx_core::model::R13.into(), 90.0);
+    values.insert(elamx_core::model::R23.into(), 0.0);
+    let xml = write_elamx(&project);
+    assert!(!xml.contains("q_x") && xml.contains("<q_y>-3.5</q_y>"));
+    assert!(xml.contains("<de.elamx.laminate.Interlaminar.r13>90.0<") && !xml.contains("Interlaminar.r23"));
+    let back = read_elamx(&xml).unwrap();
+    let calculation = back.laminates.iter().flat_map(|l| &l.calculations).next().unwrap();
+    assert_eq!((calculation.transverse.q_x, calculation.transverse.q_y), (0.0, -3.5));
+    assert_eq!(back.materials[0].additional_values[elamx_core::model::R13], 90.0);
+    // A zero in a file is the same as nothing, not something unknown.
+    let zero = plain.replacen("</calculation>", "<q_x>0.0</q_x></calculation>", 1);
+    assert_eq!(write_elamx(&read_elamx(&zero).unwrap()), plain);
 }
 
 /// A criterion id a newer build wrote is dropped on its own; the layer keeps
 /// the criteria this build knows.
 #[test]
 fn an_unknown_extra_criterion_is_dropped_and_reported() {
-    let xml = write_elamx(&with_layer_criteria()).replacen(r#""extra":["puck"]"#, r#""extra":["puck","larc05"]"#, 1);
+    let xml = write_elamx(&with_layer_criteria()).replacen(r#""extra":["hashin"]"#, r#""extra":["hashin","larc05"]"#, 1);
     let back = read_elamx(&xml).unwrap();
-    assert_eq!(extras_of(&back, THIRD_LAYER), ["puck"]);
+    assert_eq!(extras_of(&back, FIRST_LAYER), ["tsai_wu", "hashin"]);
     assert_eq!(
         back.import_notices,
         [ImportNotice::UnknownLayerCriterion {
             laminate: "GM-Kriterien".into(),
-            layer: "Lage 3".into(),
+            layer: "Lage 1".into(),
             criterion: "larc05".into(),
         }]
     );

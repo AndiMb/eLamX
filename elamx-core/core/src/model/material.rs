@@ -5,6 +5,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
+/// Strengths between the plies, keys of `Material::additional_values` in MPa:
+/// shear 1-3 and 2-3, tension across the plies. They belong to no criterion;
+/// 0 or absent means not given.
+pub const R13: &str = "interlaminar.r13";
+pub const R23: &str = "interlaminar.r23";
+pub const R33T: &str = "interlaminar.r33t";
+
 /// Ply material properties, corresponding to the Java `DefaultMaterial` (the only
 /// concrete `Material` implementation in the original application).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

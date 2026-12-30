@@ -92,6 +92,9 @@ pub enum LaminateError {
     MissingMaterial(String),
     /// Negative or not finite.
     Thickness { ply: usize },
+    /// A load level of a criterion that is not above 0 and at most
+    /// `model::MAX_LEVEL`.
+    Level { ply: usize },
     /// E1 not positive, or E2 or G12 negative.
     Moduli { material: String },
     /// |nue12| not smaller than sqrt(E1 / E2).
@@ -107,6 +110,11 @@ impl std::fmt::Display for LaminateError {
         match self {
             LaminateError::MissingMaterial(id) => write!(f, "material '{id}' not found"),
             LaminateError::Thickness { ply } => write!(f, "the thickness of ply {ply} must not be negative"),
+            LaminateError::Level { ply } => write!(
+                f,
+                "the load levels of ply {ply} must be greater than 0 and at most {}",
+                crate::model::MAX_LEVEL
+            ),
             LaminateError::Moduli { material } => write!(
                 f,
                 "the stiffnesses of the material '{material}' are not admissible: E1 must be greater than 0, E2 and G12 must not be negative"
@@ -138,6 +146,9 @@ const SINGULAR: f64 = 1.0e-13;
 fn check_ply(ply: usize, layer: &CltLayer, material: &Material, offset: f64) -> Result<(), LaminateError> {
     if !(layer.thickness >= 0.0 && layer.thickness.is_finite()) {
         return Err(LaminateError::Thickness { ply });
+    }
+    if !layer.levels().iter().all(|level| crate::model::is_level(*level)) {
+        return Err(LaminateError::Level { ply });
     }
     let (e1, e2, g) = (material.e_par, material.e_nor, material.g);
     if !(e1 > 0.0 && e2 >= 0.0 && g >= 0.0 && e1.is_finite() && e2.is_finite() && g.is_finite()) {
@@ -201,8 +212,14 @@ impl CltLaminate {
                     material,
                     r.criterion_id.map(str::to_string),
                 );
+                // The key it is found by, whatever the material calls itself.
+                layer.material_id = r.material_id.to_string();
                 if !r.extra_criteria.is_empty() {
                     layer.set_extra_criteria(r.extra_criteria.to_vec());
+                }
+                let levels = std::iter::once(r.criterion_level).chain(r.extra_levels.iter().copied());
+                if levels.clone().any(|level| level != 1.0) {
+                    layer.set_levels(levels.collect());
                 }
                 check_ply(r.number, &layer, material, laminate.offset)?;
                 Ok(layer)

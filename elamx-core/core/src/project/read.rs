@@ -25,6 +25,7 @@ use crate::plate::{
 };
 use crate::cutout::{CutoutGeometry, CutoutInput};
 use crate::optimization::{Constraint, OptimizationInput};
+use crate::detail::interlaminar::TransverseForces;
 use crate::spring_in::{SpringInInput, SpringInModel};
 use roxmltree::{Document, Node};
 use std::borrow::Cow;
@@ -672,19 +673,35 @@ fn read_layer(node: Node, materials: &HashSet<&str>, parent: &str) -> Result<Lay
 
     // Absent means "the original's default", which is Puck (DataLayer's
     // constructor). An unknown name is an error rather than that default.
-    layer.criterion_id = match text(node, "criterion") {
-        None => Some(crate::failure::PUCK_ID.to_string()),
-        Some(java) => Some(
-            naming::criterion_from_java(&java)
-                .ok_or_else(|| ReadError::Unknown {
-                    context: format!("{ctx}, Versagenskriterium"),
-                    value: java.to_string(),
-                })?
-                .to_string(),
-        ),
-    };
+    layer.criterion_id = Some(match text(node, "criterion") {
+        None => crate::failure::PUCK_ID.to_string(),
+        Some(java) => criterion(&java, &format!("{ctx}, Versagenskriterium"))?,
+    });
+    layer.criterion_level = criterion_level(text(node, "criterion_level").as_deref(), &ctx)?;
+    // The further ones come from the web extension.
+    if let Some(java) = text(node, "criterion2") {
+        layer.extra_criteria = vec![criterion(&java, &format!("{ctx}, zweites Versagenskriterium"))?];
+        let level = criterion_level(child(node, "criterion2").and_then(|n| attr(n, "level")), &ctx)?;
+        if level != 1.0 {
+            layer.extra_levels = vec![level];
+        }
+    }
 
     Ok(layer)
+}
+
+pub(super) fn criterion(java: &str, context: &str) -> Result<String> {
+    let id = naming::criterion_from_java(java);
+    id.map(str::to_string).ok_or_else(|| ReadError::Unknown { context: context.to_string(), value: java.to_string() })
+}
+
+/// The load level of a criterion, 1 if none is given. eLamX refuses the same.
+pub(super) fn criterion_level(value: Option<&str>, context: &str) -> Result<f64> {
+    let Some(value) = value.map(str::trim).filter(|v| !v.is_empty()) else { return Ok(1.0) };
+    finite(value).filter(|level| crate::model::is_level(*level)).ok_or_else(|| ReadError::NotAllowed {
+        context: format!("{context}, Lastniveau"),
+        text: value.to_string(),
+    })
 }
 
 /// The load tags a `<calculation>` carries.
@@ -726,6 +743,10 @@ fn read_calculation(node: Node, parent: &str) -> Result<NamedCalculation> {
         },
         use_strain: read_use_strain(node),
         keep_hygrothermal_constant: boolean(node, "keepHygrothermalConstant"),
+        transverse: TransverseForces {
+            q_x: optional_number(node, "q_x", &ctx)?.unwrap_or(0.0),
+            q_y: optional_number(node, "q_y", &ctx)?.unwrap_or(0.0),
+        },
         name,
         unknown: Default::default(),
     })
@@ -942,6 +963,7 @@ fn read_spring_in(node: Node, parent: &str) -> Result<NamedSpringIn> {
             // Boolean.parseBoolean again: anything but "true" is false.
             use_auto_calc_alphat_thick: boolean(node, "useAutoCalcAlphat_thick"),
             zero_deg_as_circum_dir: boolean(node, "zeroDegAsCircumDir"),
+            opening_moment: optional_number(node, "opening_moment", &ctx)?.unwrap_or(0.0),
         },
     })
 }

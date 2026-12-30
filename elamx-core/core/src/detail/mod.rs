@@ -1,5 +1,6 @@
-//! Details of a structure made of a laminate: the open hole's strength, bolted
-//! and bonded joints, and thin-walled profiles.
+//! Checks beside the classical ones: the open hole's strength, bolted and
+//! bonded joints, thin-walled profiles, shear between the plies, unfolding of
+//! corners, and the strength of all load cases.
 //! Reference: eLamX2/Joints, eLamX2/Profile and Notch*.java in
 //! eLamX2/Classical_Laminated_Plate_Theory_Cutout
 //!
@@ -15,11 +16,16 @@
 
 pub mod bolted_joint;
 pub mod bonded_joint;
+pub mod corner;
+pub mod interlaminar;
 mod local_buckling;
 pub mod notch;
 pub mod profile;
 mod raw;
 pub mod requests;
+pub mod strength;
+#[cfg(test)]
+mod strength_tests;
 #[cfg(test)]
 mod tests;
 
@@ -46,8 +52,14 @@ pub enum DetailError {
     Missing { fields: Vec<String> },
     /// The second laminate is not in the project.
     MissingLaminate { uuid: String },
+    /// This property of a material is missing.
+    MissingProperty { property: MaterialProperty },
     /// Only defined for symmetric laminates.
     Unsymmetric,
+    /// The loads or strains are not finite or too large.
+    Loads,
+    /// The result is not in equilibrium, so it cannot be used.
+    Equilibrium,
     /// The equations have no usable solution; the stiffnesses are too far apart.
     Stiffness,
 
@@ -82,6 +94,9 @@ pub enum DetailError {
     /// The stiffener would lie outside the plate; its position may be up to
     /// this far from the centre, in mm.
     OutsidePlate { limit: f64 },
+    /// The inner radius of a corner has to be positive: the radius is that of
+    /// the mid-plane and has to be larger than half the thickness, `smallest`.
+    InnerRadius { smallest: f64 },
 }
 
 impl std::fmt::Display for DetailError {
@@ -101,6 +116,16 @@ impl From<CutoutError> for DetailError {
 
 pub(crate) fn core(error: impl std::fmt::Display) -> DetailError {
     DetailError::Core { message: error.to_string() }
+}
+
+/// A property of a material, `material` by its name.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct MaterialProperty {
+    /// Field of `Material` or, for `r13`, `r23` and `r33t`, the strength
+    /// between the plies.
+    pub property: String,
+    pub material: String,
 }
 
 /// What to know about a result; none of these stops the calculation.
@@ -157,6 +182,33 @@ pub enum DetailNote {
     ShearBuckling,
     /// Warping is not included.
     Warping,
+
+    /// Without these there is no shear stiffness H.
+    MissingStiffness { properties: Vec<MaterialProperty> },
+    /// Without these there is no reserve factor.
+    MissingInterlaminarStrength { properties: Vec<MaterialProperty> },
+    /// Unsymmetric laminate: the membrane forces are taken not to change along
+    /// the plate.
+    MembraneForces,
+    /// Calculated afterwards from the transverse forces; ABD and strains do not
+    /// change. Not valid at free edges and near point loads.
+    ShearScope,
+
+    /// Temperature and moisture alone exceed the strength.
+    ResidualStresses,
+
+    /// Without a moment there is no stress across the plies.
+    CornerUnloaded,
+    /// The moment closes the corner.
+    CornerClosing,
+    /// Inner radius smaller than the thickness: beam theory is only an
+    /// approximation.
+    TightCorner,
+    /// Unsymmetric laminate: ply 1 lies outside.
+    FirstPlyOutside,
+    /// Pure moment without transverse force; residual stresses from curing are
+    /// not included.
+    CornerScope,
 }
 
 /// The input of `field` if it is finite and greater than zero.

@@ -1,4 +1,5 @@
-//! Notched strength, bolted and bonded joints and profiles: the calls of
+//! Notched strength, joints, profiles, strength of load cases, shear between
+//! the plies and unfolding of corners: the calls of
 //! `elamx_core::detail::requests`, which describes requests and answers.
 //!
 //! Unlike the other calls these throw a `DetailError` as JSON: a code and its
@@ -56,4 +57,31 @@ pub fn compute_profile(request_json: &str) -> Result<String, JsValue> {
 #[wasm_bindgen]
 pub fn profile_to_stiffener(request_json: &str) -> Result<String, JsValue> {
     run(requests::profile_to_stiffener, request_json)
+}
+
+/// One load case with the reserve factors at the top, middle and bottom of each
+/// ply (`StrengthRequest` to `StrengthResult`).
+#[wasm_bindgen]
+pub fn compute_strength(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_strength, request_json)
+}
+
+/// All load cases of a laminate and the worst one (`LoadCasesRequest` to
+/// `LoadCasesResult`).
+#[wasm_bindgen]
+pub fn compute_load_cases(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_load_cases, request_json)
+}
+
+/// Shear between the plies (`InterlaminarRequest` to `InterlaminarResult`).
+#[wasm_bindgen]
+pub fn compute_interlaminar_shear(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_interlaminar_shear, request_json)
+}
+
+/// Tension across the plies of a corner that is bent open (`CornerRequest` to
+/// `CornerResult`).
+#[wasm_bindgen]
+pub fn compute_corner_unfolding(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_corner_unfolding, request_json)
 }

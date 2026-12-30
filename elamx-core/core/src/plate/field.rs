@@ -218,15 +218,15 @@ pub fn evaluate(
     let ply_criteria = if wants_failure {
         let primary = layer.criterion_id().unwrap_or(crate::failure::PUCK_ID);
         layer
-            .criterion_ids(primary)
+            .checks(primary)
             .into_iter()
-            .map(|id| {
+            .map(|(id, level)| {
                 criteria
                     .get(id)
-                    .map(|c| c.as_ref())
+                    .map(|c| (c.as_ref(), level))
                     .ok_or_else(|| PlateFieldError::MissingCriterion(id.to_string()))
             })
-            .collect::<Result<Vec<&dyn crate::failure::Criterion>, _>>()?
+            .collect::<Result<Vec<(&dyn crate::failure::Criterion, f64)>, _>>()?
     } else {
         Vec::new()
     };
@@ -281,14 +281,14 @@ pub fn evaluate(
 /// The smallest reserve factor over a ply's criteria. Any criterion that
 /// cannot answer makes the point a hole, as a single failing criterion did.
 fn governing_rf(
-    ply_criteria: &[&dyn crate::failure::Criterion],
+    ply_criteria: &[(&dyn crate::failure::Criterion, f64)],
     material: &Material,
     context: &LayerContext,
     state: &crate::model::StressStrainState,
 ) -> Result<crate::failure::ReserveFactor, crate::failure::CriterionError> {
     let rfs = ply_criteria
         .iter()
-        .map(|c| c.reserve_factor(material, Some(context), state))
+        .map(|(c, level)| Ok(c.reserve_factor(material, Some(context), state)?.at_level(*level)))
         .collect::<Result<Vec<_>, _>>()?;
     let index = crate::failure::governing_index(rfs.iter().map(|rf| rf.minimal_reserve_factor))
         .expect("a ply always has at least one criterion");

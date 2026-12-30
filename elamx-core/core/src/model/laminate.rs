@@ -37,6 +37,8 @@ pub struct ResolvedLayer<'a> {
     pub material_id: &'a str,
     pub criterion_id: Option<&'a str>,
     pub extra_criteria: &'a [String],
+    pub criterion_level: f64,
+    pub extra_levels: &'a [f64],
     /// Whether the ply is sandwiched between others rather than sitting at a
     /// free surface.
     pub embedded: bool,
@@ -232,6 +234,8 @@ fn resolved_from(
         material_id: &layer.material_id,
         criterion_id: layer.criterion_id.as_deref(),
         extra_criteria: &layer.extra_criteria,
+        criterion_level: layer.criterion_level,
+        extra_levels: &layer.extra_levels,
         embedded: embedded_at(stored_index, stored_len, symmetric),
         embedded_thickness,
     }

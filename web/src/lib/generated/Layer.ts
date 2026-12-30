@@ -16,8 +16,17 @@ criterion_id: string | null,
  * Further criteria the ply is checked against besides `criterion_id`, in
  * the user's order. The layer's reserve factor is the minimum over all of
  * them, a tie going to the one listed first (so `criterion_id` wins ties).
- * eLamX 3.x knows only the one criterion; these travel in the
- * `<webExtension>` of the project file and are empty for everything the
- * Java original wrote.
+ * eLamX knows the first of them since 3.3 (`<criterion2>`); the others
+ * travel in the `<webExtension>` of the project file.
  */
-extra_criteria: Array<string>, };
+extra_criteria: Array<string>, 
+/**
+ * Share of the load at which `criterion_id` has to hold, above 0 and at
+ * most [`MAX_LEVEL`]: the reserve factor at full load is divided by it.
+ * 2/3 for a criterion that need only hold at limit load.
+ */
+criterion_level?: number, 
+/**
+ * The same for `extra_criteria`, in their order; 1 where the list ends.
+ */
+extra_levels?: Array<number>, };

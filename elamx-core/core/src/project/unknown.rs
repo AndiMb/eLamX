@@ -30,8 +30,10 @@ pub const SECTIONS: [&str; 6] =
 /// Fields that are read, and written only where they say something. Absent
 /// from the rendering they are at their default and not lost. `wholed` is what
 /// `dmatrixservice` was before.
-const LEFT_OUT: [&str; 7] =
-    ["notch_method", "ansatz", "stiffenerLoad", "keepHygrothermalConstant", "deltat", "deltah", "wholed"];
+const LEFT_OUT: [&str; 14] =
+    ["notch_method", "criterion_level", "q_x", "q_y", "opening_moment",
+     "de.elamx.laminate.Interlaminar.r13", "de.elamx.laminate.Interlaminar.r23", "de.elamx.laminate.Interlaminar.r33t",
+     "ansatz", "stiffenerLoad", "keepHygrothermalConstant", "deltat", "deltah", "wholed"];
 
 /// Attributes that are written with a value of this crate's own because nothing
 /// computes with them. The file's is put back.

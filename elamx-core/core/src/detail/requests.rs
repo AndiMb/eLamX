@@ -6,15 +6,19 @@
 
 use super::bolted_joint::{BoltedJointInput, BoltedJointResult};
 use super::bonded_joint::{BondedJointInput, BondedJointResult};
+use super::corner::CornerResult;
+use super::interlaminar::{InterlaminarResult, TransverseForces};
 use super::notch::NotchResult;
 use super::profile::{ProfileInput, ProfileResult, ProfileSide, StiffenerSection};
-use super::{bolted_joint, bonded_joint, core, notch, profile, raw, DetailError};
+use super::strength::{LoadCase, StrengthResult};
+use super::{bolted_joint, bonded_joint, core, corner, interlaminar, notch, profile, raw, strength, DetailError};
 use crate::clt::CltLaminate;
 use crate::cutout::CutoutInput;
 use crate::failure::default_criterion_registry;
 use crate::model::{Laminate, Material};
 use crate::plate::{Stiffener, StiffenerDirection};
 use crate::raw::Quantity;
+use crate::spring_in::SpringInInput;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -99,6 +103,42 @@ pub struct ProfileStiffenerRequest {
     pub extent: f64,
 }
 
+/// One load case with the strength of its plies.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct StrengthRequest {
+    pub laminate: Laminate,
+    pub materials: Materials,
+    pub input: LoadCase,
+}
+
+/// All load cases of a laminate.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct LoadCasesRequest {
+    pub laminate: Laminate,
+    pub materials: Materials,
+    pub cases: Vec<LoadCase>,
+}
+
+/// Shear between the plies.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct InterlaminarRequest {
+    pub laminate: Laminate,
+    pub materials: Materials,
+    pub input: TransverseForces,
+}
+
+/// Unfolding of the corner whose spring-in `input` describes.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct CornerRequest {
+    pub laminate: Laminate,
+    pub materials: Materials,
+    pub input: SpringInInput,
+}
+
 fn read<R: DeserializeOwned>(json: &str) -> Result<R, DetailError> {
     serde_json::from_str(json).map_err(|e| DetailError::Request { reason: e.to_string() })
 }
@@ -149,6 +189,25 @@ impl ProfileRequest {
     }
 }
 
+impl StrengthRequest {
+    fn run(&self) -> Result<StrengthResult, DetailError> {
+        let laminate = stack(&self.laminate, &self.materials)?;
+        strength::calculate(&laminate, &self.materials, &default_criterion_registry(), &self.input)
+    }
+}
+
+impl InterlaminarRequest {
+    fn run(&self) -> Result<InterlaminarResult, DetailError> {
+        interlaminar::calculate(&stack(&self.laminate, &self.materials)?, &self.materials, &self.input)
+    }
+}
+
+impl CornerRequest {
+    fn run(&self) -> Result<CornerResult, DetailError> {
+        corner::calculate(&stack(&self.laminate, &self.materials)?, &self.materials, &self.input)
+    }
+}
+
 /// [`NotchRequest`] to [`NotchResult`].
 pub fn compute_notch(json: &str) -> Result<String, DetailError> {
     write(&read::<NotchRequest>(json)?.run()?)
@@ -189,6 +248,28 @@ pub fn profile_to_stiffener(json: &str) -> Result<String, DetailError> {
     write(&stiffener)
 }
 
+/// [`StrengthRequest`] to [`StrengthResult`].
+pub fn compute_strength(json: &str) -> Result<String, DetailError> {
+    write(&read::<StrengthRequest>(json)?.run()?)
+}
+
+/// [`LoadCasesRequest`] to `LoadCasesResult`.
+pub fn compute_load_cases(json: &str) -> Result<String, DetailError> {
+    let r: LoadCasesRequest = read(json)?;
+    let laminate = stack(&r.laminate, &r.materials)?;
+    write(&strength::overview(&laminate, &r.materials, &default_criterion_registry(), &r.cases))
+}
+
+/// [`InterlaminarRequest`] to [`InterlaminarResult`].
+pub fn compute_interlaminar_shear(json: &str) -> Result<String, DetailError> {
+    write(&read::<InterlaminarRequest>(json)?.run()?)
+}
+
+/// [`CornerRequest`] to [`CornerResult`].
+pub fn compute_corner_unfolding(json: &str) -> Result<String, DetailError> {
+    write(&read::<CornerRequest>(json)?.run()?)
+}
+
 /// The input with all defaults, the ordinary answer and the raw data.
 pub type RawParts = (serde_json::Value, String, Vec<Quantity>);
 
@@ -208,6 +289,15 @@ pub fn raw(method: &str, json: &str) -> Option<Result<RawParts, DetailError>> {
         "compute_bolted_joint" => parts(json, BoltedJointRequest::run, |r, result| raw::bolted_joint(&r.input, result)),
         "compute_bonded_joint" => parts(json, BondedJointRequest::run, |r, result| raw::bonded_joint(&r.input, result)),
         "compute_profile" => parts(json, ProfileRequest::run, |r, result| raw::profile(&r.input, result)),
+        "compute_strength" => parts(json, StrengthRequest::run, |r, result| {
+            stack(&r.laminate, &r.materials).map(|laminate| raw::strength(&laminate, result)).unwrap_or_default()
+        }),
+        "compute_interlaminar_shear" => parts(json, InterlaminarRequest::run, |r, result| raw::interlaminar(&r.input, result)),
+        "compute_corner_unfolding" => parts(json, CornerRequest::run, |r, result| {
+            let laminate = stack(&r.laminate, &r.materials);
+            let smeared = laminate.map(|l| corner::Smeared::new(&l, &r.materials, &r.input));
+            smeared.map(|smeared| raw::corner(r.input.opening_moment, &smeared, result)).unwrap_or_default()
+        }),
         _ => return None,
     })
 }

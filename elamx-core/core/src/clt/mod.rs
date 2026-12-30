@@ -16,7 +16,8 @@ pub mod strains;
 
 pub use calculator::{
     alpha_global, beta_global, determine_values, get_layer_results, get_layer_results_keeping_hygrothermal,
-    get_layer_results_radial, hygro_thermal_forces, CriterionRf, LayerResult, LayerResultError, StrainParts,
+    get_layer_results_radial, get_layer_results_with_middle, hygro_thermal_forces, CriterionRf, LayerResult, LayerResultError,
+    MidPly, StrainParts,
 };
 pub use laminate::{CltLaminate, LayerContribution, LaminateError, MassMoments};
 pub use last_ply_failure::{

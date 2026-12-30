@@ -137,6 +137,9 @@ const ADDITIONAL_VALUES: &[(&str, &str)] = &[
     (failure::ANSYS_LARC03_G1C, "de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g1c"),
     (failure::ANSYS_LARC03_G2C, "de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g2c"),
     (failure::ANSYS_LARC03_ALPHA_0, "de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.alp0"),
+    (crate::model::R13, "de.elamx.laminate.Interlaminar.r13"),
+    (crate::model::R23, "de.elamx.laminate.Interlaminar.r23"),
+    (crate::model::R33T, "de.elamx.laminate.Interlaminar.r33t"),
 ];
 
 /// Bending-stiffness idealisations: `(kind, Java class name)`. Same silent

@@ -2,14 +2,14 @@
 //! raw quantity, note and error of random cases. The dump program is
 //! `golden/java/DumpDetails.java`; how to run it is in `golden/README.md`.
 
+#[path = "common/dump.rs"]
+mod dump;
+
+use dump::{cases, code, golden, run, Case};
 use elamx_core::detail::requests;
 use elamx_core::model::{Laminate, Layer, Material};
-use elamx_core::raw::Quantity;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 use std::collections::HashMap;
-
-/// As a share of the largest value of the column.
-const TOLERANCE: f64 = 1e-9;
 
 /// The four materials of `DumpDetails.material`.
 fn materials() -> HashMap<String, Material> {
@@ -48,163 +48,6 @@ fn laminate(id: &str, text: &str) -> Laminate {
         l.layers.push(layer);
     }
     l
-}
-
-/// One case of a dump: its lines by their first word.
-struct Case<'a>(Vec<(&'a str, &'a str)>);
-
-impl<'a> Case<'a> {
-    fn all(&self, key: &'a str) -> impl Iterator<Item = &'a str> + '_ {
-        self.0.iter().filter(move |(k, _)| *k == key).map(|(_, text)| *text)
-    }
-
-    fn one(&self, key: &'a str) -> &'a str {
-        self.all(key).next().unwrap_or_else(|| panic!("{key} fehlt: {:?}", self.0))
-    }
-
-    fn words(&self) -> Vec<&'a str> {
-        self.one("case").split(' ').collect()
-    }
-
-    /// The input as the tags of the file, each without `prefix`.
-    fn input(&self, prefix: &str) -> Map<String, Value> {
-        let pairs = self.one("input").split_whitespace().map(|pair| {
-            let (tag, value) = pair.split_once('=').unwrap();
-            (tag.strip_prefix(prefix).unwrap_or(tag).to_string(), json!(value.parse::<f64>().unwrap()))
-        });
-        pairs.collect()
-    }
-}
-
-fn cases(text: &str) -> Vec<Case<'_>> {
-    let mut cases: Vec<Case> = Vec::new();
-    for line in text.lines() {
-        let (key, rest) = line.split_once(' ').unwrap_or((line, ""));
-        if key == "case" {
-            cases.push(Case(Vec::new()));
-        }
-        cases.last_mut().unwrap().0.push((key, rest));
-    }
-    cases
-}
-
-fn golden(name: &str) -> String {
-    let path = format!("{}/tests/golden/java/{name}", env!("CARGO_MANIFEST_DIR"));
-    std::fs::read_to_string(path).unwrap().replace("\r\n", "\n")
-}
-
-/// eLamX's sentences, by how they begin, and the code here.
-const TEXTS: [(&str, &str); 28] = [
-    ("Compression: use the strength", "compression_strength"),
-    ("No load nxx", "no_load"),
-    ("w/D < 3", "narrow_plate"),
-    ("The edge distance is smaller than one third", "edge_by_width"),
-    ("Compression: only bearing", "compression_checks"),
-    ("Less than 40 %", "few_diagonal_plies"),
-    ("Only this laminate and the bolt are checked, not the outer parts", "scope_double"),
-    ("Only this laminate and the bolt are checked, not the second part. Check", "scope_plate"),
-    ("Only this laminate and the bolt are checked, not the second part. To", "scope_single"),
-    ("Unsymmetric laminate", "unsymmetric"),
-    ("d/t is not", "diameter_by_thickness"),
-    ("e/d < 3", "small_edge_distance"),
-    ("w/d < 4", "small_pitch_width"),
-    ("Compression is not calculated", "compression"),
-    ("The single lap joint is only", "unsymmetric"),
-    ("Elastic analysis", "elastic"),
-    ("Part thicker", "thick_part"),
-    ("The peel stress is not", "no_peel"),
-    ("Profiles are only", "unsymmetric"),
-    ("Buckling due to shear", "shear_buckling"),
-    ("Flexural-torsional", "flexural_torsional"),
-    ("The interaction of", "beam_column"),
-    ("The strength reserve factor cannot", "missing_strength"),
-    ("Warping", "warping"),
-    ("b/t < 5", "thick_wall"),
-    ("The measured strength must", "not_calibrated"),
-    ("The first ply failure cannot", "no_failure"),
-    ("There is no distance", "no_distance"),
-];
-const FIELDS: [(&str, &str); 8] = [
-    ("allowable bolt shear stress", "allow_bolt_shear"),
-    ("bearing strength", "allow_bearing"),
-    ("shear-out strength", "allow_shearout"),
-    ("tensile strength of the laminate", "allow_tension"),
-    // The apostrophe gets lost in eLamX.
-    ("Youngs modulus of the adhesive", "adhesive_e"),
-    ("shear modulus of the adhesive", "adhesive_g"),
-    ("allowable shear stress", "allow_shear"),
-    ("allowable peel stress", "allow_peel"),
-];
-
-fn code(text: &str) -> Value {
-    if let Some(list) = text.strip_prefix("Value missing: ") {
-        let list = list.split('.').next().unwrap();
-        let field = |name: &str| FIELDS.iter().find(|(text, _)| *text == name).unwrap_or_else(|| panic!("{name}")).1;
-        return json!({"code": "missing", "fields": list.split(", ").map(field).collect::<Vec<_>>()});
-    }
-    let (_, code) = TEXTS.iter().find(|(start, _)| text.starts_with(start)).unwrap_or_else(|| panic!("{text}"));
-    json!({"code": code})
-}
-
-/// Compares the quantities one by one and returns the largest deviation.
-fn compare(quantities: &[Quantity], case: &Case, what: &str) -> f64 {
-    let ids: Vec<&str> = case.all("q").map(|line| line.split(' ').next().unwrap()).collect();
-    let ours: Vec<&str> = quantities.iter().map(|q| q.id.as_str()).collect();
-    assert_eq!(ours, ids, "{what}");
-    let mut worst = 0.0f64;
-    for (line, q) in case.all("q").zip(quantities) {
-        let expected: Vec<f64> = line.split(' ').skip(1).map(|w| w.parse().unwrap()).collect();
-        let columns = if q.axes.len() == 2 { q.axes[1].labels.len() } else { 1 };
-        let rows = q.values.len() / columns;
-        // Of the curves every tenth point.
-        let step = if rows > 40 { 10 } else { 1 };
-        let values: Vec<f64> = q.values.chunks(columns).step_by(step).flatten().map(|v| v.0).collect();
-        assert_eq!(values.len(), expected.len(), "{what} {}", q.id);
-        for (i, (value, reference)) in values.iter().zip(&expected).enumerate() {
-            if reference.is_nan() {
-                assert!(value.is_nan(), "{what} {}: {value} statt NaN", q.id);
-                continue;
-            }
-            let size = expected.iter().skip(i % columns).step_by(columns).filter(|v| !v.is_nan()).fold(0.0f64, |m, v| m.max(v.abs()));
-            // Reserve factors have no common size.
-            let size = if q.id.ends_with(".rf") { reference.abs() } else { size };
-            let off = (value - reference).abs() / size.max(1e-300);
-            let off = if value == reference { 0.0 } else { off };
-            assert!(off <= TOLERANCE, "{what} {} [{i}]: {value} statt {reference} ({off:e})", q.id);
-            worst = worst.max(off);
-        }
-    }
-    worst
-}
-
-/// Runs one case and compares everything. Codes in `ours_only` are notes
-/// eLamX does not have.
-fn check(method: &str, request: Value, case: &Case, ours_only: &[&str]) -> f64 {
-    let what = format!("{method} {:?}", &case.0[..case.0.len().min(4)]);
-    match requests::raw(method, &request.to_string()).unwrap() {
-        Err(error) => {
-            assert_eq!(serde_json::to_value(&error).unwrap(), code(case.one("error")), "{what}");
-            0.0
-        }
-        Ok((_, result, quantities)) => {
-            assert!(case.all("error").next().is_none(), "{what}: Fehler erwartet");
-            let result: Value = serde_json::from_str(&result).unwrap();
-            let notes: Vec<Value> = result["notes"].as_array().unwrap().iter()
-                .filter(|n| !ours_only.contains(&n["code"].as_str().unwrap())).cloned().collect();
-            assert_eq!(notes, case.all("note").map(code).collect::<Vec<_>>(), "{what}");
-            compare(&quantities, case, &what)
-        }
-    }
-}
-
-fn run(file: &str, method: &str, ours_only: &[&str], request: impl Fn(&Case) -> Value) {
-    let text = golden(file);
-    let cases = cases(&text);
-    assert_eq!(cases.len(), 240);
-    let calculated = cases.iter().filter(|c| c.all("error").next().is_none()).count();
-    assert!(calculated >= 200, "{calculated}");
-    let worst = cases.iter().map(|case| check(method, request(case), case, ours_only)).fold(0.0, f64::max);
-    println!("{method}: {calculated} Fälle gerechnet, größte Abweichung {worst:e}");
 }
 
 fn notch_request(case: &Case) -> Value {
