@@ -1,7 +1,7 @@
 //! The failure body as it is drawn: a mesh whose lines run along the body's
 //! edges.
 //! Reference: eLamX2/Laminate/src/de/elamx/laminate/failure/FailureBodyMesh.java
-//! and `MaxStrain.getAsMesh`.
+//! and the `getAsMesh` of `MaxStrain` and `ZTL`.
 //!
 //! The spherical grid of [`failure_envelope`] puts its points where the angles
 //! fall, so a face reaching over an edge of the body cuts it off. Here the
@@ -11,6 +11,7 @@
 //! of its own.
 
 use super::envelope::{failure_envelope, local_compliance};
+use super::quadratic::normalized_f12;
 use super::{Criterion, CriterionError, FailureType, Parameters};
 use crate::mathtools::{self, Matrix};
 use crate::model::{Material, StressStrainState};
@@ -42,6 +43,9 @@ pub enum BodyShape {
     StressBox,
     /// The box between the strain limits.
     StrainBox,
+    /// The Tsai-Wu ellipsoid with the first parameter as normalised `f12`, cut
+    /// off at the strengths along the fibres.
+    CutEllipsoid,
 }
 
 /// Distance to the plane without fibre stress at which the formulas of a side still hold.
@@ -65,6 +69,7 @@ pub fn failure_body(criterion: &dyn Criterion, material: &Material, quality: f64
         let patches = match shape {
             BodyShape::StressBox => stress_box(material),
             BodyShape::StrainBox => strain_box(material, &parameters),
+            BodyShape::CutEllipsoid => cut_ellipsoid(material, normalized_f12(material, parameters[0]), quality),
             _ => mesh.patches(),
         };
         // An open body has no such mesh; the grid shows what there is of it.
@@ -110,6 +115,49 @@ fn six_faces(limits: [[f64; 2]; 3], stress: impl Fn([f64; 3]) -> [f64; 3]) -> Ve
         }
     }
     patches
+}
+
+/// Rings of constant fibre stress around the ellipsoid and the two plane ends.
+/// Every ring is an ellipse `centre + half * cos`, `half * sin`. The fibre axis
+/// meets the ends on their rims, so no mesh of directions around it fits them.
+fn cut_ellipsoid(m: &Material, f12: f64, quality: f64) -> Vec<Patch> {
+    let rows = ((quality * 30.0) as usize).max(2);
+    let columns = 2 * rows;
+    let f1 = 1.0 / m.r_par_ten - 1.0 / m.r_par_com;
+    let f2 = 1.0 / m.r_nor_ten - 1.0 / m.r_nor_com;
+    let f11 = 1.0 / (m.r_par_ten * m.r_par_com);
+    let f22 = 1.0 / (m.r_nor_ten * m.r_nor_com);
+    // The square of `f22 * half`, a parabola `a x^2 + b x + c` in the fibre
+    // stress x that is 0 at the tips of the whole ellipsoid.
+    let (a, b, c) = (f12 * f12 - f11 * f22, f2 * f12 - f1 * f22, 0.25 * f2 * f2 + f22);
+    let middle = -0.5 * b / a;
+    let reach = (middle * middle - c / a).sqrt();
+    // Equal steps of the angle along the ellipsoid turn it by the same amount each.
+    let angle = |x: f64| ((x - middle) / reach).clamp(-1.0, 1.0).acos();
+    let (from, to) = (angle(m.r_par_ten), angle(-m.r_par_com));
+    let ring = |i: usize| -> Vec<[f64; 3]> {
+        let x = match i {
+            0 => m.r_par_ten,
+            _ if i == rows => -m.r_par_com,
+            _ => middle + reach * (from + (to - from) * i as f64 / rows as f64).cos(),
+        };
+        let centre = -(0.5 * f2 + f12 * x) / f22;
+        let half = ((a * x + b) * x + c).max(0.0).sqrt() / f22;
+        (0..=columns)
+            .map(|j| {
+                // The last point is the first one, to the bit.
+                let (sin, cos) = (2.0 * PI * (j % columns) as f64 / columns as f64).sin_cos();
+                [x, centre + half * cos, half * f22.sqrt() * m.r_shear * sin]
+            })
+            .collect()
+    };
+    let rings: Vec<_> = (0..=rows).map(ring).collect();
+    let end = |rim: &Vec<[f64; 3]>| {
+        let centre = [rim[0][0], 0.5 * (rim[0][1] + rim[rows][1]), 0.0];
+        vec![vec![centre; columns + 1], rim.clone()]
+    };
+    let patches = [end(&rings[0]), end(&rings[rows]), rings];
+    patches.into_iter().map(|patch| patch.into_iter().map(|row| row.into_iter().map(Some).collect()).collect()).collect()
 }
 
 struct EdgeMesh<'a> {
