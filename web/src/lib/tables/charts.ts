@@ -4,7 +4,7 @@
 
 import type { TableModel } from "../export/table";
 import type { AngleSweepResponse, CarpetPlotDto, CutoutPointDto } from "../types";
-import type { Translate } from ".";
+import { reserveCell, type Translate } from ".";
 
 type Triple = readonly [number, number, number] | readonly number[];
 
@@ -49,7 +49,7 @@ export function throughThicknessTable(
         side === "upper" ? p.zUpper : p.zLower,
         ...p.strain[side],
         ...p.stress[side],
-        ...(withRf ? [p.rf ? p.rf[side] : null] : []),
+        ...(withRf ? [p.rf ? reserveCell(p.rf[side], t) : null] : []),
       ]),
     ),
   };

@@ -75,7 +75,11 @@ function Mark({ type, x, y }: { type: FailureType; x: number; y: number }) {
 }
 
 /** Pure: everything through its props, so the report can draw it too. */
-export function FailureSequenceChartView({ plies, events, fpf, lpf, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
+export function FailureSequenceChartView({ plies, events: all, fpf: first, lpf: last, locale, labels, svgRef, width }: FailureSequenceChartViewProps) {
+  // An event whose factor is not a number has no place on the axis.
+  const events = all.filter((e) => !Number.isNaN(e.rf));
+  const fpf = first === null || Number.isNaN(first) ? null : first;
+  const lpf = last === null || Number.isNaN(last) ? null : last;
   const [hover, setHover] = useState<{ event: SequenceEvent; x: number; y: number } | null>(null);
   const { ref: boxRef, width: WIDTH } = useChartWidth(DEFAULT_WIDTH, width);
   if (plies.length === 0 || events.length === 0) return null;

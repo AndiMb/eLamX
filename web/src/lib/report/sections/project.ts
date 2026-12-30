@@ -38,6 +38,8 @@ export function comparisonSection(collected: CollectedResults, ctx: ReportContex
       const ec = c.clt.engineering_constants;
       const critical = criticalLayerIndex(c.clt.layer_results);
       const governing = critical >= 0 ? governingSurface(c.clt.layer_results[critical]) : null;
+      // As the ply results say it: unknown, unless what is known fails already.
+      const undetermined = !governing || ((c.missingStrengths ?? []).length > 0 && governing.rf.minimal_reserve_factor >= 1);
       return [
         c.laminateName,
         c.loadCaseName,
@@ -46,8 +48,8 @@ export function comparisonSection(collected: CollectedResults, ctx: ReportContex
         ec.ey_simple,
         ec.g_simple,
         ec.nuxy_simple,
-        governing ? toMetric(governing.rf.minimal_reserve_factor, ctx.metric) : null,
-        critical >= 0 ? String(c.clt.layer_results[critical].layer_number) : null,
+        undetermined ? t("strength.undetermined") : toMetric(governing.rf.minimal_reserve_factor, ctx.metric),
+        !undetermined ? String(c.clt.layer_results[critical].layer_number) : null,
       ];
     }),
   };

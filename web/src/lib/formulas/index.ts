@@ -159,17 +159,20 @@ export function nuxyFormula(abdInv: number[][], ec: EngineeringConstantsDto, { t
 export function criterionMatrixFormula(layers: readonly LayerResultDto[], { t, locale }: FormulaContext): Formula | null {
   if (!layers.some((l) => l.by_criterion.length > 0)) return null;
   const example = layers.reduce((a, b) => (b.by_criterion.length > a.by_criterion.length ? b : a));
-  const values = example.by_criterion.map((b) => {
-    const value = Math.min(b.rr_lower.minimal_reserve_factor, b.rr_upper.minimal_reserve_factor);
-    return Number.isFinite(value) ? num(formatReserve(value, RESERVE, locale)) : "\\infty";
-  });
+  const shown = (value: number) =>
+    Number.isNaN(value)
+      ? `\\text{${t("strength.undetermined")}}`
+      : Number.isFinite(value)
+        ? num(formatReserve(value, RESERVE, locale))
+        : "\\infty";
+  const values = example.by_criterion.map((b) =>
+    shown(Math.min(b.rr_lower.minimal_reserve_factor, b.rr_upper.minimal_reserve_factor)),
+  );
   const governing = Math.min(example.rr_lower.minimal_reserve_factor, example.rr_upper.minimal_reserve_factor);
   return {
     title: t("criterionMatrix.howTitle"),
     tex: `RF_{\\text{${t("criterionMatrix.word.layer")}}} = \\min_{k\\,\\in\\,\\text{${t("criterionMatrix.word.criteria")}}} \\min\\left(RF_k^{\\text{${t("criterionMatrix.word.bottom")}}},\\; RF_k^{\\text{${t("criterionMatrix.word.top")}}}\\right)`,
-    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${
-      Number.isFinite(governing) ? num(formatReserve(governing, RESERVE, locale)) : "\\infty"
-    }`,
+    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${shown(governing)}`,
     note: t("criterionMatrix.howHint"),
   };
 }

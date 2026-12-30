@@ -15,8 +15,8 @@ const material = defaultMaterial();
 const config = exampleLaminateConfig("lam", material.id);
 const names = { materials: { [material.id]: "CFK" }, layers: {} };
 
-async function solve() {
-  const request = buildCltRequest(laminateDtoOf(config), { [material.id]: material }, config.loadCases[0]);
+async function solve(patch = {}) {
+  const request = buildCltRequest(laminateDtoOf(config), { [material.id]: { ...material, ...patch } }, config.loadCases[0]);
   const response = JSON.parse(await elamx.compute_clt(JSON.stringify(request), "raw-test")) as CltResponse;
   return { request, response };
 }
@@ -61,6 +61,19 @@ describe("raw data", () => {
       expect(table.rows.length).toBeGreaterThan(0);
       for (const row of table.rows) expect(row).toHaveLength(table.columns.length);
     }
+  });
+
+  it("has no reserve of zero where the strengths are missing", async () => {
+    const { request, response } = await solve({ r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0 });
+    const raw = cltRawData(request, response, names, context);
+    const plies = raw.sections.flatMap((s) => s.tables).filter((table) => table.columns.some((c) => c.key === "rf"));
+    expect(plies).toHaveLength(4);
+    for (const table of plies) {
+      const rf = table.columns.findIndex((c) => c.key === "rf");
+      const mode = table.columns.findIndex((c) => c.key === "mode");
+      for (const row of table.rows) expect([row[rf], row[mode]]).toEqual(["nicht bestimmbar", null]);
+    }
+    expect(combinedCsv(raw, { locale: "de", sep: ";", decimal: ",", precision: "full" })).toContain("nicht bestimmbar");
   });
 
   it("covers a buckling calculation with a stiffener", async () => {

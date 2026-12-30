@@ -40,6 +40,7 @@ import {
   plateViewFamily,
 } from "../store/plateViewAtoms";
 import { layerContributionsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { useLocale, useT } from "../i18n";
 
 // The content behind the "deformation" entry in MODULE_REGISTRY: how far a
@@ -97,6 +98,20 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
   // flight those two differ, and mixing them shows one quantity's numbers
   // under another's name.
   const shownField = shown ? plateFieldDefinition(shown.field) : null;
+
+  // Without strengths the reserve is zero all over the plate, which the
+  // colours would show as failure.
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
+  const contributions = useAtomValue(layerContributionsFamily(laminateId));
+  const material = shown && contributions?.[shown.layer]?.material_id;
+  const ply = shown && known?.layers[shown.layer];
+  const unknownReserve =
+    shown?.field === "ReserveFactor" &&
+    !!material &&
+    !!ply &&
+    known.missing.includes(material) &&
+    Number.isNaN(ply.rr_lower.minimal_reserve_factor);
   const fieldScale = shownField?.scale ?? "diverging";
 
   // The core counts plies from the top, the drawn bands from the bottom.
@@ -115,7 +130,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
 
   const markers = useMemo(
     () =>
-      shown
+      shown && !unknownReserve
         ? ([
             { at: shown.result.min_at, kind: "min", text: t("plate3d.extreme.min", { value: valueFormat.compact(shown.result.min) }) },
             { at: shown.result.max_at, kind: "max", text: t("plate3d.extreme.max", { value: valueFormat.compact(shown.result.max) }) },
@@ -123,12 +138,12 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
         : undefined,
     // valueFormat is rebuilt on every render; its identity is not the signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [shown, t, locale],
+    [shown, unknownReserve, t, locale],
   );
 
   // One model for the bar on screen and the one drawn into an exported image.
   const legendModel = useMemo<PlateLegendModel | null>(() => {
-    if (!shown || !limits || !shownField) return null;
+    if (!shown || !limits || !shownField || unknownReserve) return null;
     return {
       title: t(shownField.labelKey),
       unit: valueFormat.unit,
@@ -143,7 +158,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
     };
     // valueFormat is rebuilt on every render; its identity is not the signal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, limits, shownField, fieldScale, t, locale]);
+  }, [shown, limits, shownField, unknownReserve, fieldScale, t, locale]);
 
   const readoutText = useCallback(
     ({ x, y, value }: { x: number; y: number; value: number | null }) => {
@@ -298,6 +313,9 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
             {/* A field can fail on its own - a criterion without its
                 parameters, say - while the deflection above it is fine. */}
             {fieldError && <p className="error">{t("deformation.error", { message: fieldError })}</p>}
+            {unknownReserve && (
+              <p className="hint">{t("verdict.missingStrengths", { names: materials[material]?.name ?? "?" })}</p>
+            )}
             {body && body.length > 1 && (
               <>
                 <PlateFieldControls laminateId={laminateId} currentBounds={autoLimits} />
@@ -325,7 +343,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
                     plyAngles={plies.angles}
                     highlightPly={highlightBand}
                     deflectionFraction={zScale}
-                    values={shown?.result.values}
+                    values={unknownReserve ? undefined : shown?.result.values}
                     bounds={limits ?? undefined}
                     scale={fieldScale}
                     bcX={input.bc_x}
@@ -335,7 +353,7 @@ export function DeformationModuleContent({ laminateId }: { laminateId: string })
                     markers={markers ? [...markers] : undefined}
                     legend={legendModel}
                     exportName={`${t(shownField?.labelKey ?? "plateField.deflection")}`}
-                    readoutText={readoutText}
+                    readoutText={unknownReserve ? undefined : readoutText}
                     layers={view.visible}
                     onToggleLayer={(layer) =>
                       setView({

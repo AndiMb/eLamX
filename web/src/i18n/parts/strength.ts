@@ -1,6 +1,7 @@
 // Texts of one area; every key starts with "strength.".
 export const en = {
   "strength.undetermined": "not determinable",
+  "strength.noNumbers": "Nothing to draw: the calculation gives no numbers here. Please check the material constants.",
   "strength.lpf.expert": "Expert",
   "strength.lpf.degradationFactor": "Degradation factor",
   "strength.lpf.epsAllow": "Allow",
@@ -78,6 +79,7 @@ export const en = {
 
 export const de: Record<keyof typeof en, string> = {
   "strength.undetermined": "nicht bestimmbar",
+  "strength.noNumbers": "Nicht darstellbar: Die Rechnung ergibt hier keine Zahlen. Bitte die Werkstoffkennwerte prüfen.",
   "strength.lpf.expert": "Experte",
   "strength.lpf.degradationFactor": "Degradationsfaktor",
   "strength.lpf.epsAllow": "zul",

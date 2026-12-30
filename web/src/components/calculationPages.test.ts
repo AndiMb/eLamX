@@ -22,6 +22,10 @@ import { de } from "../i18n/de";
 import { en } from "../i18n/en";
 import * as strength from "../i18n/parts/strength";
 import { LayerResultsPanel } from "./LayerResultsPanel";
+import { ThroughThicknessSheet } from "./ThroughThicknessSheet";
+import { ReserveFactorChart } from "./charts/ReserveFactorChart";
+import { hoverZFamily } from "../store/uiAtoms";
+import { loadablePlateFieldFamily, plateViewFamily } from "../store/plateViewAtoms";
 
 // The pages and result lines as they are rendered, on results of the real
 // core: what a reader is told, not what an atom holds.
@@ -96,6 +100,36 @@ describe("the ply table", () => {
   });
 });
 
+describe("the charts of the reserve", () => {
+  const solved = async (material: Partial<MaterialDto>) => {
+    const store = laminate(material);
+    store.sub(layerResultsFamily(ID), () => {});
+    await settled(store, cltStaleFamily(ID));
+    return store;
+  };
+  it("mark no ply in the sheet without strengths", async () => {
+    const store = await solved(NO_STRENGTHS);
+    store.set(hoverZFamily(ID), 0.1);
+    const page = html(store, ThroughThicknessSheet);
+    expect(page).not.toContain("var(--danger)");
+    expect(page).not.toContain("tt-critical");
+    expect(page).not.toContain("tt-metric-line");
+    expect(page).not.toContain("NaN");
+    expect(page).toContain("Festigkeitswerte fehlen bei CFK");
+    expect(page).toMatch(/oben ?=.*nicht bestimmbar/);
+  });
+  it("draw no bar without strengths", async () => {
+    const page = html(await solved(NO_STRENGTHS), ReserveFactorChart);
+    expect(page).not.toContain("<rect");
+    expect(page).toContain("Festigkeitswerte fehlen bei CFK");
+  });
+  it("still draw a ply that fails", async () => {
+    const store = await solved({ r_par_ten: 1 });
+    expect(html(store, ThroughThicknessSheet)).toContain("tt-critical");
+    expect(html(store, ReserveFactorChart)).toContain("<rect");
+  });
+});
+
 const NO_STRENGTHS = { r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0 };
 const STRENGTHS = { r_par_ten: 2000, r_par_com: 1200, r_nor_ten: 60, r_nor_com: 200, r_shear: 90 };
 
@@ -120,6 +154,16 @@ describe("deformation", () => {
     expect(free.line).not.toMatch(HOLDS);
     store.set(deformationInputFamily(ID), (c) => ({ ...c, max_displacement_z: 5 }));
     expect((await rendered(store, "deformation", deformationStaleFamily(ID))).line).toMatch(HOLDS);
+  });
+  it("paints no reserve on the plate without strengths", async () => {
+    const store = laminate(NO_STRENGTHS);
+    store.set(deformationInputFamily(ID), (c) => ({ ...c, loads: [{ kind: "Surface", name: "q", force: 1e-3 }] }) as typeof c);
+    store.set(plateViewFamily(ID), (c) => ({ ...c, field: "ReserveFactor" as const }));
+    store.sub(loadablePlateFieldFamily(ID), () => {});
+    await settled(store, loadablePlateFieldFamily(ID));
+    const { page } = await rendered(store, "deformation", deformationStaleFamily(ID));
+    expect(page).toContain("Festigkeitswerte fehlen bei CFK");
+    expect(page).not.toContain("plate3d-legend");
   });
   it("has no verdict without a load", async () => {
     const store = laminate();

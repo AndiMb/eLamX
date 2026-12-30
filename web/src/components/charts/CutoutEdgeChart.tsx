@@ -7,6 +7,7 @@ import { useLocale, useT } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
 import { cutoutEdgeTable } from "../../lib/tables/charts";
 import { useChartWidth } from "../../lib/useChartWidth";
+import { gapPath, isNumber } from "../../lib/chartPath";
 
 // What the load does as it runs round the hole.
 //
@@ -44,8 +45,9 @@ export const CutoutEdgeChart = memo(function CutoutEdgeChart({
 
   const { path, min, max, zeroY } = useMemo(() => {
     const values = points.map((p) => p[quantity]);
-    let low = Math.min(...values, 0);
-    let high = Math.max(...values, 0);
+    const finite = values.filter(isNumber);
+    let low = Math.min(...finite, 0);
+    let high = Math.max(...finite, 0);
     if (high - low < 1e-12) {
       // A load case that does nothing still needs an axis to be drawn on.
       low = -1;
@@ -59,9 +61,7 @@ export const CutoutEdgeChart = memo(function CutoutEdgeChart({
     const y = (v: number) => MARGIN.top + PLOT_H - ((v - low) / (high - low)) * PLOT_H;
 
     return {
-      path: points
-        .map((p, i) => `${i === 0 ? "M" : "L"}${x(p.alpha).toFixed(2)},${y(values[i]).toFixed(2)}`)
-        .join(" "),
+      path: gapPath(points.length, (i) => (isNumber(values[i]) ? [x(points[i].alpha), y(values[i])] : null)),
       min: low,
       max: high,
       zeroY: y(0),

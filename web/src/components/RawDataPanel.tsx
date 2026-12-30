@@ -13,6 +13,7 @@ import { formatRaw, NO_VALUE } from "../lib/numberFormat";
 import { MODULE_REGISTRY, type ModuleType } from "../lib/moduleRegistry";
 import { MODULE_VIEWS } from "../modules";
 import { bucklingRawData, cltRawData, combinedCsv, genericRawData, rawJson, type Names, type RawData } from "../lib/rawData";
+import { parseReserves } from "../lib/reserve";
 import { saveFile } from "../lib/saveFile";
 import { lastCall, subscribeLastCalls } from "../lib/wasm";
 import { BlockMath } from "./Math";
@@ -70,7 +71,9 @@ export function RawDataPanel({
     const context = { t, locale };
     const raw: RawData =
       entry === "compute_clt"
-        ? cltRawData(request as Parameters<typeof cltRawData>[0], response as Parameters<typeof cltRawData>[1], names, context)
+        ? // The tables tell an unknown reserve from an infinite one; the JSON
+          // stays what the core wrote.
+          cltRawData(request as Parameters<typeof cltRawData>[0], parseReserves(call.value), names, context)
         : entry === "compute_buckling"
           ? bucklingRawData(
               request as Parameters<typeof bucklingRawData>[0],

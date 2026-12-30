@@ -4,7 +4,7 @@
 // with a governing ply - where nothing at all is known. Here such a reserve
 // becomes "not a number", which every display already treats as no value and
 // no search for the governing ply picks.
-import type { LayerContributionDto, LayerResultDto, MaterialDto, ReserveFactorDto } from "./types";
+import type { CltResponse, LayerContributionDto, LayerResultDto, MaterialDto, ReserveFactorDto } from "./types";
 import { hasStrengthsFor } from "./strengthVerdict";
 
 const unknown = (rf: ReserveFactorDto): ReserveFactorDto => ({ ...rf, minimal_reserve_factor: NaN, failure_name: "" });
@@ -41,4 +41,13 @@ export function knownReserves(
     };
   });
   return { layers: known, missing: [...missing] };
+}
+
+/** A whole ply calculation with its reserves treated so. */
+export function withKnownReserves(
+  clt: CltResponse,
+  materials: Record<string, MaterialDto>,
+): { clt: CltResponse; missing: string[] } {
+  const { layers, missing } = knownReserves(clt.layer_results, clt.layer_contributions, materials);
+  return { clt: missing.length > 0 ? { ...clt, layer_results: layers } : clt, missing };
 }

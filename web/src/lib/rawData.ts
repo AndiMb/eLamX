@@ -19,12 +19,14 @@ import {
   bucklingModesTable,
   engineeringConstantsTable,
   materialsTable,
+  reserveCell,
   type Translate,
 } from "./tables";
 import { criterionName, type BucklingResponse, type CltRequest, type CltResponse, type LayerResultDto, type MaterialDto } from "./types";
 import type { BucklingRequest } from "./generated/BucklingRequest";
 import { DOF_NAMES, HYGROTHERMAL_FIELDS, LOAD_FIELDS, STRAIN_FIELDS } from "./constants";
 import { symText } from "./symbols";
+import { withKnownReserves } from "./knownReserves";
 import type { Locale } from "../i18n";
 import { failureModeLabel } from "../i18n";
 import type { LayerContributionDto } from "./generated/LayerContributionDto";
@@ -121,7 +123,7 @@ export function plyStateTable(
         t(side === "upper" ? "common.top" : "common.bottom"),
         ply.zm + half,
         ...state[quantity],
-        rf.minimal_reserve_factor,
+        reserveCell(rf.minimal_reserve_factor, t),
         failureModeLabel(locale, rf.failure_name) || null,
         criterionName(side === "upper" ? r.governing_upper : r.governing_lower, t),
       ];
@@ -162,8 +164,9 @@ function plyStiffnessTable(contributions: readonly LayerContributionDto[], t: Tr
 
 // --- the two curated calculations -------------------------------------------
 
-export function cltRawData(request: CltRequest, response: CltResponse, names: Names, context: Context): RawData {
+export function cltRawData(request: CltRequest, solved: CltResponse, names: Names, context: Context): RawData {
   const { t } = context;
+  const { clt: response } = withKnownReserves(solved, request.materials as Record<string, MaterialDto>);
   const materials = namedMaterials(request.materials, names);
   const contributions = response.layer_contributions;
   const firstMaterial = contributions.length > 0 ? materials.find((m) => m.id === contributions[0].material_id) : undefined;
@@ -184,7 +187,7 @@ export function cltRawData(request: CltRequest, response: CltResponse, names: Na
       ["Δc", request.loads.delta_h, "%"],
     ],
   };
-  const solved: TableModel = {
+  const equilibrium: TableModel = {
     title: t("raw.solved"),
     columns: [
       { key: "load", label: t("raw.quantity") },
@@ -216,7 +219,7 @@ export function cltRawData(request: CltRequest, response: CltResponse, names: Na
       {
         id: "result",
         tables: [
-          solved,
+          equilibrium,
           plies("stress", "local"),
           plies("strain", "local"),
           plies("stress", "global"),
