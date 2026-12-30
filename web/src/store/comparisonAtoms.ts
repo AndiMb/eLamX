@@ -50,7 +50,7 @@ export const comparisonVariantsAtom = atomWithStorage<Variant[]>("elamx.comparis
   getOnInit: true,
 });
 
-/** Whether the narrow layout shows every row or only the headline ones. */
+/** Whether the rows that are the same in every column are shown too. */
 export const compareShowAllRowsAtom = atom(false);
 
 export const addVariantAtom = atom(null, (get, set, variant: Variant) => {
@@ -59,6 +59,13 @@ export const addVariantAtom = atom(null, (get, set, variant: Variant) => {
   const already = current.some((v) => sameVariant(v, variant));
   if (already) return;
   set(comparisonVariantsAtom, [...current, variant]);
+});
+
+/** Ticks a variant on or off, as the list of the page does. */
+export const toggleVariantAtom = atom(null, (get, set, variant: Variant) => {
+  const at = get(comparisonVariantsAtom).findIndex((v) => sameVariant(v, variant));
+  if (at === -1) set(addVariantAtom, variant);
+  else set(removeVariantAtom, at);
 });
 
 export const removeVariantAtom = atom(null, (get, set, index: number) => {

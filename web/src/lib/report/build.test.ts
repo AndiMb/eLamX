@@ -195,8 +195,9 @@ describe("the reference project's report", () => {
       expect.stringMatching(/^figure sweep: Winkel: Ex/),
     ]);
     // Every matrix cell of the second laminate computed. The first has a ply
-    // whose biaxial strength cannot be, so there is no smallest reserve.
+    // whose biaxial strength cannot be, so there is no smallest reserve -
+    // except where its other plies fail already.
     const matrix = doc.sections[0].blocks[2] as Extract<Block, { t: "table" }>;
-    expect(matrix.table.rows.map(([, ...cells]) => cells.map((c) => c !== null))).toEqual([Array(8).fill(false), Array(8).fill(true)]);
+    expect(matrix.table.rows.map(([, ...cells]) => cells.map((c) => c !== null))).toEqual([Array.from({ length: 8 }, (_, i) => i === 6), Array(8).fill(true)]);
   }, 120000);
 });

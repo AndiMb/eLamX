@@ -6,6 +6,7 @@ import { sharedPlyProperties } from "../lib/layupEdit";
 import { withPrimary } from "../lib/criteriaList";
 import { historyStep } from "../lib/history";
 import { MATERIAL_CATALOG } from "../lib/materialCatalog";
+import { catalogName } from "../lib/materialOrigin";
 import { formatSignificant } from "../lib/numberFormat";
 import { CRITERIA, type CriterionId } from "../lib/types";
 import type { LayerRow } from "../lib/constants";
@@ -58,7 +59,7 @@ export function AllPlies({ laminateId }: { laminateId: string }) {
           <optgroup label={t("allPlies.database")}>
             {MATERIAL_CATALOG.map((m, i) => (
               <option key={i} value={`${CATALOG}${i}`}>
-                {m.phi > 0 ? `${m.name} (φ = ${formatSignificant(m.phi, 3, locale)} %)` : m.name}
+                {m.phi > 0 ? `${catalogName(m)} (φ = ${formatSignificant(m.phi, 3, locale)} %)` : catalogName(m)}
               </option>
             ))}
           </optgroup>

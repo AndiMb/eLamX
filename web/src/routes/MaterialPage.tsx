@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useAtom } from "jotai";
 import { Link, useParams } from "react-router-dom";
 import { modulePath } from "../lib/moduleRegistry";
@@ -20,11 +21,67 @@ import {
   type MaterialDto,
 } from "../lib/types";
 import { Quantity } from "../components/Quantity";
-import { QuantityDisplay } from "../components/QuantityDisplay";
 import { SafeNumberInput } from "../components/SafeNumberInput";
 import { BackLink } from "../components/BackLink";
-import { useT } from "../i18n";
-import { MicroMechanicsPanel } from "../components/MicroMechanicsPanel";
+import { useT, type MessageKey } from "../i18n";
+import { MicroMechanicsFields, MicroModel } from "../components/MicroMechanicsPanel";
+import { MaterialOrigin } from "../components/MaterialOrigin";
+import { CheckSummary, Property, PropertyList } from "../components/PropertyList";
+import { Info } from "../components/Info";
+import { Sym } from "../components/Sym";
+import { materialChecks } from "../lib/materialChecks";
+import type { QuantityCategory } from "../lib/units";
+
+type PropertyKey =
+  | "rho"
+  | "e_par"
+  | "e_nor"
+  | "nue12"
+  | "g"
+  | "g13"
+  | "g23"
+  | "alpha_t_par"
+  | "alpha_t_nor"
+  | "beta_par"
+  | "beta_nor"
+  | "r_par_ten"
+  | "r_par_com"
+  | "r_nor_ten"
+  | "r_nor_com"
+  | "r_shear";
+
+interface PropertySpec {
+  name: MessageKey;
+  symbol: ReactNode;
+  category: QuantityCategory;
+  signed?: boolean;
+  /** The model that computes it on a micromechanic ply, and its plain symbol. */
+  model?: [(typeof MICRO_PROPERTIES)[number]["model"], string];
+}
+
+function Strength({ direction, sense }: { direction: string; sense: "tension" | "compression" }) {
+  const t = useT();
+  return <Sym base="R" sub={`${direction},${t(`material.sym.${sense}`)}`} />;
+}
+
+const PROPERTIES: Record<PropertyKey, PropertySpec> = {
+  rho: { name: "materialPage.density", symbol: "ρ", category: "density", model: ["rho_model", "ρ"] },
+  e_par: { name: "materialPage.ePar", symbol: <Sym base="E" sub="∥" />, category: "stiffness", model: ["e_par_model", "E∥"] },
+  e_nor: { name: "materialPage.eNor", symbol: <Sym base="E" sub="⊥" />, category: "stiffness", model: ["e_nor_model", "E⊥"] },
+  nue12: { name: "materialPage.nue", symbol: <Sym base="ν" sub="∥⊥" />, category: "poissonRatio", model: ["nue12_model", "ν∥⊥"] },
+  g: { name: "materialPage.g", symbol: <Sym base="G" sub="∥⊥" />, category: "stiffness", model: ["g_model", "G∥⊥"] },
+  g13: { name: "materialPage.g13", symbol: <Sym base="G" sub="T,∥⊥" />, category: "stiffness" },
+  g23: { name: "materialPage.g23", symbol: <Sym base="G" sub="T,⊥⊥" />, category: "stiffness" },
+  alpha_t_par: { name: "materialPage.alphaPar", symbol: <Sym base="α" sub="T,∥" />, category: "thermalExpansion", signed: true },
+  alpha_t_nor: { name: "materialPage.alphaNor", symbol: <Sym base="α" sub="T,⊥" />, category: "thermalExpansion", signed: true },
+  beta_par: { name: "materialPage.betaPar", symbol: <Sym base="β" sub="∥" />, category: "hygralExpansion", signed: true },
+  beta_nor: { name: "materialPage.betaNor", symbol: <Sym base="β" sub="⊥" />, category: "hygralExpansion", signed: true },
+  r_par_ten: { name: "materialPage.rParTen", symbol: <Strength direction="∥" sense="tension" />, category: "stress" },
+  r_par_com: { name: "materialPage.rParCom", symbol: <Strength direction="∥" sense="compression" />, category: "stress" },
+  r_nor_ten: { name: "materialPage.rNorTen", symbol: <Strength direction="⊥" sense="tension" />, category: "stress" },
+  r_nor_com: { name: "materialPage.rNorCom", symbol: <Strength direction="⊥" sense="compression" />, category: "stress" },
+  r_shear: { name: "materialPage.rShear", symbol: <Sym base="R" sub="∥⊥" />, category: "stress" },
+};
 
 export function MaterialPage() {
   const t = useT();
@@ -55,19 +112,23 @@ export function MaterialPage() {
     return entry !== undefined && micro[entry.model] !== "manual";
   };
 
-  const basic = (
-    property: "e_par" | "e_nor" | "nue12" | "g" | "rho",
-    category: "stiffness" | "poissonRatio" | "density",
-  ) =>
-    predicted(property) ? (
-      <QuantityDisplay category={category} value={material[property]} />
-    ) : (
-      <Quantity
+  const checks = materialChecks(material);
+  const property = (key: PropertyKey) => {
+    const { name, symbol, category, signed, model } = PROPERTIES[key];
+    return (
+      <Property
+        key={key}
+        name={t(name)}
+        symbol={symbol}
         category={category}
-        value={material[property]}
-        onChange={(v) => update(property, v)}
+        signed={signed}
+        value={material[key]}
+        onChange={predicted(key) ? undefined : (v) => update(key, v)}
+        check={checks.find((c) => c.field === key)}
+        model={model && <MicroModel material={material} model={model[0]} symbol={model[1]} />}
       />
     );
+  };
 
   const updateAdditionalValue = (key: string, value: number) => {
     setMaterials((ms) =>
@@ -82,140 +143,66 @@ export function MaterialPage() {
           page's own name is the h1 for heading navigation. */}
       <h1 className="visually-hidden">{material.name}</h1>
 
-      {/* Two columns of cards: each holds four or five fields, and at full
-          width they filled the left half of a 1270 px card. Stiffness beside
-          strength, the hygrothermal coefficients beside the micromechanics
-          they can be derived from. */}
-      <div className="dash">
+      <CheckSummary checks={checks} />
+
+      {/* The groups, names and order of eLamX's property window. */}
+      <div className="dash material-page">
       <section className="panel span-6">
         <h2>
           <Diamond size={16} strokeWidth={1.75} />
-          {t("material.properties")}
+          {t("materialPage.general")}
         </h2>
-        <label className="material-name compact">
-          {t("common.name")}
-          <input type="text" value={material.name} onChange={(e) => updateName(e.target.value)} />
-        </label>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">
-              E<sub>&#8741;</sub>
-            </span>
-            {basic("e_par", "stiffness")}
-          </label>
-          <label>
-            <span className="field-label">
-              E<sub>&perp;</sub>
-            </span>
-            {basic("e_nor", "stiffness")}
-          </label>
-          <label>
-            <span className="field-label">
-              &nu;<sub>12</sub>
-            </span>
-            {basic("nue12", "poissonRatio")}
-          </label>
-          <label>
-            <span className="field-label">G</span>
-            {basic("g", "stiffness")}
-          </label>
-          {/* The density had no field until micromechanics arrived, which
-              predicts it: the laminate's mass moments were computed from a
-              number nobody could see, let alone correct. */}
-          <label>
-            <span className="field-label">&rho;</span>
-            {basic("rho", "density")}
-          </label>
-        </div>
-
-        {/* Without these the hygrothermal load vector in the equation panel is
-            identically zero no matter what dT/dH the user enters - alpha and
-            beta are the only things that turn a state change into a load. */}
+        <PropertyList>
+          <div className="property">
+            <label className="property-row text">
+              <span className="property-name">{t("common.name")}</span>
+              <input className="property-text" type="text" value={material.name} onChange={(e) => updateName(e.target.value)} />
+            </label>
+          </div>
+          {property("rho")}
+          <MicroMechanicsFields material={material} />
+        </PropertyList>
       </section>
 
       <section className="panel span-6">
-        <h2>{t("material.strengths")}</h2>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">
-              R<sub>&#8741;,{t("material.sym.tension")}</sub>
-            </span>
-            <Quantity category="stress" value={material.r_par_ten} onChange={(v) => update("r_par_ten", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              R<sub>&#8741;,{t("material.sym.compression")}</sub>
-            </span>
-            <Quantity category="stress" value={material.r_par_com} onChange={(v) => update("r_par_com", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              R<sub>&perp;,{t("material.sym.tension")}</sub>
-            </span>
-            <Quantity category="stress" value={material.r_nor_ten} onChange={(v) => update("r_nor_ten", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              R<sub>&perp;,{t("material.sym.compression")}</sub>
-            </span>
-            <Quantity category="stress" value={material.r_nor_com} onChange={(v) => update("r_nor_com", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              R<sub>&#8741;&perp;</sub>
-            </span>
-            <Quantity category="stress" value={material.r_shear} onChange={(v) => update("r_shear", v)} />
-          </label>
-        </div>
-
+        <h2>
+          {t("materialPage.stiffness")}
+          <Info about={t("materialPage.nue")}>{t("materialPage.nue.hint")}</Info>
+        </h2>
+        <PropertyList>
+          {(["e_par", "e_nor", "nue12", "g"] as const).map(property)}
+          {/* Zero in everything that comes from the database: no reason to
+              show two empty values to everybody. */}
+          <details className="property-more">
+            <summary>{t("materialPage.transverse")}</summary>
+            <p className="hint">{t("materialPage.transverse.hint")}</p>
+            {(["g13", "g23"] as const).map(property)}
+          </details>
+        </PropertyList>
       </section>
 
       <section className="panel span-6">
-        <h2>{t("material.hygrothermal")}</h2>
-        <p className="hint">{t("material.hygrothermal.hint")}</p>
-        <div className="field-grid">
-          <label>
-            <span className="field-label">
-              &alpha;<sub>T,&#8741;</sub>
-            </span>
-            <Quantity
-              category="thermalExpansion"
-              value={material.alpha_t_par}
-              onChange={(v) => update("alpha_t_par", v)}
-            />
-          </label>
-          <label>
-            <span className="field-label">
-              &alpha;<sub>T,&perp;</sub>
-            </span>
-            <Quantity
-              category="thermalExpansion"
-              value={material.alpha_t_nor}
-              onChange={(v) => update("alpha_t_nor", v)}
-            />
-          </label>
-          <label>
-            <span className="field-label">
-              &beta;<sub>&#8741;</sub>
-            </span>
-            <Quantity category="hygralExpansion" value={material.beta_par} onChange={(v) => update("beta_par", v)} />
-          </label>
-          <label>
-            <span className="field-label">
-              &beta;<sub>&perp;</sub>
-            </span>
-            <Quantity category="hygralExpansion" value={material.beta_nor} onChange={(v) => update("beta_nor", v)} />
-          </label>
-        </div>
-
+        <h2>
+          {t("materialPage.hygrothermal")}
+          <Info about={t("materialPage.hygrothermal")}>{t("material.hygrothermal.hint")}</Info>
+        </h2>
+        <PropertyList>{(["alpha_t_par", "alpha_t_nor", "beta_par", "beta_nor"] as const).map(property)}</PropertyList>
       </section>
 
-      <MicroMechanicsPanel material={material} className="span-6" />
+      <section className="panel span-6">
+        <h2>
+          {t("materialPage.strength")}
+          <Info about={t("materialPage.strength")}>{t("materialPage.strength.hint")}</Info>
+        </h2>
+        <PropertyList>
+          {(["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as const).map(property)}
+        </PropertyList>
+      </section>
 
-
+      <MaterialOrigin material={material} />
 
       <section className="panel">
-        <h2>{t("material.criterionParams")}</h2>
+        <h2>{t("materialPage.additional")}</h2>
         <p className="hint">{t("material.criterionParams.hint")}</p>
         <div className="criterion-params-list">
 
@@ -271,7 +258,7 @@ export function MaterialPage() {
                 F<sub>12</sub>
                 <sup>*</sup>
               </span>
-              <SafeNumberInput
+              <SafeNumberInput signed
                 value={material.additional_values[TSAI_WU_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(TSAI_WU_KEYS.f12Star, v)}
               />
@@ -384,7 +371,7 @@ export function MaterialPage() {
                 F<sub>12</sub>
                 <sup>*</sup>
               </span>
-              <SafeNumberInput
+              <SafeNumberInput signed
                 value={material.additional_values[ZTL_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(ZTL_KEYS.f12Star, v)}
               />
@@ -400,7 +387,7 @@ export function MaterialPage() {
                 F<sub>12</sub>
                 <sup>*</sup>
               </span>
-              <SafeNumberInput
+              <SafeNumberInput signed
                 value={material.additional_values[ABAQUS_TSAI_WU_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(ABAQUS_TSAI_WU_KEYS.f12Star, v)}
               />
@@ -427,7 +414,7 @@ export function MaterialPage() {
                 F<sub>12</sub>
                 <sup>*</sup>
               </span>
-              <SafeNumberInput
+              <SafeNumberInput signed
                 value={material.additional_values[AUTODESK_TSAI_WU_KEYS.f12Star] ?? 0}
                 onChange={(v) => updateAdditionalValue(AUTODESK_TSAI_WU_KEYS.f12Star, v)}
               />

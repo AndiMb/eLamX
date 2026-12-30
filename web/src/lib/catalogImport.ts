@@ -2,17 +2,18 @@
 // catalogue page and from the material picker of a laminate.
 import { defaultMaterial } from "./constants";
 import type { CatalogMaterial } from "./materialCatalog";
+import { catalogName, originNotes } from "./materialOrigin";
 import type { MaterialDto } from "./types";
 
 /**
  * The chosen entries as materials of a project that has `existing` ones.
  *
- * The catalogue's names are not unique - three entries are called
- * `C-'T300' | EP-'-'`. eLamX imports them under that name regardless and
- * leaves the user with three identical rows in its tree; here a name that
- * would collide gains the one figure that actually separates them, the fibre
- * volume fraction. Only on a collision, so a single pick still comes out under
- * exactly the original's name.
+ * A material is named like in eLamX, with test condition and strength basis
+ * behind the name. That is still not unique - three entries are called
+ * `C-'T300' | EP-'-' [RT]`. eLamX leaves the user with three identical rows
+ * in its tree; here a name that would collide gains the one figure that
+ * actually separates them, the fibre volume fraction. Only on a collision, so
+ * a single pick still comes out under exactly the original's name.
  */
 export function adoptFromCatalog(
   entries: readonly CatalogMaterial[],
@@ -62,16 +63,16 @@ function unusedName(base: string, taken: Set<string>, withPhi: (name: string) =>
  * default across instead would be inventing a measurement.
  */
 function toMaterial(entry: CatalogMaterial): MaterialDto {
-  return {
+  const material = {
     ...defaultMaterial(),
     id: crypto.randomUUID(),
-    name: entry.name,
+    name: catalogName(entry),
     ...entry.properties,
     g13: 0,
     g23: 0,
-    // Kept with the material, so that a project says where its values are from.
-    notes: Object.fromEntries(
-      Object.entries({ source: entry.source, basis: entry.basis, condition: entry.condition }).filter(([, text]) => text !== ""),
-    ),
+    // Kept with the material, so that a project can say where its values are
+    // from.
+    notes: originNotes(entry),
   };
+  return material;
 }

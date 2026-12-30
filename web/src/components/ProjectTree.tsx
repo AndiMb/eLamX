@@ -241,6 +241,15 @@ function LaminateNode({ id }: { id: string }) {
                   },
                 },
                 {
+                  id: "compare",
+                  label: t("comparison.tree.add"),
+                  icon: Columns3,
+                  onSelect: () => {
+                    addVariant({ laminateId: id, loadCaseId: loadCase.id });
+                    navigate("/modules/compare");
+                  },
+                },
+                {
                   id: "delete",
                   label: t("loadCase.remove"),
                   icon: Trash2,

@@ -19,7 +19,14 @@ import type {
   OptimizerKindId,
 } from "../lib/types";
 import { BatchCancelled, batchClient, type BatchHandle } from "../lib/batchClient";
+import type { Candidate } from "../lib/generated/Candidate";
+import type { RuleResult } from "../lib/generated/RuleResult";
+import { search, type Ask, type SearchOutcome } from "../lib/optimization/search";
+import { setupProblem, type OptimizationSetup } from "../lib/optimization/setup";
+import { elamx } from "../lib/wasm";
+import { t } from "../i18n";
 import { materialsAtom } from "./materialsAtoms";
+import { effectiveRuleSettingsAtom } from "./stackingRuleAtoms";
 
 /**
  * How many laminates a search may calculate before giving up. Only a backstop:
@@ -75,7 +82,7 @@ export function defaultGeneticParameters(): GeneticParametersDto {
   };
 }
 
-const json = createJSONStorage<OptimizationInputDto>(() => localStorage);
+const json = createJSONStorage<OptimizationSetup>(() => localStorage);
 
 /** Where the search's input is stored, and with it the answer to whether a
  *  search was ever set up at all.
@@ -85,7 +92,7 @@ const json = createJSONStorage<OptimizationInputDto>(() => localStorage);
  *  edited or a file filled it - which is the real question a save asks. */
 export const OPTIMIZATION_STORAGE_KEY = "elamx.optimization";
 
-export const optimizationInputAtom = atomWithStorage<OptimizationInputDto>(
+export const optimizationInputAtom = atomWithStorage<OptimizationSetup>(
   OPTIMIZATION_STORAGE_KEY,
   defaultOptimizationInput(""),
   json,
@@ -134,9 +141,16 @@ export interface OptimizationState {
   /** `cancelled`: stopped by the user; the previous result, if any, stays. */
   status: "idle" | "running" | "done" | "failed" | "cancelled";
   result?: OptimizationResponse;
-  /** How far the running search is, and its best stack so far. */
-  progress?: OptimizationProgress;
+  /** The question `result` answers, and what is proven about it. */
+  outcome?: SearchOutcome;
+  /** When the running search was started. */
+  since?: number;
+  /** How far the running search is, and its best stack so far - with a reserve
+   *  against the real loads, whatever loads the core is being asked about. */
+  progress?: Partial<OptimizationProgress>;
   error?: string;
+  /** The answer is the best a cancelled search had found, not an earlier one. */
+  partial?: boolean;
   /** Wall-clock milliseconds of the last run - the honest cost. */
   took?: number;
 }
@@ -161,67 +175,148 @@ export const resolvedOptimizationInputAtom = atom((get) => {
 
 /** The search in flight, for the cancel button. Module state rather than an
  *  atom: a handle is not something to render or to undo. */
-let runningSearch: BatchHandle | null = null;
+interface Search {
+  handle: BatchHandle | null;
+  cancelled: boolean;
+}
+let runningSearch: Search | null = null;
+
+function stop(running: Search | null) {
+  if (!running) return;
+  running.cancelled = true;
+  running.handle?.cancel();
+}
+
+/** Why the search as it is set up would have no meaning. */
+export const optimizationProblemAtom = atom((get) =>
+  setupProblem(get(resolvedOptimizationInputAtom), get(optimizerAtom), get(materialsAtom)),
+);
 
 /** Runs the search - on the batch worker, so that a search of minutes blocks
  *  no live recomputation and can be stopped. Nothing else in the app
  *  triggers it. */
 export const runOptimizationAtom = atom(null, async (get, set) => {
-  const input = get(resolvedOptimizationInputAtom);
+  const setup = get(resolvedOptimizationInputAtom);
   const materials: MaterialDto[] = get(materialsAtom);
   const optimizer = get(optimizerAtom);
-  const previous = get(optimizationStateAtom).result;
+  const genetic = get(geneticParametersAtom);
+  const settings = get(effectiveRuleSettingsAtom);
+  const { result: previous, outcome: before, took: beforeTook } = get(optimizationStateAtom);
 
-  runningSearch?.cancel();
-  set(optimizationStateAtom, { status: "running", result: previous });
+  stop(runningSearch);
+  const problem = get(optimizationProblemAtom);
+  if (problem) {
+    set(optimizationStateAtom, { status: "failed", error: t(problem.key, problem.params) });
+    return;
+  }
+
+  const running: Search = { handle: null, cancelled: false };
+  runningSearch = running;
   const started = performance.now();
-  const handle: BatchHandle = batchClient.run({
-    kind: "call",
-    fn: "optimize",
-    args: [
-      JSON.stringify({
-        materials: Object.fromEntries(materials.map((m) => [m.id, m])),
-        input: { ...input, n_candidates: get(candidateCountAtom) },
-        optimizer,
-        genetic: get(geneticParametersAtom),
-        budget: DEFAULT_BUDGET,
-      }),
-    ],
-  }, {
-    onState: (state) => {
-      if (runningSearch !== handle) return;
-      set(optimizationStateAtom, {
-        status: "running",
-        result: previous,
-        progress: JSON.parse(state) as OptimizationProgress,
-      });
-    },
-  });
-  runningSearch = handle;
+  const since = Date.now();
+  let best: OptimizationResponse | null = null;
+  let progress: OptimizationState["progress"];
+  const report = (news: Partial<OptimizationProgress>) => {
+    if (runningSearch !== running) return;
+    progress = { ...progress, ...news };
+    set(optimizationStateAtom, { status: "running", since, result: previous, outcome: before, progress });
+  };
+  set(optimizationStateAtom, { status: "running", since, result: previous, outcome: before });
+
+  const ask: Ask = async (input) => {
+    if (running.cancelled) throw new BatchCancelled();
+    running.handle = batchClient.run({
+      kind: "call",
+      fn: "optimize",
+      args: [
+        JSON.stringify({
+          materials: Object.fromEntries(materials.map((m) => [m.id, m])),
+          input,
+          optimizer,
+          genetic,
+          budget: DEFAULT_BUDGET,
+        }),
+      ],
+    }, {
+      onState: (json) => {
+        const state = JSON.parse(json) as OptimizationProgress;
+        if (setup.question !== "reserve") {
+          report(state);
+          // It carries the loads: an answer, should the search be stopped.
+          if (state.best && (state.best.min_reserve_factor ?? Infinity) >= 1) {
+            best = {
+              ...state.best,
+              candidates: [state.best],
+              succeeded: true,
+              last_improvement: null,
+              checked_laminates: state.checked_laminates,
+              constraint_evaluations: state.constraint_evaluations,
+            };
+          }
+        } else {
+          // One of a row of questions about raised loads: its reserve is
+          // against those, and its end is not the end of the search.
+          report({ layer_count: state.layer_count, checked_laminates: (best?.checked_laminates ?? 0) + state.checked_laminates });
+        }
+      },
+    });
+    try {
+      return JSON.parse((await running.handle.promise) ?? "null") as OptimizationResponse;
+    } catch (error) {
+      // The core's words for "no stack within the limit" - an answer, not a
+      // failure (OptimizationError::Exhausted).
+      if (/no stack of up to \d+ plies/.test(String(error))) return null;
+      const spent = /looked at (\d+) stacking sequences without/.exec(String(error));
+      if (spent) throw new Error(t(optimizer === "genetic" ? "comparison.opt.budget.genetic" : "comparison.opt.budget", { count: Number(spent[1]) }), { cause: error });
+      throw error;
+    }
+  };
+  const keepsRules = async ({ angles, symmetric }: Candidate) => {
+    const rules = JSON.parse(
+      await elamx.check_stacking_rules(JSON.stringify({ angles, symmetric, with_middle_layer: false, settings })),
+    ) as RuleResult[];
+    return rules.every((r) => r.passed);
+  };
+
   try {
-    const json = await handle.promise;
+    const outcome = await search(setup, optimizer, get(candidateCountAtom), ask, keepsRules, (found) => {
+      best = found;
+      report({ best: found });
+    });
+    if (runningSearch !== running) return;
     set(optimizationStateAtom, {
       status: "done",
-      result: JSON.parse(json ?? "null") as OptimizationResponse,
+      result: outcome.result ?? undefined,
+      outcome,
       took: performance.now() - started,
     });
   } catch (error) {
+    // A newer run cancelled this one and has set its own state already.
+    if (runningSearch !== running) return;
     if (error instanceof BatchCancelled) {
-      // A newer run cancelled this one and has set its own state already.
-      if (runningSearch === handle) {
-        // The best stack so far stays to be looked at and used.
-        const { progress } = get(optimizationStateAtom);
-        set(optimizationStateAtom, { status: "cancelled", result: previous, progress });
-      }
+      // What was found until then is an answer too, with nothing proven.
+      const found: OptimizationResponse | null = best;
+      set(
+        optimizationStateAtom,
+        found
+          ? {
+              status: "cancelled",
+              partial: true,
+              result: found,
+              outcome: { result: found, bound: null, setup, optimizer, rules: null },
+              took: performance.now() - started,
+            }
+          : { status: "cancelled", result: previous, outcome: before, took: beforeTook },
+      );
       return;
     }
     set(optimizationStateAtom, {
       status: "failed",
-      error: String(error),
+      error: error instanceof Error ? error.message : String(error),
       took: performance.now() - started,
     });
   } finally {
-    if (runningSearch === handle) runningSearch = null;
+    if (runningSearch === running) runningSearch = null;
   }
 });
 
@@ -237,7 +332,7 @@ export const candidateCountAtom = atomWithStorage<number>(
 
 /** Stops the running search, if there is one. */
 export const cancelOptimizationAtom = atom(null, () => {
-  runningSearch?.cancel();
+  stop(runningSearch);
 });
 
 /** A constraint of the given kind, at its own defaults. */
