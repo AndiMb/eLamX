@@ -17,7 +17,7 @@ import {
   type LayerResultDto,
   type MaterialDto,
 } from "../types";
-import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, toMetric, type FailureMetric } from "../failureMetric";
+import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../failureMetric";
 import { blockScale, withoutNoise } from "../numberFormat";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
 import { DOF_NAMES } from "../constants";
@@ -119,6 +119,7 @@ export function layerResultsTable(
   const { metric, minOnly, t, locale } = options;
   const metricName = t(METRIC_LABEL_KEYS[metric]);
   const critical = criticalLayerIndex(layers);
+  const middles = layers.some((l) => l.middle);
   const mode = (name: string) => failureModeLabel(locale, name) || null;
   const status = (l: LayerResultDto) => {
     const rf = governingSurface(l).rf.minimal_reserve_factor;
@@ -141,7 +142,7 @@ export function layerResultsTable(
         return [
           nr(l, i),
           reserveCell(toMetric(g.rf.minimal_reserve_factor, metric), t),
-          t(g.position === "lower" ? "common.bottom" : "common.top"),
+          t(PLACE_KEYS[g.position]),
           mode(g.rf.failure_name),
           checkName(g.criterion, g.level, t, locale),
           status(l),
@@ -155,6 +156,12 @@ export function layerResultsTable(
       { key: "nr", label: t("layers.column.nr") },
       { key: "rf-lower", label: t("layerResults.metricLower", { metric: metricName }), category: "reserveFactor" },
       { key: "mode-lower", label: t("layerResults.modeLower") },
+      ...(middles
+        ? [
+            { key: "rf-middle", label: t("strength.metricMiddle", { metric: metricName }), category: "reserveFactor" as const },
+            { key: "mode-middle", label: t("strength.modeMiddle") },
+          ]
+        : []),
       { key: "rf-upper", label: t("layerResults.metricUpper", { metric: metricName }), category: "reserveFactor" },
       { key: "mode-upper", label: t("layerResults.modeUpper") },
       { key: "criterion", label: t("layerResults.criterion") },
@@ -164,6 +171,9 @@ export function layerResultsTable(
       nr(l, i),
       reserveCell(toMetric(l.rr_lower.minimal_reserve_factor, metric), t),
       mode(l.rr_lower.failure_name),
+      ...(middles
+        ? [reserveCell(toMetric(l.middle?.rr.minimal_reserve_factor ?? NaN, metric), t), mode(l.middle?.rr.failure_name ?? "")]
+        : []),
       reserveCell(toMetric(l.rr_upper.minimal_reserve_factor, metric), t),
       mode(l.rr_upper.failure_name),
       checkName(governingSurface(l).criterion, governingSurface(l).level, t, locale),
@@ -204,8 +214,8 @@ export function matrixChecks(layers: readonly LayerResultDto[]): MatrixCheck[] {
   return [...checks.values()];
 }
 
-/** A ply's value for one of them, its smaller surface; null where it is not
- *  checked so. A ply with one criterion has no list, its own value is that
+/** A ply's value for one of them, its smaller surface - or its middle, where
+ *  that governs the ply; null where it is not checked so. A ply with one criterion has no list, its own value is that
  *  criterion's. */
 export function matrixReserve(layer: LayerResultDto, key: string): number | null {
   const entry =
@@ -214,7 +224,10 @@ export function matrixReserve(layer: LayerResultDto, key: string): number | null
       : governingCheck(layer).key === key
         ? layer
         : undefined;
-  return entry ? Math.min(entry.rr_lower.minimal_reserve_factor, entry.rr_upper.minimal_reserve_factor) : null;
+  if (!entry) return null;
+  const governing = governingSurface(layer);
+  if (governing.position === "middle" && governingCheck(layer).key === key) return governing.rf.minimal_reserve_factor;
+  return Math.min(entry.rr_lower.minimal_reserve_factor, entry.rr_upper.minimal_reserve_factor);
 }
 
 /** Every criterion's own value per ply (F2.3); an empty cell where a ply is

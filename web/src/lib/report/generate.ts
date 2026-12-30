@@ -28,6 +28,7 @@ export interface GenerateOptions {
   info: ReportInfo;
   onProgress?: (stage: ReportStage, done: number, total: number) => void;
   comparisonLoad?: LoadCase | null;
+  middles?: (laminateId: string) => boolean;
   without?: readonly string[];
   /** A finished run of a study's current inputs, if the page holds one -
    *  the report takes it rather than computing the study again. */
@@ -35,7 +36,7 @@ export interface GenerateOptions {
 }
 
 export async function generateReport(options: GenerateOptions): Promise<Blob> {
-  const { template, project, activeLoadCase, ctx, info, onProgress, cachedStudy, comparisonLoad, without } = options;
+  const { template, project, activeLoadCase, ctx, info, onProgress, cachedStudy, comparisonLoad, middles, without } = options;
   const studies: StudyRunner = {
     plan: (study) => planStudy(study, project, planMessages(ctx.t)),
     run: async (study, plan) => {
@@ -51,7 +52,7 @@ export async function generateReport(options: GenerateOptions): Promise<Blob> {
     project,
     elamx,
     activeLoadCase,
-    { onProgress: (done, total) => onProgress?.("compute", done, total), studies, comparisonLoad, without },
+    { onProgress: (done, total) => onProgress?.("compute", done, total), studies, comparisonLoad, middles, without },
   );
   const doc = buildReport(template, collected, ctx, info);
   const drawn = await resolveFigures(doc, ctx.t, ctx.locale, (done, total) => onProgress?.("figures", done, total));

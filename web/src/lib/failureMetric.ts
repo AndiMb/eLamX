@@ -58,25 +58,36 @@ export const METRIC_GOVERNING_KEYS: Record<FailureMetric, MessageKey> = {
   mos: "metric.governing.mos",
 };
 
+export const PLACE_KEYS = { upper: "common.top", middle: "strength.middle.side", lower: "common.bottom" } as const;
+
 /** Whether `a` governs over `b`. A reserve that is not a number governs only
  *  where there is nothing else to say. */
 const governs = (a: number, b: number) => a < b || (Number.isNaN(b) && !Number.isNaN(a));
 
-/** The surface of a ply that governs it: the smaller reserve factor, the
- *  lower surface on a tie (the order the core scans them in). */
+/** Where a ply is governed: the smaller reserve factor of its surfaces, the
+ *  lower one on a tie (the order the core scans them in). With its middle
+ *  calculated that counts too; the core then goes from the top to the bottom. */
 export function governingSurface(layer: LayerResultDto): {
-  position: "lower" | "upper";
+  position: "lower" | "middle" | "upper";
   rf: ReserveFactorDto;
   criterion: string;
   level?: number;
 } {
+  const { middle } = layer;
+  if (middle) {
+    return [
+      { position: "upper" as const, rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper },
+      { position: "middle" as const, rf: middle.rr, criterion: middle.governing, level: middle.level },
+      { position: "lower" as const, rf: layer.rr_lower, criterion: layer.governing_lower, level: layer.level_lower },
+    ].reduce((worst, place) => (governs(place.rf.minimal_reserve_factor, worst.rf.minimal_reserve_factor) ? place : worst));
+  }
   return governs(layer.rr_upper.minimal_reserve_factor, layer.rr_lower.minimal_reserve_factor)
     ? { position: "upper", rf: layer.rr_upper, criterion: layer.governing_upper, level: layer.level_upper }
     : { position: "lower", rf: layer.rr_lower, criterion: layer.governing_lower, level: layer.level_lower };
 }
 
 /** Index of the ply that governs the laminate - the smallest reserve factor
- *  over all plies and both surfaces, the first on a tie - or -1 for none,
+ *  over all plies and their places, the first on a tie - or -1 for none,
  *  which is also the answer where no reserve factor is known. */
 export function criticalLayerIndex(layers: readonly LayerResultDto[]): number {
   let index = -1;

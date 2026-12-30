@@ -17,6 +17,8 @@ export type RawSource =
         active: (get: Getter, ownerId: string) => boolean;
         /** Then the page's own calculation does not run. */
         instead?: boolean;
+        /** Then this is shown first, as the page's numbers are from it. */
+        first?: boolean;
       }[];
     }
   /** For what is calculated outside the core's entry points: the same

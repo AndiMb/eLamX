@@ -8,6 +8,7 @@ import { comparisonLoadAtom } from "../store/comparisonColumns";
 import { MODULE_REGISTRY } from "../lib/moduleRegistry";
 import { calculationsOf, loadCaseKey, REPORTED_KINDS } from "../lib/report/collect";
 import { activeLoadCaseFamily, loadCasesOf, type LaminateConfig } from "../store/laminateAtoms";
+import { plyMiddleFamily } from "../store/detailAtoms";
 import { studyResultsFamily } from "../store/studyAtoms";
 import { formatConfigFamily } from "../store/formatAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
@@ -132,6 +133,7 @@ export function ReportDialog({ onClose }: { onClose: () => void }) {
         project,
         without,
         comparisonLoad: store.get(comparisonLoadAtom),
+        middles: (id) => store.get(plyMiddleFamily(id)),
         activeLoadCase: (id) => store.get(activeLoadCaseFamily(id)).id,
         cachedStudy: (id, hash) => {
           const run = store.get(studyResultsFamily(id));

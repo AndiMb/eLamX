@@ -118,7 +118,8 @@ export function RawDataPanel({
   );
   const [chosen, setChosen] = useState<string | null>(null);
   const source = useMemo<RawSource>(() => {
-    const other = also.find((a) => a.instead || a.entry === chosen);
+    const wanted = chosen ?? also.find((a) => a.first)?.entry;
+    const other = also.find((a) => a.instead || a.entry === wanted);
     return other ? { entry: other.entry } : page;
   }, [also, chosen, page]);
   const layup = useAtomValue(useMemo(() => atom((get) => (view.scope === "laminate" ? get(laminateConfigFamily(ownerId)) : null)), [view, ownerId]));

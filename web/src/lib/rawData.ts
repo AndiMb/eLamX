@@ -14,6 +14,7 @@ import {
   reserveCell,
   type Translate,
 } from "./tables";
+import { PLACE_KEYS } from "./failureMetric";
 import { checkName, type BucklingResponse, type CltRequest, type CltResponse, type LayerResultDto, type MaterialDto } from "./types";
 import type { BucklingRequest } from "./generated/BucklingRequest";
 import type { Locale } from "../i18n";
@@ -48,7 +49,6 @@ export function plyPlaces(r: LayerResultDto) {
     { side: "lower", offset: -1, local: r.sss_lower, global: r.sss_lower_global, rf: r.rr_lower, governing: r.governing_lower, level: r.level_lower },
   ] as const;
 }
-export const PLACE_KEYS = { upper: "common.top", middle: "strength.middle.side", lower: "common.bottom" } as const;
 
 /** Stresses or strains of every ply at its upper and its lower surface, with
  *  the reserve factor there - eLamX's own ply table, two rows per ply. */

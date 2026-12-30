@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { Crosshair, TriangleAlert } from "lucide-react";
 import { layerContributionsFamily } from "../store/derivedAtoms";
@@ -8,7 +8,7 @@ import { checkName } from "../lib/types";
 import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
 import { plyPlaces, plyStateTable } from "../lib/rawData";
-import { plyMiddleFamily, withMiddlesFamily } from "../store/detailAtoms";
+import { plyMiddleFamily } from "../store/detailAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
@@ -46,13 +46,9 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
   }, [selected]);
 
   const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
-  const { add } = useAtomValue(withMiddlesFamily(laminateId));
-  const results = useMemo(() => known && add(known.layers), [known, add]);
+  const results = known?.layers;
   if (!known || !results || !contributions || results.length === 0) return null;
   const critical = criticalLayerIndex(results);
-  const lowest = Math.min(...results.map((r) => r.middle?.rr.minimal_reserve_factor ?? Infinity).filter((rf) => !Number.isNaN(rf)));
-  // Between the surfaces a ply may be worse than at both of them.
-  const inMiddle = critical >= 0 && lowest < governingSurface(results[critical]).rf.minimal_reserve_factor;
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
 
   return (
@@ -113,9 +109,8 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
               <Fragment key={r.layer_number}>
                 {plyPlaces(r).map(({ side, offset, local: state, rf, governing: criterion, level }, _, places) => {
                   const shown = toMetric(rf.minimal_reserve_factor, metric);
-                  const decides = inMiddle
-                    ? side === "middle" && rf.minimal_reserve_factor === lowest
-                    : index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
+                  const decides =
+                    index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
                   const className = [
                     side,
                     decides ? "critical" : null,

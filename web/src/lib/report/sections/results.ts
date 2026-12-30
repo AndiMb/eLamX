@@ -1,6 +1,6 @@
 // What the plies do under each load case, and in which order they give way.
 
-import { criticalLayerIndex, METRIC_LABEL_KEYS, toMetric, governingSurface } from "../../failureMetric";
+import { criticalLayerIndex, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, governingSurface } from "../../failureMetric";
 import { sheetPlies } from "../../throughThicknessSheet";
 import { checkName, criterionName } from "../../types";
 import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTable, type LpfPathRow } from "../../tables";
@@ -19,6 +19,10 @@ const VERDICT_KEYS = {
   fails: "report.results.fails",
   unknown: "report.results.undetermined",
 } as const;
+
+function middleError(error: string, { locale }: ReportContext): string {
+  return errorText(detailError(error), { t: (key, params) => translateDetail(locale, key, params), locale });
+}
 
 function strengthRow({ verdict }: LoadCaseResults, { t }: ReportContext): [string, string] {
   const state = verdict?.state === "holds" || verdict?.state === "fails" ? verdict.state : "unknown";
@@ -87,6 +91,12 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
   if (missing.length > 0) {
     blocks.push({ t: "paragraph", text: t("verdict.missingStrengths", { names: missing.join(", ") }) });
   }
+  if (lc.middles) {
+    blocks.push({
+      t: "paragraph",
+      text: "error" in lc.middles ? t("report.error", { message: `${t("strength.middle")}: ${middleError(lc.middles.error, ctx)}` }) : t("strength.scope.middle"),
+    });
+  }
   blocks.push(...strengthWithShear(lc, ctx));
   if (undetermined && layers.length > 0) {
     blocks.push({
@@ -112,7 +122,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
           t("layerResults.critical"),
           t("report.results.criticalPly", {
             nr: layers[critical].layer_number,
-            surface: t(governing.position === "lower" ? "common.bottom" : "common.top"),
+            surface: t(PLACE_KEYS[governing.position]),
             criterion: checkName(governing.criterion, governing.level, t, ctx.locale),
           }),
         ],
@@ -131,7 +141,7 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
     blocks.push({
       t: "figure",
       // The chart's legend is outside its SVG on screen; here it is said in words.
-      caption: `${t("report.figure.reserveFactor", { metric: metricName, loadCase: lc.loadCase.name })}. ${t("report.figure.reserveFactorLegend")}`,
+      caption: `${t("report.figure.reserveFactor", { metric: metricName, loadCase: lc.loadCase.name })}. ${layers.some((l) => l.middle) ? `${t("strength.middleBar")} ` : ""}${t("report.figure.reserveFactorLegend")}`,
       widthMm: 150,
       request: { kind: "reserveFactor", layers, metric: ctx.metric },
     });
@@ -166,6 +176,15 @@ function caseResults(lc: LoadCaseResults, ctx: ReportContext): Block[] {
             reserveFactor: governingPly.rr_upper.minimal_reserve_factor,
             label: t("common.top"),
           },
+          ...(governingPly.middle
+            ? [
+                {
+                  stress: governingPly.middle.sss.stress,
+                  reserveFactor: governingPly.middle.rr.minimal_reserve_factor,
+                  label: t("strength.middle.side"),
+                },
+              ]
+            : []),
           {
             stress: governingPly.sss_lower.stress,
             reserveFactor: governingPly.rr_lower.minimal_reserve_factor,

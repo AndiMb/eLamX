@@ -47,18 +47,12 @@ function hasNoNumber(layer: LayerResultDto): boolean {
   ) || Number.isNaN(layer.middle?.rr.minimal_reserve_factor ?? 0);
 }
 
-/** The ply whose middle is worse than every surface, where the middles were
- *  calculated. */
-function criticalMiddle(layers: readonly LayerResultDto[], atSurfaces: number) {
-  let found: { layerNumber: number; rf: ReserveFactorDto; criterion: string; level?: number; middle: true } | null = null;
-  for (const { layer_number, middle } of layers) {
-    if (!middle || !(middle.rr.minimal_reserve_factor < (found?.rf.minimal_reserve_factor ?? atSurfaces))) continue;
-    found = { layerNumber: layer_number, middle: true, ...worst({ rf: middle.rr, criterion: middle.governing, level: middle.level }) };
-  }
-  return found;
-}
-
-const worst = ({ rf, criterion, level }: Pick<ReturnType<typeof governingSurface>, "rf" | "criterion" | "level">) => ({ rf, criterion, ...(level !== undefined ? { level } : {}) });
+const worst = ({ position, rf, criterion, level }: ReturnType<typeof governingSurface>) => ({
+  rf,
+  criterion,
+  ...(level !== undefined ? { level } : {}),
+  ...(position === "middle" ? { middle: true as const } : {}),
+});
 
 export function strengthVerdict(
   layers: readonly LayerResultDto[],
@@ -80,12 +74,11 @@ export function strengthVerdict(
   // reserve of zero, which is a gap in the data and not a failure.
   const critical = complete[criticalLayerIndex(complete)];
   const governing = critical && governingSurface(critical);
-  const place = criticalMiddle(complete, governing?.rf.minimal_reserve_factor ?? Infinity) ?? (governing && { layerNumber: critical.layer_number, ...worst(governing) });
-  const rf = place?.rf;
-  if (place && place.rf.minimal_reserve_factor < 1) return { state: "fails", ...place };
+  const rf = governing?.rf;
+  if (rf && rf.minimal_reserve_factor < 1) return { state: "fails", layerNumber: critical.layer_number, ...worst(governing) };
   if (incomplete.size > 0) return { state: "missingStrengths", materialIds: [...incomplete] };
   const unknown = layers.filter(hasNoNumber);
   if (unknown.length > 0) return { state: "notANumber", layerNumbers: unknown.map((l) => l.layer_number) };
-  if (!place || !rf || rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
-  return { state: "holds", ...place };
+  if (!rf || rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
+  return { state: "holds", layerNumber: critical.layer_number, ...worst(governing) };
 }
