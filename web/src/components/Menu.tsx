@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { LucideIcon } from "lucide-react";
 import { placePopover } from "../lib/placePopover";
 
@@ -66,6 +66,15 @@ export function Menu({
     return () => area.removeEventListener("contextmenu", onContextMenu);
   }, [contextArea]);
 
+  // Once the items are there: placed by the height of an empty list, a long
+  // menu ran out of the window at the bottom.
+  useLayoutEffect(() => {
+    if (!open) return;
+    placePopover(button.current, list.current, point.current);
+    point.current = null;
+    list.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
+  }, [open]);
+
   const moveFocus = (event: KeyboardEvent) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
@@ -100,14 +109,7 @@ export function Menu({
         aria-label={label}
         className="menu"
         onKeyDown={moveFocus}
-        onToggle={(event) => {
-          const opened = event.newState === "open";
-          setOpen(opened);
-          if (!opened) return;
-          placePopover(button.current, list.current, point.current);
-          point.current = null;
-          list.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
-        }}
+        onToggle={(event) => setOpen(event.newState === "open")}
       >
         {/* Built only while open: a tree has one of these on every row. */}
         {open &&

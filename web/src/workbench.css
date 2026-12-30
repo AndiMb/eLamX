@@ -1062,6 +1062,11 @@
     min-width: var(--touch-min);
   }
 
+  /* Clear of the row above, whose buttons are as high as a finger here. */
+  .plate3d-export {
+    top: calc(var(--touch-min) + 12px);
+  }
+
   .quantity {
     min-height: var(--touch-min);
   }
