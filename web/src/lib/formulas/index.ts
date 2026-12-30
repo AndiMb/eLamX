@@ -9,7 +9,7 @@
 // AMS).
 
 import type { Locale, MessageKey, MessageParams } from "../../i18n";
-import { formatFixed, formatReserve, formatScientific, formatSignificant, formatSignificantBeside, isFiniteResult, NO_VALUE } from "../numberFormat";
+import { formatFixed, formatReserve, formatScientific, formatSignificant, formatSignificantBeside, isFiniteResult, NO_VALUE, withoutLengthNoise, withoutNoise } from "../numberFormat";
 import type { EngineeringConstantsDto, LayerResultDto, MaterialDto } from "../types";
 import { governingSurface } from "../failureMetric";
 import { matrixCheck, matrixReserve } from "../tables";
@@ -57,6 +57,17 @@ export function texExp(value: number, locale: Locale, decimals = 3): string {
   const [mantissa, exponent] = value.toExponential(decimals).split("e");
   const localizedMantissa = formatFixed(Number(mantissa), decimals, locale);
   return `${num(localizedMantissa)}\\times 10^{${Number(exponent)}}`;
+}
+
+/** Significant digits as TeX, with a power of ten where the zeros of the plain
+ *  form would have to be counted - from the same sizes on as `formatRaw`. */
+function texSignificant(value: number, digits: number, locale: Locale): string {
+  const magnitude = Math.abs(value);
+  if (!isFiniteResult(value) || magnitude === 0 || (magnitude >= 1e-3 && magnitude < 1e9)) {
+    return num(formatSignificant(value, digits, locale));
+  }
+  const [mantissa, exponent] = value.toExponential(digits - 1).split("e");
+  return `${num(formatSignificant(Number(mantissa), digits, locale))}\\times 10^{${Number(exponent)}}`;
 }
 
 /** How a reserve factor is written inside a formula. */
@@ -184,12 +195,16 @@ export function sheetFormula(
   example: { number: number; zExample: number; epsilonX0: number; kappaX: number; epsilonX: number },
   { t, locale }: FormulaContext,
 ): Formula {
-  const sig = (v: number) => num(formatSignificant(v, 4, locale));
-  const { zExample, epsilonX0, kappaX, epsilonX } = example;
+  const { epsilonX0, kappaX, epsilonX } = example;
+  const zExample = withoutLengthNoise(example.zExample);
+  // The curvature counts by what it adds per millimetre.
+  const scale = Math.max(...[epsilonX0, kappaX, zExample * kappaX, epsilonX].map(Math.abs));
+  const sig = (v: number) => texSignificant(withoutNoise(v, scale), 4, locale);
+  const z = texSignificant(zExample, 4, locale);
   return {
     title: t("sheet.howTitle"),
     tex: "\\varepsilon(z) = \\varepsilon^0 + z\\,\\kappa, \\qquad \\sigma(z) = \\bar{Q}\\,\\varepsilon(z)",
-    substituted: `\\varepsilon_x(${sig(zExample)}) = ${sig(epsilonX0)} + (${sig(zExample)}) \\cdot (${sig(kappaX)}) = ${sig(epsilonX)}`,
+    substituted: `\\varepsilon_x(${z}) = ${sig(epsilonX0)} + (${z}) \\cdot (${sig(kappaX)}) = ${sig(epsilonX)}`,
     note: t("sheet.howHint", { nr: example.number }),
   };
 }
@@ -200,8 +215,10 @@ export function envelopeRayFormula(
   load: readonly number[],
   { t, locale }: FormulaContext,
 ): Formula {
-  const fmt = (v: number) => num(formatSignificant(v, 4, locale));
-  const [nx, ny, nxy] = load;
+  const vector = (values: readonly number[]) => {
+    const scale = Math.max(...values.map(Math.abs));
+    return `(${values.map((v) => texSignificant(withoutNoise(v, scale), 4, locale)).join(";\\; ")})`;
+  };
   return {
     title: t("laminateFailure.ray.howTitle"),
     tex: `\\vec n_{\\text{${t("laminateFailure.ray.surfaceWord")}}} = RF \\cdot \\vec n, \\qquad \\vec n = (n_x;\\, n_y;\\, n_{xy})`,
@@ -210,7 +227,7 @@ export function envelopeRayFormula(
     substituted:
       ray.failure_load === null
         ? "RF = \\infty"
-        : `(${ray.failure_load.map(fmt).join(";\\; ")}) = ${fmt(ray.rf)} \\cdot (${fmt(nx)};\\; ${fmt(ny)};\\; ${fmt(nxy)})`,
+        : `${vector(ray.failure_load)} = ${texSignificant(ray.rf, 4, locale)} \\cdot ${vector(load)}`,
     note: t("laminateFailure.ray.howHint"),
   };
 }
@@ -238,7 +255,7 @@ export function vibrationFormula(
   return {
     title: t("vibration.how.title"),
     tex: "\\left(\\mathbf{K} - \\omega^2\\,\\mathbf{M}\\right)\\mathbf{a} = \\mathbf{0}",
-    substituted: `f_1 = ${num(formatSignificant(fundamentalFrequency, 6, locale))}\\ \\mathrm{Hz}`,
+    substituted: `f_1 = ${texSignificant(fundamentalFrequency, 6, locale)}\\ \\mathrm{Hz}`,
     note: t("vibration.how.hint", terms),
   };
 }
@@ -269,7 +286,7 @@ export function cutoutFormula(peakNTheta: number, { t, locale }: FormulaContext)
   return {
     title: t("cutout.how.title"),
     tex: "n_{\\vartheta} = n_x \\sin^2\\alpha + n_y \\cos^2\\alpha - 2 n_{xy} \\sin\\alpha \\cos\\alpha",
-    substituted: `n_{\\vartheta,\\max} = ${num(formatSignificant(peakNTheta, 6, locale))}\\ \\mathrm{N/mm}`,
+    substituted: `n_{\\vartheta,\\max} = ${texSignificant(peakNTheta, 6, locale)}\\ \\mathrm{N/mm}`,
     note: t("cutout.how.hint"),
   };
 }
@@ -290,7 +307,7 @@ export function springInFormula(
   return {
     title: t("springIn.how.title"),
     tex: "\\frac{\\Delta\\varphi}{\\varphi} = \\frac{\\left(\\alpha_{u} - \\alpha_{d}\\right)\\Delta T}{1 + \\alpha_{d}\\,\\Delta T}",
-    substituted: `\\Delta\\varphi = ${num(formatSignificant(result.delta_angle, 6, locale))}^\\circ`,
+    substituted: `\\Delta\\varphi = ${texSignificant(result.delta_angle, 6, locale)}^\\circ`,
     note: t("springIn.how.hint", {
       alpha: formatSignificant(result.alpha_circumferential * 1e6, 4, locale),
       deltaT: formatSignificant(result.delta_t, 4, locale),
