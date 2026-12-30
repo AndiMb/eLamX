@@ -442,7 +442,7 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
-/// The critical load factor with twice the terms, to see how much it still
+/// The critical load factor with better functions, to see how much it still
 /// moves. A call of its own, because it takes longer than the result itself.
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
@@ -450,12 +450,12 @@ struct BucklingAccuracyRequest {
     laminate: Laminate,
     materials: HashMap<String, Material>,
     input: BucklingInput,
-    /// From the response to the same input.
-    critical_factor: f64,
+    /// From the response to the same input, `null` if it has none.
+    critical_factor: Option<f64>,
 }
 
-/// Returns `BucklingAccuracy` as JSON, or `null` when the series cannot get
-/// finer.
+/// Returns `BucklingAccuracy` as JSON, or `null` when there is nothing to
+/// compare with.
 #[cfg_attr(feature = "full", wasm_bindgen)]
 pub fn compute_buckling_accuracy(request_json: &str) -> Result<String, JsValue> {
     compute_buckling_accuracy_impl(request_json).map_err(|e| JsValue::from_str(&e))
@@ -464,8 +464,7 @@ pub fn compute_buckling_accuracy(request_json: &str) -> Result<String, JsValue> 
 fn compute_buckling_accuracy_impl(request_json: &str) -> Result<String, String> {
     let request: BucklingAccuracyRequest = serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let clt = CltLaminate::new(&request.laminate, &request.materials).map_err(|e| e.to_string())?;
-    let accuracy =
-        buckling_accuracy(&clt, &request.input, request.critical_factor).map_err(|e| e.to_string())?;
+    let accuracy = buckling_accuracy(&clt, &request.input, request.critical_factor);
     serde_json::to_string(&accuracy).map_err(|e| e.to_string())
 }
 

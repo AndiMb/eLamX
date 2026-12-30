@@ -349,6 +349,9 @@ it and needs no edit.
 six edges, shear, mixed loads and slender plates, an unsymmetric laminate, and
 stiffeners with and without their share of the load for both families.
 
+The batch also prints how much lower the load is with better functions; where
+that is more than nothing, it is compared to its two decimals.
+
 ### Two tolerances that are not the printed precision
 
 Neither is a concession to the port.

@@ -6,7 +6,7 @@ Technische Universitaet Dresden
 Professur fuer Luftfahrzeugtechnik
 https://tu-dresden.de/mw/ilr/lft
 
-Timestamp: Wed Dec 30 00:06:01 CET 2026
+Timestamp: Wed Dec 30 03:03:44 CET 2026
 
 Processed file (MD5): stacks.elamx (c72b38644181cb46bcaba8c0097aa0c9)
 
@@ -567,7 +567,7 @@ critical load
   nxy_crit =  0.0000000000E+00
 
 Accuracy (the error is at least this large):
-  24 x 24 terms: critical load 0.14 % lower
+  20 x 20 terms (Legendre polynomials): critical load 0.29 % lower
 
 Eigenvalues 1 to 144
   Eigenv001 =  1.9469719024E+01
@@ -750,7 +750,7 @@ critical load
   nxy_crit =  0.0000000000E+00
 
 Accuracy (the error is at least this large):
-  20 x 20 terms: critical load 0.07 % lower
+  20 x 20 terms (Legendre polynomials): critical load 0.14 % lower
 
 Eigenvalues 1 to 100
   Eigenv001 =  1.2902333648E+01
@@ -889,7 +889,7 @@ critical load
   nxy_crit =  3.2113508046E+01
 
 Accuracy (the error is at least this large):
-  22 x 18 terms: critical load 0.02 % lower
+  20 x 20 terms (Legendre polynomials): critical load 0.02 % lower
 
 Eigenvalues 1 to 99
   Eigenv001 =  3.2113508046E+01
@@ -972,25 +972,25 @@ Eigenvalues 1 to 99
   Eigenv078 = -9.9165892074E+02
   Eigenv079 =  1.0120553546E+03
   Eigenv080 = -1.0120553546E+03
-  Eigenv081 = -3.5758231660E+17
-  Eigenv082 =  4.0616375972E+17
-  Eigenv083 =  4.7829861852E+17
-  Eigenv084 = -5.1310984488E+17
-  Eigenv085 =  6.3730206964E+17
-  Eigenv086 = -7.0173407175E+17
-  Eigenv087 =  8.5858876466E+17
-  Eigenv088 = -8.6896431196E+17
-  Eigenv089 =  1.3091000148E+18
-  Eigenv090 = -1.4052274056E+18
-  Eigenv091 =  1.9622934560E+18
-  Eigenv092 =  2.2838866905E+18
-  Eigenv093 = -2.8125404173E+18
-  Eigenv094 =  3.5934389417E+18
-  Eigenv095 = -4.1757375069E+18
-  Eigenv096 = -8.6849526319E+18
-  Eigenv097 = -1.1274663225E+19
-  Eigenv098 =  1.7255027406E+19
-  Eigenv099 = -3.6554733752E+19
+  Eigenv081 =         -INFINITY
+  Eigenv082 =         -INFINITY
+  Eigenv083 =         -INFINITY
+  Eigenv084 =         -INFINITY
+  Eigenv085 =         -INFINITY
+  Eigenv086 =         -INFINITY
+  Eigenv087 =         -INFINITY
+  Eigenv088 =         -INFINITY
+  Eigenv089 =         -INFINITY
+  Eigenv090 =         -INFINITY
+  Eigenv091 =         -INFINITY
+  Eigenv092 =         -INFINITY
+  Eigenv093 =         -INFINITY
+  Eigenv094 =         -INFINITY
+  Eigenv095 =         -INFINITY
+  Eigenv096 =         -INFINITY
+  Eigenv097 =         -INFINITY
+  Eigenv098 =         -INFINITY
+  Eigenv099 =         -INFINITY
 
 
 ********************************************************************************
@@ -2044,7 +2044,7 @@ critical load
   nxy_crit =  0.0000000000E+00
 
 Accuracy (the error is at least this large):
-  18 x 18 terms: critical load 0.23 % lower
+  20 x 20 terms (Legendre polynomials): critical load 0.48 % lower
 
 Eigenvalues 1 to 81
   Eigenv001 =  2.5031236055E+00

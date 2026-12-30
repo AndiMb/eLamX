@@ -1376,7 +1376,7 @@ export const en = {
   "study.sweep.chartAria": "{output} over the varied input",
   "study.sweep.firstLoadCase": "first load case",
   "study.sweep.outputs": "Results",
-  "study.sweep.outputsHint": "Buckling, vibration and deflection use the laminate's plate from the respective module, or that module's defaults – in a study with at most 12 terms per direction.",
+  "study.sweep.outputsHint": "Buckling, vibration and deflection use the laminate's plate from the respective module, or that module's defaults – in a study with at most 20 terms per direction.",
   "study.sweep.pHint": "The fractions make a symmetric [0/±45/90]s of this many plies, of the first ply's material, thickness and criterion. Fractions not varied share the rest in the ratio of their start values; rounding is by largest remainders, ±45 always in pairs.",
   "study.sweep.pLaminate": "p-laminate",
   "study.sweep.pickHint": "Clicking a point (or the arrow keys and Enter in the chart) offers it as a new laminate. Points without a value are gaps; the tooltip says why.",

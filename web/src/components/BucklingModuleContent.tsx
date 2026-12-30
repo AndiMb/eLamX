@@ -182,6 +182,7 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
             </p>
           )}
           {summary.criticalFactor == null && <p className="hint">{t("buckling.noBuckling")}</p>}
+          <BucklingAccuracy laminateId={laminateId} criticalFactor={summary.criticalFactor ?? null} />
         </>
       )}
 
@@ -198,7 +199,6 @@ export function BucklingModuleContent({ laminateId }: { laminateId: string }) {
             )
           }
         >
-          <BucklingAccuracy laminateId={laminateId} criticalFactor={summary.criticalFactor} />
           <div className="grid shape-and-list">
             <BucklingShapeView laminateId={laminateId} />
             {modes && modes.length > 1 && (

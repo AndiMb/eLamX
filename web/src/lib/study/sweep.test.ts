@@ -238,11 +238,14 @@ describe("planning a sweep", () => {
       y: v("plate", { from: 200, to: 800, steps: 20 }),
       outputs: ["buckling_factor"],
     };
-    const usual = planSweep(plate, project(config), MESSAGES);
+    const at = (terms: number) => ({
+      ...project(config),
+      bucklings: { [config.id]: { ...defaultBucklingInput(), m: terms, n: terms } },
+    });
+    const usual = planSweep(plate, at(12), MESSAGES);
     expect(usual.points).toHaveLength(400);
     expect(usual.cost.level).toBe("ok");
-    const fine = { ...project(config), bucklings: { [config.id]: { ...defaultBucklingInput(), m: 20, n: 20 } } };
-    expect(planSweep(plate, fine, MESSAGES).cost.level).toBe("warn");
+    expect(planSweep(plate, at(20), MESSAGES).cost.level).toBe("warn");
     expect(costLevel(WARN_MS)).toBe("warn");
     expect(costLevel(CONFIRM_MS)).toBe("confirm");
   });

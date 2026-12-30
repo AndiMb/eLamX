@@ -36,7 +36,7 @@ use elamx_core::clt::{
 };
 use elamx_core::failure::{default_criterion_registry, CriterionRegistry};
 use elamx_core::model::{Laminate, Material};
-use elamx_core::plate::{calculate_buckling, DMatrixKind};
+use elamx_core::plate::{buckling_accuracy, calculate_buckling, DMatrixKind};
 use elamx_core::project::{read_elamx, NamedBuckling, ProjectLaminate};
 use std::collections::HashMap;
 
@@ -439,6 +439,21 @@ fn check_buckling(
         .unwrap_or_else(|| panic!("{label}: eLamX fand eine kritische Last, der Port nicht"));
     let eigenvalues: Vec<f64> = result.modes.iter().map(|m| m.eigenvalue).collect();
     check_buckling_spectrum(report, label, &n_crit, &expected.n_crit, &eigenvalues, &expected.eigenvalues);
+
+    if let Some((m, n, legendre, lower)) = expected.accuracy {
+        let accuracy = buckling_accuracy(clt, &analysis.input, result.critical_factor)
+            .unwrap_or_else(|| panic!("{label}: eLamX nennt eine Genauigkeit, der Port nicht"));
+        // Where both checks give the exact load, rounding decides which is lower.
+        if lower > 0.0 {
+            report.eq(
+                format!("{label}/Genauigkeit"),
+                (accuracy.m, accuracy.n, accuracy.ansatz != analysis.input.ansatz),
+                (m, n, legendre),
+            );
+        }
+        // Printed with two decimals, in per cent.
+        report.close(format!("{label}/Fehler"), 100.0 * accuracy.change.unwrap(), lower, 0.0051, 0.0);
+    }
 }
 
 /// The whole degradation path, as in `golden_master.rs`: which ply fails in

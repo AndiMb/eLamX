@@ -6,7 +6,6 @@
 //!            Boundary/PlateBoundaries.java, RitzBlocks.java
 
 use super::boundary::{Ansatz, Boundary, BoundaryCondition};
-use super::legendre::min_terms;
 use super::stiffener::{Stiffener, StiffenerDirection};
 use crate::mathtools::{
     no_eigenvalue_up_to, smallest_positive_mode, solve_positive_definite, symmetric_eigen, EigenError, EigenSolution, SquareMatrix, Vectors,
@@ -21,8 +20,8 @@ pub struct PlateGeometry<'a> {
     pub bc_y: BoundaryCondition,
     pub ansatz: Ansatz,
     pub stiffeners: &'a [Stiffener],
-    /// Point loads, from the plate's centre. The polynomials get a section
-    /// limit there, because the shear force jumps.
+    /// Point loads, from the plate's centre. The polynomials get functions of
+    /// their own there, because the shear force jumps.
     pub point_loads: &'a [[f64; 2]],
 }
 
@@ -61,8 +60,11 @@ impl std::fmt::Display for PlateError {
 
 impl std::error::Error for PlateError {}
 
-/// Smallest distance of two section limits, relative to the span.
+/// Smallest distance of two places with functions of their own, relative to the
+/// span.
 const MIN_GAP: f64 = 0.01;
+/// Polynomials before the functions at the edges of a square plate.
+const EDGE_START: f64 = 12.0;
 
 impl PlateGeometry<'_> {
     /// Checks everything that would otherwise end as a panic or a NaN.
@@ -97,57 +99,47 @@ impl PlateGeometry<'_> {
 
     /// Shape functions for m x n terms, which must have passed [`Self::check`].
     ///
-    /// The sections of the polynomials depend on the input alone, not on the
-    /// laminate. Otherwise the bound of the optimisation, which compares two
-    /// laminates with the same functions, would not hold.
+    /// The local functions beside the polynomials depend on geometry, edges,
+    /// stiffeners and forces alone. Not on the laminate: otherwise the bound of
+    /// the optimisation, which compares two laminates with the same functions,
+    /// would not hold. And not on the number of terms: otherwise the buckling
+    /// load could rise with more of them.
     pub fn boundaries(&self, m: usize, n: usize) -> (Boundary, Boundary) {
         if self.ansatz == Ansatz::Beam {
             return (Boundary::new(self.bc_x, self.length, m), Boundary::new(self.bc_y, self.width, n));
         }
-        let mut x = self.sections(StiffenerDirection::Y, self.length, self.bc_x, m);
-        let mut y = self.sections(StiffenerDirection::X, self.width, self.bc_y, n);
-        let edges = x.is_empty()
-            && y.is_empty()
-            && has_singular_corner(self.bc_x, self.bc_y)
-            && enough_for_edges(self.bc_x, m, self.length / self.width)
-            && enough_for_edges(self.bc_y, n, self.width / self.length);
-        if edges {
-            x = edge_sections(m);
-            y = edge_sections(n);
-        }
+        let edges = |ratio: f64| has_singular_corner(self.bc_x, self.bc_y).then(|| edge_start(ratio));
+        let x = self.nodes(StiffenerDirection::Y, self.length);
+        let y = self.nodes(StiffenerDirection::X, self.width);
         (
-            Boundary::legendre(self.bc_x, self.length, m, &x, edges),
-            Boundary::legendre(self.bc_y, self.width, n, &y, edges),
+            Boundary::legendre(self.bc_x, self.length, m, &x, edges(self.length / self.width)),
+            Boundary::legendre(self.bc_y, self.width, n, &y, edges(self.width / self.length)),
         )
     }
 
-    /// Limits at the stiffeners of `direction`, which run across this span, and
-    /// at the point loads, as far as the terms go. Displacement and slope stay
-    /// free there, so the stiffener can buckle with the plate.
-    fn sections(&self, direction: StiffenerDirection, size: f64, condition: BoundaryCondition, terms: usize) -> Vec<f64> {
-        let mut positions: Vec<f64> = Vec::new();
-        let add = |positions: &mut Vec<f64>, position: f64| {
-            if position > MIN_GAP
-                && position < 1.0 - MIN_GAP
-                && positions.iter().all(|p| (p - position).abs() >= MIN_GAP)
-            {
-                positions.push(position);
+    /// Places of the stiffeners of `direction`, which run across this span, and
+    /// then of the point loads: there the plate's moment and shear force jump.
+    fn nodes(&self, direction: StiffenerDirection, size: f64) -> Vec<f64> {
+        let mut nodes: Vec<f64> = Vec::new();
+        let add = |nodes: &mut Vec<f64>, position: f64| {
+            if position > MIN_GAP && position < 1.0 - MIN_GAP && nodes.iter().all(|p| (p - position).abs() >= MIN_GAP) {
+                nodes.push(position);
             }
         };
+        // From the middle outwards, so that the mirror image of a plate gets
+        // the same functions.
+        let from_the_middle = |p: &f64| (1.0e9 * (p - 0.5).abs()).round() as i64;
         for s in self.stiffeners.iter().filter(|s| s.direction == direction) {
-            add(&mut positions, s.position / size + 0.5);
+            add(&mut nodes, s.position / size + 0.5);
         }
-        if terms < min_terms(condition, positions.len() + 1) {
-            return Vec::new();
-        }
+        nodes.sort_by_key(from_the_middle);
+        let stiffeners = nodes.len();
         let axis = if direction == StiffenerDirection::Y { 0 } else { 1 };
         for load in self.point_loads {
-            if terms >= min_terms(condition, positions.len() + 2) {
-                add(&mut positions, load[axis] / size + 0.5);
-            }
+            add(&mut nodes, load[axis] / size + 0.5);
         }
-        positions.sort_by(f64::total_cmp);
-        positions
+        nodes[stiffeners..].sort_by_key(from_the_middle);
+        nodes
     }
 
     /// Every stiffener has its like at the mirrored position.
@@ -184,15 +176,10 @@ fn has_singular_corner(x: BoundaryCondition, y: BoundaryCondition) -> bool {
     !clamped && !free
 }
 
-/// Narrow sections at the edges are worth it when enough functions remain for
-/// the inside.
-fn enough_for_edges(condition: BoundaryCondition, terms: usize, ratio: f64) -> bool {
-    terms as f64 >= min_terms(condition, 3) as f64 + ratio.max(1.0)
-}
-
-fn edge_sections(terms: usize) -> Vec<f64> {
-    let size = (2.5 / (terms * terms) as f64).max(0.005);
-    vec![size, 1.0 - size]
+/// Across its short side a long plate buckles in many half waves, which need
+/// polynomials first.
+fn edge_start(ratio: f64) -> usize {
+    (EDGE_START + (2.0 * (ratio.max(1.0) - 1.0)).ceil()) as usize
 }
 
 /// A solution vector as m rows of n. An empty one stays empty.

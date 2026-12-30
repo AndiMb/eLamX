@@ -1354,7 +1354,7 @@ export const de: Messages = {
   "study.sweep.chartAria": "{output} über der variierten Größe",
   "study.sweep.firstLoadCase": "erster Lastfall",
   "study.sweep.outputs": "Ergebnisse",
-  "study.sweep.outputsHint": "Beulen, Schwingung und Durchbiegung rechnen mit der Platte des Laminats aus dem jeweiligen Modul, sonst mit dessen Vorgaben – in Studien mit höchstens 12 Termen je Richtung.",
+  "study.sweep.outputsHint": "Beulen, Schwingung und Durchbiegung rechnen mit der Platte des Laminats aus dem jeweiligen Modul, sonst mit dessen Vorgaben – in Studien mit höchstens 20 Termen je Richtung.",
   "study.sweep.pHint": "Aus den Anteilen wird ein symmetrisches [0/±45/90]s mit dieser Lagenzahl gebaut, aus Material, Dicke und Kriterium der ersten Lage. Nicht variierte Anteile teilen sich den Rest im Verhältnis ihrer Ausgangswerte; gerundet wird nach größten Resten, ±45 immer paarweise.",
   "study.sweep.pLaminate": "p-Laminat",
   "study.sweep.pickHint": "Klick auf einen Punkt (oder Pfeiltasten und Enter im Diagramm) bietet ihn als neues Laminat an. Punkte ohne Wert sind Lücken; der Tooltip nennt den Grund.",

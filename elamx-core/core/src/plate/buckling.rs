@@ -305,38 +305,62 @@ impl<'a> BucklingProblem<'a> {
     }
 }
 
-/// How far the critical load factor still moves with more terms.
+/// From this share on, a load factor that falls with more terms is no use.
+const MAX_CHANGE: f64 = 0.05;
+
+/// How far the critical load factor still moves with better functions. The
+/// Ritz method can only overestimate, so this is the part known to be too much.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 pub struct BucklingAccuracy {
-    /// The critical load factor with the finer series.
+    /// The smallest load factor found with better functions.
     pub refined_factor: f64,
+    /// Which functions they were.
+    pub ansatz: Ansatz,
     pub m: usize,
     pub n: usize,
-    /// How much lower it is, relative to itself: the Ritz method can only
-    /// overestimate, so this is the part known to be too much.
-    pub change: f64,
+    /// How much lower it is than the critical load factor of the input,
+    /// relative to that; `None` when the input finds no buckling at all.
+    pub change: Option<f64>,
+    /// The input's result is no use: more than 5 % lower, or only the better
+    /// functions make the plate buckle.
+    pub inaccurate: bool,
 }
 
-/// Calculates the critical load factor again with twice the terms. `None` when
-/// there is no such factor or when the series is as long as it gets.
+/// Calculates the critical load factor again with twice the terms, and for
+/// beam modes with Legendre polynomials as well: with D16 and D26 beam modes
+/// converge so slowly that twice as many hardly show it. Both are upper bounds,
+/// so the smaller one counts. `None` when neither finds a load factor or the
+/// series is as long as it gets.
+///
+/// `critical_factor`: the result for the input, `None` if it does not buckle.
 pub fn accuracy(
     laminate: &CltLaminate,
     input: &BucklingInput,
-    critical_factor: f64,
-) -> Result<Option<BucklingAccuracy>, BucklingError> {
+    critical_factor: Option<f64>,
+) -> Option<BucklingAccuracy> {
     let refined = |terms: usize, condition| terms.max((2 * terms).min(input.ansatz.max_terms(condition)));
     let (m, n) = (refined(input.m, input.bc_x), refined(input.n, input.bc_y));
-    if (m, n) == (input.m, input.n) {
-        return Ok(None);
+    let mut best: Option<BucklingAccuracy> = None;
+    let mut refine = |input: &BucklingInput, m: usize, n: usize| {
+        // The result stands all the same if this fails, as polynomials do for
+        // a plate that can move as a whole. Only its accuracy stays open.
+        let factor = BucklingProblem::with_terms(input, m, n).and_then(|p| p.critical_factor(laminate));
+        let Ok(Some(refined_factor)) = factor else { return };
+        if best.is_none_or(|b| refined_factor < b.refined_factor) {
+            let change = critical_factor.map(|factor| (1.0 - refined_factor / factor).max(0.0));
+            let inaccurate = change.is_none_or(|change| change > MAX_CHANGE);
+            best = Some(BucklingAccuracy { refined_factor, ansatz: input.ansatz, m, n, change, inaccurate });
+        }
+    };
+    if (m, n) != (input.m, input.n) {
+        refine(input, m, n);
     }
-    let factor = BucklingProblem::with_terms(input, m, n)?.critical_factor(laminate)?;
-    Ok(factor.map(|refined_factor| BucklingAccuracy {
-        refined_factor,
-        m,
-        n,
-        change: (1.0 - refined_factor / critical_factor).max(0.0),
-    }))
+    if input.ansatz == Ansatz::Beam {
+        let terms = Ansatz::Legendre.default_terms();
+        refine(&BucklingInput { ansatz: Ansatz::Legendre, ..input.clone() }, terms, terms);
+    }
+    best
 }
 
 /// Solves the buckling eigenvalue problem for `laminate` under `input`, with
@@ -346,7 +370,7 @@ pub fn calculate(laminate: &CltLaminate, input: &BucklingInput) -> Result<Buckli
 }
 
 /// As [`calculate`], with only the shapes asked for. All eigenvalues come in
-/// any case. With 12 x 12 terms the shapes are 20000 numbers, which take longer
+/// any case. With 20 x 20 terms the shapes are 160000 numbers, which take longer
 /// to hand over than to calculate.
 pub fn calculate_with_shapes(
     laminate: &CltLaminate,

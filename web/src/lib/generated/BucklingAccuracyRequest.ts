@@ -4,11 +4,11 @@ import type { Laminate } from "./Laminate";
 import type { Material } from "./Material";
 
 /**
- * The critical load factor with twice the terms, to see how much it still
+ * The critical load factor with better functions, to see how much it still
  * moves. A call of its own, because it takes longer than the result itself.
  */
 export type BucklingAccuracyRequest = { laminate: Laminate, materials: { [key in string]: Material }, input: BucklingInput, 
 /**
- * From the response to the same input.
+ * From the response to the same input, `null` if it has none.
  */
-critical_factor: number, };
+critical_factor: number | null, };

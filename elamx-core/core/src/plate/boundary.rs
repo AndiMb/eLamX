@@ -18,8 +18,9 @@
 //! length that each integrand's derivatives imply.
 
 use super::beam_tables as tbl;
-use super::legendre::PiecewiseLegendre;
-use super::quadrature::{gauss_rule, legendre};
+use super::legendre::NestedLegendre;
+use super::quadrature::{gauss_rule, Sampled};
+use crate::mathtools::dense::dot;
 use serde::{Deserialize, Serialize};
 
 /// The most terms per direction any analysis runs with. What a given family and
@@ -36,7 +37,7 @@ pub enum Ansatz {
     /// were made for - not what a new analysis should start with.
     #[default]
     Beam,
-    /// Piecewise Legendre polynomials.
+    /// Legendre polynomials, with local functions at stiffeners and forces.
     Legendre,
 }
 
@@ -44,7 +45,7 @@ impl Ansatz {
     /// Terms a new analysis starts with.
     pub fn default_terms(self) -> usize {
         match self {
-            Ansatz::Legendre => 12,
+            Ansatz::Legendre => 20,
             Ansatz::Beam => 10,
         }
     }
@@ -203,7 +204,7 @@ impl BeamModes {
 
 enum Functions {
     Beam(BeamModes),
-    Legendre(PiecewiseLegendre),
+    Legendre(NestedLegendre),
 }
 
 /// Shape functions and integrals for one edge pair of length `a`.
@@ -218,7 +219,6 @@ pub struct Boundary {
 
 /// The integrals over the unit interval, `terms` rows of `terms`: row i,
 /// column p for the product of a derivative of X_i with one of X_p.
-#[derive(Default)]
 struct Integrals {
     ixx: Vec<f64>,
     ixdx: Vec<f64>,
@@ -252,87 +252,42 @@ impl Boundary {
         // Both kinds of functions oscillate or decay with cv, so a product
         // with at most 2 cv - over half the interval's length per unit.
         let (points, weights) = gauss_rule((modes.cv[terms - 1] / 2.0) as usize + 26);
-        let mut samples = Samples::new(terms, points.len());
-        for i in 0..terms {
-            for (q, x) in points.iter().enumerate() {
-                for d in 0..3 {
-                    samples.at(i, d)[q] = modes.value(i, 0.5 * (x + 1.0), d);
-                }
-            }
-        }
+        let at = |i, d| points.iter().map(|x| modes.value(i, 0.5 * (x + 1.0), d)).collect();
+        let sampled = Sampled {
+            weights: weights.iter().map(|w| 0.5 * w).collect(),
+            values: (0..terms).map(|i| std::array::from_fn(|d| at(i, d))).collect(),
+        };
         // The modes of equally held ends are even and odd in turn. Free ends
         // have two functions among them that are no modes, and one is neither.
         let alternating = matches!(condition, BoundaryCondition::SimplySimply | BoundaryCondition::ClampedClamped);
         let parities: Vec<i8> =
             (0..terms).map(|i| if !alternating { 0 } else if i % 2 == 0 { 1 } else { -1 }).collect();
-        let mut integrals = Integrals::zeros(terms);
-        let active: Vec<usize> = (0..terms).collect();
-        integrals.add(&samples, &active, &weights, 0.5, &parities);
-        integrals.finish();
         Boundary {
             a: length,
             terms,
-            parities,
             ix: modes.ix[..terms].to_vec(),
-            integrals,
+            integrals: Integrals::over(&sampled, &parities),
+            parities,
             functions: Functions::Beam(modes),
         }
     }
 
-    /// Polynomials on the sections given by `interior` - see
-    /// [`super::legendre`].
+    /// Polynomials with local functions at `nodes` and, from `edge_start`
+    /// polynomials on, at the edges - see [`super::legendre`].
     pub(super) fn legendre(
         condition: BoundaryCondition,
         length: f64,
         terms: usize,
-        interior: &[f64],
-        edge_sections: bool,
+        nodes: &[f64],
+        edge_start: Option<usize>,
     ) -> Self {
-        let functions = PiecewiseLegendre::new(condition, terms, interior, edge_sections);
-        let max_degree = functions.functions.iter().flatten().map(|piece| piece.degree + 2).max().unwrap_or(0).max(3);
-        let (points, weights) = gauss_rule(max_degree + 1);
-        let polynomials: Vec<Vec<f64>> = points
-            .iter()
-            .map(|x| {
-                let mut p = vec![0.0; max_degree + 1];
-                legendre(*x, &mut p);
-                p
-            })
-            .collect();
-        let mut ix = vec![0.0; terms];
-        let mut integrals = Integrals::zeros(terms);
-        let mut samples = Samples::new(terms, points.len());
-        for section in 0..functions.limits.len() - 1 {
-            let h = 0.5 * (functions.limits[section + 1] - functions.limits[section]);
-            let mut active = Vec::with_capacity(terms);
-            for (i, pieces) in functions.functions.iter().enumerate() {
-                let mut found = false;
-                for piece in pieces.iter().filter(|piece| piece.section == section) {
-                    for d in 0..3 {
-                        let row = samples.at(active.len(), d);
-                        for (q, x) in points.iter().enumerate() {
-                            let value = piece.evaluate(*x, &polynomials[q], d) / h.powi(d as i32);
-                            row[q] = if found { row[q] + value } else { value };
-                        }
-                    }
-                    found = true;
-                }
-                if found {
-                    active.push(i);
-                }
-            }
-            for (s, &i) in active.iter().enumerate() {
-                ix[i] += h * samples.at(s, 0).iter().zip(&weights).map(|(f, w)| f * w).sum::<f64>();
-            }
-            integrals.add(&samples, &active, &weights, h, &functions.parities);
-        }
-        integrals.finish();
+        let (functions, sampled) = NestedLegendre::new(condition, terms, nodes, edge_start);
         Boundary {
             a: length,
             terms,
+            ix: sampled.values.iter().map(|[f, ..]| dot(f, &sampled.weights)).collect(),
+            integrals: Integrals::over(&sampled, &functions.parities),
             parities: functions.parities.clone(),
-            ix,
-            integrals,
             functions: Functions::Legendre(functions),
         }
     }
@@ -371,8 +326,8 @@ impl Boundary {
 
     /// Second derivative d2X_i/dx2. This is what the plate curvatures are built
     /// from, and through them every layer strain, layer stress and reserve
-    /// factor the deformation module reports. On the limit of two polynomial
-    /// sections, where it may jump, the value of the left one.
+    /// factor the deformation module reports. At a stiffener, where it may
+    /// jump, the value to the left.
     pub fn wdx2(&self, i: usize, x: f64) -> f64 {
         self.value(i, x, 2) / (self.a * self.a)
     }
@@ -398,65 +353,40 @@ impl Boundary {
     }
 }
 
-/// Function values at the quadrature points: `[function][derivative][point]`.
-struct Samples {
-    points: usize,
-    data: Vec<f64>,
-}
-
-impl Samples {
-    fn new(functions: usize, points: usize) -> Self {
-        Samples { points, data: vec![0.0; 3 * functions * points] }
-    }
-
-    fn at(&mut self, i: usize, derivative: usize) -> &mut [f64] {
-        let from = (3 * i + derivative) * self.points;
-        &mut self.data[from..from + self.points]
-    }
-
-    fn get(&self, i: usize, derivative: usize) -> &[f64] {
-        let from = (3 * i + derivative) * self.points;
-        &self.data[from..from + self.points]
-    }
-}
-
 impl Integrals {
-    fn zeros(terms: usize) -> Self {
-        let zeros = || vec![0.0; terms * terms];
-        Integrals { ixx: zeros(), ixdx: zeros(), ixdx2: zeros(), idxdx: zeros(), idxdx2: zeros(), idx2dx2: zeros() }
-    }
-
-    /// Adds the integrals over one section of half length `h`. `active` names
-    /// the function behind each row of samples.
-    fn add(&mut self, samples: &Samples, active: &[usize], weights: &[f64], h: f64, parities: &[i8]) {
-        use crate::mathtools::dense::dot;
+    fn over(sampled: &Sampled, parities: &[i8]) -> Self {
         let terms = parities.len();
-        let mut weighted = [vec![0.0; weights.len()], vec![0.0; weights.len()], vec![0.0; weights.len()]];
-        for (s, &i) in active.iter().enumerate() {
-            for (d, row) in weighted.iter_mut().enumerate() {
-                for ((g, f), w) in row.iter_mut().zip(samples.get(s, d)).zip(weights) {
-                    *g = h * w * f;
+        let zeros = || vec![0.0; terms * terms];
+        let mut result =
+            Integrals { ixx: zeros(), ixdx: zeros(), ixdx2: zeros(), idxdx: zeros(), idxdx2: zeros(), idx2dx2: zeros() };
+        let mut weighted: [Vec<f64>; 3] = std::array::from_fn(|_| vec![0.0; sampled.weights.len()]);
+        for (i, function) in sampled.values.iter().enumerate() {
+            for (row, values) in weighted.iter_mut().zip(function) {
+                for ((g, f), w) in row.iter_mut().zip(values).zip(&sampled.weights) {
+                    *g = w * f;
                 }
             }
-            for (t, &p) in active.iter().enumerate() {
+            for (p, [value, first, second]) in sampled.values.iter().enumerate() {
                 let at = i * terms + p;
                 // Even times odd integrates to zero, and each derivative turns
                 // one into the other.
                 let product = parities[i] * parities[p];
                 if product >= 0 {
-                    self.ixdx2[at] += dot(&weighted[0], samples.get(t, 2));
+                    result.ixdx2[at] = dot(&weighted[0], second);
                     if p <= i {
-                        self.ixx[at] += dot(&weighted[0], samples.get(t, 0));
-                        self.idxdx[at] += dot(&weighted[1], samples.get(t, 1));
-                        self.idx2dx2[at] += dot(&weighted[2], samples.get(t, 2));
+                        result.ixx[at] = dot(&weighted[0], value);
+                        result.idxdx[at] = dot(&weighted[1], first);
+                        result.idx2dx2[at] = dot(&weighted[2], second);
                     }
                 }
                 if product <= 0 {
-                    self.ixdx[at] += dot(&weighted[0], samples.get(t, 1));
-                    self.idxdx2[at] += dot(&weighted[1], samples.get(t, 2));
+                    result.ixdx[at] = dot(&weighted[0], first);
+                    result.idxdx2[at] = dot(&weighted[1], second);
                 }
             }
         }
+        result.finish();
+        result
     }
 
     /// Fills the upper halves and turns rounding errors into zeros. Most of the
@@ -584,16 +514,16 @@ mod tests {
                     }
                 }
             }
-            for sections in [&[][..], &[0.3], &[0.25, 0.75]] {
-                let b = Boundary::legendre(bc, a, 40, sections, false);
+            for nodes in [&[][..], &[0.3], &[0.25, 0.75]] {
+                let b = Boundary::legendre(bc, a, 40, nodes, Some(12));
                 for i in 0..40 {
                     let size = amplitude(&b, i);
                     for (edge, x) in [(code[0], 0.0), (code[1], a)] {
                         if edge != b'F' {
-                            assert!(b.wx(i, x).abs() < 1e-12 * size, "{} {sections:?} w({x}) {i}", bc.code());
+                            assert!(b.wx(i, x).abs() < 1e-11 * size, "{} {nodes:?} w({x}) {i}", bc.code());
                         }
                         if edge == b'C' {
-                            assert!(b.wdx(i, x).abs() < 1e-10 * size, "{} {sections:?} w'({x}) {i}", bc.code());
+                            assert!(b.wdx(i, x).abs() < 1e-10 * size, "{} {nodes:?} w'({x}) {i}", bc.code());
                         }
                     }
                 }
@@ -617,7 +547,7 @@ mod tests {
     }
 
     /// The derivatives must belong to the same function `wx` evaluates, for
-    /// both families, across the limits of sections as well.
+    /// both families, beside a stiffener as well.
     #[test]
     fn derivatives_agree_with_difference_quotients() {
         let a = 1.3;
@@ -625,9 +555,9 @@ mod tests {
         for bc in BoundaryCondition::ALL {
             for b in [
                 Boundary::new(bc, a, 10),
-                Boundary::legendre(bc, a, 10, &[], false),
-                Boundary::legendre(bc, a, 14, &[0.31, 0.62], false),
-                Boundary::legendre(bc, a, 14, &[0.02, 0.98], true),
+                Boundary::legendre(bc, a, 10, &[], None),
+                Boundary::legendre(bc, a, 14, &[0.31, 0.62], None),
+                Boundary::legendre(bc, a, 14, &[0.45, 0.55], None),
             ] {
                 for i in 0..b.terms() {
                     let size = amplitude(&b, i) * (40.0 / a);
@@ -649,7 +579,7 @@ mod tests {
         let a = 1.6;
         let steps = 4000;
         for bc in BoundaryCondition::ALL {
-            let b = Boundary::legendre(bc, a, 12, &[0.25, 0.75], false);
+            let b = Boundary::legendre(bc, a, 12, &[0.25, 0.75], None);
             let ixx = b.integrals(Product::XX);
             let ixdx = b.integrals(Product::XDx);
             let idxdx = b.integrals(Product::DxDx);
@@ -665,9 +595,9 @@ mod tests {
                     }
                     let size = |m: &[f64], i: usize| m[i * 12 + i].sqrt();
                     let at = i * 12 + p;
-                    assert!((ixx[at] - sums[0]).abs() < 1e-4 * size(&ixx, i) * size(&ixx, p));
-                    assert!((ixdx[at] - sums[1]).abs() < 1e-4 * size(&ixx, i) * size(&idxdx, p));
-                    assert!((idxdx[at] - sums[2]).abs() < 1e-4 * size(&idxdx, i) * size(&idxdx, p));
+                    assert!((ixx[at] - sums[0]).abs() <= 1e-4 * size(&ixx, i) * size(&ixx, p));
+                    assert!((ixdx[at] - sums[1]).abs() <= 1e-4 * size(&ixx, i) * size(&idxdx, p));
+                    assert!((idxdx[at] - sums[2]).abs() <= 1e-4 * size(&idxdx, i) * size(&idxdx, p));
                 }
             }
         }
@@ -679,8 +609,8 @@ mod tests {
         for bc in BoundaryCondition::ALL {
             for b in [
                 Boundary::new(bc, 1.0, 20),
-                Boundary::legendre(bc, 1.0, 15, &[], false),
-                Boundary::legendre(bc, 1.0, 15, &[0.2, 0.8], true),
+                Boundary::legendre(bc, 1.0, 20, &[], Some(12)),
+                Boundary::legendre(bc, 1.0, 20, &[0.5, 0.8, 0.2], Some(12)),
             ] {
                 for i in 0..b.terms() {
                     let parity = f64::from(b.parity(i));
