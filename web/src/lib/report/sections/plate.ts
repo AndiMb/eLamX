@@ -14,6 +14,8 @@ import { scaleBounds } from "../../plateScene/scale";
 import { anchorFraction, legendTicks } from "../../plateScene/legend";
 import type { PlateLegendSpec, PlateViewLoad } from "../../plateScene/assemble";
 import { createQuantityFormatter } from "../../quantityFormat";
+import type { ProofAnswer } from "../../../components/details/results";
+import { deflectionVerdict } from "../../deflectionVerdict";
 import { shearIgnored } from "../../strengthText";
 import { loadCasesOf } from "../../../store/laminateAtoms";
 
@@ -158,6 +160,35 @@ function vibrationBlocks(results: LaminateResults, { name, outcome, shape }: Lam
   }
   blocks.push(...derivation(ctx, vibrationFormula(result.fundamental_frequency, { m: input.m, n: input.n }, ctx)));
   return blocks;
+}
+
+/** Plates with an allowable deflection, as a reserve factor: the deflection
+ *  grows with the load. */
+export function deflectionAnswers(results: LaminateResults, ctx: ReportContext): { name: string; answer: ProofAnswer }[] {
+  const { t } = ctx;
+  return results.deformation.flatMap(({ name, outcome }) => {
+    const limit = outcome.input.max_displacement_z;
+    if (!(limit > 0)) return [];
+    const verdict =
+      "result" in outcome
+        ? deflectionVerdict(outcome.input, {
+            maxDeflection: outcome.result.max_deflection,
+            minDeflection: outcome.result.min_deflection,
+            symmetryWarning: outcome.result.symmetry_warning,
+          })
+        : { state: "unknown" as const };
+    const answer: ProofAnswer = { reserve: null, complete: false, unloaded: verdict.state === "unloaded", detail: "" };
+    if ("magnitude" in verdict) {
+      answer.reserve = limit / verdict.magnitude;
+      answer.complete = verdict.doubts.length === 0;
+      answer.detail = [
+        `|w|max = ${deflection(verdict.magnitude, limit, ctx)}`,
+        t("plates.deflection.limit", { value: enteredQuantity(ctx, "thickness", limit) }),
+        ...verdict.doubts.map((doubt) => t(`plates.deflection.reason.${doubt}`)),
+      ].join(" · ");
+    }
+    return [{ name: calculationTitle(t("report.section.deformation"), name), answer }];
+  });
 }
 
 export function deformationSection(results: LaminateResults, ctx: ReportContext): Block[] {

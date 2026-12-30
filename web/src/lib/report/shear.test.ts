@@ -43,6 +43,34 @@ async function report(locale: Locale, change: { q?: number; bare?: boolean; comp
   return { blocks, rows: blocks.flatMap((b: Block) => (b.t === "keyValue" ? b.rows : [])), text: JSON.stringify(blocks), clt: collected.laminates[0].cases[0].clt! };
 }
 
+describe("a plate with an allowable deflection in the report", () => {
+  it.each([
+    [1e-4, "nicht erfüllt"],
+    [1000, "erfüllt"],
+    [0, null],
+  ])("is in the overview with it: %s mm", async (allowable, state) => {
+    const project = await importProject(readFileSync(fileURLToPath(new URL("../../../../elamx-core/core/tests/golden/reference.elamx", import.meta.url)), "utf8"));
+    const [id, input] = Object.entries(project.deformations)[0];
+    input.max_displacement_z = allowable;
+    // Small enough for a linear calculation.
+    for (const load of input.loads) load.force = 1e-5;
+    const template: ReportTemplate = { ...defaultReportTemplate(), sections: ["deformation"], laminates: [id], detail: "results" };
+    const collected = await collectResults(template, project, elamx, () => "");
+    const ctx = { t: (k: never, p: never) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf" as const, detail: "results" as const };
+    const { sections } = buildReport(template, collected, ctx as never, { projectName: "", author: "", date: new Date(0), version: "" });
+    const table = sections.find((s) => s.id === "overview")?.blocks[0];
+    // The laminate has a second plate, with a limit of its own.
+    const row = (table as Extract<Block, { t: "table" }>).table.rows.find((r) => r[1] !== "Durchbiegung: GM-Verformung-Grenze");
+    if (state === null) return expect(row).toBeUndefined();
+    if (!row) throw new Error("no row");
+    const outcome = collected.laminates[0].deformation[0].outcome;
+    const most = "result" in outcome ? Math.abs(outcome.result.max_deflection) : NaN;
+    expect(row[2]).toBeCloseTo(allowable / most, 9);
+    expect(row[3]).toBe(state);
+    expect(row[4]).toMatch(/^\|w\|max = .* mm · Grenze /);
+  });
+});
+
 /** The first table: what is checked, what comes of it, and what governs. */
 function overview(blocks: Block[]) {
   const [first] = blocks;

@@ -18,7 +18,10 @@ import * as coreError from "./coreError";
 
 export const PARTS = { plates, strength, parts, materialPage, comparison, rawData, offline, sandwich, draping, boltedJoint, bondedJoint, profile, testEvaluation, coreError };
 
-export const partsEn = {
+// Functions, because the bundler leaves out one that is not called, but not a
+// list put together: each catalog takes its own language only (see
+// vite/oneLanguage.ts).
+export const partsEn = () => ({
   ...plates.en,
   ...strength.en,
   ...parts.en,
@@ -33,9 +36,9 @@ export const partsEn = {
   ...profile.en,
   ...testEvaluation.en,
   ...coreError.en,
-};
+});
 
-export const partsDe = {
+export const partsDe = () => ({
   ...plates.de,
   ...strength.de,
   ...parts.de,
@@ -50,4 +53,4 @@ export const partsDe = {
   ...profile.de,
   ...testEvaluation.de,
   ...coreError.de,
-} satisfies Record<keyof typeof partsEn, string>;
+}) satisfies Record<keyof ReturnType<typeof partsEn>, string>;

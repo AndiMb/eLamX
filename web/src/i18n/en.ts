@@ -1493,7 +1493,7 @@ export const en = {
   "input.range": "{min} to {max}",
   "laminate.copyToCompare": "Copy and compare",
   "laminate.copyToCompare.hint": "Change the copy; both are in the comparison",
-  "layerResults.hint": "Top and bottom of each ply, in the local UD coordinate system. Press a ply for its failure mode, stiffnesses and failure body.",
+  "layerResults.hint": "Values in the local UD coordinate system. Press a ply for its failure mode, stiffnesses and failure body.",
   "layerResults.open": "Ply {nr} in detail",
   "layerResults.quantity": "Quantity shown",
   "layerResults.stress": "Stresses",
@@ -1561,5 +1561,5 @@ export const en = {
   "tree.actions": "Actions for {name}",
   "tree.hidden.one": "{count} more calculation from the file: kept, not shown here",
   "tree.hidden.other": "{count} more calculations from the file: kept, not shown here",
-  ...partsEn,
+  ...partsEn(),
 } as const;

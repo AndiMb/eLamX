@@ -7,6 +7,7 @@ import { METRIC_LABEL_KEYS, toMetric } from "../../failureMetric";
 import type { CollectedResults } from "../collect";
 import { calculationTitle, type ReportContext } from "../context";
 import type { Block, SectionKind } from "../model";
+import { deflectionAnswers } from "./plate";
 import { proofAnswers } from "./proofs";
 import { strengthAnswer } from "./results";
 
@@ -37,6 +38,7 @@ export function overviewSection({ laminates }: CollectedResults, wants: (kind: S
         });
       }
     }
+    if (wants("deformation")) checks.push(...deflectionAnswers(laminate, ctx));
     if (wants("proofs")) checks.push(...proofAnswers(laminate, ctx));
     return checks.map(({ name, answer }) => {
       const state = proofState(answer);

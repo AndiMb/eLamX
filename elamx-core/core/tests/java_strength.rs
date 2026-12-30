@@ -1,6 +1,7 @@
 //! Strength with several criteria and load levels, shear between the plies and
 //! unfolding of corners and tubes against eLamX's own classes, like `java_details.rs`.
-//! The dump program is `golden/java/DumpStrength.java`, for tubes `DumpTube.java`.
+//! The dump program is `golden/java/DumpStrength.java`, for tubes `DumpTube.java`,
+//! for failure bodies `DumpBody.java`.
 
 #[path = "common/dump.rs"]
 mod dump;
@@ -141,4 +142,40 @@ fn ply_thicknesses_match_elamx() {
         json!({"input": {"areal_weight": number(0), "content": {"given": words[1], "value": number(2)},
                          "fibre_density": number(3), "matrix_density": number(4)}})
     });
+}
+
+/// First ply failure counts the load levels, final failure goes by the actual
+/// load, both with the second criterion.
+#[test]
+fn failure_bodies_with_load_levels_match_elamx() {
+    use elamx_core::failure::{default_criterion_registry, laminate_envelope, LaminateEnvelopeInput, LaminateFailureKind};
+    let (registry, materials) = (default_criterion_registry(), materials());
+    let (mut points, mut other_ply) = (0, 0);
+    let mut wrong = Vec::new();
+    for case in dump::cases(include_str!("golden/java/body_java.txt")) {
+        let laminate = laminate(case.one("laminate"));
+        for body in case.all("body") {
+            let mut words = body.split(' ');
+            let kind = if words.next() == Some("0") { LaminateFailureKind::FirstPly } else { LaminateFailureKind::Final };
+            let input = LaminateEnvelopeInput { kind, alpha_steps: 4, beta_steps: 4 };
+            let got = laminate_envelope(&laminate, &materials, &registry, &input).unwrap();
+            let expected: Vec<&str> = words.collect();
+            assert_eq!(got.points.iter().flatten().count(), expected.len());
+            for (point, expected) in got.points.iter().flatten().zip(expected) {
+                let (factor, ply) = expected.split_once(',').unwrap();
+                let (factor, ply): (f64, usize) = (factor.parse().unwrap(), ply.parse().unwrap());
+                let length = point.load.unwrap().iter().map(|v| v * v).sum::<f64>().sqrt();
+                points += 1;
+                other_ply += usize::from(point.layer != Some(ply));
+                if (length - factor).abs() > 1e-9 * factor {
+                    wrong.push(format!("case {} {kind:?}: Java {factor}, here {length}", case.one("case")));
+                }
+            }
+        }
+    }
+    assert_eq!(points, 80 * 2 * 25);
+    assert!(wrong.is_empty(), "{} of {points}:\n{}", wrong.len(), wrong[..wrong.len().min(5)].join("\n"));
+    // Plies that fail together to the last digits: which is named is chance.
+    println!("{other_ply} of {points} points name another ply");
+    assert!(other_ply * 10 < points, "{other_ply} of {points} points name another ply");
 }

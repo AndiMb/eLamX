@@ -4,7 +4,7 @@ exports[`the reference project's report > has the structure the template asks fo
 [
   {
     "blocks": [
-      "table Übersicht der Reservefaktoren (5x12)",
+      "table Übersicht der Reservefaktoren (5x13)",
     ],
     "id": "overview",
     "title": "Übersicht der Reservefaktoren",

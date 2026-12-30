@@ -1471,7 +1471,7 @@ export const de: Messages = {
   "input.range": "{min} bis {max}",
   "laminate.copyToCompare": "Kopieren und vergleichen",
   "laminate.copyToCompare.hint": "Die Kopie ändern, beide stehen im Vergleich",
-  "layerResults.hint": "Je Lage oben und unten, im lokalen Faserkoordinatensystem. Lage antippen: Versagensmode, Steifigkeiten und Versagenskörper.",
+  "layerResults.hint": "Werte im lokalen Faserkoordinatensystem. Lage antippen: Versagensmode, Steifigkeiten und Versagenskörper.",
   "layerResults.open": "Lage {nr} im Einzelnen",
   "layerResults.quantity": "Gezeigte Größe",
   "layerResults.stress": "Spannungen",
@@ -1539,5 +1539,5 @@ export const de: Messages = {
   "tree.actions": "Aktionen für {name}",
   "tree.hidden.one": "{count} weitere Berechnung aus der Datei: bleibt erhalten, wird hier nicht gezeigt",
   "tree.hidden.other": "{count} weitere Berechnungen aus der Datei: bleiben erhalten, werden hier nicht gezeigt",
-  ...partsDe,
+  ...partsDe(),
 };

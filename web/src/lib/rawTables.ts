@@ -9,7 +9,7 @@ import type { Locale } from "../i18n";
 import type { Quantity } from "./generated/Quantity";
 import type { RawData } from "./generated/RawData";
 import type { RawNumber } from "./generated/RawNumber";
-import { symbolIn } from "./rawSymbols";
+import { labelIn, symbolIn } from "./rawSymbols";
 import type { Translate } from "./tables";
 
 export interface RawTablesContext {
@@ -41,7 +41,7 @@ const listKey = ({ axes: [axis] }: Quantity) => JSON.stringify([axis.name, axis.
 export function quantityTables(quantities: readonly Quantity[], { t, locale }: RawTablesContext): TableModel[] {
   // The core's R∥t is R∥,z on the German pages.
   const name = (label: string) =>
-    label.replace(/^(R[∥⊥])([tc])$/, (_, base, sense) => `${base},${t(sense === "t" ? "material.sym.tension" : "material.sym.compression")}`);
+    labelIn(label, locale).replace(/^(R[∥⊥])([tc])$/, (_, base, sense) => `${base},${t(sense === "t" ? "material.sym.tension" : "material.sym.compression")}`);
   const tables: TableModel[] = [];
   const single = quantities.filter((q) => q.axes.length === 0);
   if (single.length > 0) {
@@ -94,7 +94,7 @@ export function quantityTables(quantities: readonly Quantity[], { t, locale }: R
         const labels: string[] = [];
         let rest = row;
         for (const axis of [...down].reverse()) {
-          labels.unshift(axis.labels[rest % axis.labels.length]);
+          labels.unshift(name(axis.labels[rest % axis.labels.length]));
           rest = Math.floor(rest / axis.labels.length);
         }
         const start = row * across.length;

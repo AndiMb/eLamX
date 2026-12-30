@@ -225,7 +225,7 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
 
         <div className="module-results">
           <ShearIgnored laminateId={laminateId} />
-          <LevelsIgnored laminateId={laminateId} />
+          {kind === "final" && <LevelsIgnored laminateId={laminateId} />}
           {state.state === "hasError" && (
             <p className="error">{t("laminateFailure.error", { message: String(state.error) })}</p>
           )}

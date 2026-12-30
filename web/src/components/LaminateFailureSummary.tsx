@@ -35,7 +35,7 @@ export function LaminateFailureSummary({ laminateId }: { laminateId: string }) {
   const locale = useLocale();
 
   const { layers } = useAtomValue(laminateConfigFamily(laminateId));
-  const scope = [t("strength.body.scope"), loadCase.transverse ? shearIgnored(loadCase, t, locale) : null, hasLoadLevel(layers) ? t("strength.levels.ignored") : null].filter(Boolean).join(" ");
+  const scope = [t("strength.body.scope"), loadCase.transverse ? shearIgnored(loadCase, t, locale) : null, kind === "final" && hasLoadLevel(layers) ? t("strength.levels.ignored") : null].filter(Boolean).join(" ");
   if (state.state === "hasError" || cltError) {
     const detail = t("coreError.plain", { message: state.state === "hasError" ? String(state.error) : cltError! });
     return <ResultLine tone="fails" verdict={t("results.none")} detail={detail} scope={scope} />;

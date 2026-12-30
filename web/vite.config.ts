@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { packedCore } from './vite/packedCore.ts'
+import { oneLanguage } from './vite/oneLanguage.ts'
 import { onlyWoff2, release } from './vite/release.ts'
 import { startChunks } from './vite/startChunk.ts'
 
@@ -50,7 +51,7 @@ export default defineConfig({
   // Relative addresses: the same build runs at the root of a server, under a
   // path such as /eLamX/ and in the desktop shell.
   base: './',
-  plugins: [react(), packedCore(), onlyWoff2(), contentSecurityPolicy, release()],
+  plugins: [react(), packedCore(), oneLanguage(), onlyWoff2(), contentSecurityPolicy, release()],
   build: { rolldownOptions: { output: { codeSplitting: { groups: startChunks() } } } },
   worker: { format: 'es', plugins: () => [packedCore()] },
   // MathJax's font ranges are loaded by path (see lib/report/pdf/math.ts) and

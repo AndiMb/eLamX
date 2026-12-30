@@ -11,13 +11,15 @@
 //! Two failure definitions, as in the original:
 //!
 //! - `FirstPly` stops at the first ply to fail, in any mode. Conservative, and
-//!   the surface a certification case is usually argued against.
+//!   the surface a certification case is usually argued against. The criteria
+//!   count with their load levels, as in the plies' reserve factors.
 //! - `Final` keeps going: a ply that fails between the fibres has its
 //!   transverse and shear stiffness set to zero, the laminate is reassembled
 //!   without it, and the load is pushed further. It stops at the first failure
 //!   that is not between the fibres, when every ply has failed between them,
 //!   or when what is left has no stiffness to speak of. The reported load is
-//!   the largest the laminate carried anywhere along that path.
+//!   the largest the laminate carried anywhere along that path. Damage comes
+//!   about under the actual load, so there are no load levels here.
 //!
 //! The degradation is a hard zero here, not the small factor
 //! `clt::last_ply_failure` uses - two modules of the original, two conventions,
@@ -354,7 +356,8 @@ struct Ply<'a> {
     intact: PlyState,
     /// After failure between the fibres.
     matrix_failed: PlyState,
-    criteria: Vec<(&'a dyn Criterion, Parameters)>,
+    /// Each with its load level.
+    criteria: Vec<(&'a dyn Criterion, Parameters, f64)>,
     context: LayerContext,
     transform: [[f64; 3]; 3],
     thickness: f64,
@@ -369,10 +372,11 @@ impl Ply<'_> {
             let global: [f64; 3] = std::array::from_fn(|i| strains[i] + z * strains[i + 3]);
             let strain = multiply(&self.transform, &global);
             let local = StressStrainState { stress: multiply(&state.q_local, &strain), strain };
-            for (criterion, parameters) in &self.criteria {
-                let verdict = criterion
+            for (criterion, parameters, level) in &self.criteria {
+                let mut verdict = criterion
                     .evaluate(&state.material, parameters, Some(&self.context), &local)
                     .map_err(|e| LaminateEnvelopeError::Criterion(e.to_string()))?;
+                verdict.factor /= level;
                 if super::is_more_critical(verdict.factor, worst.factor) {
                     worst = verdict;
                 }
@@ -438,9 +442,10 @@ impl<'a> FailureBody<'a> {
             // The ply's whole list, primary first: the minimum over it is the
             // ply's reserve factor, a tie going to the earlier criterion.
             let resolved = layer
-                .criterion_ids(primary)
+                .checks(primary)
                 .into_iter()
-                .map(|id| {
+                .map(|(id, level)| {
+                    let level = if kind == LaminateFailureKind::FirstPly { level } else { 1.0 };
                     let criterion = criteria
                         .get(id)
                         .ok_or_else(|| LaminateEnvelopeError::MissingCriterion(id.to_string()))?
@@ -450,7 +455,7 @@ impl<'a> FailureBody<'a> {
                         .map_err(|e| LaminateEnvelopeError::Criterion(e.to_string()))?;
                     match criterion.input_error(source, &parameters) {
                         Some(note) => Err(LaminateEnvelopeError::NoReserveFactor { layer: index, note }),
-                        None => Ok((criterion, parameters)),
+                        None => Ok((criterion, parameters, level)),
                     }
                 })
                 .collect::<Result<Vec<_>, _>>()?;

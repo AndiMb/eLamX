@@ -2,7 +2,7 @@
 export const en = {
   "strength.atLevel": "{name} (j = {level})",
   "strength.level.of": "Load level j for {name}",
-  "strength.level.hint": "Load level j: share of the load at which the criterion has to hold; the reserve factor is divided by it. Example: 0.667 for a criterion that need only hold at limit load. At most {max}. Last ply failure uses all criteria, but no load level.",
+  "strength.level.hint": "Load level j: share of the load at which the criterion has to hold; the reserve factor is divided by it. Example: 0.667 for a criterion that need only hold at limit load. At most {max}. Last ply failure and the failure body “Last Ply Failure” use all criteria, but no load level.",
   "strength.criteria.older": "eLamX² up to 3.3 knows only the first criterion and no load level, so it shows a reserve factor that is too large. Newer ones also know the second.",
   "strength.shear": "Interlaminar shear from transverse forces",
   "strength.governingMiddle": "{ply} in its middle, {mode}",
@@ -107,7 +107,7 @@ export const en = {
 export const de: Record<keyof typeof en, string> = {
   "strength.atLevel": "{name} (j = {level})",
   "strength.level.of": "Lastniveau j für {name}",
-  "strength.level.hint": "Lastniveau j: Anteil der Last, bei dem das Kriterium erfüllt sein muss; der Reservefaktor wird dadurch geteilt. Beispiel: 0,667 für ein Kriterium, das nur bei sicherer Last gelten muss. Höchstens {max}. Das Letztlagenversagen nutzt alle Kriterien, aber kein Lastniveau.",
+  "strength.level.hint": "Lastniveau j: Anteil der Last, bei dem das Kriterium erfüllt sein muss; der Reservefaktor wird dadurch geteilt. Beispiel: 0,667 für ein Kriterium, das nur bei sicherer Last gelten muss. Höchstens {max}. Das Letztlagenversagen und der Versagenskörper „Last Ply Failure“ nutzen alle Kriterien, aber kein Lastniveau.",
   "strength.criteria.older": "eLamX² bis 3.3 kennt nur das erste Kriterium und kein Lastniveau, zeigt also einen zu großen Reservefaktor. Neuere kennen auch das zweite.",
   "strength.shear": "Interlaminarer Schub aus Querkräften",
   "strength.governingMiddle": "{ply} in der Schichtmitte, {mode}",

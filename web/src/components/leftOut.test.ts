@@ -17,8 +17,10 @@ import { cltStaleFamily } from "../store/derivedAtoms";
 import { deformationInputFamily, deformationSummaryFamily } from "../store/deformationAtoms";
 import { knownReservesFamily, plyMiddleFamily, strengthVerdictFamily } from "../store/knownReservesAtoms";
 import { addLaminateAtom, laminateConfigFamily, laminateIdsAtom, type LoadCase } from "../store/laminateAtoms";
+import { envelopeChoiceFamily, laminateEnvelopeRayKey, loadableLaminateEnvelopeRayFamily } from "../store/laminateEnvelopeAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { projectSnapshotAtom } from "../store/projectAtoms";
+import { LaminateFailureSummary } from "./LaminateFailureSummary";
 import { LayerDetailPanel } from "./LayerDetailPanel";
 import { LayerResultsPanel } from "./LayerResultsPanel";
 
@@ -117,15 +119,29 @@ describe("the middle of a ply", () => {
 describe("calculations without load levels and shear", () => {
   const all = { ...PULLED, transverse: { q_x: 10, q_y: 0 } };
 
-  it.each(["lastPlyFailure", "laminateFailure"] as const)("say so, and only then: %s", async (moduleId) => {
+  // First ply failure counts the load levels, as eLamX does.
+  it.each([
+    ["lastPlyFailure", null, true],
+    ["laminateFailure", "final", true],
+    ["laminateFailure", "first_ply", false],
+  ] as const)("say so, and only then: %s %s", async (moduleId, kind, ignored) => {
+    const choose = (id: string) => kind && store.set(envelopeChoiceFamily(id), (c) => ({ ...c, kind }));
     const simple = laminate([{}, { angle: 90 }], PULLED);
     await solved(simple);
+    choose(simple);
     expect(await page(simple, moduleId)).not.toMatch(/nicht berücksichtigt/);
     // The level of the second criterion counts as well.
     for (const layer of [{ criterionLevel: 0.667 }, { extraCriteria: ["hashin" as const], extraLevels: [0.667] }]) {
       const id = laminate([layer, { angle: 90 }], all);
       await solved(id);
-      expect(await page(id, moduleId)).toMatch(LEVELS);
+      choose(id);
+      if (kind) {
+        store.sub(loadableLaminateEnvelopeRayFamily(laminateEnvelopeRayKey(id, kind)), () => {});
+        const summary = () => render(createElement(LaminateFailureSummary, { laminateId: id }));
+        await vi.waitFor(() => expect(summary()).toMatch(SHEAR));
+        expect(LEVELS.test(summary())).toBe(ignored);
+      }
+      expect(LEVELS.test(await page(id, moduleId))).toBe(ignored);
       expect(await page(id, moduleId)).toMatch(SHEAR);
     }
   });
