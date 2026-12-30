@@ -3,7 +3,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { NavLink } from "react-router-dom";
 import { FileSearch, Layers, Plus } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
-import { activeAnalysisIndex, selectAnalysisAtom } from "../store/analysisAtoms";
+import { activeAnalysisIndex } from "../store/analysisAtoms";
 import { laminateCalculationsFamily, placeAtom, type CalculationEntry } from "../store/workspaceAtoms";
 import { expandedStack, shortStackNotation } from "../lib/angleStack";
 import { MODULE_REGISTRY, modulePath, type ModuleType } from "../lib/moduleRegistry";
@@ -98,7 +98,6 @@ function CalculationTabs({ laminateId, moduleId }: { laminateId: string; moduleI
   const t = useT();
   const calculations = useAtomValue(laminateCalculationsFamily(laminateId)).filter((entry) => isAvailable(entry.kind));
   const active = useAtomValue(activeAnalysisIndex(moduleId ?? "clt", laminateId));
-  const select = useSetAtom(selectAnalysisAtom);
   const menu = useCalculationMenu(laminateId);
   // A view opened without being attached still needs its tab while it is on.
   const shown: CalculationEntry[] = [{ kind: "clt", index: 0, name: "" }, ...calculations];
@@ -121,8 +120,8 @@ function CalculationTabs({ laminateId, moduleId }: { laminateId: string; moduleI
         return (
           <NavLink
             key={`${kind}-${index}`}
-            to={modulePath(mod, laminateId)}
-            onClick={() => select({ kind, ownerId: laminateId, index })}
+            to={calculations.filter((c) => c.kind === kind).length > 1 ? modulePath(mod, laminateId, index) : modulePath(mod, laminateId)}
+            aria-current={kind === moduleId && index === active ? "page" : "false"}
             className={({ isActive }) => `calculation-tab${isActive && index === active ? " active" : ""}`}
           >
             <Icon size={16} aria-hidden="true" /> {name || t(mod.labelKey)}

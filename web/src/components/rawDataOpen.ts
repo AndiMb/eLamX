@@ -11,14 +11,22 @@ export function useRawDataOpen() {
   return {
     isOpen,
     open: () => {
-      if (!isOpen) setParams({ [PARAM]: "1" });
+      if (!isOpen) setParams((now) => new URLSearchParams([...now, [PARAM, "1"]]));
     },
     close: () => {
       if (!isOpen) return;
       // Back to the entry it was opened from; a page opened with the raw data
       // already showing has none, and just drops the parameter.
       if ((window.history.state as { idx?: number } | null)?.idx) navigate(-1);
-      else setParams({}, { replace: true });
+      else {
+        setParams(
+          (now) => {
+            now.delete(PARAM);
+            return now;
+          },
+          { replace: true },
+        );
+      }
     },
   };
 }

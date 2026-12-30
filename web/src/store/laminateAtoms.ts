@@ -25,7 +25,7 @@ import {
   type LayerRow,
 } from "../lib/constants";
 import { emptyLoads, type LoadsDto } from "../lib/types";
-import { DEFAULT_MATERIAL_ID } from "./materialsAtoms";
+import { DEFAULT_MATERIAL_ID, lastMaterialAtom, materialsAtom } from "./materialsAtoms";
 import { t } from "../i18n";
 import type { AnalysisEntry } from "./analyses";
 import { comparisonVariantsAtom } from "./comparisonAtoms";
@@ -245,7 +245,14 @@ const storage = {
 
 export const laminateStorageKey = (id: string) => `elamx.laminate.${id}`;
 
-export const laminateIdsAtom = atomWithStorage<string[]>("elamx.laminateIds", [DEFAULT_LAMINATE_ID]);
+// Read at once: on a reload the page of a laminate must not take it for one
+// that is gone.
+export const laminateIdsAtom = atomWithStorage<string[]>(
+  "elamx.laminateIds",
+  [DEFAULT_LAMINATE_ID],
+  createJSONStorage<string[]>(() => localStorage),
+  { getOnInit: true },
+);
 
 export const laminateConfigFamily = atomFamily((id: string) =>
   atomWithStorage<LaminateConfig>(
@@ -339,7 +346,12 @@ export const laminateExistsFamily = atomFamily((id: string) =>
   atom((get) => get(laminateIdsAtom).includes(id)),
 );
 
-export const addLaminateAtom = atom(null, (get, set, materialId: string) => {
+/** Without a material it takes the one last looked at - which is the one just
+ *  created - or the first. */
+export const addLaminateAtom = atom(null, (get, set, chosen?: string) => {
+  const materials = get(materialsAtom);
+  const last = get(lastMaterialAtom);
+  const materialId = chosen ?? (materials.some((m) => m.id === last) ? last! : (materials[0]?.id ?? ""));
   const id = crypto.randomUUID();
   const name = t("default.laminateName", { nr: get(laminateIdsAtom).length + 1 });
   set(laminateConfigFamily(id), defaultLaminateConfig(id, name, materialId));

@@ -3,6 +3,7 @@ import { Navigate, useParams } from "react-router-dom";
 import { LaminateHeader } from "../components/LaminateHeader";
 import { RawDataButton } from "../components/RawDataButton";
 import { StartBanner } from "../components/StartBanner";
+import { useOpenEntry } from "../components/useOpenEntry";
 import { openableModule } from "../modules";
 import { laminateExistsFamily } from "../store/laminateAtoms";
 import { useT } from "../i18n";
@@ -16,6 +17,7 @@ export function ModulePage() {
   const laminateExists = useAtomValue(laminateExistsFamily(laminateId ?? ""));
 
   const mod = openableModule("laminate", moduleId);
+  useOpenEntry(mod?.definition.id ?? "clt", laminateId ?? "");
   if (!laminateId || !mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
   if (!laminateExists) return <Navigate to="/" replace />;
 
@@ -55,6 +57,7 @@ export function ProjectModulePage() {
   const t = useT();
   const { moduleId } = useParams<{ moduleId: string }>();
   const mod = openableModule("project", moduleId);
+  useOpenEntry(mod?.definition.id ?? "compare", "");
   if (!mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
   return (
     <>

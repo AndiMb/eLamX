@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
-import { useAtom } from "jotai";
+import { useEffect, type ReactNode } from "react";
+import { useAtom, useSetAtom } from "jotai";
 import { Link, useParams } from "react-router-dom";
 import { modulePath } from "../lib/moduleRegistry";
 import { availableModules } from "../modules";
 import { Diamond } from "lucide-react";
-import { materialsAtom } from "../store/materialsAtoms";
+import { lastMaterialAtom, materialsAtom } from "../store/materialsAtoms";
 import {
   MAX_STRAIN_KEYS,
   MICRO_PROPERTIES,
@@ -89,6 +89,8 @@ export function MaterialPage() {
   const { materialId } = useParams<{ materialId: string }>();
   const [materials, setMaterials] = useAtom(materialsAtom);
   const material = materials.find((m) => m.id === materialId);
+  const setLast = useSetAtom(lastMaterialAtom);
+  useEffect(() => setLast(materialId ?? null), [materialId, setLast]);
 
   if (!material) {
     return <p className="empty-note">{t("material.notFound")}</p>;
