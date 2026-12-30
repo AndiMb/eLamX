@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useNavigate } from "react-router-dom";
 import {
@@ -22,7 +24,7 @@ import { runCommand } from "../lib/commands";
 import { desktop } from "../lib/desktop";
 import { useIsNarrow } from "../lib/useIsMobile";
 import { Menu, type MenuItem } from "./Menu";
-import { ProjectActions } from "./ProjectActions";
+import { NOTICES_ID, ProjectActions } from "./ProjectActions";
 import { HistoryButtons } from "./HistoryButtons";
 import { aboutOpenAtom } from "./aboutOpen";
 import { updateStateAtom } from "../lib/offline/serviceWorker";
@@ -51,6 +53,7 @@ export function TopBar() {
   const t = useT();
   const locale = useLocale();
   const setLocale = useSetLocale();
+  const [noLanguage, setNoLanguage] = useState<string | null>(null);
   const navigate = useNavigate();
   const narrow = useIsNarrow();
   const [studentMode, setStudentMode] = useAtom(studentModeAtom);
@@ -60,6 +63,8 @@ export function TopBar() {
 
   // "System" resolves to what the OS prefers, so the first press always flips.
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+  const notices = noLanguage ? document.getElementById(NOTICES_ID) : null;
 
   const items: MenuItem[] = [
     { id: "new", label: t("command.newProject"), icon: FilePlus, onSelect: () => void runCommand("file.new") },
@@ -90,7 +95,11 @@ export function TopBar() {
       label: l.label,
       icon: Languages,
       group: t("nav.settings"),
-      onSelect: () => setLocale(l.id),
+      onSelect: () => {
+        setNoLanguage(null);
+        // It is fetched when it is first wanted, which needs a connection.
+        Promise.resolve(setLocale(l.id)).catch(() => setNoLanguage(l.label));
+      },
     })),
     {
       id: "java",
@@ -121,6 +130,15 @@ export function TopBar() {
         <ProjectActions />
         <Menu label={t("menu.title")} trigger={<MenuIcon size={20} aria-hidden="true" />} items={items} className="icon-button topbar-menu" />
       </div>
+      {noLanguage && notices && createPortal(
+        <div className="project-notice" role="alert">
+          <p>{t("topbar.language.failed", { name: noLanguage })}</p>
+          <button type="button" onClick={() => setNoLanguage(null)}>
+            {t("project.dismiss")}
+          </button>
+        </div>,
+        notices,
+      )}
     </header>
   );
 }
