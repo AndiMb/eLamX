@@ -54,7 +54,12 @@ export function ConstraintEditor({
                 signed
                 unit="N/mm"
                 value={constraint.transverse?.[key] ?? 0}
-                onChange={(v) => onChange({ ...constraint, transverse: { q_x: 0, q_y: 0, ...constraint.transverse, [key]: v } })}
+                onChange={(v) => {
+                  const { transverse, ...rest } = constraint;
+                  const next = { q_x: 0, q_y: 0, ...transverse, [key]: v };
+                  // None is nothing to keep, as in a load case.
+                  onChange(next.q_x === 0 && next.q_y === 0 ? rest : { ...rest, transverse: next });
+                }}
               />
             </Field>
           ))}
