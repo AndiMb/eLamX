@@ -10,6 +10,7 @@ import { atomFamily } from "jotai-family";
 import type { ModuleType } from "../lib/moduleRegistry";
 import { exampleLaminateConfig, laminateConfigFamily, laminateIdsAtom, laminateStorageKey } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
+import { storedPlaceAtom, type Place } from "./lastPlace";
 import { hasStoredInput } from "./projectAtoms";
 import { analysesOf, CARRIED_KINDS } from "./analysisAtoms";
 import { LISTED_KINDS } from "./analyses";
@@ -43,15 +44,7 @@ export const hiddenCalculationsFamily = atomFamily((laminateId: string) =>
   atom((get) => get(laminateConfigFamily(laminateId)).carryOver?.unsupportedModules?.length ?? 0),
 );
 
-/** The laminate and page last looked at, so that a start and the bottom bar
- *  lead back to the work and not to a list. */
-export interface Place {
-  laminateId: string;
-  moduleId: ModuleType;
-}
-
-const placeStorage = createJSONStorage<Place | null>(() => localStorage);
-const storedPlaceAtom = atomWithStorage<Place | null>("elamx.lastPlace", null, placeStorage, { getOnInit: true });
+export type { Place } from "./lastPlace";
 
 /** The stored place, or the first laminate's calculation when the stored one
  *  is gone; null in a project without laminates. */

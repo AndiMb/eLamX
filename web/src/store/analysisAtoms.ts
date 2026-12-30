@@ -170,13 +170,16 @@ export function activeInputFamily<T>(
       (get) => {
         const first = get(base(id));
         const index = get(activeAnalysisIndex(kind, id));
-        return index === 0 && isStored(storageKey(id)) ? first : ((readEntries(get, kind, id)[index]?.input as T) ?? first);
+        if (index === 0 && isStored(storageKey(id))) return first;
+        return (readEntries(get, kind, id)[index]?.input as T) ?? (defaultInputOf(get, kind, id) as T);
       },
       (get, set, update) => {
         const index = get(activeAnalysisIndex(kind, id));
         const entries = readEntries(get, kind, id);
         if (index === 0 && (entries.length === 0 || isStored(storageKey(id)))) {
-          set(base(id), update);
+          // Not stored yet: the first edit changes what the page shows.
+          const before = entries.length === 0 ? (defaultInputOf(get, kind, id) as T) : get(base(id));
+          set(base(id), typeof update === "function" ? (update as (previous: T) => T | typeof RESET)(before) : update);
           return;
         }
         replaceInput(get, set, kind, id, index, update);
@@ -252,7 +255,7 @@ export const addAnalysisAtom = atom(
   (get, set, { kind, ownerId = "", label, from }: { kind: ModuleType; ownerId?: string; label: string; from?: number }) => {
     const entries = readEntries(get, kind, ownerId);
     const source = from === undefined ? undefined : entries[from];
-    const input = source ? structuredClone(source.input) : defaultInputOf(get, kind);
+    const input = source ? structuredClone(source.input) : defaultInputOf(get, kind, ownerId);
     const base = source?.name || label;
     // The only one needs no name: the module's stands in, in any language.
     const name = entries.length === 0 ? "" : freeName(base, entries.map((e) => e.name || label));
@@ -272,14 +275,15 @@ export const renameAnalysisAtom = atom(null, (get, set, { kind, ownerId = "", in
   writeEntries(get, set, kind, ownerId, readEntries(get, kind, ownerId).map((e, i) => (i === index ? { ...e, name } : e)));
 });
 
-const carriedDefaults = new Map<CarriedKind, () => unknown>();
+type DefaultInput = (get: Getter, laminateId: string) => unknown;
+const carriedDefaults = new Map<CarriedKind, DefaultInput>();
 /** Declares what a new analysis of an older kind starts from. */
-export function setDefaultInput(kind: CarriedKind, defaultInput: () => unknown) {
+export function setDefaultInput(kind: CarriedKind, defaultInput: DefaultInput) {
   carriedDefaults.set(kind, defaultInput);
 }
 
-function defaultInputOf(get: Getter, kind: string): unknown {
+function defaultInputOf(get: Getter, kind: string, ownerId: string): unknown {
   const make = isCarried(kind) ? carriedDefaults.get(kind) : listedKind(kind)?.defaultInput;
   if (!make) throw new Error(`${kind} has no default input`);
-  return make(get);
+  return make(get, ownerId);
 }

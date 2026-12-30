@@ -59,6 +59,7 @@ export const sandwichKind: ListedKind<SandwichPanel> = {
     upper_laminate: get ? firstLaminate(get) : null,
     lower_laminate: null,
     mirrored: true,
-    values: defaultSandwichInput(onPhone() ? "coarse" : "medium"),
+    // The load is for the user to enter.
+    values: { ...defaultSandwichInput(onPhone() ? "coarse" : "medium"), pressure: 0, force: 0 },
   }),
 };

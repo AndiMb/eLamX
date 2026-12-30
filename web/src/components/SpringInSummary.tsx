@@ -1,7 +1,8 @@
 import { useAtomValue } from "jotai";
 import { CornerDownRight } from "lucide-react";
 import { loadableSpringInFamily, springInErrorFamily, springInStaleFamily } from "../store/springInAtoms";
-import { formatSignificant, isFiniteResult } from "../lib/numberFormat";
+import { isFiniteResult } from "../lib/numberFormat";
+import { cornerChange } from "../lib/springIn";
 import { ResultLine } from "./ResultLine";
 import { useLocale, useT } from "../i18n";
 
@@ -22,21 +23,13 @@ export function SpringInSummary({ laminateId }: { laminateId: string }) {
   if (!isFiniteResult(delta_angle) || !isFiniteResult(final_angle)) {
     return <ResultLine tone="unknown" verdict={t("parts.springIn.unknown")} scope={scope} stale={stale} />;
   }
+  const { change, inner } = cornerChange(state.data, t, locale);
   return (
     <ResultLine
       tone="neutral"
       icon={CornerDownRight}
-      verdict={t("parts.springIn.change")}
-      values={
-        <span className="result-value">
-          <strong>
-            {delta_angle > 0 ? "+" : ""}
-            {formatSignificant(delta_angle, 4, locale)}
-          </strong>
-          °
-        </span>
-      }
-      detail={t("parts.springIn.detail", { angle: formatSignificant(final_angle, 5, locale) })}
+      verdict={change}
+      detail={t("parts.springIn.detail", { angle: inner })}
       scope={scope}
       stale={stale}
     />

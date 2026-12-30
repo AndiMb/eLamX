@@ -17,6 +17,7 @@ import { Panel } from "./Panel";
 import { Sym } from "./Sym";
 import { SpringInOutlineView } from "./charts/SpringInOutlineView";
 import { HowWasThisComputed } from "./HowWasThisComputed";
+import { cornerChange } from "../lib/springIn";
 import { formatSignificant } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 
@@ -118,6 +119,7 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
           )}
           <Field label={t("parts.springIn.angle")}>
             <Quantity category="angle" value={input.angle} min={1} max={179} onChange={(v) => update("angle", v)} />
+            <span className="field-note">{t("parts.springIn.innerNote", { angle: formatSignificant(180 - input.angle, 5, locale) })}</span>
           </Field>
           <Field label={t("parts.springIn.radius")}>
             <Quantity category="thickness" value={input.radius} onChange={(v) => update("radius", v)} />
@@ -179,7 +181,7 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
           >
             <ResultValues>
               <ResultValue
-                label={t("parts.springIn.delta")}
+                label={t("parts.springIn.change")}
                 note={
                   enhanced &&
                   t("springIn.split", {
@@ -188,9 +190,9 @@ export function SpringInModuleContent({ laminateId }: { laminateId: string }) {
                   })
                 }
               >
-                {formatSignificant(result.delta_angle, 4, locale)}°
+                {cornerChange(result, t, locale).change}
               </ResultValue>
-              <ResultValue label={t("parts.springIn.angle")}>{formatSignificant(result.final_angle, 5, locale)}°</ResultValue>
+              <ResultValue label={t("parts.springIn.inner")}>{cornerChange(result, t, locale).inner}</ResultValue>
               <ResultValue label={t("springIn.alphaCircum")}>
                 {formatSignificant(result.alpha_circumferential * 1e6, 4, locale)} ppm/K
               </ResultValue>

@@ -56,7 +56,7 @@ describe("a snapshot", () => {
     store.set(materialsAtom, [material, { ...defaultMaterial(), id: "unused", name: "unused" }]);
     const id = store.set(addLaminateAtom, "cfk");
     const config = store.get(laminateConfigFamily(id));
-    const loadCase = config.loadCases[0];
+    const loadCase = { ...config.loadCases[0], dofValues: [1000, 0, 0, 0, 0, 0] };
     const before = JSON.parse(
       await elamx.compute_clt(JSON.stringify(buildCltRequest(laminateDtoOf(config), { cfk: material }, loadCase))),
     ) as CltResponse;

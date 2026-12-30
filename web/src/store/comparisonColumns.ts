@@ -8,9 +8,9 @@ import { expandedStack, shortStackNotation } from "../lib/angleStack";
 import { strengthVerdict, type StrengthVerdict } from "../lib/strengthVerdict";
 import { lackingStrengths } from "../lib/study/evaluate";
 import type { CltResponse, LaminateDto, MaterialDto } from "../lib/types";
-import { comparisonVariantsAtom, snapshotsAtom, type Variant } from "./comparisonAtoms";
-import { columnKey, laminateDtoOf, loadableVariantFamily } from "./derivedAtoms";
-import { laminateConfigFamily, loadCasesOf } from "./laminateAtoms";
+import { comparisonLoadChoiceAtom, comparisonVariantsAtom, snapshotsAtom, type Variant } from "./comparisonAtoms";
+import { columnKey, laminateDtoOf, loadableVariantFamily, loadCaseByIdFamily } from "./derivedAtoms";
+import { isLoaded, laminateConfigFamily, loadCasesOf, type LoadCase } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, visibleModuleFiguresAtom, type ModuleFigureId } from "./moduleFigureAtoms";
 
@@ -40,13 +40,29 @@ export interface CompareColumn {
   figures: Partial<Record<ModuleFigureId, number | null>>;
 }
 
+/** The one load every column is calculated with, or null where each has its
+ *  own. Left open, it is that of the first column that has a load - unless one
+ *  laminate stands there with two load cases, which are then what is
+ *  compared. */
+export const comparisonLoadAtom = atom((get): LoadCase | null => {
+  const choice = get(comparisonLoadChoiceAtom);
+  if (choice === "own") return null;
+  const chosen = choice && get(loadCaseByIdFamily(choice));
+  if (chosen) return chosen;
+  const laminates = get(comparisonVariantsAtom).filter((v) => !v.snapshotId);
+  if (new Set(laminates.map((v) => v.laminateId)).size < laminates.length) return null;
+  const cases = laminates.flatMap((v) => get(loadCaseByIdFamily(v.loadCaseId)) ?? []);
+  return cases.find(isLoaded) ?? cases[0] ?? null;
+});
+
 export const compareColumnsAtom = atom((get): CompareColumn[] => {
+  const common = get(comparisonLoadAtom);
   const materials = get(materialsAtom);
   const snapshots = get(snapshotsAtom);
   const shown = get(visibleModuleFiguresAtom);
 
   return get(comparisonVariantsAtom).map((variant) => {
-    const key = columnKey(variant);
+    const key = columnKey(common ? { ...variant, loadCaseId: common.id } : variant);
     const snapshot = variant.snapshotId ? snapshots.find((s) => s.id === variant.snapshotId) : undefined;
     let laminate: LaminateDto;
     let used: MaterialDto[];
@@ -79,6 +95,10 @@ export const compareColumnsAtom = atom((get): CompareColumn[] => {
         deltaH: c.deltaH,
         keepHygrothermalConstant: c.keepHygrothermalConstant,
       };
+    }
+    if (common) {
+      const { name, dofValues, useStrain, deltaT, deltaH, keepHygrothermalConstant } = common;
+      load = { laminateName: load.laminateName, loadCaseName: name, dofValues, useStrain, deltaT, deltaH, keepHygrothermalConstant };
     }
 
     const byId = Object.fromEntries(used.map((m) => [m.id, m]));

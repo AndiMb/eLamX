@@ -9,6 +9,22 @@ import { anglesText, coreInput, parseAngles, scaleLoads, setupProblem, type Opti
 
 const material: MaterialDto = { ...defaultMaterial(), id: "m" };
 const load = (n_x: number, n_y = 0): ConstraintDto => ({ kind: "clt", loads: { ...emptyLoads(), n_x, n_y } });
+
+/** A requirement of the given kind with a load to carry. */
+function loaded(kind: ConstraintDto["kind"]): ConstraintDto {
+  const constraint = defaultConstraint(kind);
+  switch (constraint.kind) {
+    case "clt":
+      return { ...constraint, loads: { ...constraint.loads, n_x: 1000 } };
+    case "buckling":
+      return { ...constraint, input: { ...constraint.input, n_x: -1 } };
+    case "deformation":
+      return { ...constraint, input: { ...constraint.input, loads: [{ kind: "Surface", name: "q", force: 0.01 }] } };
+    case "pressure_vessel":
+      return { ...constraint, input: { ...constraint.input, pressure: 0.5 } };
+  }
+}
+
 const setup = (patch: Partial<OptimizationSetup> = {}): OptimizationSetup => ({
   ...defaultOptimizationInput("m"),
   angles: [0, 90],
@@ -112,7 +128,7 @@ describe("the highest reserve with N plies", () => {
 
   it("scales every kind of requirement", async () => {
     for (const kind of ["clt", "buckling", "deformation", "pressure_vessel"] as const) {
-      const constraint = defaultConstraint(kind);
+      const constraint = loaded(kind);
       // One angle and one stack to judge: eight plies of it.
       const s = setup({ question: "reserve", plies: 8, symmetric: true, angles: [0], constraints: [constraint] });
       const { result } = await run(s, "sequential");
@@ -131,7 +147,7 @@ describe("the smallest thickness", () => {
   it("is the core's answer, unchanged", async () => {
     const s = setup({ symmetric: true });
     for (const optimizer of ["sequential", "todoroki", "genetic", "exhaustive"] as const) {
-      const direct = await (await asker(optimizer))({ ...defaultOptimizationInput("m"), ...s, n_candidates: 10 });
+      const direct = await (await asker(optimizer))({ ...setup(), ...s, n_candidates: 10 });
       const { result, bound } = await run(s, optimizer);
       expect(result).toEqual(direct);
       expect(bound).toBe(optimizer === "exhaustive" ? direct!.layer_count : null);
@@ -178,7 +194,7 @@ describe("the setup of a search", () => {
   it("refuses a material without the strengths the criterion needs", () => {
     const bare = [{ ...material, r_nor_com: 0 }];
     expect(setupProblem(setup(), "sequential", bare)?.key).toBe("comparison.opt.strengthMissing");
-    expect(setupProblem(setup({ constraints: [defaultConstraint("buckling")] }), "sequential", bare)).toBeNull();
+    expect(setupProblem(setup({ constraints: [loaded("buckling")] }), "sequential", bare)).toBeNull();
     expect(setupProblem(setup(), "sequential", [material])).toBeNull();
     expect(setupProblem(setup({ constraints: [] }), "sequential", [material])).not.toBeNull();
     expect(setupProblem(setup({ question: "reserve", plies: 1, rules: true }), "sequential", [material])).not.toBeNull();

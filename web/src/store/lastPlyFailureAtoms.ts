@@ -13,16 +13,13 @@ import { parseLastPlyFailure } from "../lib/lpfVerdict";
 import { emptyLoads, type LastPlyFailureInputDto, type LastPlyFailureResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
+import { activeLoadCaseFamily, loadsOf } from "./laminateAtoms";
 
 // The degradation parameters mirror elamx-core's LastPlyFailureInput::default,
-// which in turn mirrors the Java LastPlyFailureInput field initialisers. The
-// load does not: Java starts at zero, which here would open the page on an
-// analysis where nothing fails and nothing is degraded. 1000 N/mm is what the
-// layer-by-layer module starts with too (see defaultLaminateConfig), so the two
-// modules open on the same load case.
+// which in turn mirrors the Java LastPlyFailureInput field initialisers.
 export function defaultLastPlyFailureInput(): LastPlyFailureInputDto {
   return {
-    loads: { ...emptyLoads(), n_x: 1000 },
+    loads: emptyLoads(),
     degradation_factor: 0.000001,
     epsilon_crit: 0.003,
     j_a: 1.0,
@@ -45,7 +42,15 @@ export const lastPlyFailureBaseFamily = atomFamily((laminateId: string) =>
 
 /** The input of the open analysis - see ./analysisAtoms. */
 export const lastPlyFailureInputFamily = activeInputFamily("lastPlyFailure", lastPlyFailureBaseFamily, lastPlyFailureStorageKey);
-setDefaultInput("lastPlyFailure", defaultLastPlyFailureInput);
+/** A new one starts from the load the laminate is looked at with. */
+setDefaultInput("lastPlyFailure", (get, laminateId) => {
+  const loadCase = get(activeLoadCaseFamily(laminateId));
+  return {
+    ...defaultLastPlyFailureInput(),
+    loads: loadsOf(loadCase) ?? emptyLoads(),
+    ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
+  };
+});
 
 // Async for the same reason as the other calculation families: only the first
 // wasm load actually awaits anything. The analysis itself is a loop of up to
