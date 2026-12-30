@@ -18,6 +18,9 @@ import { pressureVesselInputFamily, pressureVesselStaleFamily } from "../store/p
 import { springInStaleFamily } from "../store/springInAtoms";
 import { vibrationStaleFamily } from "../store/vibrationAtoms";
 import { MODULE_VIEWS, type LaminateModule } from "../modules";
+import { de } from "../i18n/de";
+import { en } from "../i18n/en";
+import * as strength from "../i18n/parts/strength";
 import { LayerResultsPanel } from "./LayerResultsPanel";
 
 // The pages and result lines as they are rendered, on results of the real
@@ -122,6 +125,31 @@ describe("deformation", () => {
     const store = laminate();
     store.set(deformationInputFamily(ID), (c) => ({ ...c, loads: [], max_displacement_z: 5 }));
     expect((await rendered(store, "deformation", deformationStaleFamily(ID))).line).not.toMatch(HOLDS);
+  });
+});
+
+describe("the size of a cutout", () => {
+  // As eLamX names it and writes it to the file: the full size, never from the
+  // centre outwards. The edge stresses do not depend on it, so a wrong word
+  // would show nowhere here - but eLamX reads the hole from the same number.
+  it.each([
+    [{ shape: "circular", a: 8 }, ["Durchmesser a"]],
+    [{ shape: "elliptical", a: 8, b: 4 }, ["Länge a in x-Richtung", "Länge b in y-Richtung"]],
+    [{ shape: "square", a: 8, terms: 11 }, ["Länge a"]],
+    [{ shape: "rectangular", a: 8, b: 4, terms: 11 }, ["Länge a", "Tiefe b"]],
+  ] as const)("is asked for as eLamX does: %j", async (geometry, labels) => {
+    const store = laminate();
+    store.set(cutoutInputFamily(ID), (c) => ({ ...c, geometry }));
+    const { page } = await rendered(store, "cutout", cutoutStaleFamily(ID));
+    for (const label of labels) expect(page).toContain(label);
+    expect(page).toMatch(/value="8(,0+)?"/);
+  });
+  it("is nowhere called a radius or a half length", () => {
+    for (const texts of [de, en, strength.de, strength.en]) {
+      for (const [key, text] of Object.entries(texts)) {
+        if (/^(strength\.)?cutout\./.test(key)) expect(text, key).not.toMatch(/radius|halbachse|semi-ax|halbe[n]? (seite|kante)|half side/i);
+      }
+    }
   });
 });
 

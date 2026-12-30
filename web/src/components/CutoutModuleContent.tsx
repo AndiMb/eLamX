@@ -248,13 +248,13 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
  *  largest value: 1e-7 at a circle under n_x = 1. */
 const EDGE_NOISE = 1e-6;
 
-/** What the two sizes are, as the core takes them: from the centre outwards.
- *  eLamX's labels say "Durchmesser" and "Länge" for the same numbers. */
+/** What the two sizes are, in eLamX's words: the full size of the hole, which
+ *  its notch strength takes them for. The edge stresses do not depend on it. */
 const SIZE_LABELS = {
-  circular: ["strength.cutout.radius", "strength.cutout.radius"],
-  elliptical: ["strength.cutout.semiX", "strength.cutout.semiY"],
-  square: ["strength.cutout.halfSide", "strength.cutout.halfSide"],
-  rectangular: ["strength.cutout.halfX", "strength.cutout.halfY"],
+  circular: ["strength.cutout.diameter", "strength.cutout.diameter"],
+  elliptical: ["strength.cutout.lengthX", "strength.cutout.lengthY"],
+  square: ["strength.cutout.length", "strength.cutout.length"],
+  rectangular: ["strength.cutout.length", "strength.cutout.depth"],
 } as const satisfies Record<CutoutShapeId, readonly [MessageKey, MessageKey]>;
 
 /**
