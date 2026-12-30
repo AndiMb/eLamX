@@ -29,8 +29,8 @@ export function StrengthSummary({ laminateId }: { laminateId: string }) {
   if (!layers || !plies) return null;
 
   const result = strengthVerdict(layers, plies, Object.fromEntries(materials.map((m) => [m.id, m])));
-  const about = cases > 1 ? t("verdict.loadCase", { name: loadCase.name }) : null;
-  const line = (detail?: string) => [detail, about].filter(Boolean).join(" · ");
+  const about = cases > 1 ? loadCase.name : null;
+  const line = (detail?: string) => [about, detail].filter(Boolean).join(" · ");
   switch (result.state) {
     case "noPlies":
       return <ResultLine tone="neutral" verdict={t("results.noPlies")} scope={scope} stale={stale} />;
