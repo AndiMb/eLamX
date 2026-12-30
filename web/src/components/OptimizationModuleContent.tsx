@@ -518,7 +518,7 @@ function SearchForm() {
       </div>
 
       <div className="search-action">
-        <InvalidInputNote />
+        <InvalidInputNote blocks />
         {problem && (
           <p className="search-line warn" role="status">
             <TriangleAlert size={16} aria-hidden="true" />

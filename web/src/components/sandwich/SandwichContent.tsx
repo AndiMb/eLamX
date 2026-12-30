@@ -104,7 +104,7 @@ function SandwichPage({ index }: { index: number }) {
         <section className="panel module-input">
           <SandwichInputs panel={panel} info={info} onChange={setPanel} />
           <div className="sandwich-run">
-            <InvalidInputNote />
+            <InvalidInputNote blocks />
             {"problem" in task && (
               <p className="error">
                 <TriangleAlert size={14} aria-hidden="true" /> {t(`sandwich.error.${task.problem}`)}

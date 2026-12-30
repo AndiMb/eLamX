@@ -1462,6 +1462,7 @@ export const de: Messages = {
   "info.about": "Erklärung: {about}",
   "input.ambiguous": "{a} oder {b}?",
   "input.atLeast": "Mindestens {min}",
+  "input.blocked": "In einem Feld steht keine gültige Eingabe. Bitte zuerst berichtigen.",
   "input.changeSign": "Vorzeichen wechseln",
   "input.check": "Eingabe prüfen",
   "input.check.scope": "In einem Feld steht keine gültige Eingabe. Gerechnet wird mit dem Wert, der vorher galt.",

@@ -194,7 +194,7 @@ function RunPanel({ studyId, plan, run }: { studyId: string; plan: StudyPlan; ru
           {t("study.confirm", { time: formatDuration(cost.ms, locale) })}
         </p>
       )}
-      <InvalidInputNote />
+      <InvalidInputNote blocks />
       <div className="button-row">
         <button type="button" className={confirming ? "btn-primary" : undefined} onClick={onRun} disabled={running || invalid || plan.points.length === 0}>
           <Play size={16} /> {t(confirming ? "study.confirmRun" : run ? "study.rerun" : "study.run")}

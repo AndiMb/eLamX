@@ -1484,6 +1484,7 @@ export const en = {
   "info.about": "Explanation: {about}",
   "input.ambiguous": "{a} or {b}?",
   "input.atLeast": "At least {min}",
+  "input.blocked": "A field holds no valid input. Please correct it first.",
   "input.changeSign": "Change sign",
   "input.check": "Check the input",
   "input.check.scope": "A field holds no valid input. The value that applied before is used.",
