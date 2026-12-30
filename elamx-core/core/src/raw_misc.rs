@@ -279,7 +279,7 @@ pub fn spring_in(
     out.push(Quantity::new(
         "spring_in.angles",
         "Δφ",
-        Text::new("Winkeländerungen und Endwinkel", "Changes of the angle and final angle"),
+        Text::new("Änderungen des Umlenkwinkels und Umlenkwinkel am Bauteil", "Changes of the turn angle and turn angle of the part"),
         "°",
         vec![Axis::new("Anteil", "Part", ["th", "ch", "Δφ", "φ + Δφ"])],
         vec![result.thermal_angle, result.chemical_angle, result.delta_angle, result.final_angle],
