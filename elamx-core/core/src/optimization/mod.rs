@@ -219,6 +219,8 @@ pub enum OptimizationError {
     NotFinite,
     /// A requirement that cannot be evaluated on any stack, and why.
     BadConstraint { message: String },
+    /// More than fits into the memory of a browser tab.
+    TooLarge { what: &'static str, maximum: usize },
     /// A genetic search with no parents or no children.
     EmptyPopulation,
     /// The search spent its evaluation budget. Without a bound the number of
@@ -272,6 +274,9 @@ impl std::fmt::Display for OptimizationError {
                 f,
                 "more plies do not help: with {layers} plies the reserve factor is {reserve_factor:.3}, and it would stay below 1 even with 1000 plies"
             ),
+            OptimizationError::TooLarge { what, maximum } => {
+                write!(f, "too many {what}: at most {maximum} are possible")
+            }
             OptimizationError::Cancelled => write!(f, "the search was cancelled"),
             OptimizationError::Exhausted { layers } => write!(
                 f,
@@ -1216,6 +1221,18 @@ mod tests {
         assert!(best.min_reserve_factor >= 1.0);
         assert_eq!(best.layer_count, run(&input).unwrap().layer_count);
         assert!(seen.windows(2).all(|w| w[0].checked_laminates <= w[1].checked_laminates));
+    }
+
+    #[test]
+    fn a_population_that_does_not_fit_into_memory_is_refused() {
+        let input = base(vec![load_case(loads(400.0, 0.0, 0.0))]);
+        for params in [
+            GeneticParameters { parents: 1_000_000_000, ..quick() },
+            GeneticParameters { children: usize::MAX, ..quick() },
+        ] {
+            let outcome = genetic(&input, &carbon(), &default_criterion_registry(), &params, usize::MAX);
+            assert!(matches!(outcome, Err(OptimizationError::TooLarge { .. })), "{outcome:?}");
+        }
     }
 
     #[test]

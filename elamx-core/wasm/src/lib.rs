@@ -34,6 +34,10 @@ use elamx_core::plate::{
     mode_surface, vibration_mode_surface, PlateGeometry, BucklingInput, DeformationInput, DeformationResult,
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
+mod raw;
+#[cfg(test)]
+mod robust;
+
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use wasm_bindgen::prelude::*;
@@ -45,7 +49,7 @@ pub fn init_panic_hook() {
     console_error_panic_hook::set_once();
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct CltRequest {
     laminate: Laminate,
@@ -270,7 +274,7 @@ fn compute_clt_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct AngleSweepRequest {
     laminate: Laminate,
@@ -343,7 +347,7 @@ fn compute_angle_sweep_impl(request_json: &str, delta_angle_deg: f64) -> Result<
     serde_json::to_string(&response).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct BucklingRequest {
     laminate: Laminate,
@@ -371,7 +375,7 @@ struct BucklingModeDto {
 /// eigenvalue solve (which the UI runs on every input change) from carrying
 /// grid data for modes nobody is looking at, and lets the user switch the
 /// displayed mode without re-solving.
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct BucklingSurfaceRequest {
     input: BucklingInput,
@@ -435,7 +439,7 @@ fn compute_buckling_impl(request_json: &str) -> Result<String, String> {
 
 /// The critical load factor with twice the terms, to see how much it still
 /// moves. A call of its own, because it takes longer than the result itself.
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct BucklingAccuracyRequest {
     laminate: Laminate,
@@ -501,7 +505,7 @@ fn compute_buckling_surface_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&surface).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LastPlyFailureRequest {
     laminate: Laminate,
@@ -541,7 +545,7 @@ fn compute_last_ply_failure_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct DeformationRequest {
     laminate: Laminate,
@@ -572,7 +576,7 @@ fn compute_deformation_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct DeformationFieldRequest {
     laminate: Laminate,
@@ -648,7 +652,7 @@ fn compute_deformation_field_impl(request_json: &str) -> Result<String, String> 
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct PressureVesselRequest {
     laminate: Laminate,
@@ -681,7 +685,7 @@ fn compute_pressure_vessel_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct FailureEnvelopeRequest {
     material: Material,
@@ -749,7 +753,7 @@ fn import_elamx_impl(xml: &str) -> Result<String, String> {
     serde_json::to_string(&project).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct VibrationRequest {
     laminate: Laminate,
@@ -762,7 +766,7 @@ struct VibrationRequest {
     shapes: Option<usize>,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct VibrationSurfaceRequest {
     input: VibrationInput,
@@ -814,7 +818,7 @@ fn compute_vibration_surface_impl(request_json: &str) -> Result<String, String> 
     serde_json::to_string(&surface).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct MicroMechanicsRequest {
     /// The whole catalog, not one material: the frontend edits a fibre and
@@ -837,7 +841,7 @@ enum OptimizerKind {
     Genetic,
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct OptimizationRequest {
     materials: HashMap<String, Material>,
@@ -850,6 +854,17 @@ struct OptimizationRequest {
     /// rather than fixing it here is the point: a browser tab and a batch run
     /// want different numbers.
     budget: usize,
+}
+
+impl OptimizationRequest {
+    fn method(&self) -> Method<'_> {
+        match self.optimizer {
+            OptimizerKind::Sequential => Method::Sequential,
+            OptimizerKind::Exhaustive => Method::BranchAndBound,
+            OptimizerKind::Todoroki => Method::Todoroki,
+            OptimizerKind::Genetic => Method::Genetic(&self.genetic),
+        }
+    }
 }
 
 #[wasm_bindgen]
@@ -901,14 +916,8 @@ pub fn optimize(request_json: &str, on_progress: Option<ProgressCallback>) -> Re
 fn optimize_impl(request_json: &str, monitor: &mut Monitor) -> Result<String, String> {
     let request: OptimizationRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
-    let method = match request.optimizer {
-        OptimizerKind::Sequential => Method::Sequential,
-        OptimizerKind::Exhaustive => Method::BranchAndBound,
-        OptimizerKind::Todoroki => Method::Todoroki,
-        OptimizerKind::Genetic => Method::Genetic(&request.genetic),
-    };
     let result = optimization::optimize(
-        method,
+        request.method(),
         &request.input,
         &request.materials,
         &default_criterion_registry(),
@@ -918,7 +927,7 @@ fn optimize_impl(request_json: &str, monitor: &mut Monitor) -> Result<String, St
     serde_json::to_string(&result.map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct CutoutRequest {
     laminate: Laminate,
@@ -944,7 +953,7 @@ fn compute_cutout_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&result).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct SpringInRequest {
     laminate: Laminate,
@@ -994,7 +1003,7 @@ fn resolve_micromechanics_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&materials).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LaminateEnvelopeRequest {
     laminate: Laminate,
@@ -1023,7 +1032,7 @@ fn compute_laminate_envelope_impl(request_json: &str) -> Result<String, String> 
     serde_json::to_string(&envelope).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LaminateEnvelopeRayRequest {
     laminate: Laminate,
@@ -1067,7 +1076,7 @@ fn export_elamx_impl(project_json: &str) -> Result<String, String> {
     Ok(write_elamx(&project))
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct ExportRequest {
     laminate: Laminate,
@@ -1097,7 +1106,7 @@ fn export_solver_deck_impl(request_json: &str) -> Result<String, String> {
     .map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct CarpetRequest {
     material: Material,
@@ -1135,7 +1144,7 @@ fn import_elamxb_impl(xml: &str) -> Result<String, String> {
     serde_json::to_string(&project).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct LayerStiffnessRequest {
     material: Material,
@@ -1180,7 +1189,7 @@ fn compute_layer_stiffness_impl(request_json: &str) -> Result<String, String> {
     serde_json::to_string(&stiffness).map_err(|e| e.to_string())
 }
 
-#[derive(Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
 struct StackingRulesRequest {
     /// The stored sequence, outside in, as the laminate keeps it.

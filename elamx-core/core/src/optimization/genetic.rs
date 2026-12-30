@@ -116,6 +116,10 @@ impl Rng {
     }
 }
 
+/// Far more than helps the search; every individual is compared with every
+/// child.
+const MAX_POPULATION: usize = 10_000;
+
 /// See [`super::genetic`].
 ///
 /// Five operators make the children, in the proportions the original uses: a
@@ -130,6 +134,9 @@ pub(super) fn run(
     if params.parents == 0 || params.children == 0 {
         return Err(OptimizationError::EmptyPopulation);
     }
+    if params.parents > MAX_POPULATION || params.children > MAX_POPULATION {
+        return Err(OptimizationError::TooLarge { what: "parents or children", maximum: MAX_POPULATION });
+    }
     let input = search.input;
     let mut rng = Rng::new(params.seed as u64);
 
@@ -137,7 +144,7 @@ pub(super) fn run(
     let (start, _) = sequential(search)?;
     // The lower bound, from super layers - the same argument todoroki makes.
     let mut min_layers = (super_layers(search)? - 1).max(1);
-    let mut max_layers = start.len().saturating_add(params.delta_max_layers).min(input.max_layers.max(start.len()));
+    let mut max_layers = start.len().saturating_add(params.delta_max_layers).min(input.max_layers.clamp(start.len(), start.len().max(1000)));
     let mut known = Known { factors: HashMap::new(), size: 2_000_000 / (max_layers + 20) };
 
     // The first parent is the sequential answer, its genome padded out with
