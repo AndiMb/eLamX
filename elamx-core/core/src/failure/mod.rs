@@ -220,7 +220,7 @@ pub trait Criterion {
         state: &StressStrainState,
     ) -> Result<ReserveFactor, CriterionError> {
         checked(self, material, &[state], |parameters| {
-            self.evaluate_stable(material, parameters, context, state)
+            self.evaluate_stable(material, parameters, context, &without_negative_zero(state))
         })
     }
 
@@ -236,10 +236,17 @@ pub trait Criterion {
         variable: &StressStrainState,
     ) -> Result<ReserveFactor, CriterionError> {
         checked(self, material, &[constant, variable], |parameters| {
-            load_factor_search::LoadFactorSearch::new(self, material, parameters, context, constant, variable)
+            let constant = without_negative_zero(constant);
+            load_factor_search::LoadFactorSearch::new(self, material, parameters, context, &constant, variable)
                 .find()
         })
     }
+}
+
+/// A negative zero, for which `s >= 0` holds as well, becomes a positive one:
+/// a strength divided by it would be a reserve factor below 0.
+fn without_negative_zero(state: &StressStrainState) -> StressStrainState {
+    StressStrainState { stress: state.stress.map(|s| s + 0.0), ..*state }
 }
 
 fn checked<C: Criterion + ?Sized>(
