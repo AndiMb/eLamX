@@ -460,9 +460,10 @@ mod tests {
         let last = result.surface.len() - 1;
         for edge in [&result.surface[0], &result.surface[last]] {
             for value in edge {
-                assert!(value.abs() < 1e-9 * result.max_deflection.abs().max(1.0));
+                assert_eq!(*value, 0.0);
             }
         }
+        assert_eq!(result.min_deflection, 0.0);
     }
 
     #[test]

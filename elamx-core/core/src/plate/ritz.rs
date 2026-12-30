@@ -124,16 +124,15 @@ pub fn surface(
         Derivative::Value,
     );
 
-    if scale == SurfaceScale::Normalised {
-        let peak = field
-            .iter()
-            .flat_map(|r| r.iter())
-            .fold(0.0f64, |acc, v| acc.max(v.abs()));
-        if peak > 0.0 {
-            for row in field.iter_mut() {
-                for v in row.iter_mut() {
-                    *v /= peak;
-                }
+    let peak = field.iter().flatten().fold(0.0f64, |acc, v| acc.max(v.abs()));
+    if peak > 0.0 {
+        for v in field.iter_mut().flatten() {
+            // On a held edge only the rounding of the terms is left.
+            if v.abs() < 1.0e-13 * peak {
+                *v = 0.0;
+            }
+            if scale == SurfaceScale::Normalised {
+                *v /= peak;
             }
         }
     }
