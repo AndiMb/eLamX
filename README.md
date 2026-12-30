@@ -76,12 +76,12 @@ bar, tables become cards and the heavier panels fold away.
 ```sh
 cd elamx-core/wasm
 wasm-pack build --target web --out-dir ../../web/src/wasm-pkg
-wasm-pack build --target web --out-dir ../../web/src/wasm-pkg/start -- --no-default-features
+wasm-pack build --target web --profile start --out-dir ../../web/src/wasm-pkg/start -- --no-default-features
 cd ../wasm-modules
 wasm-pack build --target web --profile modules --out-dir ../../web/src/modules-pkg
 ```
 
-The second is the same core with the strength calculation only. The browser starts with it, a quarter of the size, and loads the whole core after the first result. The third holds the sandwich and draping calculations, fetched when one of them is opened.
+The second is the same core with the strength calculation only. The browser starts with it, built for size and a sixth of the whole, and loads the whole core after the first result. The third holds the sandwich and draping calculations, fetched when one of them is opened.
 
 This regenerates `web/src/wasm-pkg/` and `web/src/modules-pkg/`, which are gitignored and must be rebuilt after any change under `elamx-core/`.
 
