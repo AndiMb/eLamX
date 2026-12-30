@@ -1,5 +1,5 @@
 import { useAtomValue } from "jotai";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { LaminateHeader } from "../components/LaminateHeader";
 import { RawDataButton } from "../components/RawDataButton";
 import { StartBanner } from "../components/StartBanner";
@@ -17,7 +17,7 @@ export function ModulePage() {
 
   const mod = openableModule("laminate", moduleId);
   if (!laminateId || !mod?.view.Content) return <p className="empty-note">{t("modules.unknown")}</p>;
-  if (!laminateExists) return <p className="empty-note">{t("laminate.notFound")}</p>;
+  if (!laminateExists) return <Navigate to="/" replace />;
 
   return (
     <>

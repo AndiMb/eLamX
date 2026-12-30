@@ -3793,6 +3793,12 @@ input[aria-invalid="true"],
   color: inherit;
 }
 
+.project-opened {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+
 /* --- Dialoge (natives <dialog>, modal) --- */
 
 .app-dialog {

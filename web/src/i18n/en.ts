@@ -32,7 +32,6 @@ export const en = {
   "command.redo": "Redo",
   "command.redo.what": "Redo: {what}",
   "command.newProject": "New project",
-  "command.newProject.confirm": "Start a new project? The current one is closed, and this cannot be undone. Save it first if you want to keep it.",
   "palette.open": "Search commands and objects",
   "palette.title": "Command palette",
   "palette.placeholder": "Command, laminate, material, module …",
@@ -42,6 +41,9 @@ export const en = {
   "palette.group.material": "Material",
   "palette.group.module": "Module of {name}",
   "palette.group.loadCase": "Load case of {name}",
+  "history.label.opened": "Project opened",
+  "project.opened": "“{name}” opened.",
+  "project.started": "New project started.",
   "history.label.project": "Project changed",
   "history.label.laminates": "Laminates changed",
   "history.label.laminate": "{name} changed",
@@ -221,7 +223,6 @@ export const en = {
   "laminate.add": "Add laminate",
   "laminate.duplicate": "Duplicate laminate",
   "laminate.delete": "Delete laminate",
-  "laminate.notFound": "This laminate does not exist.",
 
   // --- Materials -----------------------------------------------------------
   "material.add": "Add material",

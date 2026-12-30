@@ -10,8 +10,15 @@ import {
   undoLabel,
   undoProject,
 } from "./index";
-import { emptyProject, loadProjectAtom, newProjectAtom, projectSnapshotV2Atom } from "../../store/projectAtoms";
-import { laminateConfigFamily } from "../../store/laminateAtoms";
+import {
+  emptyProject,
+  loadProjectAtom,
+  newProjectAtom,
+  projectFilePathAtom,
+  projectNameAtom,
+  projectSnapshotV2Atom,
+} from "../../store/projectAtoms";
+import { laminateConfigFamily, laminateIdsAtom } from "../../store/laminateAtoms";
 import { bucklingInputFamily, bucklingStorageKey, defaultBucklingInput } from "../../store/bucklingAtoms";
 import { DEFAULT_LAMINATE_ID } from "../constants";
 
@@ -121,21 +128,41 @@ describe("die Historie am Store", () => {
     expect(store.get(projectSnapshotV2Atom).modules[lam].buckling).toBeNull();
   });
 
-  it("leert die Historie beim Öffnen und bei einem neuen Projekt", () => {
+  it("nimmt das Öffnen und ein neues Projekt als einen Schritt zurück", () => {
     const store = setup();
+    store.set(projectNameAtom, "Meins");
+    store.set(projectFilePathAtom, "C:/meins.elamx");
     setAngle(store, 30);
-    expect(store.get(historyAtom)!.past).toHaveLength(1);
-    store.set(loadProjectAtom, emptyProject());
-    expect(store.get(historyAtom)!.past).toHaveLength(0);
-    expect(undoProject()).toBe(false);
+    // Straight away and in a field: still a step of its own.
+    inField = true;
+    const file = emptyProject();
+    file.laminates = [{ ...file.laminates[0], id: "from-file" }];
+    store.set(loadProjectAtom, file);
+    store.set(projectNameAtom, "Datei");
+    store.set(projectFilePathAtom, "C:/datei.elamx");
+    expect(store.get(historyAtom)!.past).toHaveLength(2);
 
-    setAngle(store, 15);
+    expect(undoProject()).toBe(true);
+    expect(angle(store)).toBe(30);
+    // Saving now must write to the file this work came from.
+    expect(store.get(projectNameAtom)).toBe("Meins");
+    expect(store.get(projectFilePathAtom)).toBe("C:/meins.elamx");
+    expect(redoProject()).toBe(true);
+    expect(store.get(laminateIdsAtom)).toEqual(["from-file"]);
+    expect(store.get(projectFilePathAtom)).toBe("C:/datei.elamx");
+    undoProject();
+
     store.set(newProjectAtom);
-    expect(store.get(historyAtom)!.past).toHaveLength(0);
+    expect(angle(store)).toBe(0);
+    expect(store.get(projectFilePathAtom)).toBeNull();
+    undoProject();
+    expect(angle(store)).toBe(30);
+    expect(store.get(projectFilePathAtom)).toBe("C:/meins.elamx");
+    undoProject();
     expect(angle(store)).toBe(0);
   });
 
-  it("hat nach dem Öffnen einer Datei nichts rückgängig zu machen", () => {
+  it("hat nach dem Öffnen einer Datei genau diesen Schritt", () => {
     const store = setup();
     setAngle(store, 30);
     const file = emptyProject();
@@ -143,7 +170,9 @@ describe("die Historie am Store", () => {
     // and gone once the laminate has been through storage.
     file.laminates = [{ ...file.laminates[0], id: "from-file", analyses: undefined, carryOver: { bucklingName: "B", cutoutName: undefined } }];
     store.set(loadProjectAtom, file);
-    expect(store.get(historyAtom)?.past).toHaveLength(0);
-    expect(undoProject()).toBe(false);
+    store.get(laminateConfigFamily("from-file"));
+    expect(store.get(historyAtom)?.past).toHaveLength(2);
+    expect(undoProject()).toBe(true);
+    expect(angle(store)).toBe(30);
   });
 });

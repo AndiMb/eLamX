@@ -26,7 +26,6 @@ export const de: Messages = {
   "command.redo": "Wiederholen",
   "command.redo.what": "Wiederholen: {what}",
   "command.newProject": "Neues Projekt",
-  "command.newProject.confirm": "Ein neues Projekt beginnen? Das aktuelle wird geschlossen, und das lässt sich nicht rückgängig machen. Speichern Sie es vorher, wenn Sie es behalten wollen.",
   "palette.open": "Befehle und Objekte suchen",
   "palette.title": "Befehlspalette",
   "palette.placeholder": "Befehl, Laminat, Material, Modul …",
@@ -36,6 +35,9 @@ export const de: Messages = {
   "palette.group.material": "Material",
   "palette.group.module": "Modul von {name}",
   "palette.group.loadCase": "Lastfall von {name}",
+  "history.label.opened": "Projekt geöffnet",
+  "project.opened": "„{name}“ geöffnet.",
+  "project.started": "Neues Projekt begonnen.",
   "history.label.project": "Projekt geändert",
   "history.label.laminates": "Laminate geändert",
   "history.label.laminate": "{name} geändert",
@@ -215,7 +217,6 @@ export const de: Messages = {
   "laminate.add": "Laminat hinzufügen",
   "laminate.duplicate": "Laminat duplizieren",
   "laminate.delete": "Laminat löschen",
-  "laminate.notFound": "Dieses Laminat existiert nicht.",
 
   // --- Materials -----------------------------------------------------------
   "material.add": "Material hinzufügen",
