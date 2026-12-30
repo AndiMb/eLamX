@@ -26,6 +26,7 @@ and would stay green even if a formula were mistranscribed.
 | `java/{strength,interlaminar,corner}_java.txt` | **what `DumpStrength.java` prints** | `java/dump.sh` |
 | `java/DumpTube.java`, `java/tube_java.txt` | the same for tubes with buckling; it uses `DumpStrength.java` | hand-written, `java/dump.sh` |
 | `java/DumpPlyValues.java`, `java/{coupon,ply}_java.txt` | the same for the evaluation of tests and the thickness of plies | hand-written, `java/dump.sh` |
+| `java/coupon_typed_java.elamx` | lists of tests typed in eLamX, readable and not, as its `CouponLoadSaveHook` of 6e2354e writes them | that class, called without the program |
 | `java/tubes.csv` | **buckling loads of tubes by ring elements**, a second way of calculation | copied from eLamX's `TubeReferenceTest`; its `test/ringelements` makes it |
 | `java/{notch,bolted_joint,bonded_joint,profile}_java.txt` | **the expected values for them**, inputs included | `java/dump.sh` |
 | `java/*example1.elamx` | eLamX's own examples of the functions new in 3.3 | copied from `eLamX2/Example_Files/` |

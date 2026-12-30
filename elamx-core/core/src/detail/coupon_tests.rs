@@ -53,18 +53,73 @@ fn tolerance_factors_of_the_tables() {
 #[test]
 fn lists_are_read_or_refused_never_guessed() {
     for text in ["137.4 139.5 1000", "137,4\t139,5\n1e3", "137,4; 139,5; 1000;", "137.4, 139.5, 1000", " +137.4\u{a0}139.5\r\n1.E3,"] {
-        assert_eq!(parse(text).unwrap(), [137.4, 139.5, 1000.0], "{text}");
+        assert_eq!(parse(text, None).unwrap(), [137.4, 139.5, 1000.0], "{text}");
     }
     for text in ["1.234,5", "137.4,139.5", "1,2,3", "abc", "NaN", "137.4 MPa", "0x10", ".", "1e", "٣"] {
-        assert!(matches!(parse(text), Err(DetailError::NotANumber { .. })), "{text}");
+        assert!(matches!(parse(text, None), Err(DetailError::NotANumber { .. })), "{text}");
     }
     for text in ["0", "-5", "1e999"] {
-        assert_eq!(parse(text), Err(DetailError::NotPositive { text: text.into() }));
+        assert_eq!(parse(text, None), Err(DetailError::NotPositive { text: text.into() }));
     }
     assert_eq!(evaluate(&input("100 110", false)), Err(DetailError::TooFew { minimum: 3 }));
     for text in ["1e200 2e200 3e200", "1e-200 2e-200 3e-200"] {
         assert_eq!(evaluate(&input(text, false)), Err(DetailError::Magnitude));
     }
+}
+
+#[test]
+fn a_thousands_separator_is_not_taken_for_a_decimal_sign() {
+    use DecimalSign::{Comma, Point};
+    for (own, own_sign, other) in [(Comma, ",", "."), (Point, ".", ",")] {
+        for text in ["1#000", "4#800 5#100 4#950", "950 1#050 1100", "137#412;139#503"] {
+            let typed = text.replace('#', other);
+            let first = typed.split([' ', ';']).find(|part| part.contains(other)).unwrap().to_string();
+            assert_eq!(parse(&typed, Some(own)), Err(DetailError::Ambiguous { text: first }), "{typed}");
+            assert!(parse(&typed, None).is_err(), "{typed}");
+            // The sign of the reader's own language is not in doubt.
+            assert!(parse(&text.replace('#', own_sign), Some(own)).is_ok(), "{text}");
+        }
+        // Another value of the list shows that it is a decimal sign.
+        for (text, values) in [
+            ("137#412 139#5", [137.412, 139.5]), ("0#125 1#250", [0.125, 1.25]), ("1234#567 1#000", [1234.567, 1.0]), ("1#000 1#5e1", [1.0, 15.0]),
+        ] {
+            for decimal in [None, Some(own)] {
+                assert_eq!(parse(&text.replace('#', other), decimal).unwrap(), values, "{text}");
+            }
+        }
+    }
+    // One sign says nothing about the other.
+    assert!(parse("4.800 5,1", Some(Comma)).is_err());
+}
+
+fn through_a_file(values: &str, decimal: Option<DecimalSign>) -> (String, CouponInput) {
+    let test = NamedCouponTest { name: "t".into(), input: CouponInput { decimal, ..input(values, false) }, unknown: Default::default() };
+    let xml = write_elamx(&Project { coupon_tests: vec![test], ..Default::default() });
+    let read = read_elamx(&xml).unwrap();
+    assert_eq!(write_elamx(&read), xml);
+    (xml, read.coupon_tests[0].input.clone())
+}
+
+#[test]
+fn a_file_has_points_and_marks_what_cannot_be_read() {
+    let (xml, read) = through_a_file("137,412 139,503 1,234 1,234e-9 1e10", Some(DecimalSign::Comma));
+    assert!(xml.contains("<values>137.412 139.503 1.234 1.234E-9 1.0E10</values>") && !xml.contains("astyped"), "{xml}");
+    // A zero more, and the list stays readable while it is edited.
+    assert_eq!(read.values, "137.4120 139.5030 1.2340 1.234E-9 1.0E10");
+    for decimal in [None, Some(DecimalSign::Comma), Some(DecimalSign::Point)] {
+        assert_eq!(parse(&read.values, decimal).unwrap(), [137.412, 139.503, 1.234, 1.234e-9, 1e10]);
+    }
+    for (typed, decimal) in [("4.812 5.133 4.950", DecimalSign::Comma), ("4,812 5,133 4,950", DecimalSign::Point), ("1,234 x", DecimalSign::Comma)] {
+        let (xml, read) = through_a_file(typed, Some(decimal));
+        assert!(xml.contains(&format!("modifiedcv=\"false\" astyped=\"true\">\n            <values>{typed}</values>")), "{xml}");
+        assert_eq!(read.values, typed);
+        assert!(evaluate(&read).is_err(), "{typed}");
+    }
+    // The mark goes with its reason, here a list another program marked for nothing.
+    let xml = through_a_file("4.5 5.5 6.5", None).0.replace("modifiedcv", "astyped=\"true\" modifiedcv");
+    let read = read_elamx(&xml).unwrap();
+    assert_eq!(read.coupon_tests[0].input.values, "4.5 5.5 6.5");
+    assert!(!write_elamx(&read).contains("astyped"));
 }
 
 #[test]
@@ -118,7 +173,7 @@ fn a_strength_is_taken_over_with_its_origin() {
 #[test]
 fn what_cannot_be_taken_over_is_refused() {
     let error = |values: &str, unit: &str, take: TakeOver| {
-        let input = CouponInput { values: values.into(), unit: unit.into(), modified_cv: false };
+        let input = CouponInput { values: values.into(), unit: unit.into(), ..Default::default() };
         take_over(&input, &material(), &take).unwrap_err()
     };
     let b = StrengthBasis::B;

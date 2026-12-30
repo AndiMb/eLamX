@@ -201,3 +201,22 @@ fn the_coupon_test_example() {
     let strength = ours["r_shear"].as_f64().unwrap();
     assert!((strength / reduced.r_shear - 1.0).abs() < 1e-12, "{strength} statt {}", reduced.r_shear);
 }
+
+/// eLamX marks a list that was typed and cannot be read; both programs leave
+/// it alone and write the same.
+#[test]
+fn typed_coupon_tests_go_both_ways() {
+    let file = golden("coupon_typed_java.elamx");
+    let project = read_elamx(&file).unwrap();
+    let values: Vec<_> = project.coupon_tests.iter().map(|test| test.input.values.as_str()).collect();
+    assert_eq!(values, ["137.4120 139.5030 150.8910", "4.812 5.133 4.950", "1,5 x"]);
+    let evaluate = |i: usize| requests::compute_coupon_test(&json!({"input": project.coupon_tests[i].input}).to_string());
+    let mean = serde_json::from_str::<Value>(&evaluate(0).unwrap()).unwrap()["mean"].as_f64().unwrap();
+    assert!((mean - 427.806 / 3.0).abs() < 1e-10);
+    assert!(evaluate(1).is_err() && evaluate(2).is_err());
+    let list = |text: &str| -> Vec<(bool, String)> {
+        let tests = text.split("<coupontest ").skip(1);
+        tests.map(|t| (t.contains("astyped=\"true\""), t.split_once("<values>").unwrap().1.split_once("</values>").unwrap().0.to_string())).collect()
+    };
+    assert_eq!(list(&write_elamx(&project)), list(&file));
+}

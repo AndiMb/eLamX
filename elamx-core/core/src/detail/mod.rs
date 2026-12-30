@@ -112,6 +112,9 @@ pub enum DetailError {
     NoBuckling,
     /// Tests: this is not an unambiguous number.
     NotANumber { text: String },
+    /// Tests: the point or comma in this can be a decimal sign or separate
+    /// thousands, and no other value of the list tells which.
+    Ambiguous { text: String },
     /// Tests: this value is not greater than zero.
     NotPositive { text: String },
     /// The values are too large or too small to calculate with.

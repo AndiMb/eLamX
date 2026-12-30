@@ -6,7 +6,7 @@ export type NumberReading =
    *  what may have been meant so that only one meaning is left. */
   | { ok: false; reason: "ambiguous"; readings: string[] };
 
-function decimalSeparator(locale: string): string {
+export function decimalSeparator(locale: string): string {
   return numberFormatter(locale, {}).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
 }
 

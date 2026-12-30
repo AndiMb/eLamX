@@ -2,13 +2,12 @@ import { useState } from "react";
 import { atom, useAtom, useAtomValue } from "jotai";
 import { ChartScatter, FlaskConical } from "lucide-react";
 import type { CouponInput } from "../../lib/generated/CouponInput";
-import type { CouponResult } from "../../lib/generated/CouponResult";
 import { detailError, errorText, isIncomplete } from "../../lib/details/messages";
 import type { RawData } from "../../lib/generated/RawData";
-import { formatSignificant, NO_VALUE } from "../../lib/numberFormat";
+import { decimalSeparator, formatSignificant, NO_VALUE } from "../../lib/numberFormat";
 import { elamx } from "../../lib/wasm";
 import { couponDetail, couponInputFamily } from "../../store/detailAtoms";
-import { useDetailT, type DetailT } from "../../i18n/details";
+import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
 import { CalculationPage, ResultValue, ResultValues } from "../CalculationPage";
 import { ModuleRawData } from "../ModuleRawData";
@@ -20,30 +19,10 @@ import { useAnalysisName } from "../useAnalysisName";
 import { Explained, Failure, Field, Notes, FieldText, FieldArea } from "./common";
 import { TakeOverDialog } from "./TakeOverDialog";
 import { XYChart } from "./XYChart";
+import { strengths, strengthTable } from "./results";
 import { useDetail } from "./useDetail";
 
 const UNITS = ["MPa", "GPa", "ksi", "psi"];
-
-/** The three strengths a series gives, with the factor k they come from. */
-function strengths(result: CouponResult) {
-  return [
-    { basis: "mean", k: null, value: result.mean },
-    { basis: "b", k: result.k_b, value: result.b_basis },
-    { basis: "a", k: result.k_a, value: result.a_basis },
-  ] as const;
-}
-
-function strengthTable(result: CouponResult, unit: string, t: DetailT) {
-  return {
-    title: t("tests.out.title"),
-    columns: [
-      { key: "basis", label: t("tests.out.basis") },
-      { key: "k", label: "k" },
-      { key: "strength", label: `${t("tests.out.strength")} [${unit}]` },
-    ],
-    rows: strengths(result).map((s) => [t(`tests.out.basis.${s.basis}`), s.k, s.value]),
-  };
-}
 
 const requestAtom = atom((get) => get(couponDetail.request("")));
 
@@ -105,7 +84,7 @@ export function TestEvaluationContent() {
                 value={input.values}
                 spellCheck={false}
                 placeholder={t("tests.placeholder")}
-                onChange={(e) => set({ values: e.target.value })}
+                onChange={(e) => set({ values: e.target.value, decimal: decimalSeparator(locale) === "," ? "comma" : "point" })}
               />
             </Field>
             <Field label={t("tests.in.unit")}>

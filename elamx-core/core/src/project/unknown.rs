@@ -373,6 +373,8 @@ impl Finder<'_> {
                         continue;
                     }
                 }
+                // Known; it goes once the list can be read.
+                None if (tag, attribute.name()) == ("coupontest", super::details::AS_TYPED) => continue,
                 None => self.notice(tag, format!("@{}", attribute.name())),
             }
             kept.push(UnknownAttribute {

@@ -252,16 +252,21 @@ fn laminate(out: &mut String, name: &str, uuid: Option<&str>) {
     }
 }
 
+/// Set where the list stands as typed, because it cannot be read.
+pub(super) const AS_TYPED: &str = "astyped";
+
 /// `<coupontests>` of the project. A list that cannot be read stays as it is,
 /// the evaluation says what is wrong with it.
 pub(super) fn read_coupon_tests(root: Node) -> Result<Vec<NamedCouponTest>> {
     read_all(root, "coupontests", "coupontest", |node| {
+        let values = text(node, "values").unwrap_or_default();
         Ok(NamedCouponTest {
             name: attr(node, "name").unwrap_or_default().to_string(),
             input: CouponInput {
-                values: text(node, "values").unwrap_or_default().into_owned(),
+                values: if node.has_attribute(AS_TYPED) { values.into_owned() } else { coupon::from_file(&values) },
                 unit: attr(node, "unit").unwrap_or("MPa").to_string(),
                 modified_cv: attr(node, "modifiedcv").is_some_and(|v| v.eq_ignore_ascii_case("true")),
+                decimal: None,
             },
             unknown: Default::default(),
         })
@@ -269,10 +274,12 @@ pub(super) fn read_coupon_tests(root: Node) -> Result<Vec<NamedCouponTest>> {
 }
 
 pub(super) fn write_coupon_test(test: &NamedCouponTest, out: &mut String) {
-    let CouponInput { values, unit, modified_cv } = &test.input;
+    let CouponInput { unit, modified_cv, .. } = &test.input;
+    let (values, as_typed) = coupon::to_file(&test.input);
+    let as_typed = if as_typed { format!(" {AS_TYPED}=\"true\"") } else { String::new() };
     let name = escape(&test.name);
-    out.push_str(&format!("        <coupontest name=\"{name}\" unit=\"{}\" modifiedcv=\"{modified_cv}\">\n", escape(unit)));
-    tag(out, 12, "values", &escape(&coupon::to_file(values)));
+    out.push_str(&format!("        <coupontest name=\"{name}\" unit=\"{}\" modifiedcv=\"{modified_cv}\"{as_typed}>\n", escape(unit)));
+    tag(out, 12, "values", &escape(&values));
     out.push_str("        </coupontest>\n");
 }
 

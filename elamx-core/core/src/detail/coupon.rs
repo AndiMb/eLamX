@@ -24,6 +24,15 @@ const B_QUANTILE: f64 = 1.2815515655446004;
 const A_QUANTILE: f64 = 2.3263478740408408;
 const CONFIDENCE: f64 = 0.95;
 
+/// What a number is typed with, by the language of the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub enum DecimalSign {
+    Comma,
+    Point,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
@@ -34,11 +43,17 @@ pub struct CouponInput {
     pub unit: String,
     /// Raise the coefficient of variation to at least 6 %.
     pub modified_cv: bool,
+    /// The decimal sign of whoever typed the list. Not known of a list from a
+    /// file that says it could not be read: then neither sign is taken for
+    /// granted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub decimal: Option<DecimalSign>,
 }
 
 impl Default for CouponInput {
     fn default() -> Self {
-        CouponInput { values: String::new(), unit: "MPa".to_string(), modified_cv: false }
+        CouponInput { values: String::new(), unit: "MPa".to_string(), modified_cv: false, decimal: None }
     }
 }
 
@@ -70,10 +85,14 @@ pub struct CouponResult {
 
 /// Reads a list, one pasted from a table too. The decimal sign is a comma or a
 /// point; spaces, tabs, line breaks and semicolons separate, a comma only if a
-/// space follows.
-pub fn parse(text: &str) -> Result<Vec<f64>, DetailError> {
+/// space follows. `1.000` can also be a thousand where the comma is the decimal
+/// sign, so it is only read if another value of the list uses the point
+/// unambiguously.
+pub fn parse(text: &str, decimal: Option<DecimalSign>) -> Result<Vec<f64>, DetailError> {
     let space = |c: char| matches!(c, ' ' | '\t'..='\r');
     let mut values = Vec::new();
+    // Per sign: the first value it is in doubt in, and whether another settles it.
+    let mut signs = [(DecimalSign::Comma, ',', None, false), (DecimalSign::Point, '.', None, false)];
     for piece in text.split(space) {
         // A comma at the end of a line or before a space.
         let piece = piece.strip_suffix(',').unwrap_or(piece);
@@ -86,9 +105,31 @@ pub fn parse(text: &str) -> Result<Vec<f64>, DetailError> {
                 return Err(DetailError::NotPositive { text: part.to_string() });
             }
             values.push(number);
+            for (own, sign, doubtful, settled) in &mut signs {
+                if Some(*own) == decimal || !part.contains(*sign) {
+                    continue;
+                }
+                if may_group(part) {
+                    doubtful.get_or_insert(part);
+                } else {
+                    *settled = true;
+                }
+            }
         }
     }
-    Ok(values)
+    match signs.into_iter().find_map(|(_, _, doubtful, settled)| doubtful.filter(|_| !settled)) {
+        Some(text) => Err(DetailError::Ambiguous { text: text.to_string() }),
+        None => Ok(values),
+    }
+}
+
+/// Whether the sign in this number could also separate thousands.
+fn may_group(number: &str) -> bool {
+    let unsigned = number.strip_prefix(['+', '-']).unwrap_or(number);
+    let digits = |text: &str| text.bytes().all(|b| b.is_ascii_digit());
+    unsigned.split_once([',', '.']).is_some_and(|(whole, rest)| {
+        (1..=3).contains(&whole.len()) && !whole.starts_with('0') && digits(whole) && rest.len() == 3 && digits(rest)
+    })
 }
 
 fn is_number(text: &str) -> bool {
@@ -105,16 +146,29 @@ fn is_number(text: &str) -> bool {
         && exponent.is_none_or(|e| !e.is_empty() && digits(&e))
 }
 
-/// The list as the project file has it. One that cannot be read stays.
-pub fn to_file(text: &str) -> String {
-    match parse(text) {
-        Ok(values) => values.into_iter().map(java_double).collect::<Vec<_>>().join(" "),
-        Err(_) => text.trim().to_string(),
+/// The list as the project file has it, where a point is always the decimal
+/// sign, and whether it is as typed because it cannot be read. Without that
+/// mark `4.800` would silently become 4.8 on loading.
+pub fn to_file(input: &CouponInput) -> (String, bool) {
+    match parse(&input.values, input.decimal) {
+        Ok(values) => (values.into_iter().map(java_double).collect::<Vec<_>>().join(" "), false),
+        Err(_) => (input.values.trim().to_string(), true),
     }
 }
 
+/// A list of the project file for the input field, with the same values. A zero
+/// more (`137.4120`) says in any language that the point does not separate
+/// thousands, also once the list was edited. One that cannot be read stays.
+pub fn from_file(text: &str) -> String {
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    if parts.is_empty() || parts.iter().any(|part| !is_number(part) || !part.starts_with(|c: char| c.is_ascii_digit()) || part.contains(',')) {
+        return text.to_string();
+    }
+    parts.iter().map(|part| if may_group(part) { format!("{part}0") } else { part.to_string() }).collect::<Vec<_>>().join(" ")
+}
+
 pub fn evaluate(input: &CouponInput) -> Result<CouponResult, DetailError> {
-    let values = parse(&input.values)?;
+    let values = parse(&input.values, input.decimal)?;
     let count = values.len();
     if count < MIN_COUNT {
         return Err(DetailError::TooFew { minimum: MIN_COUNT });

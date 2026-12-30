@@ -570,7 +570,7 @@ fn coupon_test(r: &mut Random) -> NamedCouponTest {
     let values: Vec<String> = (0..r.below(8)).map(|_| format!("{:?}", 1.0 + r.below(100_000) as f64 / 100.0)).collect();
     NamedCouponTest {
         name: r.pick(&NAMES).to_string(),
-        input: CouponInput { values: values.join(" "), unit: r.pick(&["MPa", "ksi", "N/mm²"]).to_string(), modified_cv: r.yes() },
+        input: CouponInput { values: values.join(" "), unit: r.pick(&["MPa", "ksi", "N/mm²"]).to_string(), modified_cv: r.yes(), decimal: None },
         unknown: Default::default(),
     }
 }

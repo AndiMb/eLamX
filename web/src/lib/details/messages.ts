@@ -6,7 +6,7 @@ import type { DetailError } from "../generated/DetailError";
 import type { DetailNote } from "../generated/DetailNote";
 import type { DetailKey, DetailT } from "../../i18n/details";
 import type { MessageKey } from "../../i18n";
-import { formatFixed, formatSignificant } from "../numberFormat";
+import { decimalSeparator, formatFixed, formatSignificant } from "../numberFormat";
 
 /** The label of an input beside its name in the core. */
 export const FIELD_LABELS: Record<string, DetailKey | MessageKey> = {
@@ -92,6 +92,10 @@ function params(message: DetailError | DetailNote, { t, locale }: Context): Reco
                 : typeof value === "number"
                   ? formatSignificant(value, 4, locale)
                   : String(value);
+  }
+  if (message.code === "ambiguous") {
+    texts.thousands = message.text.replace(/[.,]/, "");
+    texts.decimal = message.text.replace(/[.,]/, decimalSeparator(locale));
   }
   return texts;
 }

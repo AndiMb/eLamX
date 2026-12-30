@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<elamx>
+    <coupontests>
+        <coupontest modifiedcv="false" name="three decimals" unit="MPa">
+            <values>137.412 139.503 150.891</values>
+        </coupontest>
+        <coupontest astyped="true" modifiedcv="false" name="typed, ambiguous" unit="MPa">
+            <values>4.812 5.133 4.950</values>
+        </coupontest>
+        <coupontest astyped="true" modifiedcv="false" name="typed, unreadable" unit="MPa">
+            <values>1,5 x</values>
+        </coupontest>
+    </coupontests>
+</elamx>
