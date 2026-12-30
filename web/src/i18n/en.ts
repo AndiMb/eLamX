@@ -13,6 +13,8 @@
 // desktop and the web version meet the same words.
 //
 // Placeholders are `{name}` and are substituted by t()/tx().
+import { partsEn } from "./parts";
+
 export const en = {
   // --- App shell -----------------------------------------------------------
   "app.title": "eLamX – Classical laminate theory",
@@ -629,9 +631,17 @@ export const en = {
   "material.unknown": "Unknown material.",
   "nav.material": "Material",
 
-  "verdict.holds": "Holds",
-  "verdict.fails": "Does not hold",
-  "verdict.governing": "Governing: ply {nr}, {mode}",
+  "verdict.holds": "Strength met",
+  "verdict.fails": "Strength not met",
+  "verdict.unknown": "Strength cannot be determined",
+  "verdict.unloaded": "Strength: no load",
+  "verdict.governing": "Ply {nr}, {mode}",
+  "verdict.missingStrengths": "Strengths missing for {names}",
+  "verdict.notANumber": "The criterion gives no number for ply {plies}",
+  "verdict.loadCase": "load case {name}",
+  "verdict.scope": "Checked: the strength of the plies for load case “{name}”, with the criteria chosen in the layup. Not checked: buckling, deformation, holes and joints.",
+  "verdict.more": "Show the full result",
+  "buckling.scope": "Checked: buckling of this plate with these supports and loads. Not checked: the strength of the plies.",
   "verdict.minRf": "Smallest reserve factor",
   "results.plyCharts": "Charts across the plies",
 
@@ -1231,6 +1241,7 @@ export const en = {
   "report.results.verdict": "Verdict",
   "report.results.holds": "holds",
   "report.results.fails": "fails",
+  "report.results.undetermined": "cannot be determined",
   "report.figure.reserveFactor": "{metric} per ply, lower and upper surface, load case {loadCase}",
   "report.figure.sheet": "Strain, stress and reserve through the thickness, load case {loadCase}",
   "report.lpf.load": "Load",
@@ -1420,6 +1431,9 @@ export const en = {
   "calculation.remove": "Delete calculation",
   "calculation.tabs": "Calculations of this laminate",
   "calculation.views": "Views and export",
+  "calculation.joints": "Joints and profiles",
+  "calculation.copy": "Duplicate calculation",
+  "calculation.rename": "Rename calculation",
   "context.plies.one": "{count} ply",
   "default.exampleName": "Quasi-isotropic example",
   "equation.loads.units": "n in N/mm, m in N",
@@ -1507,4 +1521,5 @@ export const en = {
   "tree.actions": "Actions for {name}",
   "tree.hidden.one": "{count} more calculation from the file: kept, not shown here",
   "tree.hidden.other": "{count} more calculations from the file: kept, not shown here",
+  ...partsEn,
 } as const;

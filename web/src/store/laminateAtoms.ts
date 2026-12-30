@@ -13,7 +13,7 @@
 // than one blob for the whole project, so saving stays proportional to what
 // actually changed - editing one laminate does not rewrite the others.
 import { atom } from "jotai";
-import { atomWithStorage, createJSONStorage } from "jotai/utils";
+import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
 import { atomFamily } from "jotai-family";
 import {
   DEFAULT_CRITERION_ID,
@@ -25,15 +25,15 @@ import {
 } from "../lib/constants";
 import { DEFAULT_MATERIAL_ID } from "./materialsAtoms";
 import { t } from "../i18n";
+import type { AnalysisEntry } from "./analyses";
 import { comparisonVariantsAtom } from "./comparisonAtoms";
 
 /** Module data an imported `.elamx` carried but this app does not model yet:
- *  further buckling / last-ply-failure analyses beyond the first, and modules
- *  with no web counterpart at all (cutouts, optimisations).
+ *  modules with no web counterpart at all - and the analyses of a kind beyond
+ *  the first, which ./analysisAtoms shows beside it.
  *
  *  Kept verbatim so that opening a desktop project here and saving it again
- *  does not quietly delete the rest of the user's work. Nothing reads these
- *  except the exporter - see lib/projectFile.ts. */
+ *  does not quietly delete the rest of the user's work. */
 export interface CarryOver {
   /** Name of the buckling analysis its buckling input came from. */
   bucklingName?: string;
@@ -100,6 +100,8 @@ export interface LaminateConfig {
   /** Always at least one - see `loadCasesOf`. */
   loadCases: LoadCase[];
   carryOver?: CarryOver;
+  /** Analyses of the kinds kept as lists, by kind - see ./analyses. */
+  analyses?: Record<string, AnalysisEntry[]>;
 }
 
 export function defaultLaminateConfig(id: string, name: string, materialId: string): LaminateConfig {
@@ -326,25 +328,15 @@ export const removeLaminateAtom = atom(null, (get, set, id: string) => {
       columns.filter((v) => v.laminateId !== id),
     );
   }
-  laminateConfigFamily.remove(id);
-  // atomFamily.remove only drops the in-memory atom; the stored value would
-  // otherwise outlive the laminate and reappear if the same id came back.
-  forgetStoredLaminate(id);
+  // Clears the stored value too. Not `atomFamily.remove` - see forgetLaminate
+  // in ./projectAtoms.
+  set(laminateConfigFamily(id), RESET);
 });
 
-/** Removes a laminate's persisted state. Exported because loading a project
- *  file has to clear the laminates it replaces, not just forget them. */
-export function forgetStoredLaminate(id: string) {
-  try {
-    localStorage.removeItem(laminateStorageKey(id));
-  } catch {
-    // Private mode or blocked site data: nothing to clean up, and failing to
-    // clean up must not stop the deletion the user asked for.
-  }
-}
-
 // "Laminat kopieren" like the Java original: deep copy with a "Kopie"/"copy"
-// name suffix; layers get fresh ids so later per-layer edits can't alias.
+// name suffix; layers get fresh ids so later per-layer edits can't alias. As
+// there, its analyses stay with the original: some of them used to come along
+// unseen, and went into the next saved file twice.
 export const duplicateLaminateAtom = atom(null, (get, set, sourceId: string) => {
   const source = get(laminateConfigFamily(sourceId));
   const id = crypto.randomUUID();
@@ -361,6 +353,8 @@ export const duplicateLaminateAtom = atom(null, (get, set, sourceId: string) => 
       dofValues: [...c.dofValues],
       useStrain: [...c.useStrain],
     })),
+    carryOver: undefined,
+    analyses: undefined,
   });
   set(laminateIdsAtom, (ids) => {
     const at = ids.indexOf(sourceId);

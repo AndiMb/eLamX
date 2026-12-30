@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import type { LucideIcon } from "lucide-react";
 import { placePopover } from "../lib/placePopover";
 
@@ -29,17 +29,42 @@ export function Menu({
   trigger,
   items,
   className = "icon-button",
+  contextArea,
 }: {
   /** The button's accessible name, and the sheet's heading. */
   label: string;
   trigger: ReactNode;
   items: MenuItem[];
   className?: string;
+  /** Where a right click - or a long press, or the menu key - opens the same
+   *  menu, at the pointer. A second way in: the button stays the visible one. */
+  contextArea?: RefObject<HTMLElement | null>;
 }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const point = useRef<{ x: number; y: number } | null>(null);
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    const area = contextArea?.current;
+    if (!area) return;
+    const onContextMenu = (event: MouseEvent) => {
+      // A text field keeps the browser's own menu, for copy and paste.
+      if (event.target instanceof HTMLInputElement || list.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+      const show = () => {
+        point.current = { x: event.clientX, y: event.clientY };
+        list.current?.showPopover();
+      };
+      // macOS and Linux send this while the button is still down, and its
+      // release outside the popover would close it again.
+      if (event.buttons === 0) show();
+      else window.addEventListener("pointerup", () => setTimeout(show), { once: true });
+    };
+    area.addEventListener("contextmenu", onContextMenu);
+    return () => area.removeEventListener("contextmenu", onContextMenu);
+  }, [contextArea]);
 
   const moveFocus = (event: KeyboardEvent) => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -79,7 +104,8 @@ export function Menu({
           const opened = event.newState === "open";
           setOpen(opened);
           if (!opened) return;
-          placePopover(button.current, list.current);
+          placePopover(button.current, list.current, point.current);
+          point.current = null;
           list.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus({ preventScroll: true });
         }}
       >

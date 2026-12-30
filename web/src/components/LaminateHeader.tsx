@@ -3,9 +3,11 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { NavLink } from "react-router-dom";
 import { FileSearch, Layers, Plus } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
-import { attachedModulesFamily, placeAtom } from "../store/workspaceAtoms";
+import { activeAnalysisIndex, selectAnalysisAtom } from "../store/analysisAtoms";
+import { laminateCalculationsFamily, placeAtom, type CalculationEntry } from "../store/workspaceAtoms";
 import { expandedStack, shortStackNotation } from "../lib/angleStack";
 import { MODULE_REGISTRY, modulePath, type ModuleType } from "../lib/moduleRegistry";
+import { isAvailable } from "../modules";
 import { Menu } from "./Menu";
 import { useCalculationMenu } from "./useCalculationMenu";
 import { useRawDataOpen } from "./rawDataOpen";
@@ -92,29 +94,36 @@ export function LaminateHeader({ laminateId, moduleId }: { laminateId: string; m
 
 function CalculationTabs({ laminateId, moduleId }: { laminateId: string; moduleId: ModuleType | null }) {
   const t = useT();
-  const attached = useAtomValue(attachedModulesFamily(laminateId));
+  const calculations = useAtomValue(laminateCalculationsFamily(laminateId)).filter((entry) => isAvailable(entry.kind));
+  const active = useAtomValue(activeAnalysisIndex(moduleId ?? "clt", laminateId));
+  const select = useSetAtom(selectAnalysisAtom);
   const menu = useCalculationMenu(laminateId);
   // A view opened without being attached still needs its tab while it is on.
-  const shown: ModuleType[] = ["clt", ...attached];
-  if (moduleId && !shown.includes(moduleId)) shown.push(moduleId);
+  const shown: CalculationEntry[] = [{ kind: "clt", index: 0, name: "" }, ...calculations];
+  if (moduleId && !shown.some((entry) => entry.kind === moduleId)) shown.push({ kind: moduleId, index: 0, name: "" });
 
   // The open one may be past the edge of the row.
   const row = useRef<HTMLElement>(null);
   useEffect(() => {
     row.current?.querySelector(".active")?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [moduleId]);
+  }, [moduleId, active]);
 
   return (
     <nav ref={row} className="calculation-tabs" aria-label={t("calculation.tabs")}>
       <NavLink to={`/laminates/${laminateId}`} end className="calculation-tab">
         <Layers size={16} aria-hidden="true" /> {t("layers.title")}
       </NavLink>
-      {shown.map((id) => {
-        const mod = MODULE_REGISTRY[id];
+      {shown.map(({ kind, index, name }) => {
+        const mod = MODULE_REGISTRY[kind];
         const Icon = mod.icon;
         return (
-          <NavLink key={id} to={modulePath(mod, laminateId)} className="calculation-tab">
-            <Icon size={16} aria-hidden="true" /> {t(mod.labelKey)}
+          <NavLink
+            key={`${kind}-${index}`}
+            to={modulePath(mod, laminateId)}
+            onClick={() => select({ kind, ownerId: laminateId, index })}
+            className={({ isActive }) => `calculation-tab${isActive && index === active ? " active" : ""}`}
+          >
+            <Icon size={16} aria-hidden="true" /> {name || t(mod.labelKey)}
           </NavLink>
         );
       })}

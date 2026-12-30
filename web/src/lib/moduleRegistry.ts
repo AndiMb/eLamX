@@ -2,22 +2,29 @@
 // small, known set of calculation modules (unlike Java eLamX's
 // Lookup/NetBeans-module plugin mechanism, which existed to let separately
 // deployed .nbm files register new module types at runtime - not a
-// constraint this app has). A new module type is added here as a new entry -
-// the project tree, the menus that add a calculation and the touch shell's
-// tabs all render from this registry, so a new module needs no UI
-// changes beyond its own page (see UI-Konzept §7).
+// constraint this app has). What a module is called and what it is about
+// stands here; what it shows is in ../modules/<id>.ts, and one without
+// content there appears nowhere. The project tree, the menus that add a
+// calculation and the touch shell's tabs all render from the two, so filling
+// in a module's file is all it takes.
 import type { LucideIcon } from "lucide-react";
 import {
   AudioWaveform,
+  Blend,
+  Bolt,
   Calculator,
   CircleDashed,
   Columns3,
   Cylinder,
   Diamond,
   FileOutput,
+  FlaskConical,
   Grid2x2,
   Globe,
   Layers2,
+  Ruler,
+  Sandwich,
+  Shapes,
   Spline,
   Target,
   TriangleRight,
@@ -39,7 +46,13 @@ export type ModuleType =
   | "laminateFailure"
   | "optimization"
   | "export"
-  | "compare";
+  | "compare"
+  | "sandwich"
+  | "draping"
+  | "boltedJoint"
+  | "bondedJoint"
+  | "profile"
+  | "testEvaluation";
 
 /**
  * What a module is ABOUT. The original has modules at four levels and this
@@ -59,6 +72,9 @@ export interface ModuleDefinition {
   icon: LucideIcon;
   /** One-line beginner-facing description, shown in the menu that adds one. */
   descriptionKey: MessageKey;
+  /** Heading it stands under in the menu that adds one, for all but the
+   *  calculations every laminate can have. */
+  groupKey?: MessageKey;
 }
 
 // The order is the order of eLamX's toolbar, so that a list of calculations
@@ -148,6 +164,13 @@ export const MODULE_REGISTRY: Record<ModuleType, ModuleDefinition> = {
     icon: Diamond,
     descriptionKey: "module.failureBody.description",
   },
+  compare: {
+    id: "compare",
+    scope: "project",
+    labelKey: "module.compare.label",
+    icon: Columns3,
+    descriptionKey: "module.compare.description",
+  },
   optimization: {
     id: "optimization",
     scope: "project",
@@ -155,12 +178,50 @@ export const MODULE_REGISTRY: Record<ModuleType, ModuleDefinition> = {
     icon: Target,
     descriptionKey: "module.optimization.description",
   },
-  compare: {
-    id: "compare",
+  boltedJoint: {
+    id: "boltedJoint",
+    scope: "laminate",
+    labelKey: "boltedJoint.label",
+    icon: Bolt,
+    descriptionKey: "boltedJoint.description",
+    groupKey: "calculation.joints",
+  },
+  bondedJoint: {
+    id: "bondedJoint",
+    scope: "laminate",
+    labelKey: "bondedJoint.label",
+    icon: Blend,
+    descriptionKey: "bondedJoint.description",
+    groupKey: "calculation.joints",
+  },
+  profile: {
+    id: "profile",
+    scope: "laminate",
+    labelKey: "profile.label",
+    icon: Ruler,
+    descriptionKey: "profile.description",
+    groupKey: "calculation.joints",
+  },
+  sandwich: {
+    id: "sandwich",
     scope: "project",
-    labelKey: "module.compare.label",
-    icon: Columns3,
-    descriptionKey: "module.compare.description",
+    labelKey: "sandwich.label",
+    icon: Sandwich,
+    descriptionKey: "sandwich.description",
+  },
+  draping: {
+    id: "draping",
+    scope: "project",
+    labelKey: "draping.label",
+    icon: Shapes,
+    descriptionKey: "draping.description",
+  },
+  testEvaluation: {
+    id: "testEvaluation",
+    scope: "project",
+    labelKey: "testEvaluation.label",
+    icon: FlaskConical,
+    descriptionKey: "testEvaluation.description",
   },
 };
 

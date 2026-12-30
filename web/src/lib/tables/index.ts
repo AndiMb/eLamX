@@ -17,7 +17,7 @@ import {
   type MaterialDto,
 } from "../types";
 import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, toMetric, type FailureMetric } from "../failureMetric";
-import { matrixScale, NEGLIGIBLE_FRACTION } from "../numberFormat";
+import { blockScale, withoutNoise } from "../numberFormat";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
 import { DOF_NAMES } from "../constants";
 import { symText } from "../symbols";
@@ -27,8 +27,7 @@ export type Translate = (key: MessageKey, params?: MessageParams) => string;
 /** A value the arithmetic left behind where there is exactly zero - a
  *  symmetric laminate's B block - as the zero the screen shows. */
 function denoise(matrix: number[][]): number[][] {
-  const scale = matrixScale(matrix);
-  return matrix.map((row) => row.map((v) => (Math.abs(v) < scale * NEGLIGIBLE_FRACTION ? 0 : v)));
+  return matrix.map((row, i) => row.map((v, j) => withoutNoise(v, blockScale(matrix, i, j))));
 }
 
 const AXIS = ["1", "2", "6", "1", "2", "6"];
@@ -37,16 +36,21 @@ function matrixTable(title: string, matrix: number[][]): TableModel {
   return {
     title,
     columns: [{ key: "row", label: "" }, ...AXIS.map((label, j) => ({ key: `c${j}`, label }))],
-    rows: denoise(matrix).map((row, i) => [AXIS[i], ...row]),
+    rows: matrix.map((row, i) => [AXIS[i], ...row]),
   };
 }
 
 export function abdTable(abd: number[][], t: Translate): TableModel {
-  return matrixTable(t("abd.title"), abd);
+  return matrixTable(t("abd.title"), denoise(abd));
+}
+
+/** Both as the core returned them, for the raw data. */
+export function rawMatrixTables(abd: number[][], abdInv: number[][], t: Translate): TableModel[] {
+  return [matrixTable(t("abd.title"), abd), matrixTable(t("info.abdInv"), abdInv)];
 }
 
 export function abdInverseTable(abdInv: number[][], t: Translate): TableModel {
-  return matrixTable(t("info.abdInv"), abdInv);
+  return matrixTable(t("info.abdInv"), denoise(abdInv));
 }
 
 /**
@@ -108,7 +112,10 @@ export function layerResultsTable(
   const metricName = t(METRIC_LABEL_KEYS[metric]);
   const critical = criticalLayerIndex(layers);
   const mode = (name: string) => failureModeLabel(locale, name) || null;
-  const status = (l: LayerResultDto) => t(l.failed ? "layerResults.failed" : "layerResults.passed");
+  const status = (l: LayerResultDto) => {
+    const rf = governingSurface(l).rf.minimal_reserve_factor;
+    return Number.isNaN(rf) ? null : t(l.failed ? "layerResults.failed" : "layerResults.passed");
+  };
   const nr = (l: LayerResultDto, i: number) => (i === critical ? `⌖ ${l.layer_number}` : String(l.layer_number));
   if (minOnly) {
     return {

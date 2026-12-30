@@ -6,6 +6,7 @@
 // here are the app's existing wording verbatim; the failure-mode and
 // stacking-editor terms match eLamX2's own Bundle_de.properties files
 // ("Faserbruch Zug", "Zwischenfaserbruch Modus A", "Aufbau bearbeiten", ...).
+import { partsDe } from "./parts";
 import type { Messages } from "./index";
 
 export const de: Messages = {
@@ -619,9 +620,17 @@ export const de: Messages = {
   "material.unknown": "Unbekanntes Material.",
   "nav.material": "Material",
 
-  "verdict.holds": "Hält",
-  "verdict.fails": "Hält nicht",
-  "verdict.governing": "Maßgebend: Lage {nr}, {mode}",
+  "verdict.holds": "Festigkeit erfüllt",
+  "verdict.fails": "Festigkeit nicht erfüllt",
+  "verdict.unknown": "Festigkeit nicht bestimmbar",
+  "verdict.unloaded": "Festigkeit: keine Last",
+  "verdict.governing": "Lage {nr}, {mode}",
+  "verdict.missingStrengths": "Festigkeitswerte fehlen bei {names}",
+  "verdict.notANumber": "Das Kriterium liefert keine Zahl für Lage {plies}",
+  "verdict.loadCase": "Lastfall {name}",
+  "verdict.scope": "Geprüft: die Festigkeit der Lagen für den Lastfall „{name}“ mit den im Lagenaufbau gewählten Kriterien. Nicht geprüft: Beulen, Verformung, Löcher und Verbindungen.",
+  "verdict.more": "Ganzes Ergebnis zeigen",
+  "buckling.scope": "Geprüft: das Beulen dieser Platte mit diesen Lagerungen und Lasten. Nicht geprüft: die Festigkeit der Lagen.",
   "verdict.minRf": "Kleinster Reservefaktor",
   "results.plyCharts": "Diagramme über die Lagen",
 
@@ -1210,6 +1219,7 @@ export const de: Messages = {
   "report.results.verdict": "Ergebnis",
   "report.results.holds": "hält",
   "report.results.fails": "versagt",
+  "report.results.undetermined": "nicht bestimmbar",
   "report.figure.reserveFactor": "{metric} je Lage, Unter- und Oberseite, Lastfall {loadCase}",
   "report.figure.sheet": "Dehnung, Spannung und Reserve über die Dicke, Lastfall {loadCase}",
   "report.lpf.load": "Last",
@@ -1399,6 +1409,9 @@ export const de: Messages = {
   "calculation.remove": "Berechnung löschen",
   "calculation.tabs": "Berechnungen dieses Laminats",
   "calculation.views": "Ansichten und Export",
+  "calculation.joints": "Verbindungen und Profile",
+  "calculation.copy": "Berechnung duplizieren",
+  "calculation.rename": "Berechnung umbenennen",
   "context.plies.one": "{count} Lage",
   "default.exampleName": "Beispiel quasiisotrop",
   "equation.loads.units": "n in N/mm, m in N",
@@ -1486,4 +1499,5 @@ export const de: Messages = {
   "tree.actions": "Aktionen für {name}",
   "tree.hidden.one": "{count} weitere Berechnung aus der Datei: bleibt erhalten, wird hier nicht gezeigt",
   "tree.hidden.other": "{count} weitere Berechnungen aus der Datei: bleiben erhalten, werden hier nicht gezeigt",
+  ...partsDe,
 };

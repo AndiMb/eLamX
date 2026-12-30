@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useAtomValue } from "jotai";
 import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "./units";
 import { formatConfigFamily, type FormatConfig } from "../store/formatAtoms";
-import { formatNumber, formatScientific } from "./numberFormat";
+import { formatNumber, formatReserve, formatScientific } from "./numberFormat";
 import { translate, useLocale, type Locale } from "../i18n";
 
 export interface QuantityFormat {
@@ -49,16 +49,17 @@ export function createQuantityFormatter(
   const definition = CATEGORY_DEFINITIONS[category];
   const unit = definition.units?.find((u) => u.id === format.unitId) ?? null;
   const convert = (value: number) => (unit ? unit.fromCanonical(value) : value);
+  const write = category === "reserveFactor" ? formatReserve : formatNumber;
   return {
     unit: unit ? unitLabel(unit, (key) => translate(locale, key)) : null,
     convert,
-    text: (value: number) => formatNumber(convert(value), format, locale),
+    text: (value: number) => write(convert(value), format, locale),
     compact: (value: number) => {
       const shown = convert(value);
       const magnitude = Math.abs(shown);
       return magnitude !== 0 && (magnitude >= COMPACT_MAX || magnitude < COMPACT_MIN)
         ? formatScientific(shown, 2, locale)
-        : formatNumber(shown, format, locale);
+        : write(shown, format, locale);
     },
   };
 }

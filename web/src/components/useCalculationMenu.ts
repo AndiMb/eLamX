@@ -1,9 +1,10 @@
-import { useAtomValue, useSetAtom } from "jotai";
+import { useSetAtom } from "jotai";
 import { useNavigate } from "react-router-dom";
 import { addLoadCaseAtom } from "../store/laminateAtoms";
-import { ATTACHABLE_MODULES, attachModuleAtom, attachedModulesFamily } from "../store/workspaceAtoms";
+import { addAnalysisAtom, isAnalysisKind } from "../store/analysisAtoms";
 import { historyStep } from "../lib/history";
 import { MODULE_REGISTRY, modulePath } from "../lib/moduleRegistry";
+import { availableModules } from "../modules";
 import type { MenuItem } from "./Menu";
 import { useT } from "../i18n";
 
@@ -12,9 +13,9 @@ import { useT } from "../i18n";
 export function useCalculationMenu(laminateId: string): MenuItem[] {
   const t = useT();
   const navigate = useNavigate();
-  const attached = useAtomValue(attachedModulesFamily(laminateId));
-  const attach = useSetAtom(attachModuleAtom);
+  const add = useSetAtom(addAnalysisAtom);
   const addLoadCase = useSetAtom(addLoadCaseAtom);
+  const others = availableModules("laminate").filter((mod) => mod.id !== "clt");
 
   return [
     {
@@ -27,28 +28,23 @@ export function useCalculationMenu(laminateId: string): MenuItem[] {
         navigate(modulePath(MODULE_REGISTRY.clt, laminateId));
       },
     },
-    ...ATTACHABLE_MODULES.filter((id) => !attached.includes(id)).map((id): MenuItem => {
-      const mod = MODULE_REGISTRY[id];
-      return {
-        id,
-        label: t(mod.labelKey),
-        hint: t(mod.descriptionKey),
-        icon: mod.icon,
-        onSelect: () => {
-          historyStep(t("calculation.add"), () => attach({ laminateId, moduleId: id }));
-          navigate(modulePath(mod, laminateId));
-        },
-      };
-    }),
-    ...(["laminateFailure", "export"] as const).map((id): MenuItem => {
-      const mod = MODULE_REGISTRY[id];
-      return {
-        id,
-        label: t(mod.labelKey),
-        icon: mod.icon,
-        group: t("calculation.views"),
-        onSelect: () => navigate(modulePath(mod, laminateId)),
-      };
-    }),
+    ...others.filter((mod) => isAnalysisKind(mod.id)).map((mod): MenuItem => ({
+      id: mod.id,
+      label: t(mod.labelKey),
+      hint: t(mod.descriptionKey),
+      icon: mod.icon,
+      group: mod.groupKey && t(mod.groupKey),
+      onSelect: () => {
+        historyStep(t("calculation.add"), () => add({ kind: mod.id, ownerId: laminateId, label: t(mod.labelKey) }));
+        navigate(modulePath(mod, laminateId));
+      },
+    })),
+    ...others.filter((mod) => !isAnalysisKind(mod.id)).map((mod): MenuItem => ({
+      id: mod.id,
+      label: t(mod.labelKey),
+      icon: mod.icon,
+      group: t("calculation.views"),
+      onSelect: () => navigate(modulePath(mod, laminateId)),
+    })),
   ];
 }

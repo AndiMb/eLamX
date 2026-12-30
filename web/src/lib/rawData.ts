@@ -15,8 +15,7 @@ import {
   qBarFormula,
 } from "./formulas";
 import {
-  abdInverseTable,
-  abdTable,
+  rawMatrixTables,
   bucklingModesTable,
   engineeringConstantsTable,
   materialsTable,
@@ -212,7 +211,7 @@ export function cltRawData(request: CltRequest, response: CltResponse, names: Na
       },
       {
         id: "intermediate",
-        tables: [plyStiffnessTable(contributions, t), abdTable(response.abd, t), abdInverseTable(response.abd_inv, t)],
+        tables: [plyStiffnessTable(contributions, t), ...rawMatrixTables(response.abd, response.abd_inv, t)],
       },
       {
         id: "result",

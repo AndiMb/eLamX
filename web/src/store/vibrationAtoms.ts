@@ -6,6 +6,7 @@
 // differs is only what stands beside the stiffness matrix - a geometric
 // stiffness there, a mass matrix here - and that difference lives entirely in
 // the core.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -48,7 +49,7 @@ const storage = {
 
 export const vibrationStorageKey = (laminateId: string) => `elamx.vibration.${laminateId}`;
 
-export const vibrationInputFamily = atomFamily((laminateId: string) =>
+export const vibrationBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<VibrationInputDto>(
     vibrationStorageKey(laminateId),
     defaultVibrationInput(),
@@ -56,6 +57,10 @@ export const vibrationInputFamily = atomFamily((laminateId: string) =>
     { getOnInit: true },
   ),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const vibrationInputFamily = activeInputFamily("vibration", vibrationBaseFamily, vibrationStorageKey);
+setDefaultInput("vibration", defaultVibrationInput);
 
 export const vibrationResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<VibrationResponse>>(async (get) => {

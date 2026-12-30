@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
@@ -15,7 +15,6 @@ import {
   Pencil,
   Plus,
   Spline,
-  Target,
   Trash2,
   type LucideIcon,
 } from "lucide-react";
@@ -36,16 +35,15 @@ import { deleteLaminateAtom } from "../store/projectAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { dependentMaterialsAtom, fibresAtom, matricesAtom } from "../store/micromechanicsAtoms";
 import { addStudyAtom, studiesAtom } from "../store/studyAtoms";
-import {
-  attachedModulesFamily,
-  detachModuleAtom,
-  hiddenCalculationsFamily,
-} from "../store/workspaceAtoms";
+import { activeAnalysisIndex, addAnalysisAtom, analysesOf, isAnalysisKind } from "../store/analysisAtoms";
+import { hiddenCalculationsFamily, laminateCalculationsFamily, type CalculationEntry } from "../store/workspaceAtoms";
 import { historyStep } from "../lib/history";
 import { defaultFibre, defaultMaterial, defaultMatrix } from "../lib/constants";
 import { shortStackNotation } from "../lib/angleStack";
-import { MODULE_REGISTRY, modulePath, modulesOfScope } from "../lib/moduleRegistry";
+import { MODULE_REGISTRY, modulePath, type ModuleDefinition } from "../lib/moduleRegistry";
+import { availableModules, isAvailable } from "../modules";
 import { Menu, type MenuItem } from "./Menu";
+import { useCalculationActions } from "./useCalculationActions";
 import { useCalculationMenu } from "./useCalculationMenu";
 import { useT } from "../i18n";
 
@@ -76,6 +74,7 @@ function TreeRow({
   current?: boolean;
 }) {
   const t = useT();
+  const row = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
 
   const commit = () => {
@@ -89,7 +88,7 @@ function TreeRow({
   ];
 
   return (
-    <div className="tree-node-row">
+    <div className="tree-node-row" ref={row}>
       {draft !== null ? (
         <input
           type="text"
@@ -124,10 +123,41 @@ function TreeRow({
           label={t("tree.actions", { name })}
           trigger={<MoreVertical size={16} aria-hidden="true" />}
           items={items}
+          contextArea={row}
         />
       )}
     </div>
   );
+}
+
+/** One analysis, of a laminate or - without an owner - of the project. */
+function CalculationNode({ entry, ownerId }: { entry: CalculationEntry; ownerId?: string }) {
+  const t = useT();
+  const active = useAtomValue(activeAnalysisIndex(entry.kind, ownerId));
+  const of = useCalculationActions();
+  return (
+    <li>
+      <TreeRow
+        {...of({ kind: entry.kind, ownerId, index: entry.index })}
+        name={entry.name || t(MODULE_REGISTRY[entry.kind].labelKey)}
+        current={entry.index === active}
+      />
+    </li>
+  );
+}
+
+/** A module of the project: its analyses where it keeps some, else itself. */
+function ProjectModuleNodes({ mod }: { mod: ModuleDefinition }) {
+  const t = useT();
+  const entries = useAtomValue(analysesOf(mod.id));
+  if (!isAnalysisKind(mod.id)) {
+    return (
+      <li>
+        <TreeRow to={modulePath(mod)} icon={mod.icon} name={t(mod.labelKey)} actions={[]} />
+      </li>
+    );
+  }
+  return entries.map(({ name }, index) => <CalculationNode key={index} entry={{ kind: mod.id, index, name }} />);
 }
 
 function LaminateNode({ id }: { id: string }) {
@@ -137,13 +167,12 @@ function LaminateNode({ id }: { id: string }) {
   const [config, setConfig] = useAtom(laminateConfigFamily(id));
   const activeCase = useAtomValue(activeLoadCaseFamily(id));
   const selectCase = useSetAtom(selectedLoadCaseFamily(id));
-  const attached = useAtomValue(attachedModulesFamily(id));
+  const calculations = useAtomValue(laminateCalculationsFamily(id)).filter((entry) => isAvailable(entry.kind));
   const hidden = useAtomValue(hiddenCalculationsFamily(id));
   const duplicate = useSetAtom(duplicateLaminateAtom);
   const remove = useSetAtom(deleteLaminateAtom);
   const addLoadCase = useSetAtom(addLoadCaseAtom);
   const removeLoadCase = useSetAtom(removeLoadCaseAtom);
-  const detach = useSetAtom(detachModuleAtom);
   const addVariant = useSetAtom(addVariantAtom);
   const calculationMenu = useCalculationMenu(id);
 
@@ -223,30 +252,9 @@ function LaminateNode({ id }: { id: string }) {
             />
           </li>
         ))}
-        {attached.map((moduleId) => {
-          const mod = MODULE_REGISTRY[moduleId];
-          return (
-            <li key={moduleId}>
-              <TreeRow
-                to={modulePath(mod, id)}
-                icon={mod.icon}
-                name={t(mod.labelKey)}
-                actions={[
-                  {
-                    id: "delete",
-                    label: t("calculation.remove"),
-                    icon: Trash2,
-                    danger: true,
-                    onSelect: () => {
-                      historyStep(t("calculation.remove"), () => detach({ laminateId: id, moduleId }));
-                      navigate(`/laminates/${id}`);
-                    },
-                  },
-                ]}
-              />
-            </li>
-          );
-        })}
+        {calculations.map((entry) => (
+          <CalculationNode key={`${entry.kind}-${entry.index}`} entry={entry} ownerId={id} />
+        ))}
         {hidden > 0 && (
           <li className="tree-note">{t(hidden === 1 ? "tree.hidden.one" : "tree.hidden.other", { count: hidden })}</li>
         )}
@@ -342,6 +350,9 @@ export function ProjectTree() {
   const addLaminate = useSetAtom(addLaminateAtom);
   const studies = useAtomValue(studiesAtom);
   const addStudy = useSetAtom(addStudyAtom);
+  const addAnalysis = useSetAtom(addAnalysisAtom);
+  // In the order the section always had: comparing first.
+  const projectModules = availableModules("project");
 
   const addMaterial = () => {
     const created = { ...defaultMaterial(), id: crypto.randomUUID(), name: t("default.materialName", { nr: materials.length + 1 }) };
@@ -404,7 +415,7 @@ export function ProjectTree() {
                   name={m.name}
                   onRename={(name) => setMaterials((ms) => ms.map((e) => (e.id === m.id ? { ...e, name } : e)))}
                   actions={[
-                    ...modulesOfScope("material").map((mod) => ({
+                    ...availableModules("material").map((mod) => ({
                       id: mod.id,
                       label: t(mod.labelKey),
                       icon: mod.icon,
@@ -459,16 +470,24 @@ export function ProjectTree() {
             items={[
               { id: "matrix", label: t("study.newMatrix"), icon: Grid3x3, onSelect: () => newStudy("matrix") },
               { id: "sweep", label: t("study.newSweep"), icon: ChartSpline, onSelect: () => newStudy("sweep") },
+              ...projectModules.filter((mod) => isAnalysisKind(mod.id)).map((mod) => ({
+                id: mod.id,
+                label: t(mod.labelKey),
+                hint: t(mod.descriptionKey),
+                icon: mod.icon,
+                group: t("calculation.add"),
+                onSelect: () => {
+                  historyStep(t("calculation.add"), () => addAnalysis({ kind: mod.id, label: t(mod.labelKey) }));
+                  navigate(modulePath(mod));
+                },
+              })),
             ]}
           />
         </SectionHead>
         <ul className="tree-list">
-          <li>
-            <TreeRow to={modulePath(MODULE_REGISTRY.compare)} icon={Columns3} name={t("module.compare.label")} actions={[]} />
-          </li>
-          <li>
-            <TreeRow to={modulePath(MODULE_REGISTRY.optimization)} icon={Target} name={t("module.optimization.label")} actions={[]} />
-          </li>
+          {projectModules.map((mod) => (
+            <ProjectModuleNodes key={mod.id} mod={mod} />
+          ))}
           {studies.map((study) => (
             <li key={study.id}>
               <TreeRow

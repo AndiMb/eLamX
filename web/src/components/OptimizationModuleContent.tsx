@@ -40,6 +40,7 @@ import { Quantity } from "./Quantity";
 import { BackLink } from "./BackLink";
 import { Sym } from "./Sym";
 import { formatSignificant } from "../lib/numberFormat";
+import { QuantityDisplay } from "./QuantityDisplay";
 import { MODULE_REGISTRY } from "../lib/moduleRegistry";
 import { useLocale, useT, type MessageKey } from "../i18n";
 
@@ -431,7 +432,7 @@ export function OptimizationModuleContent() {
                 <div className="stat-tile">
                   <span className="label">{t("optimization.reserve")}</span>
                   <span className="value">
-                    {formatSignificant(result.min_reserve_factor, 4, locale)}
+                    <QuantityDisplay category="reserveFactor" value={result.min_reserve_factor} />
                   </span>
                 </div>
               </div>

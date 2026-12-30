@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { useAtomValue, useStore } from "jotai";
+import { atom, useAtomValue, useStore } from "jotai";
 import { Braces, FileSpreadsheet, X } from "lucide-react";
 import { laminateConfigFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { formatConfigFamily } from "../store/formatAtoms";
-import { envelopeChoiceFamily, laminateEnvelopeKey } from "../store/laminateEnvelopeAtoms";
 import { tableExportSettingsAtom } from "../store/settingsAtoms";
 import { csvOptions, fileNameOf } from "../lib/export/tableExport";
 import type { TableModel } from "../lib/export/table";
@@ -12,6 +11,7 @@ import type { QuantityCategory } from "../lib/units";
 import { createQuantityFormatter } from "../lib/quantityFormat";
 import { formatRaw, NO_VALUE } from "../lib/numberFormat";
 import { MODULE_REGISTRY, type ModuleType } from "../lib/moduleRegistry";
+import { MODULE_VIEWS } from "../modules";
 import { bucklingRawData, cltRawData, combinedCsv, genericRawData, rawJson, type Names, type RawData } from "../lib/rawData";
 import { saveFile } from "../lib/saveFile";
 import { lastCall, subscribeLastCalls } from "../lib/wasm";
@@ -19,23 +19,6 @@ import { BlockMath } from "./Math";
 import { TableActions } from "./TableActions";
 import { Tabs } from "./Tabs";
 import { useLocale, useT } from "../i18n";
-
-type EntryPoint = Parameters<typeof lastCall>[0];
-
-/** The core call behind each calculation. The export has none of its own: it
- *  writes the laminate, so its raw data is the ply calculation's. */
-const CALLS: Partial<Record<ModuleType, EntryPoint>> = {
-  clt: "compute_clt",
-  export: "compute_clt",
-  lastPlyFailure: "compute_last_ply_failure",
-  buckling: "compute_buckling",
-  deformation: "compute_deformation",
-  vibration: "compute_vibration",
-  cutout: "compute_cutout",
-  pressureVessel: "compute_pressure_vessel",
-  springIn: "compute_spring_in",
-  laminateFailure: "compute_laminate_envelope",
-};
 
 /** More than this in one element makes the page slow; the file has it all. */
 const MAX_JSON_CHARS = 200_000;
@@ -63,10 +46,10 @@ export function RawDataPanel({
   const materials = useAtomValue(materialsAtom);
   const [chosen, setChosen] = useState<Tab>("result");
 
-  const entry = CALLS[moduleId] ?? "compute_clt";
-  const envelope = useAtomValue(envelopeChoiceFamily(laminateId));
-  const slot =
-    entry === "compute_laminate_envelope" ? laminateEnvelopeKey(laminateId, envelope.kind, envelope.resolution) : laminateId;
+  const view = MODULE_VIEWS[moduleId];
+  const source = view.scope === "laminate" ? view.raw : undefined;
+  const entry = source?.entry ?? "compute_clt";
+  const slot = useAtomValue(useMemo(() => atom((get) => source?.slot?.(get, laminateId) ?? laminateId), [source, laminateId]));
   const call = useSyncExternalStore(subscribeLastCalls, () => lastCall(entry, slot));
 
   useEffect(() => {

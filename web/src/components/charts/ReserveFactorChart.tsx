@@ -7,7 +7,7 @@ import type { FailureType, LayerResultDto } from "../../lib/types";
 import type { Translate } from "../../lib/tables";
 import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
-import { formatFixed } from "../../lib/numberFormat";
+import { formatFixed, formatReserve } from "../../lib/numberFormat";
 import { failureModeLabel, useLocale, useT, type Locale } from "../../i18n";
 import type { MessageKey } from "../../i18n";
 import { ChartSnapshotButton } from "./ChartSnapshotButton";
@@ -182,7 +182,7 @@ export function ReserveFactorChartView({ layerResults, metric, locale, t, svgRef
               </strong>
             </div>
             <div>
-              {metricName}: {formatFixed(hover.value, 3, locale)}
+              {metricName}: {formatReserve(hover.value, { decimals: 3, notation: "fixed" }, locale)}
             </div>
             <div>
               {t(FAILURE_LABEL_KEYS[hover.failureType])}

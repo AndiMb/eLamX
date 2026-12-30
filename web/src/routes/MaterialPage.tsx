@@ -1,6 +1,7 @@
 import { useAtom } from "jotai";
 import { Link, useParams } from "react-router-dom";
-import { modulePath, modulesOfScope } from "../lib/moduleRegistry";
+import { modulePath } from "../lib/moduleRegistry";
+import { availableModules } from "../modules";
 import { Diamond } from "lucide-react";
 import { materialsAtom } from "../store/materialsAtoms";
 import {
@@ -510,7 +511,7 @@ function MaterialViews({ materialId }: { materialId: string }) {
   const t = useT();
   return (
     <nav className="material-views" aria-label={t("calculation.views")}>
-      {modulesOfScope("material").map((mod) => {
+      {availableModules("material").map((mod) => {
         const Icon = mod.icon;
         return (
           <Link key={mod.id} to={modulePath(mod, materialId)}>

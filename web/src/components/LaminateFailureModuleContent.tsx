@@ -26,7 +26,7 @@ import { ResponsiveTable, type ResponsiveTableColumn } from "./ResponsiveTable";
 import { BackLink } from "./BackLink";
 import { Sym } from "./Sym";
 import { useChartColors } from "../lib/chartColors";
-import { formatSignificant } from "../lib/numberFormat";
+import { formatReserve, formatSignificant } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { TableActions } from "./TableActions";
 import { recordsTableModel } from "../lib/export/records";
@@ -43,6 +43,8 @@ import { useLocale, useT } from "../i18n";
 // you what to change.
 
 const AXES: [string, string, string] = ["n_x", "n_y", "n_xy"];
+
+const RESERVE = { decimals: 3, notation: "fixed" } as const;
 
 export function LaminateFailureModuleContent({ laminateId }: { laminateId: string }) {
   const t = useT();
@@ -68,7 +70,7 @@ export function LaminateFailureModuleContent({ laminateId }: { laminateId: strin
   const markers: StressMarker[] = useMemo(() => {
     if (!rayData?.ray || rayData.rayCase.kind !== "ray") return [];
     const { ray, rayCase } = rayData;
-    const shown = formatSignificant(toMetric(ray.rf, metric), 3, locale);
+    const shown = formatReserve(toMetric(ray.rf, metric), RESERVE, locale);
     return [
       {
         stress: rayCase.load,
@@ -283,7 +285,7 @@ function RayNote({
         {t("laminateFailure.ray.summary", {
           name: rayCase.loadCase.name,
           metric: t(METRIC_LABEL_KEYS[metric]),
-          value: formatSignificant(toMetric(ray.rf, metric), 4, locale),
+          value: formatReserve(toMetric(ray.rf, metric), RESERVE, locale),
           nr: ray.layer === null ? "–" : ray.layer + 1,
         })}
       </p>

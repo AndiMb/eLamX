@@ -5,6 +5,7 @@
 // also solves a complex 4x4 system. It still comes back in well under a
 // second, so there is no resolution picker - unlike the laminate failure body,
 // where the cost is in the sweep itself.
+import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
@@ -53,11 +54,15 @@ const storage = {
 
 export const cutoutStorageKey = (laminateId: string) => `elamx.cutout.${laminateId}`;
 
-export const cutoutInputFamily = atomFamily((laminateId: string) =>
+export const cutoutBaseFamily = atomFamily((laminateId: string) =>
   atomWithStorage<CutoutInputDto>(cutoutStorageKey(laminateId), defaultCutoutInput(), storage, {
     getOnInit: true,
   }),
 );
+
+/** The input of the open analysis - see ./analysisAtoms. */
+export const cutoutInputFamily = activeInputFamily("cutout", cutoutBaseFamily, cutoutStorageKey);
+setDefaultInput("cutout", defaultCutoutInput);
 
 export const cutoutResponseFamily = atomFamily((laminateId: string) =>
   atom<Promise<CutoutResponse>>(async (get) => {

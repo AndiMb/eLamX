@@ -14,7 +14,7 @@ import { Quantity } from "./Quantity";
 import { AbdMatrixPanel } from "./AbdMatrixPanel";
 import { symText } from "../lib/symbols";
 import { Sym } from "./Sym";
-import { formatFixed, formatScientific, isFiniteResult, matrixScale, NO_VALUE, withoutNoise } from "../lib/numberFormat";
+import { formatNumber, formatScientific, isFiniteResult, matrixScale, NO_VALUE, withoutNoise } from "../lib/numberFormat";
 import { useLocale, useT } from "../i18n";
 
 // Where the blocks stop fitting in a row the loads alone stay open: the page
@@ -42,6 +42,9 @@ const EQUATION_QUERY = BREAKPOINTS.equation.condition;
 // that DOF's prescription - replacing the old, spatially disconnected
 // "prescribe strain" checkbox column, which had no natural place to live once
 // the loads and strains columns moved to opposite ends of the equation row.
+/** Load flows have no unit setting, so no format setting either. */
+const LOAD_FORMAT = { decimals: 3, notation: "fixed" } as const;
+
 export function EquationPanel({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
@@ -129,7 +132,7 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
                     aria-label={t("equation.prescribe", { name: symText(names.load) })}
                     title={t("equation.prescribe.title", { name: symText(names.load) })}
                   >
-                    {!loads ? "…" : formatFixed(loads[LOAD_FIELDS[i]], 3, locale)}
+                    {!loads ? "…" : formatNumber(loads[LOAD_FIELDS[i]], LOAD_FORMAT, locale)}
                   </button>
                 )}
               </div>
@@ -160,7 +163,7 @@ export function EquationPanel({ laminateId }: { laminateId: string }) {
                 {!loads
                   ? "…"
                   : isFiniteResult(loads[HYGROTHERMAL_FIELDS[i]])
-                    ? formatFixed(loads[HYGROTHERMAL_FIELDS[i]], 3, locale)
+                    ? formatNumber(loads[HYGROTHERMAL_FIELDS[i]], LOAD_FORMAT, locale)
                     : NO_VALUE}
               </span>
             </div>

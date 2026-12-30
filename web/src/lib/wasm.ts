@@ -82,43 +82,6 @@ export function subscribeLastCalls(listener: () => void): () => void {
   return () => void callListeners.delete(listener);
 }
 
-// Whether a calculation has been running long enough to say so. Most take a
-// few milliseconds, and an indicator that flickers on every keystroke says
-// nothing; the previous result stays on screen in any case.
-const BUSY_AFTER_MS = 150;
-let running = 0;
-let busy = false;
-let busyTimer: ReturnType<typeof setTimeout> | null = null;
-const busyListeners = new Set<() => void>();
-
-function setBusy(next: boolean) {
-  if (busy === next) return;
-  busy = next;
-  for (const listener of busyListeners) listener();
-}
-
-function callStarted() {
-  running += 1;
-  busyTimer ??= setTimeout(() => setBusy(true), BUSY_AFTER_MS);
-}
-
-function callFinished() {
-  running -= 1;
-  if (running > 0) return;
-  if (busyTimer !== null) clearTimeout(busyTimer);
-  busyTimer = null;
-  setBusy(false);
-}
-
-/** For `useSyncExternalStore`: is a calculation taking noticeably long? */
-export const coreBusy = {
-  subscribe: (listener: () => void) => {
-    busyListeners.add(listener);
-    return () => void busyListeners.delete(listener);
-  },
-  get: () => busy,
-};
-
 /** In-thread fallback, for environments without workers (the Node test setup,
  *  and any browser where constructing one throws). Same module, same call. */
 let fallback: Promise<typeof import("../wasm-pkg/elamx_wasm.js")> | null = null;
@@ -258,19 +221,6 @@ async function call(
   fn: WasmEntryPoint,
   args: (string | number)[],
   slot: string | null = null,
-): Promise<string> {
-  callStarted();
-  try {
-    return await dispatch(fn, args, slot);
-  } finally {
-    callFinished();
-  }
-}
-
-async function dispatch(
-  fn: WasmEntryPoint,
-  args: (string | number)[],
-  slot: string | null,
 ): Promise<string> {
   if (worker === null) worker = startWorker();
 
