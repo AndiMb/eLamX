@@ -130,6 +130,13 @@ export function describeChange(before: ProjectSnapshotV2, after: ProjectSnapshot
         ? { path: `study:${study.after.id}`, label: t("history.label.study", { name: study.after.name }) }
         : { path: "studies", label: t("history.label.studies") };
     }
+    case "sandwiches":
+    case "drapings": {
+      const item = singleChanged<{ id: string; name: string }>(before[key] ?? [], after[key] ?? []);
+      return item
+        ? { path: `${key}:${item.after.id}`, label: t("history.label.analysis", { name: item.after.name }) }
+        : { path: key, label: t("history.label.project") };
+    }
     default:
       return { path: key, label: t("history.label.project") };
   }

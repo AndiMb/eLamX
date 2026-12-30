@@ -181,6 +181,8 @@ export const de: Messages = {
     "In „{laminate}“ gibt es eine Lage mit Zusatzkriterien ({criteria}) nicht mehr, vermutlich in eLamX 3.x gelöscht. Die Zusatzkriterien wurden verworfen.",
   "project.notice.unknownLayerCriterion":
     "Lage „{layer}“ in „{laminate}“: Das Zusatzkriterium „{criterion}“ kennt diese Version nicht; es wurde entfernt.",
+  "project.notice.unreadableSandwich":
+    "Das Sandwich „{name}“ ließ sich nicht lesen (<{field}>). Es bleibt beim Speichern unverändert erhalten, wird hier aber nicht angezeigt.",
 
   "nav.laminates": "Laminate",
   "nav.laminate": "Laminat",

@@ -60,6 +60,8 @@ function noticeText(notice: ImportNotice, t: ReturnType<typeof useT>): string {
         layer: notice.layer,
         criterion: notice.criterion,
       });
+    case "unreadable_sandwich":
+      return t("project.notice.unreadableSandwich", { name: notice.name, field: notice.field });
   }
 }
 //

@@ -186,6 +186,8 @@ export const en = {
     "A layer with extra criteria ({criteria}) no longer exists in “{laminate}”, probably deleted in eLamX 3.x. The extra criteria were dropped.",
   "project.notice.unknownLayerCriterion":
     "Layer “{layer}” in “{laminate}”: this version does not know the extra criterion “{criterion}”; it was removed.",
+  "project.notice.unreadableSandwich":
+    "The sandwich “{name}” could not be read (<{field}>). It is kept unchanged on saving but not shown here.",
 
   "nav.laminates": "Laminates",
   "nav.laminate": "Laminate",
