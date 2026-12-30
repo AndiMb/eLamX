@@ -75,13 +75,14 @@ export function governingSurface(layer: LayerResultDto): {
 }
 
 /** Index of the ply that governs the laminate - the smallest reserve factor
- *  over all plies and both surfaces, the first on a tie - or -1 for none. */
+ *  over all plies and both surfaces, the first on a tie - or -1 for none,
+ *  which is also the answer where no reserve factor is known. */
 export function criticalLayerIndex(layers: readonly LayerResultDto[]): number {
   let index = -1;
   let minimal = NaN;
   layers.forEach((layer, i) => {
     const rf = governingSurface(layer).rf.minimal_reserve_factor;
-    if (index < 0 || governs(rf, minimal)) {
+    if (!Number.isNaN(rf) && (index < 0 || governs(rf, minimal))) {
       index = i;
       minimal = rf;
     }

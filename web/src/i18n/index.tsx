@@ -15,6 +15,7 @@ import { atom, useAtomValue, useSetAtom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import type { ReactNode } from "react";
 import type { en } from "./en";
+import { coreMessage } from "../lib/coreMessages";
 
 export type MessageKey = keyof typeof en;
 export type Messages = Record<MessageKey, string>;
@@ -123,6 +124,9 @@ export function translate(locale: Locale, key: MessageKey, params?: MessageParam
   if (!params) return template;
   return template.replace(PLACEHOLDER, (match, name: string) => {
     const value = params[name];
+    // What the core reports is English; see lib/coreMessages.
+    const core = name === "message" ? coreMessage(String(value), locale === "de" ? "," : ".") : null;
+    if (core) return translate(locale, core.key, core.params);
     return value === undefined ? match : String(value);
   });
 }

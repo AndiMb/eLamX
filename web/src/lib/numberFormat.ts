@@ -187,7 +187,7 @@ export function formatRaw(value: number, locale: string): string {
 /** A value among others of its kind, for a table column that is read down:
  *  the arithmetic's noise beside the largest of them is a zero. */
 export function withoutNoise(value: number, scale: number): number {
-  return Math.abs(value) < NEGLIGIBLE_FRACTION * scale ? 0 : value;
+  return isFiniteResult(value) && Math.abs(value) < NEGLIGIBLE_FRACTION * scale ? 0 : value;
 }
 
 /**

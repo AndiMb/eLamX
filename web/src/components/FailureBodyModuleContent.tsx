@@ -11,7 +11,9 @@ import { MobileCollapse } from "./MobileCollapse";
 import { useChartColors } from "../lib/chartColors";
 import { parseVtkSurface, type VtkSurface } from "../lib/vtkSurface";
 import { SafeNumberInput } from "./SafeNumberInput";
+import { Info } from "./Info";
 import { Panel } from "./Panel";
+import "./CalculationPage.css";
 import { useT } from "../i18n";
 
 // The failure body of a MATERIAL, independent of any laminate - the Java
@@ -67,10 +69,20 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
   return (
     <>
       <BackLink to={`/materials/${materialId}`} label={t("nav.material")} />
-      <p className="hint">{t("failureBody.intro")}</p>
-
-      <div className="dash">
-      <Panel className="failure-body" title={t("failureBody.title", { material: material.name })}>
+      <div className="dash calc">
+      <Panel
+        className="failure-body"
+        title={
+          <>
+            {t("failureBody.title", { material: material.name })}
+            <Info about={t("strength.material.about")}>
+              <p>{t("failureBody.intro")}</p>
+              <p>{t("failureBody.hint")}</p>
+              <p>{t("failureBody.overlay.hint")}</p>
+            </Info>
+          </>
+        }
+      >
         {/* The criteria as a list beside the body rather than twenty-four
             checkboxes flowing across three lines above it: a list is read
             top to bottom, and it stands where there was only white beside a
@@ -113,13 +125,12 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
             ) : (
               <FailureBodies materialId={materialId} selected={selected} imported={imported?.surface} />
             )}
-            <p className="hint">{t("failureBody.hint")}</p>
-            {selected.length > 1 && <p className="hint">{t("failureBody.overlay.hint")}</p>}
           </div>
         </div>
       </Panel>
 
-      <Panel title={t("failureBody.import")}>
+      <details className="mobile-collapse failure-body-import">
+        <summary>{t("strength.material.vtk")}</summary>
         <p className="hint">{t("failureBody.import.hint")}</p>
         <div className="field-grid">
           <label>
@@ -158,8 +169,7 @@ export function FailureBodyModuleContent({ materialId }: { materialId: string })
             })}
           </p>
         )}
-
-      </Panel>
+      </details>
       </div>
     </>
   );

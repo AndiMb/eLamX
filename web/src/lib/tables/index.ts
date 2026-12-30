@@ -103,6 +103,12 @@ export function expansionTable(alpha: number[], beta: number[], t: Translate): T
   };
 }
 
+/** A reserve as a cell - in words where it is not known, as on screen: an
+ *  empty cell would leave open whether the ply was checked at all. */
+export function reserveCell(value: number, t: Translate): Cell {
+  return Number.isNaN(value) ? t("strength.undetermined") : value;
+}
+
 /** The ply results as the ply table shows them, in the chosen metric. */
 export function layerResultsTable(
   layers: readonly LayerResultDto[],
@@ -114,7 +120,7 @@ export function layerResultsTable(
   const mode = (name: string) => failureModeLabel(locale, name) || null;
   const status = (l: LayerResultDto) => {
     const rf = governingSurface(l).rf.minimal_reserve_factor;
-    return Number.isNaN(rf) ? null : t(l.failed ? "layerResults.failed" : "layerResults.passed");
+    return Number.isNaN(rf) ? t("strength.undetermined") : t(l.failed ? "layerResults.failed" : "layerResults.passed");
   };
   const nr = (l: LayerResultDto, i: number) => (i === critical ? `⌖ ${l.layer_number}` : String(l.layer_number));
   if (minOnly) {
@@ -132,7 +138,7 @@ export function layerResultsTable(
         const g = governingSurface(l);
         return [
           nr(l, i),
-          toMetric(g.rf.minimal_reserve_factor, metric),
+          reserveCell(toMetric(g.rf.minimal_reserve_factor, metric), t),
           t(g.position === "lower" ? "common.bottom" : "common.top"),
           mode(g.rf.failure_name),
           criterionName(g.criterion, t),
@@ -154,9 +160,9 @@ export function layerResultsTable(
     ],
     rows: layers.map((l, i) => [
       nr(l, i),
-      toMetric(l.rr_lower.minimal_reserve_factor, metric),
+      reserveCell(toMetric(l.rr_lower.minimal_reserve_factor, metric), t),
       mode(l.rr_lower.failure_name),
-      toMetric(l.rr_upper.minimal_reserve_factor, metric),
+      reserveCell(toMetric(l.rr_upper.minimal_reserve_factor, metric), t),
       mode(l.rr_upper.failure_name),
       criterionName(governingSurface(l).criterion, t),
       status(l),
@@ -203,9 +209,10 @@ export function criterionMatrixTable(
     rows: layers.map((layer) => {
       const values = ids.map((id) => {
         const value = rf(layer, id);
-        return value === null ? null : toMetric(value, metric);
+        return value === null ? null : reserveCell(toMetric(value, metric), t);
       });
-      return [String(layer.layer_number), ...values, criterionName(governingOf(layer), t)];
+      const known = !Number.isNaN(governingSurface(layer).rf.minimal_reserve_factor);
+      return [String(layer.layer_number), ...values, known ? criterionName(governingOf(layer), t) : null];
     }),
   };
 }

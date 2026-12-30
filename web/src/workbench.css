@@ -1045,38 +1045,12 @@
 }
 
 @media (max-width: 1023px) {
-  button,
-  select,
-  input[type="text"],
-  input[type="search"],
-  .tree-node,
-  .tree-add,
-  .menu-item,
-  .material-views a,
-  .topbar-file {
-    min-height: var(--touch-min);
-  }
-
-  .icon-button,
-  .info-button {
-    min-width: var(--touch-min);
-  }
-
   /* Clear of the row above, whose buttons are as high as a finger here. */
   .plate3d-export {
     top: calc(var(--touch-min) + 12px);
   }
 
-  .quantity {
-    min-height: var(--touch-min);
-  }
-
-  .equation-computed {
-    min-height: var(--touch-min);
-  }
-
   .segmented button {
-    min-height: 40px;
     padding: 0 var(--s-3);
   }
 
@@ -1222,5 +1196,54 @@
   .raw-data-actions button {
     flex: 1;
     justify-content: center;
+  }
+}
+
+/* --- Touch targets ---
+
+   On phones and tablets everything one presses is a finger wide and high.
+   `:not(#_)` excludes nothing; it lifts the rule above every class that sets
+   a smaller size for the mouse, so that no page has to repeat it. A checkbox
+   stays small: its label is what one presses (App.css). */
+@media (max-width: 1023px) {
+  button:not(#_, .sign-button) {
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  select:not(#_),
+  summary:not(#_),
+  input[type="text"],
+  input[type="search"],
+  input[type="range"],
+  .quantity,
+  .equation-computed,
+  .tree-node,
+  .material-views a,
+  .topbar-file {
+    min-height: var(--touch-min);
+  }
+
+  /* Inside the border of its field, which grows with it. */
+  .sign-button {
+    flex-basis: var(--touch-min);
+    min-height: var(--touch-min);
+  }
+
+  /* The room the wider handle, checkbox and criteria button take. */
+  .layer-table.layer-table th,
+  .layer-table.layer-table td {
+    padding-inline: 3px;
+  }
+
+  .layer-table.layer-table :is(th, td):nth-child(-n + 2) {
+    width: 50px;
+  }
+
+  label.check-only {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--touch-min);
   }
 }

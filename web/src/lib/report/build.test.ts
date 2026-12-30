@@ -158,6 +158,38 @@ describe("the reference project's report", () => {
     expect(bodies[0].markers.map((m) => m.label)).toEqual(["top", "bottom"]);
   }, 120000);
 
+  test("says that a reserve cannot be determined without strengths, and draws none", async () => {
+    const reference = await importProject(REFERENCE);
+    const laminates = [FULL.laminates[0]];
+    const project = {
+      ...reference,
+      materials: reference.materials.map((m) => ({ ...m, r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0, additional_values: { ...m.additional_values, "max_strain.eps_x": 0, "max_strain.eps_y": 0, "max_strain.gamma_xy": 0 } })),
+      comparison: [{ laminateId: laminates[0], loadCaseId: reference.laminates.find((l) => l.id === laminates[0])!.loadCases[0].id }],
+    };
+    expect(project.lastPlyFailures[laminates[0]]).toBeDefined();
+    const sections: ReportTemplate["sections"] = ["layerResults", "failureSequence", "comparison"];
+    const template = { ...FULL, laminates, sections, detail: "derivation" as const };
+    const ctx: ReportContext = { t: (k, p) => translate("de", k, p), locale: "de", formats: defaultFormats, metric: "rf", detail: "derivation" };
+    const collected = await collectResults(template, project, elamx, () => undefined);
+    const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
+    const blocks = doc.sections.flatMap((s) => s.blocks);
+    const text = JSON.stringify(blocks.filter((b) => b.t !== "figure"));
+    expect(text).toContain("Festigkeitswerte fehlen bei");
+    expect(text).toContain("nicht bestimmbar");
+    expect(text).not.toContain("⌖");
+    expect(text).not.toContain("0,000");
+    expect(text).not.toContain("infty");
+    const kinds = blocks.flatMap((b) => (b.t === "figure" && b.request ? [b.request.kind] : []));
+    for (const kind of ["reserveFactor", "failureBody", "sequence"]) expect(kinds).not.toContain(kind);
+    const reserves = blocks.flatMap((b) =>
+      b.t === "table"
+        ? b.table.columns.flatMap((c, i) => (c.category === "reserveFactor" ? b.table.rows.map((r) => r[i]) : []))
+        : [],
+    );
+    expect(reserves.length).toBeGreaterThan(0);
+    expect(reserves.filter((v) => typeof v === "number")).toEqual([]);
+  }, 120000);
+
   test("contains the studies: a matrix as a table, a sweep as a table and a chart per output", async () => {
     const project = await importProject(REFERENCE);
     const [first, second] = project.laminates;

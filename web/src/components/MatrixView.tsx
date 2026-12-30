@@ -116,9 +116,10 @@ export function MatrixView({ layout, points, metric, transpose, corner, material
       );
     }
     if (!point.ok) {
+      const reason = t("coreError.plain", { message: point.reason });
       return (
         <td key={c} className="matrix-cell gap">
-          <button type="button" className="matrix-cell-button" {...common} title={point.reason} aria-label={`${t("study.gap")}: ${point.reason}`}>
+          <button type="button" className="matrix-cell-button" {...common} title={reason} aria-label={`${t("study.gap")}: ${reason}`}>
             –
           </button>
         </td>

@@ -9,13 +9,13 @@
 // criterion parameters, their expansion coefficients, and the laminate's
 // reference-plane offset. The module page says so - a user who changes p_spd
 // and sees nothing move deserves an explanation rather than a puzzle.
-import { parseReserves } from "../lib/reserve";
 import { activeInputFamily, setDefaultInput } from "./analysisAtoms";
 import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
+import { parseLastPlyFailure } from "../lib/lpfVerdict";
 import { emptyLoads, type LastPlyFailureInputDto, type LastPlyFailureResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
@@ -64,7 +64,7 @@ export const lastPlyFailureResponseFamily = atomFamily((laminateId: string) =>
       JSON.stringify({ laminate, materials, input }),
       laminateId,
     );
-    return parseReserves<LastPlyFailureResponse>(json);
+    return parseLastPlyFailure(json);
   }),
 );
 
@@ -110,6 +110,16 @@ export const lastPlyFailurePathFamily = atomFamily((laminateId: string) =>
       plyCount: iteration.matrix_failed.length,
     })),
   ),
+);
+
+/** The plies of every iteration, computed with the stiffnesses it starts with. */
+export const lastPlyFailurePliesFamily = atomFamily((laminateId: string) =>
+  selectFromResult(laminateId, (r) => r.iterations.map((iteration) => iteration.layer_results)),
+);
+
+/** Whether the result shown is from before the last change. */
+export const lastPlyFailureStaleFamily = atomFamily((laminateId: string) =>
+  staleOf(loadableLastPlyFailureFamily(laminateId)),
 );
 
 export const lastPlyFailureErrorFamily = atomFamily((laminateId: string) =>

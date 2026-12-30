@@ -4,7 +4,7 @@
 
 import type { TableModel } from "../export/table";
 import type { AngleSweepResponse, CarpetPlotDto, CutoutPointDto } from "../types";
-import type { Translate } from ".";
+import { reserveCell, type Translate } from ".";
 
 type Triple = readonly [number, number, number] | readonly number[];
 
@@ -49,7 +49,7 @@ export function throughThicknessTable(
         side === "upper" ? p.zUpper : p.zLower,
         ...p.strain[side],
         ...p.stress[side],
-        ...(withRf ? [p.rf ? p.rf[side] : null] : []),
+        ...(withRf ? [p.rf ? reserveCell(p.rf[side], t) : null] : []),
       ]),
     ),
   };
@@ -100,7 +100,10 @@ export function cutoutEdgeTable(points: readonly CutoutPointDto[], t: Translate)
       { key: "n_x", label: t("cutout.table.nx") },
       { key: "n_y", label: t("cutout.table.ny") },
       { key: "n_xy", label: t("cutout.table.nxy") },
+      { key: "m_x", label: "mₓ" },
+      { key: "m_y", label: "mᵧ" },
+      { key: "m_xy", label: "mₓᵧ" },
     ],
-    rows: points.map((p) => [p.alpha, p.n_theta, p.m_theta, p.n_x, p.n_y, p.n_xy]),
+    rows: points.map((p) => [p.alpha, p.n_theta, p.m_theta, p.n_x, p.n_y, p.n_xy, p.m_x, p.m_y, p.m_xy]),
   };
 }

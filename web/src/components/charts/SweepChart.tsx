@@ -6,6 +6,7 @@ import type { PointResult, StudyOutput } from "../../lib/study/evaluate";
 import { OUTPUT_INFO, outputValue, variationValue } from "../../lib/study/outputs";
 import type { SweepLayout } from "../../lib/study/sweep";
 import { useChartWidth } from "../../lib/useChartWidth";
+import { translate, type Locale } from "../../i18n";
 
 // One output of a sweep over its input: a line for one varied input, a family
 // of lines - one per value of the second input, labelled on the line - for
@@ -315,7 +316,7 @@ export function SweepChartView({ layout, points, output, metric, locale, colors,
             return (
               <div key={j} className="chart-tooltip-row">
                 {layout.y ? `${seriesName(j)}: ` : ""}
-                {v !== null ? fmt(v) : point && !point.ok ? `${labels.gap}: ${point.reason}` : "…"}
+                {v !== null ? fmt(v) : point && !point.ok ? `${labels.gap}: ${translate(locale as Locale, "coreError.plain", { message: point.reason })}` : "…"}
               </div>
             );
           })}

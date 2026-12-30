@@ -518,12 +518,14 @@ function LaminateEditor({ id }: { id: string }) {
       key: "select",
       label: "",
       render: (l) => (
-        <input
-          type="checkbox"
-          checked={selectedIds.has(l.id)}
-          onChange={() => toggleSelected(l.id)}
-          aria-label={t("layers.select", { name: l.name })}
-        />
+        <label className="check-only">
+          <input
+            type="checkbox"
+            checked={selectedIds.has(l.id)}
+            onChange={() => toggleSelected(l.id)}
+            aria-label={t("layers.select", { name: l.name })}
+          />
+        </label>
       ),
     },
     { key: "nr", label: t("layers.column.nr"), render: (l) => l.index + 1 },

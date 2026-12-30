@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { cutoutFormula, howProps } from "../lib/formulas";
 import { cutoutErrorFamily, cutoutInputFamily, loadableCutoutFamily } from "../store/cutoutAtoms";
@@ -8,18 +9,21 @@ import {
   type CutoutInputDto,
   type CutoutShapeId,
 } from "../lib/types";
+import { CUTOUT_QUANTITIES, cutoutExtremes, peakOf, type CutoutQuantity } from "../lib/cutoutExtremes";
+import { cutoutEdgeTable } from "../lib/tables/charts";
+import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
+import { Info } from "./Info";
+import { LoadFlowFields } from "./LoadFlowFields";
 import { Quantity } from "./Quantity";
 import { SafeNumberInput } from "./SafeNumberInput";
-import { BackLink } from "./BackLink";
 import { Sym } from "./Sym";
+import { Tabs } from "./Tabs";
 import { CutoutEdgeChart } from "./charts/CutoutEdgeChart";
 import { HowWasThisComputed } from "./HowWasThisComputed";
-import { ResponsiveTable } from "./ResponsiveTable";
-import { MobileCollapse } from "./MobileCollapse";
-import { formatSignificant, NEGLIGIBLE_FRACTION } from "../lib/numberFormat";
+import { formatSignificant, NO_VALUE } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { TableActions } from "./TableActions";
-import { useLocale, useT } from "../i18n";
+import { useLocale, useT, type MessageKey } from "../i18n";
 
 // What a hole does to the load path.
 //
@@ -56,13 +60,17 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
   const error = useAtomValue(cutoutErrorFamily(laminateId));
   const state = useAtomValue(loadableCutoutFamily(laminateId));
   const result = state.state === "hasData" ? state.data : null;
-  // A resultant that is exactly zero at an angle comes back as ~1e-17 and
-  // printed as 0,0000000000000000083 - noise, set to the zero it is, against
-  // the largest value in its own column (see NEGLIGIBLE_FRACTION).
-  const columnScale = (key: CutoutColumn) =>
-    result ? Math.max(0, ...result.points.map((p) => Math.abs(p[key])).filter(Number.isFinite)) : 0;
-  const clean = (value: number, key: CutoutColumn) =>
-    Math.abs(value) < NEGLIGIBLE_FRACTION * columnScale(key) ? 0 : value;
+  const [quantity, setQuantity] = useState<CutoutQuantity>("n_theta");
+  const [view, setView] = useState<"chart" | "table">("chart");
+  const spec = CUTOUT_QUANTITIES.find((q) => q.id === quantity)!;
+  const extremes = result && cutoutExtremes(result.points, quantity);
+  // A resultant that is exactly zero at an angle comes back as noise, set to
+  // the zero it is against the largest value in its own column.
+  const text = (value: number | null, key: CutoutQuantity) => {
+    if (value === null || !result) return NO_VALUE;
+    const scale = Math.max(0, ...result.points.map((p) => Math.abs(p[key])).filter(Number.isFinite));
+    return formatSignificant(Math.abs(value) < EDGE_NOISE * scale ? 0 : value, 5, locale);
+  };
 
   const update = <K extends keyof CutoutInputDto>(key: K, value: CutoutInputDto[K]) => {
     setInput((current) => ({ ...current, [key]: value }));
@@ -70,234 +78,184 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
   const updateGeometry = (patch: Partial<Record<"a" | "b" | "terms", number>>) => {
     setInput((current) => ({ ...current, geometry: { ...current.geometry, ...patch } }));
   };
-
-  const loadFields: [keyof CutoutInputDto, string, string][] = [
-    ["n_x", "n", "x"],
-    ["n_y", "n", "y"],
-    ["n_xy", "n", "xy"],
-    ["m_x", "m", "x"],
-    ["m_y", "m", "y"],
-    ["m_xy", "m", "xy"],
-  ];
+  const labels = SIZE_LABELS[input.geometry.shape];
 
   return (
-    <>
-      <BackLink to={`/laminates/${laminateId}`} label={t("nav.laminate")} />
-      <p className="hint">{t("cutout.intro")}</p>
+    <CalculationPage>
+      <section className="panel module-input">
+        <div className="calc-fields">
+          <label className="full">
+            {t("strength.cutout.shape")}
+            <select
+              value={input.geometry.shape}
+              onChange={(e) => update("geometry", withShape(input.geometry, e.target.value as CutoutShapeId))}
+            >
+              {CUTOUT_SHAPES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {t(s.labelKey)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t(labels[0])}
+            <Quantity category="thickness" value={input.geometry.a} onChange={(v) => updateGeometry({ a: v })} />
+          </label>
+          {"b" in input.geometry && (
+            <label>
+              {t(labels[1])}
+              <Quantity category="thickness" value={input.geometry.b} onChange={(v) => updateGeometry({ b: v })} />
+            </label>
+          )}
+          {"terms" in input.geometry && (
+            <label>
+              {t("cutout.terms")}
+              <SafeNumberInput
+                value={input.geometry.terms}
+                onChange={(v) => updateGeometry({ terms: Math.max(2, Math.min(MAX_CUTOUT_TERMS, Math.round(v))) })}
+              />
+            </label>
+          )}
+          <div className="calc-note">
+            {t("strength.cutout.sizeNote")}
+            <Info about={t("strength.cutout.about")}>
+              <p>{t("cutout.intro")}</p>
+              <p>{t(`cutout.shape.hint.${input.geometry.shape}`)}</p>
+            </Info>
+          </div>
+          <LoadFlowFields values={input} onChange={(field, value) => update(field, value)} />
+          <label className="full">
+            {t("strength.cutout.accuracy")}
+            <SafeNumberInput
+              value={input.values}
+              onChange={(v) => update("values", Math.max(5, Math.min(3601, Math.round(v))))}
+            />
+          </label>
+          <div className="calc-note">
+            {t("cutout.loads")}
+            <Info about={t("cutout.loads")}>
+              <p>{t("cutout.loads.hint")}</p>
+              <p>{t("cutout.values.hint")}</p>
+            </Info>
+          </div>
+        </div>
+      </section>
 
-      <div className="module-split">
-        <section className="panel module-input">
-          <h2>{t("cutout.input.title")}</h2>
+      <div className="module-results">
+        {error && <p className="error">{t("cutout.error", { message: error })}</p>}
+        {state.state === "loading" && <p className="hint">{t("results.computing")}</p>}
 
-          <h3>{t("cutout.shape")}</h3>
-          <div className="field-grid">
-            <label className="wide">
-              <span className="field-label">{t("cutout.shape")}</span>
-              <select
-                value={input.geometry.shape}
-                onChange={(e) =>
-                  update("geometry", withShape(input.geometry, e.target.value as CutoutShapeId))
-                }
-              >
-                {CUTOUT_SHAPES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {t(s.labelKey)}
+        {result && (
+          <Panel
+            title={
+              <>
+                {t("strength.cutout.title")}
+                <Info about={t("strength.cutout.title")}>
+                  <p>{t("cutout.chart.hint")}</p>
+                </Info>
+              </>
+            }
+            // Every point, not the thinned rows the screen lists.
+            tools={<TableActions table={() => cutoutEdgeTable(result.points, t)} name="ausschnitt-rand" />}
+          >
+            <label className="calc-stage-field">
+              {t("strength.cutout.quantity")}
+              <select value={quantity} onChange={(e) => setQuantity(e.target.value as CutoutQuantity)}>
+                {CUTOUT_QUANTITIES.map((q) => (
+                  <option key={q.id} value={q.id}>
+                    {q.id === "n_theta"
+                      ? `${t("strength.cutout.alongForce")} [${q.unit}]`
+                      : q.id === "m_theta"
+                        ? `${t("strength.cutout.alongMoment")} [${q.unit}]`
+                        : `${q.base}_${q.sub} [${q.unit}]`}
                   </option>
                 ))}
               </select>
             </label>
-            <label>
-              <span className="field-label">
-                <Sym base="a" />
-              </span>
-              <Quantity
-                category="thickness"
-                value={input.geometry.a}
-                onChange={(v) => updateGeometry({ a: v })}
-              />
-            </label>
-            {"b" in input.geometry && (
-              <label>
-                <span className="field-label">
-                  <Sym base="b" />
-                </span>
-                <Quantity
-                  category="thickness"
-                  value={input.geometry.b}
-                  onChange={(v) => updateGeometry({ b: v })}
-                />
-              </label>
-            )}
-            {"terms" in input.geometry && (
-              <label>
-                <span className="field-label">{t("cutout.terms")}</span>
-                <SafeNumberInput
-                  value={input.geometry.terms}
-                  onChange={(v) =>
-                    updateGeometry({ terms: Math.max(2, Math.min(MAX_CUTOUT_TERMS, Math.round(v))) })
+            <ResultValues>
+              {(["min", "max"] as const).map((which) => (
+                <ResultValue
+                  key={which}
+                  label={
+                    <>
+                      <Sym base={spec.base} sub={spec.sub} /> {t(`strength.cutout.${which}`)}
+                    </>
                   }
-                />
-              </label>
-            )}
-          </div>
-          <p className="hint">{t(`cutout.shape.hint.${input.geometry.shape}`)}</p>
+                  note={
+                    extremes &&
+                    t("strength.cutout.peakAt", { angle: formatSignificant(extremes[which].alpha, 4, locale) })
+                  }
+                >
+                  {text(extremes ? extremes[which].value : null, quantity)} {spec.unit}
+                </ResultValue>
+              ))}
+            </ResultValues>
 
-          <h3>{t("cutout.loads")}</h3>
-          <div className="field-grid">
-            {loadFields.map(([key, base, sub]) => (
-              <label key={key}>
-                <span className="field-label">
-                  <Sym base={base} sub={sub} />
-                </span>
-                {/* Plain number inputs, as in the CLT and last-ply-failure
-                    panels: the six degrees of freedom mix force flows (N/mm)
-                    with moment flows (N·mm/mm), so no single unit category
-                    covers them. */}
-                <SafeNumberInput
-                  value={input[key] as number}
-                  onChange={(v) => update(key, v as CutoutInputDto[typeof key])}
-                />
-              </label>
-            ))}
-          </div>
-          <p className="hint">{t("cutout.loads.hint")}</p>
-
-          <h3>{t("cutout.method")}</h3>
-          <div className="field-grid">
-            <label>
-              <span className="field-label">{t("cutout.values")}</span>
-              <SafeNumberInput
-                value={input.values}
-                onChange={(v) => update("values", Math.max(5, Math.min(3601, Math.round(v))))}
-              />
-            </label>
-          </div>
-          <p className="hint">{t("cutout.values.hint")}</p>
-        </section>
-
-        <div className="module-results">
-          {error && <p className="error">{t("cutout.error", { message: error })}</p>}
-          {state.state === "loading" && <p className="hint">{t("results.computing")}</p>}
-
-          {result && (
-            <>
-              <section className="panel">
-                <h2>{t("cutout.result.title")}</h2>
-
-                <div className="stat-tiles">
-                  <div className="stat-tile">
-                    <span className="label">{t("cutout.peakN")}</span>
-                    <span className="value">
-                      {formatSignificant(result.peak_n_theta, 5, locale)}
-                      <span className="quantity-unit"> N/mm</span>
-                    </span>
-                  </div>
-                  <div className="stat-tile">
-                    <span className="label">{t("cutout.peakNAlpha")}</span>
-                    <span className="value">
-                      {formatSignificant(result.peak_n_theta_alpha, 4, locale)}
-                      <span className="quantity-unit">°</span>
-                    </span>
-                  </div>
-                  {result.peak_m_theta !== 0 && (
-                    <div className="stat-tile">
-                      <span className="label">{t("cutout.peakM")}</span>
-                      <span className="value">
-                        {formatSignificant(result.peak_m_theta, 5, locale)}
-                        <span className="quantity-unit"> N</span>
-                      </span>
-                    </div>
-                  )}
+            <Tabs
+              label={t("strength.cutout.views")}
+              tabs={(["chart", "table"] as const).map((id) => ({ id, label: t(`strength.cutout.view.${id}`) }))}
+              value={view}
+              onChange={setView}
+            />
+            {view === "chart" ? (
+              <CutoutEdgeChart points={result.points} quantity={quantity} peakAlpha={extremes && peakOf(extremes).alpha} />
+            ) : (
+              <>
+                <div className="calc-wide">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th className="num">α [°]</th>
+                        {CUTOUT_QUANTITIES.map((q) => (
+                          <th className="num" key={q.id}>
+                            <Sym base={q.base} sub={q.sub} />
+                            <small>{q.unit}</small>
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {everySoOften(result.points).map((point) => (
+                        <tr key={point.alpha}>
+                          <td className="num">{formatSignificant(point.alpha, 4, locale)}</td>
+                          {CUTOUT_QUANTITIES.map((q) => (
+                            <td className="num" key={q.id}>
+                              {text(point[q.id], q.id)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
+                <p className="hint">{t("strength.cutout.table.hint", { total: result.points.length })}</p>
+              </>
+            )}
 
-                <CutoutEdgeChart points={result.points} peakAlpha={result.peak_n_theta_alpha} />
-                <p className="hint">{t("cutout.chart.hint")}</p>
-
-                <HowWasThisComputed
-                  {...howProps(cutoutFormula(result.peak_n_theta, { t, locale }))}
-                >
-                  <p className="hint">{t("cutout.how.hint")}</p>
-                </HowWasThisComputed>
-              </section>
-
-              {/* 25 records of six rows each: on a phone that is the page,
-                  below the chart that already says it. */}
-              <MobileCollapse title={t("cutout.table.title")}>
-                <Panel
-                  title={t("cutout.table.title")}
-                  tools={
-                    <TableActions
-                      // Every point, not the thinned rows the screen lists.
-                      table={() => ({
-                        title: t("cutout.table.title"),
-                        columns: [
-                          { key: "alpha", label: t("cutout.table.alpha"), category: "angle" },
-                          { key: "n_theta", label: t("cutout.series.nTheta") },
-                          { key: "m_theta", label: t("cutout.series.mTheta") },
-                          { key: "n_x", label: t("cutout.table.nx") },
-                          { key: "n_y", label: t("cutout.table.ny") },
-                          { key: "n_xy", label: t("cutout.table.nxy") },
-                        ],
-                        rows: result.points.map((p) => [p.alpha, p.n_theta, p.m_theta, p.n_x, p.n_y, p.n_xy]),
-                      })}
-                      name="ausschnitt-rand"
-                    />
-                  }
-                >
-                <ResponsiveTable
-                  variant="records"
-                  columns={[
-                    {
-                      key: "alpha",
-                      label: t("cutout.table.alpha"),
-                      render: (row) => `${formatSignificant(row.alpha, 4, locale)}°`,
-                    },
-                    {
-                      key: "n_theta",
-                      label: t("cutout.series.nTheta"),
-                      numeric: true,
-                      render: (row) => formatSignificant(clean(row.n_theta, "n_theta"), 5, locale),
-                    },
-                    {
-                      key: "m_theta",
-                      label: t("cutout.series.mTheta"),
-                      numeric: true,
-                      render: (row) => formatSignificant(clean(row.m_theta, "m_theta"), 5, locale),
-                    },
-                    {
-                      key: "n_x",
-                      label: t("cutout.table.nx"),
-                      numeric: true,
-                      render: (row) => formatSignificant(clean(row.n_x, "n_x"), 5, locale),
-                    },
-                    {
-                      key: "n_y",
-                      label: t("cutout.table.ny"),
-                      numeric: true,
-                      render: (row) => formatSignificant(clean(row.n_y, "n_y"), 5, locale),
-                    },
-                    {
-                      key: "n_xy",
-                      label: t("cutout.table.nxy"),
-                      numeric: true,
-                      render: (row) => formatSignificant(clean(row.n_xy, "n_xy"), 5, locale),
-                    },
-                  ]}
-                  rows={everySoOften(result.points)}
-                  rowKey={(row) => row.alpha}
-                />
-                <p className="hint">{t("cutout.table.hint", { total: result.points.length })}</p>
-                </Panel>
-              </MobileCollapse>
-            </>
-          )}
-        </div>
+            {result.peak_n_theta !== null && (
+              <HowWasThisComputed {...howProps(cutoutFormula(result.peak_n_theta, { t, locale }))}>
+                <p className="hint">{t("cutout.how.hint")}</p>
+              </HowWasThisComputed>
+            )}
+          </Panel>
+        )}
       </div>
-    </>
+    </CalculationPage>
   );
 }
 
-type CutoutColumn = "n_theta" | "m_theta" | "n_x" | "n_y" | "n_xy";
+/** What the mapping of the edge leaves of a zero, as a fraction of the column's
+ *  largest value: 1e-7 at a circle under n_x = 1. */
+const EDGE_NOISE = 1e-6;
+
+/** What the two sizes are, in eLamX's words: the full size of the hole, which
+ *  its notch strength takes them for. The edge stresses do not depend on it. */
+const SIZE_LABELS = {
+  circular: ["strength.cutout.diameter", "strength.cutout.diameter"],
+  elliptical: ["strength.cutout.lengthX", "strength.cutout.lengthY"],
+  square: ["strength.cutout.length", "strength.cutout.length"],
+  rectangular: ["strength.cutout.length", "strength.cutout.depth"],
+} as const satisfies Record<CutoutShapeId, readonly [MessageKey, MessageKey]>;
 
 /**
  * Every fifteen degrees, whatever the sample count.

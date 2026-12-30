@@ -22,7 +22,6 @@ const ALL = ["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as c
 /** The strengths a criterion divides by, where it does not use all five. */
 const NEEDED: Record<string, readonly (typeof ALL)[number][]> = {
   fibre_failure: ["r_par_ten", "r_par_com"],
-  rotem: ["r_par_ten", "r_nor_ten", "r_nor_com", "r_shear"],
   von_mises: ["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com"],
   tresca: ["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com"],
 };
