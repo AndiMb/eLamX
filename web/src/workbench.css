@@ -293,6 +293,11 @@
   flex: 0 0 auto;
 }
 
+/* At the right edge on every page, with a result beside it or without. */
+.context-facts + .raw-data-button {
+  margin-left: auto;
+}
+
 /* --- The answer --- */
 
 .result-bar {
@@ -775,9 +780,29 @@
   overflow-y: auto;
 }
 
-/* Beside the further modes the legend still fits next to a smaller plate. */
-.shape-and-list .plate3d-with-legend .plate3d {
-  flex-basis: 240px;
+/* The mode shape is what the page is for: it takes the card's width, and the
+   table of further modes stands under it. Beside it, the plate was a third of
+   the card, above an empty lower half. */
+.grid.shape-and-list {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@container content (min-width: 1500px) {
+  .grid.shape-and-list {
+    grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr);
+  }
+}
+
+@media (min-width: 1024px) {
+  .shape-and-list .plate3d-canvas {
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 1279px) {
+  .module-split {
+    grid-template-columns: 290px minmax(0, 1fr);
+  }
 }
 
 .material-views {
