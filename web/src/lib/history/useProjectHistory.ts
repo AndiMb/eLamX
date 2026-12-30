@@ -15,7 +15,17 @@ import { checkpointHistory, installHistory } from "./controller";
 export function useProjectHistory() {
   useEffect(() => {
     const stop = installHistory();
+    // Entering a field as well: Firefox does not say that one was left when it
+    // went with its page. Not when only the window loses or gets the focus.
+    let field: EventTarget | null = null;
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target === field) return;
+      field = event.target;
+      if (isTextField(field as HTMLElement | null)) checkpointHistory();
+    };
     const onFocusOut = (event: FocusEvent) => {
+      if (document.activeElement === event.target) return;
+      field = null;
       if (isTextField(event.target as HTMLElement | null)) checkpointHistory();
     };
     const onKeyDown = (event: KeyboardEvent) => {
@@ -23,10 +33,12 @@ export function useProjectHistory() {
         checkpointHistory();
       }
     };
+    document.addEventListener("focusin", onFocusIn, true);
     document.addEventListener("focusout", onFocusOut, true);
     document.addEventListener("keydown", onKeyDown, true);
     return () => {
       stop();
+      document.removeEventListener("focusin", onFocusIn, true);
       document.removeEventListener("focusout", onFocusOut, true);
       document.removeEventListener("keydown", onKeyDown, true);
     };
