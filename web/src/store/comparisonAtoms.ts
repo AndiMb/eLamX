@@ -29,7 +29,8 @@ export function snapshotVariant(snapshotId: string): Variant {
   return { laminateId: "", loadCaseId: "", snapshotId };
 }
 
-/** Two columns showing the same thing. */
+/** The same choice. Two different ones can still be one column - see
+ *  lib/compare/columns. */
 export function sameVariant(a: Variant, b: Variant): boolean {
   return a.snapshotId || b.snapshotId
     ? a.snapshotId === b.snapshotId
@@ -65,26 +66,13 @@ export const comparisonLoadChoiceAtom = atomWithStorage<string | null>(
 /** Whether the rows that are the same in every column are shown too. */
 export const compareShowAllRowsAtom = atom(false);
 
+/** Pages use `addColumnAtom` (./comparisonColumns), which finds the room. */
 export const addVariantAtom = atom(null, (get, set, variant: Variant) => {
   const current = get(comparisonVariantsAtom);
   if (current.length >= MAX_VARIANTS) return;
   const already = current.some((v) => sameVariant(v, variant));
   if (already) return;
   set(comparisonVariantsAtom, [...current, variant]);
-});
-
-/** Ticks a variant on or off, as the list of the page does. */
-export const toggleVariantAtom = atom(null, (get, set, variant: Variant) => {
-  const at = get(comparisonVariantsAtom).findIndex((v) => sameVariant(v, variant));
-  if (at === -1) set(addVariantAtom, variant);
-  else set(removeVariantAtom, at);
-});
-
-export const removeVariantAtom = atom(null, (get, set, index: number) => {
-  set(
-    comparisonVariantsAtom,
-    get(comparisonVariantsAtom).filter((_, i) => i !== index),
-  );
 });
 
 // ---------------------------------------------------------------------------

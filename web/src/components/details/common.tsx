@@ -100,8 +100,8 @@ export function Notes({ notes }: { notes: readonly DetailNote[] }) {
   const lines = notes.map((note) => ({ warned: WARNINGS.includes(note.code), text: noteText(note, { t, locale }) }));
   return (
     <ul className="details-notes">
-      {[...lines.filter((l) => l.warned), ...lines.filter((l) => !l.warned)].map(({ warned, text }) => (
-        <li key={text} className={warned ? "warned" : undefined}>
+      {[...lines.filter((l) => l.warned), ...lines.filter((l) => !l.warned)].map(({ warned, text }, i) => (
+        <li key={i} className={warned ? "warned" : undefined}>
           {warned && <TriangleAlert size={14} aria-hidden="true" />}
           <span>{text}</span>
         </li>

@@ -30,7 +30,7 @@ import {
   selectedLoadCaseFamily,
   usedMaterialIdsAtom,
 } from "../store/laminateAtoms";
-import { addVariantAtom } from "../store/comparisonAtoms";
+import { addColumnAtom } from "../store/comparisonColumns";
 import { deleteLaminateAtom } from "../store/projectAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { dependentMaterialsAtom, fibresAtom, matricesAtom } from "../store/micromechanicsAtoms";
@@ -174,7 +174,7 @@ function LaminateNode({ id }: { id: string }) {
   const remove = useSetAtom(deleteLaminateAtom);
   const addLoadCase = useSetAtom(addLoadCaseAtom);
   const removeLoadCase = useSetAtom(removeLoadCaseAtom);
-  const addVariant = useSetAtom(addVariantAtom);
+  const addVariant = useSetAtom(addColumnAtom);
   const calculationMenu = useCalculationMenu(id);
 
   const cases = loadCasesOf(config);

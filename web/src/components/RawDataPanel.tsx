@@ -300,8 +300,8 @@ export function RawDataSheet({
                   {children}
                   {data.notes.length > 0 && (
                     <ul className="hint raw-data-notes">
-                      {data.notes.map((note) => (
-                        <li key={note.en}>{note[locale]}</li>
+                      {data.notes.map((note, i) => (
+                        <li key={i}>{note[locale]}</li>
                       ))}
                     </ul>
                   )}
@@ -311,8 +311,8 @@ export function RawDataSheet({
                 <RawTable key={`${i}-${table.title}`} table={table} />
               ))}
               {tab === "formulas" &&
-                shown.formulas.map((formula) => (
-                  <section className="raw-formula" key={formula.title}>
+                shown.formulas.map((formula, i) => (
+                  <section className="raw-formula" key={i}>
                     <h3>{formula.title}</h3>
                     <BlockMath math={formula.tex} />
                     {formula.substituted && <BlockMath math={formula.substituted} />}
@@ -363,7 +363,7 @@ function RawTable({ table }: { table: TableModel }) {
           <thead>
             <tr>
               {columns.map((column, i) => (
-                <th key={column.key} className={numeric[i] ? "num" : undefined}>
+                <th key={i} className={numeric[i] ? "num" : undefined}>
                   {column.label}
                 </th>
               ))}
@@ -372,10 +372,10 @@ function RawTable({ table }: { table: TableModel }) {
           <tbody>
             {rows.map((row, r) => (
               <tr key={r}>
-                {columns.map((column, i) => {
+                {columns.map((_, i) => {
                   const cell = row[i];
                   return (
-                    <td key={column.key} className={numeric[i] ? "num" : undefined}>
+                    <td key={i} className={numeric[i] ? "num" : undefined}>
                       {cell === null ? NO_VALUE : typeof cell === "number" ? formatRaw(cell, locale) : cell}
                     </td>
                   );

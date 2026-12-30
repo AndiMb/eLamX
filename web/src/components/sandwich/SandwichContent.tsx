@@ -285,8 +285,8 @@ function Results({ result, stale, texts }: { result: SandwichResult; stale: bool
         ...strengths.map(({ check, fields }) =>
           t("sandwich.warning.strengths", { check: t(`sandwich.check.${check}`), missing: fields.map((f) => fieldText(f, t)).join(", ") }),
         ),
-      ].map((message) => (
-        <p key={message} className="warning">
+      ].map((message, i) => (
+        <p key={i} className="warning">
           <TriangleAlert size={14} aria-hidden="true" /> <Symbols>{message}</Symbols>
         </p>
       ))}

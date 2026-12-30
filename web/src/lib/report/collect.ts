@@ -7,6 +7,7 @@
 // configured for, so it is complete whatever the screen shows.
 
 import { parseReserves } from "../reserve";
+import { columnsOf } from "../compare/columns";
 import { shownPlaces } from "../plyMiddles";
 import { strengthVerdict, type StrengthVerdict } from "../strengthVerdict";
 import type {
@@ -431,7 +432,12 @@ export async function collectResults(
 
   const comparison: ComparisonColumn[] = [];
   if (wants("comparison")) {
-    for (const variant of project.comparison ?? []) {
+    const columns = columnsOf(project.comparison ?? [], {
+      laminate: (id) => project.laminates.find((l) => l.id === id),
+      hasSnapshot: (id) => (project.snapshots ?? []).some((s) => s.id === id),
+      common: comparisonLoad?.id ?? null,
+    });
+    for (const { variant } of columns) {
       if (variant.snapshotId) {
         const snapshot = (project.snapshots ?? []).find((s) => s.id === variant.snapshotId);
         if (!snapshot) continue;

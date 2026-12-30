@@ -98,7 +98,7 @@ export function CandidateTable({
             {rows.map(({ c, rank }) => {
               const shown = toMetric(c.min_reserve_factor, metric);
               return (
-                <tr key={c.angles.join("/") + (c.symmetric ? "s" : "")} className={rank === 1 ? "candidate-best" : undefined}>
+                <tr key={rank} className={rank === 1 ? "candidate-best" : undefined}>
                   <td className="numeric">{rank}</td>
                   <td>
                     <code>{notation(c)}</code>

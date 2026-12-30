@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 // Node environment, not jsdom: what is worth testing here is arithmetic and
@@ -10,11 +11,13 @@ import { defineConfig } from "vitest/config";
 // which every persisted atom reads at module load.
 export default defineConfig({
   resolve: {
-    alias: {
+    alias: [
       // The package's `main` is a UMD build that expects `window.jsPDF`; the
       // app gets the ES build through `module`, and so do the tests.
-      "svg2pdf.js": "svg2pdf.js/dist/svg2pdf.es.min.js",
-    },
+      { find: "svg2pdf.js", replacement: "svg2pdf.js/dist/svg2pdf.es.min.js" },
+      // The same key twice in a list is an error in the tests.
+      { find: /^react\/jsx(-dev)?-runtime$/, replacement: fileURLToPath(new URL("./src/test/uniqueKeys.ts", import.meta.url)) },
+    ],
   },
   test: {
     environment: "node",

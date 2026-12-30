@@ -4,7 +4,6 @@ import {
   addVariantAtom,
   comparisonVariantsAtom,
   MAX_VARIANTS,
-  removeVariantAtom,
 } from "./comparisonAtoms";
 
 const variant = (laminateId: string, loadCaseId: string) => ({ laminateId, loadCaseId });
@@ -39,14 +38,6 @@ describe("the comparison's variants", () => {
     expect(store.get(comparisonVariantsAtom)).toHaveLength(MAX_VARIANTS);
   });
 
-  it("removes by position, so the right column goes", () => {
-    const store = createStore();
-    store.set(addVariantAtom, variant("a", "1"));
-    store.set(addVariantAtom, variant("b", "1"));
-    store.set(addVariantAtom, variant("c", "1"));
-    store.set(removeVariantAtom, 1);
-    expect(store.get(comparisonVariantsAtom)).toEqual([variant("a", "1"), variant("c", "1")]);
-  });
 });
 
 // The surface exists to beat a spreadsheet's two columns; a spreadsheet does
