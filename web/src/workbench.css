@@ -821,6 +821,11 @@
   grid-column: span 2;
 }
 
+/* As in .field-grid: "n_x [N/mm]" is one line of text, not three items. */
+.plate-fields .field > label {
+  display: block;
+}
+
 .plate-fields > label.full,
 .plate-fields > .plate-note {
   grid-column: 1 / -1;
