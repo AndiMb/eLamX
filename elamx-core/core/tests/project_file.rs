@@ -1820,14 +1820,12 @@ fn the_web_extension_does_not_make_a_file_version_2() {
 #[test]
 fn the_version_of_a_file_is_read_as_elamx_does() {
     let with = |version: &str| read_elamx(&with_criterion(MINIMAL).replace(" version=\"1\"", version));
-    for (attribute, version) in [("", "1"), (" version=\"\"", "1"), (" version=\"1\"", "1"), (" version=\"2\"", "2")] {
+    for (attribute, version) in [("", "1"), (" version=\"\"", "1"), (" version=\"1\"", "1"), (" version=\"2\"", "2"), (" version=\"2.0\"", "2")] {
         assert_eq!(with(attribute).unwrap().version, version, "{attribute}");
     }
-    for newer in ["3", "17"] {
-        let refused = with(&format!(" version=\"{newer}\"")).unwrap_err();
+    for (attribute, newer) in [("3", "3"), ("3.0", "3"), ("2.5", "2.5"), ("17", "17")] {
+        let refused = with(&format!(" version=\"{attribute}\"")).unwrap_err();
         assert_eq!(refused, ReadError::NewerVersion { version: newer.into() });
     }
-    for wrong in ["2.0", "zwei"] {
-        assert!(matches!(with(&format!(" version=\"{wrong}\"")), Err(ReadError::NotAWholeNumber { .. })), "{wrong}");
-    }
+    assert!(matches!(with(" version=\"zwei\""), Err(ReadError::NotANumber { .. })));
 }

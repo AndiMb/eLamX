@@ -5,11 +5,11 @@
 //! Everything else stays 1 and so remains readable there. eLamX decides by the
 //! same list, on the finished document and anew at every save.
 
-use super::read::{ReadError, Result};
+use super::read::{finite, ReadError, Result};
 use roxmltree::{Document, Node};
 
 /// The newest format this crate reads.
-pub const NEWEST: i64 = 2;
+pub const NEWEST: f64 = 2.0;
 
 /// Element and parent of what makes a file a 2.
 const NEEDS_2: [(&str, &str); 13] = [
@@ -28,13 +28,13 @@ const NEEDS_2: [(&str, &str); 13] = [
     ("laminate", "profile"),
 ];
 
-/// The version of a file, 1 where it names none.
+/// The version of a file, 1 where it names none. eLamX reads a "2.0" as well.
 pub(super) fn read(root: Node) -> Result<String> {
     let text = root.attribute("version").unwrap_or_default().trim();
     if text.is_empty() {
         return Ok("1".to_string());
     }
-    let version: i64 = text.parse().map_err(|_| ReadError::NotAWholeNumber {
+    let version = finite(text).ok_or_else(|| ReadError::NotANumber {
         context: "<elamx version>".to_string(),
         text: text.to_string(),
     })?;

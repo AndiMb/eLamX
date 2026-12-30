@@ -4,14 +4,10 @@ import type { TransverseForces } from "./TransverseForces";
 /**
  * The transverse forces of one load case an optimisation has to carry.
  *
- * Optimisations have no id in the file. The position finds the load case; the
- * name and the loads say whether it still is the same.
+ * Optimisations have no id in the file. The name and the loads find the load
+ * case; where several are alike, `number` says which of the `alike` it is.
  */
-export type OptimizationShearEntry = { optimization_index: number, optimization: string, 
-/**
- * Position among the requirements of the optimisation.
- */
-constraint_index: number, 
+export type OptimizationShearEntry = { optimization: string, number: number, alike: number, 
 /**
  * N_x, N_y, N_xy, M_x, M_y, M_xy, ΔT and Δc beside the forces.
  */
