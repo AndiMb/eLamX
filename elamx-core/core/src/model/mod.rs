@@ -7,5 +7,5 @@ pub mod stress_strain_state;
 
 pub use laminate::{Laminate, ResolvedLayer};
 pub use layer::{is_level, Layer, MAX_LEVEL};
-pub use material::{Material, R13, R23, R33T};
+pub use material::{Material, StrengthOrigin, R13, R23, R33T};
 pub use stress_strain_state::StressStrainState;

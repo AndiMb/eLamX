@@ -53,7 +53,15 @@ pub fn golden(name: &str) -> String {
 }
 
 /// eLamX's sentences, by how they begin, and the code here.
-const TEXTS: [(&str, &str); 43] = [
+const TEXTS: [(&str, &str); 51] = [
+    ("At least 3 values", "too_few"),
+    ("All values are equal. Without", "equal_values"),
+    ("All values are equal. A-", "equal_values_modified"),
+    ("The values are not normally", "not_normal"),
+    ("The scatter is so large", "basis_not_positive"),
+    ("One batch assumed", "one_batch"),
+    ("φ above 90.7 %", "fibre_volume"),
+    ("Calculated without voids", "no_voids"),
     ("The radius is too small", "tube_radius"),
     ("r/t < 10", "thick_tube"),
     ("Unsymmetric laminate: the coupling matrix B", "tube_unsymmetric"),
@@ -128,6 +136,20 @@ pub fn code(text: &str) -> Value {
     }
     if let Some(rest) = text.strip_prefix("The couplings 16 and 26 reduce the axial buckling load by ") {
         return json!({"code": "coupling", "percent": rest.split(' ').next().unwrap().parse::<f64>().unwrap()});
+    }
+    let count = |word: usize| text.split(' ').nth(word).unwrap().parse::<usize>().unwrap();
+    if text.starts_with("Only ") && text.contains(" values: ") {
+        return if text.ends_with("orientation only.") {
+            json!({"code": "very_few_values", "count": count(1)})
+        } else {
+            json!({"code": "few_values", "count": count(1), "recommended": 18})
+        };
+    }
+    if text.starts_with("With fewer than ") {
+        return json!({"code": "weak_test", "recommended": count(3)});
+    }
+    if text.starts_with("φ above 75 %") {
+        return json!({"code": "high_fibre_volume", "limit": 0.75});
     }
     let (_, code) = TEXTS.iter().find(|(start, _)| text.starts_with(start)).unwrap_or_else(|| panic!("{text}"));
     json!({"code": code})

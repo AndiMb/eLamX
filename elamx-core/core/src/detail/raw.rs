@@ -5,7 +5,9 @@ use super::bolted_joint::{BoltCheck, BoltedJointInput, BoltedJointResult, Bolted
 use super::bonded_joint::{self, BondedJointInput, BondedJointResult, LapType};
 use super::corner::{CornerResult, Smeared};
 use super::interlaminar::{InterlaminarResult, TransverseForces};
+use super::coupon::{CouponInput, CouponResult};
 use super::notch::{NotchMethod, NotchResult};
+use super::ply_thickness::{PlyThicknessInput, PlyThicknessResult};
 use super::profile::{ProfileInput, ProfileResult, ProfileSide};
 use super::strength::{PlyPosition, StrengthResult};
 use super::tube::{TubeResult, TubeSide, KNOCK_DOWN_PRESSURE, KNOCK_DOWN_TORSION};
@@ -401,5 +403,43 @@ pub(super) fn tube(input: &PressureVesselInput, result: &TubeResult) -> Vec<Quan
         }
     }
     out.one(("rf_strength", "RF", "Reservefaktor der Festigkeit", "Reserve factor of the strength", ""), result.strength_reserve_factor);
+    out.quantities
+}
+
+pub(super) fn coupon(input: &CouponInput, result: &CouponResult) -> Vec<Quantity> {
+    let mut out = Out::new("coupon");
+    let mut one = |id: &str, symbol: &str, de: &str, en: &str, unit: &str, value: f64| {
+        out.quantities.push(Quantity::new(&format!("coupon.{id}"), symbol, Text::new(de, en), unit, Vec::new(), vec![value]));
+    };
+    let unit = input.unit.as_str();
+    let or_nan = |value: Option<f64>| value.unwrap_or(f64::NAN);
+    one("n", "n", "Anzahl", "Number", "", result.values.len() as f64);
+    one("mean", "x̄", "Mittelwert", "Mean", unit, result.mean);
+    one("stdev", "s", "Standardabweichung", "Standard deviation", unit, result.deviation);
+    one("cv", "CV", "Variationskoeffizient", "Coefficient of variation", "", result.cv);
+    if input.modified_cv {
+        one("cv_modified", "CV*", "Angehobener Variationskoeffizient", "Modified coefficient of variation", "", result.used_cv);
+        one("stdev_modified", "s*", "Angehobene Standardabweichung", "Modified standard deviation", unit, result.used_deviation);
+    }
+    one("k_b", "k_B", "Faktor für den B-Wert", "Factor for the B-basis", "", result.k_b);
+    one("k_a", "k_A", "Faktor für den A-Wert", "Factor for the A-basis", "", result.k_a);
+    one("b_basis", "B", "B-Wert (90 % / 95 %)", "B-basis value (90 % / 95 %)", unit, or_nan(result.b_basis));
+    one("a_basis", "A", "A-Wert (99 % / 95 %)", "A-basis value (99 % / 95 %)", unit, or_nan(result.a_basis));
+    one("ad", "A²", "Statistik nach Anderson und Darling", "Anderson-Darling statistic", "", or_nan(result.statistic));
+    one("ad_corrected", "A*", "Statistik, für die Anzahl korrigiert", "Statistic corrected for the number", "", or_nan(result.corrected));
+    one("osl", "OSL", "Beobachtetes Signifikanzniveau", "Observed significance level", "", or_nan(result.significance));
+    let axis = Axis::numbered("Probe", "Specimen", result.values.len());
+    let values = Quantity::new("coupon.values", "x", Text::new("Einzelwerte", "Values"), unit, vec![axis], result.values.clone());
+    out.quantities.insert(0, values);
+    out.quantities
+}
+
+pub(super) fn ply(input: &PlyThicknessInput, result: &PlyThicknessResult) -> Vec<Quantity> {
+    let mut out = Out::new("ply");
+    out.one(("areal_weight", "m_f", "Flächengewicht der Fasern", "Areal weight of the fibres", "g/m²"), input.areal_weight);
+    out.one(("resin_content", "w_r", "Harzmassenanteil", "Resin mass content", ""), result.resin_content);
+    out.one(("phi", "φ", "Faservolumenanteil", "Fibre volume fraction", ""), result.phi);
+    out.one(("thickness", "t", "Lagendicke", "Ply thickness", "mm"), result.thickness);
+    out.one(("density", "ρ", "Dichte der Lage", "Density of the ply", "t/mm³"), result.density);
     out.quantities
 }

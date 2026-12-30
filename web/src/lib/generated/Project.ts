@@ -3,6 +3,7 @@ import type { Fibre } from "./Fibre";
 import type { ImportNotice } from "./ImportNotice";
 import type { Material } from "./Material";
 import type { MatrixMaterial } from "./MatrixMaterial";
+import type { NamedCouponTest } from "./NamedCouponTest";
 import type { NamedOptimization } from "./NamedOptimization";
 import type { ProjectLaminate } from "./ProjectLaminate";
 import type { RawElement } from "./RawElement";
@@ -36,6 +37,10 @@ unsupported_sections: Array<RawElement>,
  * laminate module: a search is not about a stack, it is looking for one.
  */
 optimizations: Array<NamedOptimization>, 
+/**
+ * `<coupontests>`: series of tests, evaluated for the whole project.
+ */
+coupon_tests?: Array<NamedCouponTest>, 
 /**
  * `<webExtension>`: what only the web version uses. `None` when the file
  * had none it could read - one of an unknown schema stays in

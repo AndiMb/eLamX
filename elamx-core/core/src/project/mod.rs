@@ -45,6 +45,7 @@ use crate::micromechanics::{Fibre, MatrixMaterial};
 use crate::model::{Laminate, Material};
 use crate::plate::{BucklingInput, DeformationInput, VibrationInput};
 use crate::cutout::CutoutInput;
+use crate::detail::coupon::CouponInput;
 use crate::detail::interlaminar::TransverseForces;
 use crate::detail::bolted_joint::BoltedJointInput;
 use crate::detail::bonded_joint::BondedJointInput;
@@ -77,6 +78,10 @@ pub struct Project {
     /// laminate module: a search is not about a stack, it is looking for one.
     #[serde(default)]
     pub optimizations: Vec<NamedOptimization>,
+    /// `<coupontests>`: series of tests, evaluated for the whole project.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Vec<NamedCouponTest>>"))]
+    pub coupon_tests: Vec<NamedCouponTest>,
     /// `<webExtension>`: what only the web version uses. `None` when the file
     /// had none it could read - one of an unknown schema stays in
     /// `unsupported_sections` instead, see `project::web_extension`.
@@ -94,6 +99,18 @@ pub struct Project {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<BTreeMap<String, Unknown>>"))]
     pub unknown: BTreeMap<String, Unknown>,
+}
+
+/// One series of tests.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct NamedCouponTest {
+    pub name: String,
+    pub input: CouponInput,
+    /// What the file has here beyond the input, to be handed back as it came.
+    #[serde(default, skip_serializing_if = "Unknown::is_empty")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Unknown>"))]
+    pub unknown: Unknown,
 }
 
 /// One saved search.

@@ -76,6 +76,14 @@ pub fn write_elamx(project: &Project) -> String {
         }
     });
 
+    section(project, "coupontests", !project.coupon_tests.is_empty(), &mut out, |out| {
+        for test in &project.coupon_tests {
+            let start = out.len();
+            details::write_coupon_test(test, out);
+            unknown::insert(out, start, Some(&test.unknown));
+        }
+    });
+
     // Only when there is something in it, so a project that uses no web-only
     // feature is written exactly as eLamX 3.x would write it. And not at all
     // when the file already carried one this build could not read: that is a
@@ -748,9 +756,10 @@ fn write_material(material: &Material, out: &mut String) {
         None => naming::MATERIAL,
     };
     out.push_str(&format!(
-        "        <material class=\"{class}\" name=\"{}\" uuid=\"{}\">\n",
+        "        <material class=\"{class}\" name=\"{}\" uuid=\"{}\"{}>\n",
         escape(&material.name),
-        escape(&material.id)
+        escape(&material.id),
+        details::origin_attributes(material)
     ));
 
     // First, in the original's order: which fibre, which matrix, how much of

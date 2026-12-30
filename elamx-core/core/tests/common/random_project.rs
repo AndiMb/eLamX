@@ -6,6 +6,7 @@
 use elamx_core::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
 use elamx_core::cutout::{CutoutGeometry, CutoutInput};
 use elamx_core::detail::bolted_joint::{BoltedJointInput, BoltedPartner, Fastener};
+use elamx_core::detail::coupon::CouponInput;
 use elamx_core::detail::bonded_joint::{BondedJointInput, LapType};
 use elamx_core::detail::interlaminar::TransverseForces;
 use elamx_core::detail::notch::{NotchInput, NotchMethod};
@@ -469,6 +470,7 @@ unknown: Default::default(),
         matrices,
         laminates,
         optimizations,
+        coupon_tests: (0..r.some(2)).map(|_| coupon_test(r)).collect(),
         ..Default::default()
     }
 }
@@ -537,4 +539,13 @@ fn profile(r: &mut Random) -> NamedProfile {
         flange: other_laminate(r),
     };
     NamedProfile { name: "Profil".into(), input, unknown: Default::default() }
+}
+
+fn coupon_test(r: &mut Random) -> NamedCouponTest {
+    let values: Vec<String> = (0..r.below(8)).map(|_| format!("{:?}", 1.0 + r.below(100_000) as f64 / 100.0)).collect();
+    NamedCouponTest {
+        name: r.pick(&NAMES).to_string(),
+        input: CouponInput { values: values.join(" "), unit: r.pick(&["MPa", "ksi", "N/mm²"]).to_string(), modified_cv: r.yes() },
+        unknown: Default::default(),
+    }
 }

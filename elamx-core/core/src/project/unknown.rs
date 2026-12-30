@@ -24,8 +24,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 /// The sections under `<elamx>` this crate reads. Every other one is kept as
 /// a [`RawElement`] in `Project::unsupported_sections`; a module that learns to
 /// read one takes it from there with `Project::take_sections`.
-pub const SECTIONS: [&str; 6] =
-    ["materials", "laminates", "fibres", "matrices", "optimizations", WEB_EXTENSION_TAG];
+pub const SECTIONS: [&str; 7] =
+    ["materials", "laminates", "fibres", "matrices", "optimizations", "coupontests", WEB_EXTENSION_TAG];
 
 /// Fields that are read, and written only where they say something. Absent
 /// from the rendering they are at their default and not lost. `wholed` is what
@@ -146,6 +146,7 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
         ("fibres", "fibre"),
         ("matrices", "matrix"),
         ("optimizations", "optimization"),
+        ("coupontests", "coupontest"),
     ] {
         let target = section_of(section_tag);
         let mut items = target.into_iter().flat_map(|s| elements(s)).filter(|n| n.has_tag_name(item_tag));
@@ -162,7 +163,7 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
                 }
                 // An exact repetition was dropped on reading.
                 let id = item.attribute("uuid").unwrap_or_default();
-                if !["laminate", "optimization"].contains(&item_tag)
+                if !["laminate", "optimization", "coupontest"].contains(&item_tag)
                     && !id.trim().is_empty()
                     && !ids.insert(id)
                 {
@@ -180,6 +181,9 @@ pub(super) fn attach(root: Node, project: &mut Project, notices: &mut Vec<Import
                     }
                     "optimization" => {
                         project.optimizations[index].unknown = finder.compare(item, written);
+                    }
+                    "coupontest" => {
+                        project.coupon_tests[index].unknown = finder.compare(item, written);
                     }
                     _ => {
                         let class = item.attribute("class").unwrap_or_default();

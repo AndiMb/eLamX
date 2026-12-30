@@ -153,7 +153,7 @@ fn an_invented_field_survives_in_every_element() {
     for tag in [
         "elamx", "laminates", "laminate", "layer", "materials", "material", "fibres", "fibre",
         "matrices", "matrix", "calculation", "buckling", "deformation", "vibration",
-        "lastplyfailure", "pressurevessel", "tube", "springIn", "cutout", "optimizations", "optimization",
+        "lastplyfailure", "pressurevessel", "tube", "springIn", "cutout", "optimizations", "optimization", "coupontests", "coupontest",
         "Stiffener", "minimalReserverFactorCalculator", "CutoutGeometry", "pointload", "thickness",
     ] {
         assert!(tags.contains(tag), "{tag} kommt in keiner Datei vor");

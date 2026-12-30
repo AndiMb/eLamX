@@ -311,6 +311,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
         laminates,
         unsupported_sections,
         optimizations: read_optimizations(root)?,
+        coupon_tests: details::read_coupon_tests(root)?,
         web_extension,
         ..Default::default()
     };
@@ -321,7 +322,7 @@ pub fn read_elamx(xml: &str) -> Result<Project> {
 
 /// Every `<item>` of every `<section>`. eLamX collects them from the whole
 /// document, so a second section of the same name counts there and here.
-fn read_all<T>(
+pub(super) fn read_all<T>(
     root: Node,
     section: &str,
     item: &str,
@@ -561,6 +562,7 @@ fn read_material(node: Node) -> Result<Material> {
         }
     }
 
+    material.origins = details::read_origins(node, &material);
     Ok(material)
 }
 

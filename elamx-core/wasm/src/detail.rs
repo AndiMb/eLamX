@@ -92,3 +92,24 @@ pub fn compute_corner_unfolding(request_json: &str) -> Result<String, JsValue> {
 pub fn compute_tube(request_json: &str) -> Result<String, JsValue> {
     run(requests::compute_tube, request_json)
 }
+
+/// Mean, scatter, A- and B-basis of a series of tests (`CouponRequest` to
+/// `CouponResult`).
+#[wasm_bindgen]
+pub fn compute_coupon_test(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_coupon_test, request_json)
+}
+
+/// A copy of a material with a strength from tests (`TakeOverRequest` to
+/// `Material`).
+#[wasm_bindgen]
+pub fn take_over_strength(request_json: &str) -> Result<String, JsValue> {
+    run(requests::take_over_strength, request_json)
+}
+
+/// Thickness and fibre volume fraction of a ply from the areal weight of its
+/// fibres (`PlyThicknessRequest` to `PlyThicknessResult`).
+#[wasm_bindgen]
+pub fn compute_ply_thickness(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_ply_thickness, request_json)
+}

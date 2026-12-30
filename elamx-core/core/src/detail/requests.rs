@@ -7,12 +7,14 @@
 use super::bolted_joint::{BoltedJointInput, BoltedJointResult};
 use super::bonded_joint::{BondedJointInput, BondedJointResult};
 use super::corner::CornerResult;
+use super::coupon::{CouponInput, CouponResult, TakeOver};
 use super::interlaminar::{InterlaminarResult, TransverseForces};
 use super::notch::NotchResult;
+use super::ply_thickness::{PlyThicknessInput, PlyThicknessResult};
 use super::profile::{ProfileInput, ProfileResult, ProfileSide, StiffenerSection};
 use super::strength::{LoadCase, StrengthResult};
 use super::tube::TubeResult;
-use super::{bolted_joint, bonded_joint, core, corner, interlaminar, notch, profile, raw, strength, tube, DetailError};
+use super::{bolted_joint, bonded_joint, core, corner, coupon, interlaminar, notch, ply_thickness, profile, raw, strength, tube, DetailError};
 use crate::clt::{CltLaminate, PressureVesselInput};
 use crate::cutout::CutoutInput;
 use crate::failure::default_criterion_registry;
@@ -149,6 +151,29 @@ pub struct TubeRequest {
     pub input: PressureVesselInput,
 }
 
+/// The evaluation of a series of tests.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct CouponRequest {
+    pub input: CouponInput,
+}
+
+/// A material with a strength from tests.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct TakeOverRequest {
+    pub input: CouponInput,
+    pub material: Material,
+    pub take_over: TakeOver,
+}
+
+/// Thickness or fibre volume fraction of a ply.
+#[derive(Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
+pub struct PlyThicknessRequest {
+    pub input: PlyThicknessInput,
+}
+
 fn read<R: DeserializeOwned>(json: &str) -> Result<R, DetailError> {
     serde_json::from_str(json).map_err(|e| DetailError::Request { reason: e.to_string() })
 }
@@ -225,6 +250,18 @@ impl TubeRequest {
     }
 }
 
+impl CouponRequest {
+    fn run(&self) -> Result<CouponResult, DetailError> {
+        coupon::evaluate(&self.input)
+    }
+}
+
+impl PlyThicknessRequest {
+    fn run(&self) -> Result<PlyThicknessResult, DetailError> {
+        ply_thickness::calculate(&self.input)
+    }
+}
+
 /// [`NotchRequest`] to [`NotchResult`].
 pub fn compute_notch(json: &str) -> Result<String, DetailError> {
     write(&read::<NotchRequest>(json)?.run()?)
@@ -292,6 +329,22 @@ pub fn compute_tube(json: &str) -> Result<String, DetailError> {
     write(&read::<TubeRequest>(json)?.run()?)
 }
 
+/// [`CouponRequest`] to [`CouponResult`].
+pub fn compute_coupon_test(json: &str) -> Result<String, DetailError> {
+    write(&read::<CouponRequest>(json)?.run()?)
+}
+
+/// [`TakeOverRequest`] to the new `Material`.
+pub fn take_over_strength(json: &str) -> Result<String, DetailError> {
+    let r: TakeOverRequest = read(json)?;
+    write(&coupon::take_over(&r.input, &r.material, &r.take_over)?)
+}
+
+/// [`PlyThicknessRequest`] to [`PlyThicknessResult`].
+pub fn compute_ply_thickness(json: &str) -> Result<String, DetailError> {
+    write(&read::<PlyThicknessRequest>(json)?.run()?)
+}
+
 /// The input with all defaults, the ordinary answer and the raw data.
 pub type RawParts = (serde_json::Value, String, Vec<Quantity>);
 
@@ -321,6 +374,8 @@ pub fn raw(method: &str, json: &str) -> Option<Result<RawParts, DetailError>> {
             smeared.map(|smeared| raw::corner(r.input.opening_moment, &smeared, result)).unwrap_or_default()
         }),
         "compute_tube" => parts(json, TubeRequest::run, |r, result| raw::tube(&r.input, result)),
+        "compute_coupon_test" => parts(json, CouponRequest::run, |r, result| raw::coupon(&r.input, result)),
+        "compute_ply_thickness" => parts(json, PlyThicknessRequest::run, |r, result| raw::ply(&r.input, result)),
         _ => return None,
     })
 }

@@ -125,3 +125,20 @@ fn corner_unfolding_matches_elamx() {
         request(case, input)
     });
 }
+
+#[test]
+fn tests_match_elamx() {
+    run("coupon_java.txt", "compute_coupon_test", &[], |case| {
+        json!({"input": {"values": case.one("values"), "unit": "MPa", "modified_cv": case.one("case") == "true"}})
+    });
+}
+
+#[test]
+fn ply_thicknesses_match_elamx() {
+    run("ply_java.txt", "compute_ply_thickness", &[], |case| {
+        let words = case.words();
+        let number = |i: usize| words[i].parse::<f64>().unwrap();
+        json!({"input": {"areal_weight": number(0), "content": {"given": words[1], "value": number(2)},
+                         "fibre_density": number(3), "matrix_density": number(4)}})
+    });
+}

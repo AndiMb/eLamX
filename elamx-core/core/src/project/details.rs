@@ -9,14 +9,16 @@
 
 use roxmltree::Node;
 
-use super::read::{attr, child, count, optional_number, text, ReadError, Result};
+use super::read::{attr, child, count, optional_number, read_all, text, ReadError, Result};
 use super::write::{escape, num, tag};
-use super::{NamedBoltedJoint, NamedBondedJoint, NamedProfile};
+use super::{NamedBoltedJoint, NamedBondedJoint, NamedCouponTest, NamedProfile};
 use crate::detail::bolted_joint::{BoltedJointInput, BoltedPartner, Fastener, DEFAULT_PLATE};
 use crate::detail::bonded_joint::{BondedJointInput, LapType};
+use crate::detail::coupon::{self, CouponInput};
 use crate::detail::notch::{NotchInput, NotchMethod};
 use crate::detail::profile::{ProfileInput, ProfileShape};
 use crate::detail::DetailError;
+use crate::model::{Material, StrengthOrigin};
 
 /// Reads the values of one element.
 struct Reader<'a, 'c> {
@@ -248,4 +250,83 @@ fn laminate(out: &mut String, name: &str, uuid: Option<&str>) {
         // With an end tag, so that what others put inside keeps its place.
         out.push_str(&format!("                <{name} uuid=\"{}\"></{name}>\n", escape(uuid)));
     }
+}
+
+/// `<coupontests>` of the project. A list that cannot be read stays as it is,
+/// the evaluation says what is wrong with it.
+pub(super) fn read_coupon_tests(root: Node) -> Result<Vec<NamedCouponTest>> {
+    read_all(root, "coupontests", "coupontest", |node| {
+        Ok(NamedCouponTest {
+            name: attr(node, "name").unwrap_or_default().to_string(),
+            input: CouponInput {
+                values: text(node, "values").unwrap_or_default().into_owned(),
+                unit: attr(node, "unit").unwrap_or("MPa").to_string(),
+                modified_cv: attr(node, "modifiedcv").is_some_and(|v| v.eq_ignore_ascii_case("true")),
+            },
+            unknown: Default::default(),
+        })
+    })
+}
+
+pub(super) fn write_coupon_test(test: &NamedCouponTest, out: &mut String) {
+    let CouponInput { values, unit, modified_cv } = &test.input;
+    let name = escape(&test.name);
+    out.push_str(&format!("        <coupontest name=\"{name}\" unit=\"{}\" modifiedcv=\"{modified_cv}\">\n", escape(unit)));
+    tag(out, 12, "values", &escape(&coupon::to_file(values)));
+    out.push_str("        </coupontest>\n");
+}
+
+/// The strengths a value can come from tests for, and how eLamX names them.
+const STRENGTHS: [(&str, &str); 8] = [
+    ("r_par_ten", "RParTen"),
+    ("r_par_com", "RParCom"),
+    ("r_nor_ten", "RNorTen"),
+    ("r_nor_com", "RNorCom"),
+    ("r_shear", "RShear"),
+    ("r13", "de.elamx.laminate.Interlaminar.r13"),
+    ("r23", "de.elamx.laminate.Interlaminar.r23"),
+    ("r33t", "de.elamx.laminate.Interlaminar.r33t"),
+];
+
+/// `source="RShear: Shear test, B 129.290 MPa x 0.8, n = 18; …"` and `basis`
+/// alike. Attributes, because older web versions cannot open elements with a
+/// text they do not know.
+pub(super) fn read_origins(node: Node, material: &Material) -> Vec<StrengthOrigin> {
+    let mut origins: Vec<StrengthOrigin> = Vec::new();
+    for (basis, list) in [(false, attr(node, "source")), (true, attr(node, "basis"))] {
+        for part in list.unwrap_or_default().split("; ").filter(|part| !part.is_empty()) {
+            let known = STRENGTHS.iter().find_map(|(name, java)| Some((*name, part.strip_prefix(java)?.strip_prefix(": ")?)));
+            let (strength, text) = known.unwrap_or(("", part));
+            let same = |origin: &StrengthOrigin| basis && origin.strength == strength && origin.basis.is_empty();
+            let index = match origins.iter().position(same) {
+                Some(index) => index,
+                None => {
+                    let value = material.strength(strength).unwrap_or(0.0);
+                    origins.push(StrengthOrigin { strength: strength.into(), value, source: String::new(), basis: String::new() });
+                    origins.len() - 1
+                }
+            };
+            let slot = &mut origins[index];
+            *if basis { &mut slot.basis } else { &mut slot.source } = text.to_string();
+        }
+    }
+    origins
+}
+
+/// The attributes of what still holds, each with a space before it.
+pub(super) fn origin_attributes(material: &Material) -> String {
+    let list = |text: fn(&StrengthOrigin) -> &String| {
+        let part = |origin: &StrengthOrigin| match STRENGTHS.iter().find(|(name, _)| *name == origin.strength) {
+            Some((_, java)) => format!("{java}: {}", text(origin)),
+            None => text(origin).clone(),
+        };
+        material.valid_origins().filter(|origin| !text(origin).is_empty()).map(part).collect::<Vec<_>>().join("; ")
+    };
+    let mut attributes = String::new();
+    for (name, value) in [("source", list(|origin| &origin.source)), ("basis", list(|origin| &origin.basis))] {
+        if !value.is_empty() {
+            attributes.push_str(&format!(" {name}=\"{}\"", escape(&value)));
+        }
+    }
+    attributes
 }

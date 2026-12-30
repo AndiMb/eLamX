@@ -17,15 +17,19 @@
 pub mod bolted_joint;
 pub mod bonded_joint;
 pub mod corner;
+pub mod coupon;
 pub mod interlaminar;
 mod local_buckling;
 pub mod notch;
+pub mod ply_thickness;
 pub mod profile;
 mod raw;
 pub mod requests;
 pub mod strength;
 pub mod tube;
 mod tube_buckling;
+#[cfg(test)]
+mod coupon_tests;
 #[cfg(test)]
 mod strength_tests;
 #[cfg(test)]
@@ -106,6 +110,22 @@ pub enum DetailError {
     TubeRadius,
     /// The buckling load cannot be calculated.
     NoBuckling,
+    /// Tests: this is not an unambiguous number.
+    NotANumber { text: String },
+    /// Tests: this value is not greater than zero.
+    NotPositive { text: String },
+    /// The values are too large or too small to calculate with.
+    Magnitude,
+    /// Tests: fewer values than `minimum`.
+    TooFew { minimum: usize },
+    /// Values in this unit cannot be taken over.
+    Unit { unit: String },
+    /// Without scatter there is no A- or B-basis.
+    NoBasis,
+    /// The A- or B-basis is not positive.
+    BasisNotPositive,
+    /// Round fibres cannot take up so much of the volume.
+    FibreVolume { phi: f64, limit: f64 },
 }
 
 impl std::fmt::Display for DetailError {
@@ -227,6 +247,31 @@ pub enum DetailNote {
     /// Something compresses the wall, but buckling is not checked without the
     /// length.
     NoLength,
+    /// Only so many values: A- and B-basis are for orientation only.
+    VeryFewValues { count: usize },
+    /// Too few values for a B-basis.
+    FewValues { count: usize, recommended: usize },
+    /// All values are equal: there is no A- or B-basis.
+    EqualValues,
+    /// All values are equal: A- and B-basis follow from the modified CV only.
+    EqualValuesModified,
+    /// The values are not normally distributed, A- and B-basis are not valid.
+    NotNormal,
+    /// With fewer values than this the test for a normal distribution hardly
+    /// detects anything.
+    WeakTest { recommended: usize },
+    /// The scatter is so large that the A- or B-basis is not positive.
+    BasisNotPositive,
+    /// One batch assumed; no replacement for an evaluation after CMH-17 with
+    /// several.
+    OneBatch,
+
+    /// Fibre volume fractions above this can hardly be made.
+    HighFibreVolume { limit: f64 },
+    /// Calculated without voids. The stiffnesses must belong to the same fibre
+    /// volume fraction.
+    NoVoids,
+
     /// The couplings 16 and 26 reduce the axial buckling load by so many per
     /// cent. Simplified formulas do not show this.
     Coupling { percent: f64 },

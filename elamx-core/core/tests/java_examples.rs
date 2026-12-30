@@ -177,3 +177,27 @@ fn the_bonded_joint_example() {
 fn the_profile_example() {
     check("profile", "profiles", "PROFILE", "compute_profile", "flange");
 }
+
+/// The tests belong to the project, not to a laminate; and one material has
+/// its strength from them.
+#[test]
+fn the_coupon_test_example() {
+    let (project, json) = example("coupon");
+    let expected: Vec<_> = sections("coupon").into_iter().filter(|(title, _)| title.starts_with("TEST DATA")).collect();
+    assert_eq!(expected.len(), 2);
+    assert_eq!(project.coupon_tests.len(), 2);
+    for (test, (title, reference)) in json["coupon_tests"].as_array().unwrap().iter().zip(&expected) {
+        assert_eq!(*title, format!("TEST DATA EVALUATION | {}", test["name"].as_str().unwrap()));
+        let (_, _, quantities) = requests::raw("compute_coupon_test", &json!({"input": test["input"]}).to_string()).unwrap().unwrap();
+        compare(&quantities, reference, title);
+    }
+    // The same take-over here gives the same material as in eLamX.
+    let reduced = project.materials.iter().find(|m| !m.origins.is_empty()).unwrap();
+    let take = json!({"strength": "r_shear", "basis": "b", "factor": 0.8, "test_name": "Shear test", "id": reduced.id, "name": reduced.name});
+    let request = json!({"input": json["coupon_tests"][0]["input"], "material": reduced, "take_over": take});
+    let ours: Value = serde_json::from_str(&requests::take_over_strength(&request.to_string()).unwrap()).unwrap();
+    assert_eq!(ours["origins"][0]["source"], reduced.origins[0].source);
+    assert_eq!(ours["origins"][0]["basis"], reduced.origins[0].basis);
+    let strength = ours["r_shear"].as_f64().unwrap();
+    assert!((strength / reduced.r_shear - 1.0).abs() < 1e-12, "{strength} statt {}", reduced.r_shear);
+}
