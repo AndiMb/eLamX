@@ -117,6 +117,28 @@ pub(crate) fn compute_raw_impl(method: &str, request_json: &str, options_json: &
             let quantities = raw_misc::spring_in(&stack(&r.laminate, &r.materials)?, &r.input).map_err(text)?;
             (input, compute_spring_in_impl(request_json)?, (quantities, Vec::new()))
         }
+        "resolve_micromechanics" => {
+            let (r, input) = read::<MicroMechanicsRequest>(request_json)?;
+            let result = resolve_micromechanics_impl(request_json)?;
+            let mut quantities = Vec::new();
+            // The names say which material they belong to, unless there is one.
+            let several = r.materials.iter().filter(|m| m.micro.is_some()).count() > 1;
+            for (number, material) in r.materials.iter().enumerate() {
+                let Some(micro) = &material.micro else { continue };
+                let fibre = r.fibres.iter().find(|f| f.id == micro.fibre_id);
+                let matrix = r.matrices.iter().find(|m| m.id == micro.matrix_id);
+                let (Some(fibre), Some(matrix)) = (fibre, matrix) else { continue };
+                for mut quantity in raw_misc::micromechanics(fibre, matrix, micro) {
+                    if several {
+                        quantity.id = quantity.id.replacen("micro.", &format!("micro.{}.", number + 1), 1);
+                        quantity.name.de = format!("{}: {}", material.name, quantity.name.de);
+                        quantity.name.en = format!("{}: {}", material.name, quantity.name.en);
+                    }
+                    quantities.push(quantity);
+                }
+            }
+            (input, result, (quantities, Vec::new()))
+        }
         "optimize" => {
             let (r, input) = read::<OptimizationRequest>(request_json)?;
             let (result, quantities, notes) =

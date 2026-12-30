@@ -171,9 +171,12 @@ pub fn symmetric_eigen(kg: &SquareMatrix, k: &SquareMatrix, vectors: Vectors) ->
         eigenvectors: Vec::with_capacity(n),
     };
     let mut taken = 0;
+    // Smaller values are rounding errors of zero, their sign is chance: with a
+    // load that cannot buckle the plate one of them became a buckling load.
+    let zero = order.first().map_or(0.0, |&index| n as f64 * f64::EPSILON * diagonal[index].abs());
     for &index in &order {
-        // Adding 0.0 turns -0 into 0, so the eigenvalue is always -infinity.
-        let eigenvalue = -1.0 / (diagonal[index] + 0.0);
+        let value = diagonal[index];
+        let eigenvalue = if value.abs() <= zero { f64::NEG_INFINITY } else { -1.0 / value };
         solution.eigenvalues.push(eigenvalue);
         if !vectors.wants(eigenvalue, taken) {
             solution.eigenvectors.push(Vec::new());

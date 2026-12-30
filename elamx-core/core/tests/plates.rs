@@ -415,3 +415,14 @@ fn units_and_the_size_of_the_load_do_not_matter() {
     let factor = calculate_buckling(&laminate(material, true, 0.125e-3, &angles), &metres).unwrap().critical_factor.unwrap();
     close(1000.0 * expected, factor, 1e-10);
 }
+
+/// Findings of the Java robustness tests of December 2026.
+#[test]
+fn a_plate_under_tension_does_not_buckle_through_rounding_errors() {
+    let laminate = carbon(true, 0.825, &[6.43, -9.49, 45.0, 135.0, 45.0, 29.1]);
+    for ansatz in [Ansatz::Beam, Ansatz::Legendre] {
+        let input = BucklingInput { m: 6, n: 5, ..buckling(6537.2, 17586.2, [0.0, 0.506, 0.0], [SimplyClamped, FreeFree], ansatz, 6) };
+        assert_eq!(calculate_buckling(&laminate, &input).unwrap().critical_factor, None);
+        assert_eq!(BucklingProblem::new(&input).unwrap().critical_factor(&laminate).unwrap(), None);
+    }
+}
