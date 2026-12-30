@@ -15,7 +15,7 @@ export type StrengthVerdict =
   | { state: "missingStrengths"; materialIds: string[] }
   /** Strengths are there, and a criterion still has no number. */
   | { state: "notANumber"; layerNumbers: number[] }
-  | { state: "holds" | "fails"; layerNumber: number; rf: ReserveFactorDto; criterion: string; level?: number };
+  | { state: "holds" | "fails"; layerNumber: number; rf: ReserveFactorDto; criterion: string; level?: number; middle?: true };
 
 const ALL = ["r_par_ten", "r_par_com", "r_nor_ten", "r_nor_com", "r_shear"] as const;
 
@@ -44,10 +44,21 @@ function criteriaOfPly(layer: LayerResultDto): string[] {
 function hasNoNumber(layer: LayerResultDto): boolean {
   return [layer, ...layer.by_criterion].some(
     (r) => Number.isNaN(r.rr_lower.minimal_reserve_factor) || Number.isNaN(r.rr_upper.minimal_reserve_factor),
-  );
+  ) || Number.isNaN(layer.middle?.rr.minimal_reserve_factor ?? 0);
 }
 
-const worst = ({ rf, criterion, level }: ReturnType<typeof governingSurface>) => ({ rf, criterion, ...(level !== undefined ? { level } : {}) });
+/** The ply whose middle is worse than every surface, where the middles were
+ *  calculated. */
+function criticalMiddle(layers: readonly LayerResultDto[], atSurfaces: number) {
+  let found: { layerNumber: number; rf: ReserveFactorDto; criterion: string; level?: number; middle: true } | null = null;
+  for (const { layer_number, middle } of layers) {
+    if (!middle || !(middle.rr.minimal_reserve_factor < (found?.rf.minimal_reserve_factor ?? atSurfaces))) continue;
+    found = { layerNumber: layer_number, middle: true, ...worst({ rf: middle.rr, criterion: middle.governing, level: middle.level }) };
+  }
+  return found;
+}
+
+const worst = ({ rf, criterion, level }: Pick<ReturnType<typeof governingSurface>, "rf" | "criterion" | "level">) => ({ rf, criterion, ...(level !== undefined ? { level } : {}) });
 
 export function strengthVerdict(
   layers: readonly LayerResultDto[],
@@ -69,11 +80,12 @@ export function strengthVerdict(
   // reserve of zero, which is a gap in the data and not a failure.
   const critical = complete[criticalLayerIndex(complete)];
   const governing = critical && governingSurface(critical);
-  const rf = governing?.rf;
-  if (rf && rf.minimal_reserve_factor < 1) return { state: "fails", layerNumber: critical.layer_number, ...worst(governing) };
+  const place = criticalMiddle(complete, governing?.rf.minimal_reserve_factor ?? Infinity) ?? (governing && { layerNumber: critical.layer_number, ...worst(governing) });
+  const rf = place?.rf;
+  if (place && place.rf.minimal_reserve_factor < 1) return { state: "fails", ...place };
   if (incomplete.size > 0) return { state: "missingStrengths", materialIds: [...incomplete] };
   const unknown = layers.filter(hasNoNumber);
   if (unknown.length > 0) return { state: "notANumber", layerNumbers: unknown.map((l) => l.layer_number) };
-  if (!rf || rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
-  return { state: "holds", layerNumber: critical.layer_number, ...worst(governing) };
+  if (!place || !rf || rf.minimal_reserve_factor === Infinity) return { state: "unloaded" };
+  return { state: "holds", ...place };
 }

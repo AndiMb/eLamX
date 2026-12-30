@@ -376,17 +376,20 @@ export function layupTable(
 /** One row per load case, each degree of freedom as the load or the strain
  *  it prescribes. */
 export function loadCasesTable(cases: readonly LoadCase[], t: Translate): TableModel {
+  const forces = cases.some((c) => c.transverse);
   return {
     title: t("report.section.loadCases"),
     columns: [
       { key: "name", label: t("report.loadCase.name") },
       ...DOF_NAMES.map((d, i) => ({ key: `dof${i}`, label: `${symText(d.load)} | ${symText(d.strain)}` })),
+      ...(forces ? ["Qx", "Qy"].map((label) => ({ key: label, label })) : []),
       { key: "dt", label: "ΔT", category: "temperatureDelta" as const },
       { key: "dh", label: "Δc", category: "percent" as const },
     ],
     rows: cases.map((c) => [
       c.keepHygrothermalConstant ? `${c.name} (${t("strength.keep")})` : c.name,
       ...c.dofValues.map((v, i) => (c.useStrain[i] ? `${symText(DOF_NAMES[i].strain)} = ${v}` : v)),
+      ...(forces ? [c.transverse?.q_x ?? 0, c.transverse?.q_y ?? 0] : []),
       c.deltaT,
       c.deltaH,
     ]),

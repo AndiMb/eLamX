@@ -14,6 +14,7 @@ import type { BondedJointResult } from "../lib/generated/BondedJointResult";
 import type { CornerResult } from "../lib/generated/CornerResult";
 import type { CouponResult } from "../lib/generated/CouponResult";
 import type { InterlaminarResult } from "../lib/generated/InterlaminarResult";
+import type { LayerResultDto } from "../lib/types";
 import type { LoadCasesResult } from "../lib/generated/LoadCasesResult";
 import type { NotchResult } from "../lib/generated/NotchResult";
 import type { ProfileResult } from "../lib/generated/ProfileResult";
@@ -149,6 +150,26 @@ export const strengthDetail = detail<StrengthResult>(elamx.compute_strength, (ge
   const request = laminatesRequest(get, id);
   return { laminate: request.laminate, materials: request.materials, input: loadCaseOf(request, get(activeLoadCaseFamily(id))) };
 });
+
+/** Whether the middles of the plies were asked for: a request of its own, and
+ *  only then. The table of the plies has the switch, the head answers for it. */
+export const plyMiddleFamily = atomFamily((_laminateId: string) => atom(false));
+
+/** Adds the middles to the plies, once they are there (`checked`); `pending`
+ *  until then. A calculation that failed leaves the plies as they were. */
+export const withMiddlesFamily = atomFamily((laminateId: string) =>
+  atom((get) => {
+    if (!get(plyMiddleFamily(laminateId))) return { add: <T extends LayerResultDto>(layers: T[]) => layers, checked: false, pending: false };
+    const state = get(strengthDetail.result(laminateId));
+    const middles = state.state === "hasData" ? state.data?.layers : undefined;
+    return {
+      add: <T extends LayerResultDto>(layers: T[]) =>
+        middles?.length === layers.length ? layers.map((layer, i) => ({ ...layer, middle: middles[i].middle })) : layers,
+      checked: !!middles,
+      pending: state.state === "loading" || get(strengthDetail.stale(laminateId)),
+    };
+  }),
+);
 
 export const loadCasesDetail = detail<LoadCasesResult>(elamx.compute_load_cases, (get, id) => {
   const request = laminatesRequest(get, id);

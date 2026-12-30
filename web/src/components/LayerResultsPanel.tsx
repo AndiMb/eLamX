@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
-import { atom, useAtomValue } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
 import { Crosshair, TriangleAlert } from "lucide-react";
 import { layerContributionsFamily } from "../store/derivedAtoms";
 import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
@@ -8,7 +8,7 @@ import { checkName } from "../lib/types";
 import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
 import { plyPlaces, plyStateTable } from "../lib/rawData";
-import { strengthDetail } from "../store/detailAtoms";
+import { plyMiddleFamily, withMiddlesFamily } from "../store/detailAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
@@ -19,7 +19,6 @@ import { Panel } from "./Panel";
 import { reserveFactorNotes } from "../lib/reserveFactorNotes";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 
-const NOTHING = atom({ state: "hasData" as const, data: null });
 const SYMBOLS = { stress: ["σ∥", "σ⊥", "τ"], strain: ["ε∥", "ε⊥", "γ"] } as const;
 
 /**
@@ -46,15 +45,9 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
     if (selected !== null) detail.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  // Plies whose middle was asked for; a request of its own, and only then.
-  const [middle, setMiddle] = useState(false);
-  const strength = useAtomValue(useMemo(() => (middle ? strengthDetail.result(laminateId) : NOTHING), [middle, laminateId]));
-  const middles = strength.state === "hasData" ? strength.data?.layers : undefined;
-
-  const results = useMemo(() => {
-    const layers = known?.layers;
-    return middles && layers && middles.length === layers.length ? layers.map((layer, i) => ({ ...layer, middle: middles[i].middle })) : layers;
-  }, [known, middles]);
+  const [middle, setMiddle] = useAtom(plyMiddleFamily(laminateId));
+  const { add } = useAtomValue(withMiddlesFamily(laminateId));
+  const results = useMemo(() => known && add(known.layers), [known, add]);
   if (!known || !results || !contributions || results.length === 0) return null;
   const critical = criticalLayerIndex(results);
   const lowest = Math.min(...results.map((r) => r.middle?.rr.minimal_reserve_factor ?? Infinity).filter((rf) => !Number.isNaN(rf)));

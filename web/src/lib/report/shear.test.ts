@@ -1,0 +1,82 @@
+// The report of a load case with transverse forces: the shear between the
+// plies is part of whether it holds, so it must not be left out.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { translate, type Locale } from "../../i18n";
+import { importProject } from "../projectFile";
+import { elamx } from "../wasm";
+import { buildReport } from "./build";
+import { collectResults, type ReportCompute } from "./collect";
+import { defaultFormats } from "./context";
+import { defaultReportTemplate, type Block, type ReportTemplate } from "./model";
+
+const FILE = readFileSync(
+  fileURLToPath(new URL("../../../../elamx-core/core/tests/golden/java/strengthexample1.elamx", import.meta.url)),
+  "utf8",
+);
+
+const STRENGTHS = ["interlaminar.r13", "interlaminar.r23", "interlaminar.r33t"];
+
+async function report(locale: Locale, change: { q?: number; bare?: boolean; compute?: Partial<ReportCompute> } = {}) {
+  const project = await importProject(FILE);
+  const config = project.laminates.find((l) => l.loadCases.some((c) => c.transverse))!;
+  const loadCase = config.loadCases.find((c) => c.transverse)!;
+  if (change.q !== undefined) loadCase.transverse = { q_x: change.q, q_y: 0 };
+  if (change.bare) {
+    for (const m of project.materials) {
+      m.additional_values = Object.fromEntries(Object.entries(m.additional_values).filter(([key]) => !STRENGTHS.includes(key)));
+    }
+  }
+  const template: ReportTemplate = {
+    ...defaultReportTemplate(),
+    sections: ["loadCases", "layerResults"],
+    laminates: [config.id],
+    loadCases: "active",
+    detail: "results",
+  };
+  const compute = Object.assign(Object.create(elamx) as ReportCompute, change.compute);
+  const collected = await collectResults(template, project, compute, () => loadCase.id);
+  const ctx = { t: (k: never, p: never) => translate(locale, k, p), locale, formats: defaultFormats, metric: "rf" as const, detail: "results" as const };
+  const doc = buildReport(template, collected, ctx as never, { projectName: "", author: "", date: new Date(0), version: "" });
+  const blocks = doc.sections.flatMap((s) => s.blocks);
+  return { blocks, rows: blocks.flatMap((b: Block) => (b.t === "keyValue" ? b.rows : [])), text: JSON.stringify(blocks), shear: collected.laminates[0].cases[0].shear! };
+}
+
+describe("a load case with transverse forces in the report", () => {
+  it.each([
+    ["de", "Interlaminarer Schub", "Festigkeit und Schub"],
+    ["en", "Interlaminar shear", "Strength incl. shear"],
+  ] as const)("shows the shear and what follows from it (%s)", async (locale, title, verdict) => {
+    const { blocks, rows, shear } = await report(locale);
+    const tables = blocks.flatMap((b) => (b.t === "table" ? [b.table] : []));
+    const between = tables.find((table) => table.title.startsWith(title))!;
+    if (!("result" in shear)) throw new Error(shear.error);
+    expect(between.rows).toHaveLength(shear.result.plies.length);
+    expect(between.rows.map((r) => r[4])).toEqual(shear.result.plies.map((p) => p.reserve_factor));
+    expect(tables[0].columns.map((c) => c.label)).toEqual(expect.arrayContaining(["Qx", "Qy"]));
+    expect(rows.map(([name]) => name)).toContain(verdict);
+    // The strength of the plies alone is not called the strength.
+    expect(rows.map(([name]) => name)).not.toContain(translate(locale, "report.results.verdict"));
+  });
+
+  it("fails where only the shear does, and names it", async () => {
+    const { rows } = await report("de", { q: 1e5 });
+    expect(rows).toContainEqual(["Festigkeit und Schub", "nicht erfüllt"]);
+    expect(rows.find(([name]) => name.startsWith("Maßgebender"))![1]).toMatch(/interlaminarer Schub in Lage \d+/);
+  });
+
+  it("is not determinable without the strengths for it", async () => {
+    const { rows, text } = await report("de", { bare: true });
+    expect(rows).toContainEqual(["Festigkeit und Schub", "nicht bestimmbar"]);
+    expect(text).toContain("Kennwert fehlt");
+  });
+
+  it("is never positive where the shear could not be checked", async () => {
+    const { rows, text } = await report("de", {
+      compute: { compute_interlaminar_shear: () => Promise.reject(new Error("kaputt")) },
+    });
+    expect(rows.find(([name]) => name === "Festigkeit und Schub")![1]).not.toBe("erfüllt");
+    expect(text).toContain("kaputt");
+  });
+});

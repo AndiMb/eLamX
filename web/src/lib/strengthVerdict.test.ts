@@ -33,6 +33,14 @@ describe("what is said about strength", () => {
     expect(of([ply(1, 3), ply(2, 2, 0.9996)])).toMatchObject({ state: "fails", layerNumber: 2 });
   });
 
+  it("names the middle of a ply where that is worse than its surfaces", () => {
+    const middle = (value: number) => ({ middle: { rr: reserve(value), governing: "puck" } }) as unknown as Partial<LayerResultDto>;
+    expect(of([ply(1, 3, 3, middle(1.5)), ply(2, 2, 2, middle(2.5))])).toMatchObject({ state: "holds", layerNumber: 1, middle: true });
+    expect(of([ply(1, 3, 3, middle(0.9)), ply(2, 2, 2, middle(2))])).toMatchObject({ state: "fails", layerNumber: 1, middle: true });
+    expect(of([ply(1, 3, 3, middle(4)), ply(2, 2, 2, middle(2))])).not.toHaveProperty("middle");
+    expect(of([ply(1, 3, 3, middle(NaN))]).state).not.toBe("holds");
+  });
+
   it("is never positive without strengths", () => {
     const bare = { ...material, r_shear: 0 };
     expect(of([ply(1, 5)], [bare])).toEqual({ state: "missingStrengths", materialIds: ["m"] });

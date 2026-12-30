@@ -7,6 +7,8 @@
 // configured for, so it is complete whatever the screen shows.
 
 import { parseReserves } from "../reserve";
+import type { InterlaminarResult } from "../generated/InterlaminarResult";
+import type { TransverseForces } from "../generated/TransverseForces";
 import { strengthVerdict, type StrengthVerdict } from "../strengthVerdict";
 import type {
   AngleSweepResponse,
@@ -45,6 +47,7 @@ import { ENVELOPE_QUALITY } from "../../store/failureBodyAtoms";
  *  a test. */
 export interface ReportCompute {
   compute_clt(request: string): Promise<string>;
+  compute_interlaminar_shear(request: string): Promise<string>;
   compute_angle_sweep(request: string, deltaAngleDeg: number): Promise<string>;
   compute_buckling(request: string): Promise<string>;
   compute_vibration(request: string): Promise<string>;
@@ -70,6 +73,8 @@ export interface LoadCaseResults {
   missingStrengths?: string[];
   /** What may be said about strength under this load case. */
   verdict?: StrengthVerdict;
+  /** The shear between the plies, where the load case has transverse forces. */
+  shear?: ModuleOutcome<TransverseForces, InterlaminarResult>;
   /** The failure body of the governing ply under this load case, for its
    *  figure; null when there is none or it could not be computed. */
   failureBody?: CriticalFailureBody | null;
@@ -330,7 +335,10 @@ export async function collectResults(
         const { clt, missingStrengths } = await solvePlies(compute, request, materials);
         const failureBody = wants("layerResults") ? await criticalBody(clt, materials, compute, envelopes) : undefined;
         const verdict = strengthVerdict(clt.layer_results, clt.layer_contributions, materials);
-        cases.push({ loadCase, active: loadCase.id === activeId, clt, missingStrengths, verdict, failureBody });
+        const shear = loadCase.transverse
+          ? await run<TransverseForces, InterlaminarResult>(loadCase.transverse, compute.compute_interlaminar_shear, { laminate, materials })
+          : undefined;
+        cases.push({ loadCase, active: loadCase.id === activeId, clt, missingStrengths, verdict, shear, failureBody });
       } catch (error) {
         cases.push({ loadCase, active: loadCase.id === activeId, clt: null, error: message(error) });
       }

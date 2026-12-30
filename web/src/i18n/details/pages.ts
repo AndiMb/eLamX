@@ -84,6 +84,8 @@ export const en = {
   "shear.chart": "Shear over the thickness",
   "shear.strength": "Strength incl. shear",
   "shear.governing": "interlaminar shear in ply {nr}",
+  "shear.scope": "Also checked: the shear between the plies from the transverse forces.",
+  "shear.plies": "Smallest {metric} in the plies",
 
   "cases.title": "All load cases",
   "cases.ply": "Ply",
@@ -196,6 +198,8 @@ export const de: Record<keyof typeof en, string> = {
   "shear.chart": "Schub über der Dicke",
   "shear.strength": "Festigkeit und Schub",
   "shear.governing": "interlaminarer Schub in Lage {nr}",
+  "shear.scope": "Auch geprüft: der Schub zwischen den Lagen aus den Querkräften.",
+  "shear.plies": "Kleinster {metric} in den Lagen",
 
   "cases.title": "Alle Lastfälle",
   "cases.ply": "Lage",

@@ -8,7 +8,7 @@ use super::notch::{self, HoleStress, NotchInput, NotchMethod};
 use super::profile::{self, ProfileInput, ProfileResult, ProfileShape, ProfileSide, WallPart};
 use super::{DetailError, DetailNote};
 use crate::clt::CltLaminate;
-use crate::cutout::{CutoutGeometry, CutoutInput};
+use crate::cutout::{self, CutoutGeometry, CutoutInput};
 use crate::failure::{default_criterion_registry, MAX_STRESS_ID};
 use crate::model::{Laminate, Layer, Material};
 use crate::plate::{StiffenerDirection, StiffenerGeometry};
@@ -145,20 +145,39 @@ fn it_says_why_there_is_no_notched_strength() {
     assert_eq!((result.reserve_factor, result.notes), (None, vec![DetailNote::NoLoad]));
 }
 
-/// Plies at an angle that no others balance move the largest stress along the
-/// edge away from where the criterion looks. eLamX (Java) keeps silent.
+/// Plies at an angle move the largest stress along the edge away from where the
+/// criterion looks, balanced or not. eLamX (Java) keeps silent. The factor and
+/// the place at 30 and 45 degrees are also those of Lekhnitskii's solution.
 #[test]
 fn a_larger_stress_elsewhere_on_the_edge_is_told() {
-    let peak = |angles: &[f64]| {
-        let result = notch::calculate(&t300(0.125, angles), &hole(6.0, NotchMethod::Psc, 1.0)).unwrap();
+    let ply = |angles: &[f64]| stack([141_000.0, 9_340.0, 0.35, 4_500.0, 0.0], 0.125, angles).0;
+    let told = |laminate: &CltLaminate| {
+        let result = notch::calculate(laminate, &hole(6.0, NotchMethod::Psc, 1.0)).unwrap();
         result.notes.iter().find_map(|n| match n {
             DetailNote::OffAxisPeak { factor } => Some(*factor),
             _ => None,
         })
     };
-    assert_eq!(peak(&QUASI_ISOTROPIC), None);
-    assert_eq!(peak(&CROSS_PLY), None);
-    assert!(peak(&[30.0, 30.0]).unwrap() > 2.0);
+    assert_eq!(told(&t300(0.125, &QUASI_ISOTROPIC)), None);
+    assert_eq!(told(&t300(0.125, &CROSS_PLY)), None);
+    for (angles, factor, alpha) in [
+        (&[30.0, 30.0][..], 2.34, 114.8),
+        (&[45.0, -45.0, -45.0, 45.0], 1.65, 53.5),
+        (&[60.0, 60.0], 3.01 / 2.37, 157.0),
+    ] {
+        let laminate = ply(angles);
+        near(told(&laminate).unwrap(), factor, 0.006);
+        let unit = CutoutInput { n_x: 1.0, geometry: CutoutGeometry::Circular { a: 6.0 }, ..Default::default() };
+        let edge = cutout::calculate_symmetric(&laminate, &unit).unwrap();
+        // The field repeats after half a turn; mirrored for a balanced stack.
+        let found = edge.peak_n_theta_alpha % 180.0;
+        let mirrored = if angles.len() == 4 { 180.0 - found } else { found };
+        assert!((found - alpha).abs() < 1.0 || (mirrored - alpha).abs() < 1.0, "{found} statt {alpha}");
+        if angles[0] == 60.0 {
+            near(edge.peak_n_theta, -3.01, 0.01);
+            near(HoleStress::new(&laminate).unwrap().stress(1.0), 2.37, 0.01);
+        }
+    }
 }
 
 fn bolts(load: f64, bolts: usize) -> BoltedJointInput {

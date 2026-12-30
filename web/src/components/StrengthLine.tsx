@@ -66,7 +66,7 @@ export function StrengthLine({
             </span>
           }
           detail={line(
-            t("verdict.governing", { nr: result.layerNumber, mode: failureModeLabel(locale, result.rf.failure_name) || "–" }),
+            t(result.middle ? "strength.governingMiddle" : "verdict.governing", { nr: result.layerNumber, mode: failureModeLabel(locale, result.rf.failure_name) || "–" }),
             // The reserve factor contains the load level, so it is said here too.
             result.level === undefined || result.level === 1 ? undefined : checkName(result.criterion, result.level, t, locale),
           )}

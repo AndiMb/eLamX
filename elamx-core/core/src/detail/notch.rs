@@ -277,8 +277,9 @@ pub fn calculate(laminate: &CltLaminate, input: &CutoutInput) -> Result<NotchRes
 }
 
 /// How much larger the stress along the edge is somewhere else than across the
-/// load, where the criterion looks: mostly with plies at an angle to the load
-/// that no others balance. eLamX (Java) does not say so.
+/// load, where the criterion looks. Plies at an angle to the load do that, also
+/// where others balance them, and the peak may be a compressive one. eLamX
+/// (Java) does not say so.
 fn off_axis_peak(laminate: &CltLaminate, kt: f64) -> Result<Option<f64>, DetailError> {
     let unit = CutoutInput { n_x: 1.0, geometry: CutoutGeometry::Circular { a: 1.0 }, ..Default::default() };
     let factor = cutout::calculate_symmetric(laminate, &unit)?.peak_n_theta.abs() / kt;

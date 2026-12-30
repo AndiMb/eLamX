@@ -1,4 +1,5 @@
 import type { StrengthVerdict } from "../../lib/strengthVerdict";
+import { shearVerdict } from "../../lib/details/shear";
 import { shearDetail } from "../../store/detailAtoms";
 import { failureModeLabel, useLocale } from "../../i18n";
 import { useDetailT } from "../../i18n/details";
@@ -27,25 +28,22 @@ export function ShearSummary({
   const what = t("shear.strength");
   if (shear.thrown) return <FailureLine what={what} thrown={shear.thrown} scope={scope} />;
   if (!shear.data) return null;
-  const { critical } = shear.data;
-  const worst = critical === null ? null : shear.data.plies[critical];
-  const between = worst?.reserve_factor ?? null;
-  const known = plies.state === "holds" || plies.state === "fails";
-  const inPlies = known ? plies.rf.minimal_reserve_factor : null;
-  const shearGoverns = between !== null && (inPlies === null || between < inPlies);
-  const governing = shearGoverns
-    ? t("shear.governing", { nr: worst!.layer_number })
-    : known
-      ? t("verdict.governing", { nr: plies.layerNumber, mode: failureModeLabel(locale, plies.rf.failure_name) || "–" })
+  const verdict = shearVerdict(plies, shear.data);
+  const governing = verdict.shear
+    ? t("shear.governing", { nr: verdict.shear.layer_number })
+    : plies.state === "holds" || plies.state === "fails"
+      ? t(plies.middle ? "strength.governingMiddle" : "verdict.governing", {
+          nr: plies.layerNumber,
+          mode: failureModeLabel(locale, plies.rf.failure_name) || "–",
+        })
       : null;
-  const open = shear.data.plies.some((p) => p.strength_missing);
   return (
     <ReserveLine
       what={what}
-      reserve={shearGoverns ? between : inPlies}
-      complete={!open && (known || plies.state === "unloaded")}
-      detail={[about, governing, open ? t("line.missingStrengths") : null].filter(Boolean).join(" · ")}
-      scope={scope}
+      reserve={verdict.reserve}
+      complete={verdict.state !== "unknown"}
+      detail={[about, governing, verdict.strengthMissing ? t("line.missingStrengths") : null].filter(Boolean).join(" · ")}
+      scope={`${scope} ${t("shear.scope")}`}
       stale={stale || shear.stale}
     />
   );

@@ -5,7 +5,8 @@ import { formatSignificant, NO_VALUE } from "../../lib/numberFormat";
 import { shearDetail } from "../../store/detailAtoms";
 import { layerContributionsFamily } from "../../store/derivedAtoms";
 import { activeLoadCaseFamily, laminateConfigFamily, loadCasesOf } from "../../store/laminateAtoms";
-import { useDetailT, type DetailT } from "../../i18n/details";
+import { shearTable } from "../../lib/details/shear";
+import { useDetailT } from "../../i18n/details";
 import { useLocale } from "../../i18n";
 import { ResultValue, ResultValues } from "../CalculationPage";
 import { ReserveValue } from "../ReserveValue";
@@ -27,28 +28,6 @@ function curve(result: InterlaminarResult, of: "tau_xz" | "tau_yz"): (readonly [
         return [value, ply.z + (u * ply.thickness) / 2] as const;
       });
     });
-}
-
-function shearTable(result: InterlaminarResult, angles: readonly number[], t: DetailT) {
-  return {
-    title: t("strength.shear"),
-    columns: [
-      { key: "nr", label: t("layers.column.nr") },
-      { key: "angle", label: t("layers.column.angle"), category: "angle" as const },
-      { key: "t13", label: "max τ13", category: "stress" as const },
-      { key: "t23", label: "max τ23", category: "stress" as const },
-      { key: "rf", label: "RF", category: "reserveFactor" as const },
-      { key: "z", label: "z", category: "thickness" as const },
-    ],
-    rows: result.plies.map((ply, i) => [
-      ply.layer_number,
-      angles[i] ?? null,
-      ply.tau_13.extreme,
-      ply.tau_23.extreme,
-      ply.reserve_factor,
-      ply.critical_z,
-    ]),
-  };
 }
 
 /** Shear between the plies from the transverse forces of the open load case. */
