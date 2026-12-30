@@ -24,17 +24,34 @@ import { useT } from "../i18n";
 // and a number that is wrong but confidently displayed is worse than no
 // number. The profile hints say what the geometry means instead.
 
+/** The units the core takes the section in; none of them is a setting. */
+const FIELD_UNITS: Record<string, string> = {
+  e: "MPa",
+  g: "MPa",
+  i: "mm⁴",
+  j: "mm⁴",
+  a: "mm²",
+  rho: "t/mm³",
+  w1: "mm",
+  t1: "mm",
+  w2: "mm",
+  t2: "mm",
+};
+
 export function StiffenerPanel({
   stiffeners,
   onChange,
   length,
   width,
+  mass = false,
 }: {
   stiffeners: StiffenerDto[];
   onChange: (next: StiffenerDto[]) => void;
   /** Plate extent, to say when a position has fallen off the plate. */
   length: number;
   width: number;
+  /** Whether the analysis uses the stiffeners' mass. */
+  mass?: boolean;
 }) {
   const t = useT();
 
@@ -62,7 +79,7 @@ export function StiffenerPanel({
         <Info about={t("stiffener.title")}>
           <p>{t("stiffener.hint")}</p>
           <p>{t("stiffener.position.hint")}</p>
-          <p>{t("stiffener.mass.hint")}</p>
+          <p>{t(mass ? "plates.stiffener.mass" : "plates.stiffener.noMass")}</p>
         </Info>
       </h3>
 
@@ -123,6 +140,7 @@ export function StiffenerPanel({
                   <span className="field-label">{t(`stiffener.field.${field}`)}</span>
                   <SafeNumberInput
                     value={(stiffener as unknown as Record<string, number>)[field] ?? 0}
+                    unit={FIELD_UNITS[field]}
                     onChange={(v) => update(index, { [field]: v } as Partial<StiffenerDto>)}
                   />
                 </label>

@@ -1,6 +1,5 @@
 // Texts of one area; every key starts with "plates.".
 export const en = {
-  "plates.about": "the calculation",
   "plates.loads": "Loads",
   "plates.load.Surface": "Surface load – constant – total",
   "plates.load.Point": "Point load",
@@ -9,7 +8,6 @@ export const en = {
   "plates.load.x": "x position",
   "plates.load.y": "y position",
   "plates.load.none": "Without a load there is no deflection. Add one.",
-  "plates.limit": "Allowable",
   "plates.limit.label": "Allowable deflection",
   "plates.limit.note": "0 = no limit",
   "plates.limit.info": "A limit, not a load: it does not change the calculation. With one, the result line says whether the deflection stays below it, and the optimisation uses it as its target.",
@@ -37,7 +35,6 @@ export const en = {
 } as const;
 
 export const de: Record<keyof typeof en, string> = {
-  "plates.about": "Berechnung",
   "plates.loads": "Lasten",
   "plates.load.Surface": "Flächenlast – konstant – gesamt",
   "plates.load.Point": "Punktlast",
@@ -46,7 +43,6 @@ export const de: Record<keyof typeof en, string> = {
   "plates.load.x": "x Position",
   "plates.load.y": "y Position",
   "plates.load.none": "Ohne Last gibt es keine Durchbiegung. Füge eine hinzu.",
-  "plates.limit": "zul",
   "plates.limit.label": "Zulässige Durchbiegung",
   "plates.limit.note": "0 = keine Grenze",
   "plates.limit.info": "Eine Grenze, keine Last: Sie ändert die Rechnung nicht. Mit ihr sagt die Ergebniszeile, ob die Durchbiegung darunter bleibt, und die Optimierung nutzt sie als Ziel.",

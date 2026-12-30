@@ -10,7 +10,7 @@ import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withStiffeners } from "../lib/stiffeners";
 import type { DeformationInputDto, DeformationResponse, NamedLoadDto } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -91,6 +91,9 @@ export const deformationSummaryFamily = atomFamily((laminateId: string) =>
     symmetryWarning: r.symmetry_warning,
   })),
 );
+
+/** Whether the result shown is from before the last change. */
+export const deformationStaleFamily = atomFamily((laminateId: string) => staleOf(loadableDeformationFamily(laminateId)));
 
 export const deformationErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableDeformationFamily(laminateId), (state) =>

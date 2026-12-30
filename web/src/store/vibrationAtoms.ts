@@ -11,7 +11,7 @@ import { atom } from "jotai";
 import { atomFamily } from "jotai-family";
 import { atomWithStorage, createJSONStorage, selectAtom } from "jotai/utils";
 import equal from "fast-deep-equal";
-import { loadableWithLastValue } from "../lib/loadable";
+import { loadableWithLastValue, staleOf } from "../lib/loadable";
 import { withStiffeners } from "../lib/stiffeners";
 import type { VibrationInputDto, VibrationResponse } from "../lib/types";
 import { elamx } from "../lib/wasm";
@@ -103,6 +103,9 @@ export const vibrationModeListFamily = atomFamily((laminateId: string) =>
     })),
   ),
 );
+
+/** Whether the result shown is from before the last change. */
+export const vibrationStaleFamily = atomFamily((laminateId: string) => staleOf(loadableVibrationFamily(laminateId)));
 
 export const vibrationErrorFamily = atomFamily((laminateId: string) =>
   selectAtom(loadableVibrationFamily(laminateId), (state) =>
