@@ -129,7 +129,7 @@ fn corner_unfolding_matches_elamx() {
 #[test]
 fn tests_match_elamx() {
     run("coupon_java.txt", "compute_coupon_test", |case| {
-        json!({"input": {"values": case.one("values"), "unit": "MPa", "modified_cv": case.one("case") == "true"}})
+        json!({"input": {"values": case.one("values"), "unit": "MPa", "modified_cv": case.one("case") == "true", "decimal": "point"}})
     });
 }
 
