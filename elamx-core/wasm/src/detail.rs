@@ -1,0 +1,59 @@
+//! Notched strength, bolted and bonded joints and profiles: the calls of
+//! `elamx_core::detail::requests`, which describes requests and answers.
+//!
+//! Unlike the other calls these throw a `DetailError` as JSON: a code and its
+//! values, for the interface to put into words.
+
+use elamx_core::detail::{requests, DetailError};
+use wasm_bindgen::prelude::*;
+
+pub(crate) type Call = fn(&str) -> Result<String, DetailError>;
+
+fn run(call: Call, request_json: &str) -> Result<String, JsValue> {
+    call(request_json).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// Strength of a laminate with a circular hole (`NotchRequest` to `NotchResult`).
+#[wasm_bindgen]
+pub fn compute_notch(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_notch, request_json)
+}
+
+/// The distance d0 or a0 that leads to a measured strength
+/// (`NotchCalibrationRequest` to a number in mm).
+#[wasm_bindgen]
+pub fn calibrate_notch_distance(request_json: &str) -> Result<String, JsValue> {
+    run(requests::calibrate_notch_distance, request_json)
+}
+
+/// The stress n_x/t at which the first ply fails (`FirstPlyFailureRequest` to a
+/// number in MPa).
+#[wasm_bindgen]
+pub fn compute_first_ply_failure_stress(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_first_ply_failure_stress, request_json)
+}
+
+/// `BoltedJointRequest` to `BoltedJointResult`.
+#[wasm_bindgen]
+pub fn compute_bolted_joint(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_bolted_joint, request_json)
+}
+
+/// `BondedJointRequest` to `BondedJointResult`.
+#[wasm_bindgen]
+pub fn compute_bonded_joint(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_bonded_joint, request_json)
+}
+
+/// `ProfileRequest` to `ProfileResult`.
+#[wasm_bindgen]
+pub fn compute_profile(request_json: &str) -> Result<String, JsValue> {
+    run(requests::compute_profile, request_json)
+}
+
+/// An ordinary stiffener of a plate made of a profile
+/// (`ProfileStiffenerRequest` to `Stiffener`).
+#[wasm_bindgen]
+pub fn profile_to_stiffener(request_json: &str) -> Result<String, JsValue> {
+    run(requests::profile_to_stiffener, request_json)
+}

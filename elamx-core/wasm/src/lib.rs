@@ -34,6 +34,7 @@ use elamx_core::plate::{
     mode_surface, vibration_mode_surface, PlateGeometry, BucklingInput, DeformationInput, DeformationResult,
     PlateField, PlateFieldResult, PlateFieldSelection, VibrationInput,
 };
+mod detail;
 mod raw;
 #[cfg(test)]
 mod robust;

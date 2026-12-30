@@ -302,6 +302,9 @@ fn read_laminate(
         vibrations: Vec::new(),
         spring_ins: Vec::new(),
         cutouts: Vec::new(),
+        bolted_joints: Vec::new(),
+        bonded_joints: Vec::new(),
+        profiles: Vec::new(),
         unsupported_modules: Vec::new(),
     };
     // Built at the first buckling analysis, not here: the original copies the
@@ -508,6 +511,9 @@ fn degraded_copy(entry: &ProjectLaminate, twin_of: &HashMap<String, String>) -> 
         vibrations: Vec::new(),
         spring_ins: Vec::new(),
         cutouts: Vec::new(),
+        bolted_joints: Vec::new(),
+        bonded_joints: Vec::new(),
+        profiles: Vec::new(),
         unsupported_modules: Vec::new(),
     }
 }

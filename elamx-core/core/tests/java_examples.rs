@@ -1,0 +1,139 @@
+//! eLamX's example files of the details: read, calculated and compared with
+//! the raw data of its batch mode, and written so that nothing changes.
+//! `golden/README.md` says how `examples_java.txt` is made.
+
+use elamx_core::detail::requests;
+use elamx_core::project::{read_elamx, write_elamx, Project};
+use elamx_core::raw::Quantity;
+use serde_json::{json, Value};
+use std::collections::HashMap;
+
+fn golden(name: &str) -> String {
+    let path = format!("{}/tests/golden/java/{name}", env!("CARGO_MANIFEST_DIR"));
+    std::fs::read_to_string(path).unwrap().replace("\r\n", "\n")
+}
+
+/// The raw data of each section, `KIND | name`, by the ids.
+fn sections(file: &str) -> Vec<(String, HashMap<String, Vec<f64>>)> {
+    let text = golden("examples_java.txt");
+    let mut lines = text.lines().skip_while(|l| *l != format!("file {file}")).skip(1).take_while(|l| !l.starts_with("file "));
+    let mut sections: Vec<(String, HashMap<String, Vec<f64>>)> = Vec::new();
+    let mut current = String::new();
+    let number = |text: &str| text.trim().parse::<f64>().unwrap_or_else(|_| panic!("{text}"));
+    for line in &mut lines {
+        if let Some(title) = line.strip_prefix("section ") {
+            sections.push((title.to_string(), HashMap::new()));
+        } else if let Some(row) = line.strip_prefix("    ") {
+            let values = &mut sections.last_mut().unwrap().1;
+            values.get_mut(&current).unwrap().extend(row.split('\t').skip(1).map(number));
+        } else {
+            let line = line.trim_start();
+            let id = line.split([' ', '\t']).next().unwrap();
+            // A note is a sentence.
+            if !id.contains('.') || id.ends_with('.') {
+                continue;
+            }
+            current = id.to_string();
+            let value = line.split_once(" = ").map(|(_, value)| number(value));
+            sections.last_mut().unwrap().1.insert(current.clone(), value.into_iter().collect());
+        }
+    }
+    sections
+}
+
+fn compare(quantities: &[Quantity], expected: &HashMap<String, Vec<f64>>, what: &str) {
+    let mut ids: Vec<&str> = quantities.iter().map(|q| q.id.as_str()).collect();
+    let mut java: Vec<&str> = expected.keys().map(String::as_str).collect();
+    ids.sort_unstable();
+    java.sort_unstable();
+    assert_eq!(ids, java, "{what}");
+    for q in quantities {
+        let reference = &expected[&q.id];
+        assert_eq!(q.values.len(), reference.len(), "{what} {}", q.id);
+        let columns = if q.axes.len() == 2 { q.axes[1].labels.len() } else { 1 };
+        for (i, (value, java)) in q.values.iter().zip(reference).enumerate() {
+            let column = reference.iter().skip(i % columns).step_by(columns).filter(|v| v.is_finite());
+            let size = column.fold(0.0f64, |m, v| m.max(v.abs()));
+            let same = value.0 == *java || value.0.is_nan() && java.is_nan();
+            assert!(same || (value.0 - java).abs() <= 1e-9 * size, "{what} {} [{i}]: {} statt {java}", q.id, value.0);
+        }
+    }
+}
+
+/// Reads the file and checks that it is known in full and stays the same.
+fn example(name: &str) -> (Project, Value) {
+    let xml = golden(&format!("{name}example1.elamx"));
+    let project = read_elamx(&xml).unwrap();
+    assert_eq!(project.import_notices, [], "{name}");
+    assert!(project.unsupported_sections.is_empty() && project.unknown.is_empty(), "{name}");
+    assert!(project.laminates.iter().all(|l| l.unsupported_modules.is_empty()), "{name}");
+    let written = write_elamx(&project);
+    let normal = |xml: &str| {
+        let document = roxmltree::Document::parse(xml).unwrap();
+        let mut lines: Vec<String> = document
+            .descendants()
+            // A section with nothing in it is not written.
+            .filter(|n| n.is_element())
+            .filter(|n| n.attributes().len() > 0 || n.children().any(|c| c.is_element()) || !n.text().unwrap_or("").trim().is_empty())
+            .map(|n| {
+                let mut attributes: Vec<_> = n.attributes().map(|a| format!("{}={}", a.name(), a.value())).collect();
+                attributes.sort();
+                let text = n.text().unwrap_or("").trim();
+                let path: Vec<&str> = n.ancestors().filter(|n| n.is_element()).map(|n| n.tag_name().name()).collect();
+                format!("{path:?} {attributes:?} {text}")
+            })
+            .collect();
+        lines.sort();
+        lines
+    };
+    let (before, after) = (normal(&xml), normal(&written));
+    let lost: Vec<_> = before.iter().filter(|l| !after.contains(l)).collect();
+    let new: Vec<_> = after.iter().filter(|l| !before.contains(l)).collect();
+    assert!(lost.is_empty() && new.is_empty() && before.len() == after.len(), "{name}: verloren {lost:?}, neu {new:?}");
+    let json = serde_json::to_value(&project).unwrap();
+    (project, json)
+}
+
+/// Every analysis of the kind `list`, with the request the interface makes.
+fn check(name: &str, list: &str, kind: &str, method: &str, second: &str) {
+    let (project, json) = example(name);
+    let materials: HashMap<&str, _> = project.materials.iter().map(|m| (m.id.as_str(), m)).collect();
+    let expected: Vec<_> = sections(name).into_iter().filter(|(title, _)| title.starts_with(kind)).collect();
+    let mut count = 0;
+    for laminate in json["laminates"].as_array().unwrap() {
+        for analysis in laminate[list].as_array().unwrap() {
+            let (title, reference) = &expected[count];
+            assert_eq!(*title, format!("{kind} | {}", analysis["name"].as_str().unwrap()));
+            let input = &analysis["input"];
+            let uuid = input["partner"]["uuid"].as_str().or(input["partner"].as_str()).or(input["flange"].as_str());
+            let other = uuid.map(|uuid| project.laminates.iter().find(|l| l.laminate.id == uuid).unwrap());
+            let request = json!({"laminate": laminate["laminate"], second: other.map(|l| &l.laminate),
+                                 "materials": materials, "input": input});
+            let (_, _, quantities) = requests::raw(method, &request.to_string()).unwrap().unwrap();
+            compare(&quantities, reference, title);
+            count += 1;
+        }
+    }
+    assert_eq!(count, expected.len());
+    assert!(count > 0);
+}
+
+#[test]
+fn the_notch_example() {
+    check("notch", "cutouts", "NOTCHED STRENGTH", "compute_notch", "unused");
+}
+
+#[test]
+fn the_bolted_joint_example() {
+    check("boltedjoint", "bolted_joints", "BOLTED JOINT", "compute_bolted_joint", "partner");
+}
+
+#[test]
+fn the_bonded_joint_example() {
+    check("bondedjoint", "bonded_joints", "BONDED JOINT", "compute_bonded_joint", "partner");
+}
+
+#[test]
+fn the_profile_example() {
+    check("profile", "profiles", "PROFILE", "compute_profile", "flange");
+}

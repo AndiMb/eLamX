@@ -5,6 +5,10 @@
 
 use elamx_core::clt::{LastPlyFailureInput, Loads, PressureVesselInput, RadiusType, Strains};
 use elamx_core::cutout::{CutoutGeometry, CutoutInput};
+use elamx_core::detail::bolted_joint::{BoltedJointInput, BoltedPartner, Fastener};
+use elamx_core::detail::bonded_joint::{BondedJointInput, LapType};
+use elamx_core::detail::notch::{NotchInput, NotchMethod};
+use elamx_core::detail::profile::{ProfileInput, ProfileShape};
 use elamx_core::micromechanics::{self, Fibre, MatrixMaterial, MicroMechanics, Model};
 use elamx_core::model::{Laminate, Layer, Material};
 use elamx_core::optimization::{Constraint, OptimizationInput};
@@ -382,10 +386,19 @@ unknown: Default::default(),
                                 m_y: r.between(-10.0, 10.0),
                                 m_xy: r.between(-10.0, 10.0),
                                 values: 1 + r.below(800),
+                                notch: NotchInput {
+                                    strength0: optional(r),
+                                    method: r.pick(&NotchMethod::ALL),
+                                    distance: optional(r),
+                                    width: optional(r),
+                                },
                             },
                         }
                     })
                     .collect(),
+                bolted_joints: (0..r.some(1)).map(|_| bolted_joint(r)).collect(),
+                bonded_joints: (0..r.some(1)).map(|_| bonded_joint(r)).collect(),
+                profiles: (0..r.some(1)).map(|_| profile(r)).collect(),
                 unsupported_modules: Vec::new(),
             }
         })
@@ -431,4 +444,70 @@ unknown: Default::default(),
         optimizations,
         ..Default::default()
     }
+}
+
+fn optional(r: &mut Random) -> Option<f64> {
+    r.yes().then(|| r.between(0.1, 5000.0))
+}
+
+fn other_laminate(r: &mut Random) -> Option<String> {
+    r.yes().then(|| format!("anderes {}", r.below(100)))
+}
+
+fn bolted_joint(r: &mut Random) -> NamedBoltedJoint {
+    let partner = match r.below(3) {
+        0 => BoltedPartner::Same,
+        1 => BoltedPartner::Laminate { uuid: "x & \"y\"".into() },
+        _ => BoltedPartner::Plate { e: r.between(1.0, 2e5), t: r.between(0.1, 10.0) },
+    };
+    let input = BoltedJointInput {
+        load: r.yes().then(|| r.between(-1e4, 1e4)),
+        diameter: r.between(1.0, 10.0),
+        pitch_width: r.between(1.0, 50.0),
+        edge_distance: r.between(1.0, 50.0),
+        pitch_length: r.between(1.0, 50.0),
+        partner,
+        bolt_e: r.between(1e4, 2e5),
+        allow_bolt_shear: optional(r),
+        allow_tension: optional(r),
+        allow_bearing: optional(r),
+        allow_shearout: optional(r),
+        relief_c: r.between(0.0, 1.0),
+        bolts: 1 + r.below(10),
+        shear_planes: 1 + r.below(2),
+        fastener: r.pick(&Fastener::ALL),
+    };
+    NamedBoltedJoint { name: "Bolzen <1>".into(), input, unknown: Default::default() }
+}
+
+fn bonded_joint(r: &mut Random) -> NamedBondedJoint {
+    let input = BondedJointInput {
+        joint_type: r.pick(&LapType::ALL),
+        load: r.yes().then(|| r.between(-1e3, 1e3)),
+        overlap: r.between(1.0, 100.0),
+        bond_thickness: r.between(0.01, 5.0),
+        adhesive_e: optional(r),
+        adhesive_g: optional(r),
+        allow_shear: optional(r),
+        allow_peel: optional(r),
+        partner: other_laminate(r),
+    };
+    NamedBondedJoint { name: "Klebung".into(), input, unknown: Default::default() }
+}
+
+fn profile(r: &mut Random) -> NamedProfile {
+    let input = ProfileInput {
+        shape: r.pick(&ProfileShape::ALL),
+        web_height: r.between(1.0, 100.0),
+        flange_width_top: r.between(1.0, 100.0),
+        flange_width_bottom: r.between(1.0, 100.0),
+        length: r.between(1.0, 5000.0),
+        fixity: r.between(0.2, 4.0),
+        force_n: r.between(-1e5, 1e5),
+        moment_y: r.between(-1e5, 1e5),
+        moment_z: r.between(-1e5, 1e5),
+        torque: r.between(-1e5, 1e5),
+        flange: other_laminate(r),
+    };
+    NamedProfile { name: "Profil".into(), input, unknown: Default::default() }
 }

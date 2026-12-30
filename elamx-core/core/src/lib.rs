@@ -6,6 +6,7 @@ pub mod failure;
 pub mod micromechanics;
 pub mod optimization;
 pub mod cutout;
+pub mod detail;
 pub mod spring_in;
 pub mod carpet;
 pub mod stacking_rules;

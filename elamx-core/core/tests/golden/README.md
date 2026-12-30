@@ -21,6 +21,10 @@ and would stay green even if a formula were mistranscribed.
 | `crosscheck/*.txt` | **their expected values** | eLamX batch mode |
 | `java/Dump.java`, `java/dump.sh` | prints what the batch mode does not | hand-written |
 | `java/dump.txt` | **the expected values for it**, inputs included | `java/dump.sh` |
+| `java/DumpDetails.java` | the same for the notched strength, joints and profiles: random inputs | hand-written |
+| `java/{notch,bolted_joint,bonded_joint,profile}_java.txt` | **the expected values for them**, inputs included | `java/dump.sh` |
+| `java/*example1.elamx` | eLamX's own examples of the functions new in 3.3 | copied from `eLamX2/Example_Files/` |
+| `java/examples_java.txt` | **the raw data of these examples** | eLamX batch mode, then `java/examples.sh` |
 | `with_extension.elamx` | `reference.elamx` plus a `<webExtension>`, to show eLamX ignores it | by hand, see below |
 
 Both input files come from one `CASES` definition, so the Java run and the Rust
@@ -436,6 +440,15 @@ The two numbers are the states per material and the seed. Another run can be
 compared without keeping it: `ELAMX_JAVA_DUMP=<file> cargo test --release
 --test java_dump -- --nocapture`. With 1000 states and seeds 2 to 7, 810 000
 criterion results each way were equal to 2e-14.
+
+`DumpDetails.java` writes its files itself, 240 random cases for each function:
+
+```sh
+PROGRAM=DumpDetails.java JAVA_HOME=<jdk> sh java/dump.sh <cluster> <view3d> <platform> java
+```
+
+`examples_java.txt` is the raw data in what the batch mode prints for the
+examples (`--locale en`): `sh java/examples.sh notch.txt boltedjoint.txt ...`.
 
 ## Not covered by the batch mode
 

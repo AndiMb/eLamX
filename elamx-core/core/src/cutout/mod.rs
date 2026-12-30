@@ -31,6 +31,7 @@ pub mod unsymmetric;
 use serde::{Deserialize, Serialize};
 
 use crate::clt::CltLaminate;
+use crate::detail::notch::NotchInput;
 pub use geometry::{CutoutGeometry, DEFAULT_TERMS, MAX_TERMS};
 pub use symmetric::CutoutError;
 
@@ -59,6 +60,10 @@ pub struct CutoutInput {
     pub m_xy: f64,
     /// Points sampled around the hole.
     pub values: usize,
+    /// What the notched strength needs besides; see `detail::notch`.
+    #[serde(default, skip_serializing_if = "NotchInput::is_default")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<NotchInput>"))]
+    pub notch: NotchInput,
 }
 
 impl Default for CutoutInput {
@@ -73,6 +78,7 @@ impl Default for CutoutInput {
             m_y: 0.0,
             m_xy: 0.0,
             values: DEFAULT_VALUES,
+            notch: NotchInput::default(),
         }
     }
 }

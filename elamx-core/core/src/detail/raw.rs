@@ -1,0 +1,242 @@
+//! Raw data of the details, with the same ids, rows and columns as eLamX
+//! (Java) 3.3 writes; see [`crate::raw`].
+
+use super::bolted_joint::{BoltCheck, BoltedJointInput, BoltedJointResult, BoltedPartner};
+use super::bonded_joint::{self, BondedJointInput, BondedJointResult, LapType};
+use super::notch::{NotchMethod, NotchResult};
+use super::profile::{ProfileInput, ProfileResult, ProfileSide};
+use crate::cutout::CutoutInput;
+use crate::raw::{Axis, Quantity, Text};
+
+/// Id, symbol, name in German and English, unit.
+type Label = (&'static str, &'static str, &'static str, &'static str, &'static str);
+
+/// Collects the quantities under the prefix of a method.
+struct Out {
+    prefix: &'static str,
+    quantities: Vec<Quantity>,
+}
+
+impl Out {
+    fn new(prefix: &'static str) -> Self {
+        Out { prefix, quantities: Vec::new() }
+    }
+
+    fn add(&mut self, (id, symbol, de, en, unit): Label, axes: Vec<Axis>, values: Vec<f64>) {
+        self.quantities.push(Quantity::new(&format!("{}.{id}", self.prefix), symbol, Text::new(de, en), unit, axes, values));
+    }
+
+    fn one(&mut self, label: Label, value: impl Into<Option<f64>>) {
+        if let Some(value) = value.into() {
+            self.add(label, Vec::new(), vec![value]);
+        }
+    }
+
+    /// Two columns: the place and the value there.
+    fn curve(&mut self, label: Label, columns: [&str; 2], x: &[f64], y: &[f64]) {
+        let axes = vec![Axis::numbered("Stelle", "Point", x.len()), Axis::new("Größe", "Quantity", columns)];
+        self.add(label, axes, x.iter().zip(y).flat_map(|(x, y)| [*x, *y]).collect());
+    }
+}
+
+pub(super) fn notch(input: &CutoutInput, result: &NotchResult) -> Vec<Quantity> {
+    let mut out = Out::new("notch");
+    out.one(("diameter", "D", "Lochdurchmesser", "Hole diameter", "mm"), input.geometry.a());
+    let distance = match input.notch.method {
+        NotchMethod::Psc => ("distance_d0", "d₀", "Abstand der Punktspannung", "Distance of the point stress", "mm"),
+        NotchMethod::Asc => ("distance_a0", "a₀", "Länge der Mittelspannung", "Length of the average stress", "mm"),
+    };
+    out.one(distance, result.distance);
+    out.one(("width", "w", "Plattenbreite", "Plate width", "mm"), input.notch.width);
+    out.one(("strength0", "σ₀", "Festigkeit ohne Loch", "Strength without hole", "MPa"), input.notch.strength0);
+    out.one(("stress", "σ", "Spannung fern vom Loch", "Stress far away from the hole", "MPa"), result.stress);
+    out.one(("kt", "K_t", "Kerbfaktor am Lochrand", "Stress concentration at the edge of the hole", ""), result.kt);
+    out.one(("width_factor", "K_w", "Beiwert für die Plattenbreite", "Factor for the plate width", ""), result.width_factor);
+    out.one(("ratio", "σ_N/σ₀", "Verhältnis der Festigkeiten, unendliche Platte", "Ratio of the strengths, infinite plate", ""), result.ratio);
+    out.one(("sigma_n", "σ_N", "Kerbfestigkeit", "Notched strength", "MPa"), result.strength);
+    out.one(("rf", "RF", "Reservefaktor", "Reserve factor", ""), result.reserve_factor);
+    out.curve(
+        ("stress_ahead", "σ_x/σ_∞", "Spannung vor dem Loch in MPa je MPa über dem Randabstand in mm", "Stress ahead of the hole in MPa per MPa over the distance from its edge in mm", ""),
+        ["y - R", "sigma/sigma_inf"],
+        &result.positions,
+        &result.stresses,
+    );
+    out.curve(
+        ("ratio_over_radius", "σ_N/σ₀", "Verhältnis der Festigkeiten über dem Lochradius in mm", "Ratio of the strengths over the radius of the hole in mm", ""),
+        ["R", "sigma_N/sigma_0"],
+        &result.radii,
+        &result.ratios,
+    );
+    out.quantities
+}
+
+pub(super) fn bolted_joint(input: &BoltedJointInput, result: &BoltedJointResult) -> Vec<Quantity> {
+    let steps = &result.steps;
+    let mut out = Out::new("bolt");
+    out.one(("input.load", "P", "Last je Bolzenteilung", "Load per bolt pitch", "N"), input.load);
+    out.one(("input.diameter", "d", "Durchmesser", "Diameter", "mm"), input.diameter);
+    out.one(("input.pitch_width", "w", "Teilung quer zur Last", "Pitch across the load", "mm"), input.pitch_width);
+    out.one(("input.edge_distance", "e", "Randabstand", "Edge distance", "mm"), input.edge_distance);
+    out.one(("input.pitch_length", "p", "Teilung in Lastrichtung", "Pitch along the load", "mm"), input.pitch_length);
+    if let BoltedPartner::Plate { e, t } = input.partner {
+        out.one(("input.partner_e", "E₂", "E-Modul der Platte", "Young's modulus of the plate", "MPa"), e);
+        out.one(("input.partner_t", "t₂", "Dicke der Platte", "Thickness of the plate", "mm"), t);
+    }
+    out.one(("input.bolt_e", "E_b", "E-Modul des Bolzens", "Young's modulus of the bolt", "MPa"), input.bolt_e);
+    out.one(("input.allow_bolt_shear", "τ_zul", "Zulässige Schubspannung des Bolzens", "Allowable bolt shear stress", "MPa"), input.allow_bolt_shear);
+    out.one(("input.allow_tension", "σ_t", "Zugfestigkeit des Laminats", "Tensile strength of the laminate", "MPa"), input.allow_tension);
+    out.one(("input.allow_bearing", "σ_b", "Lochleibungsfestigkeit", "Bearing strength", "MPa"), input.allow_bearing);
+    out.one(("input.allow_shearout", "τ_s", "Festigkeit gegen Scherausriss", "Shear-out strength", "MPa"), input.allow_shearout);
+    out.one(("input.relief_c", "C", "Beiwert des Spannungsabbaus", "Stress relief coefficient", ""), input.relief_c);
+    out.one(("input.shear_planes", "n", "Scherflächen", "Shear planes", ""), input.shear_planes as f64);
+
+    let parts = || vec![Axis::numbered("Teil", "Part", 2)];
+    out.add(
+        ("huth", "a, b", "Beiwerte nach Huth", "Huth's coefficients", ""),
+        vec![Axis::new("Beiwert", "Coefficient", ["a", "b"])],
+        input.fastener.coefficients().to_vec(),
+    );
+    out.add(("ex", "E_x", "E-Modul in Lastrichtung", "Young's modulus along the load", "MPa"), parts(), steps.ex.to_vec());
+    out.add(("thickness", "t", "Dicke", "Thickness", "mm"), parts(), steps.thickness.to_vec());
+    out.one(("flexibility", "C", "Nachgiebigkeit eines Bolzens", "Flexibility of a bolt", "mm/N"), steps.flexibility);
+    out.add(
+        ("plate_stiffness", "k", "Steifigkeit zwischen zwei Bolzen", "Stiffness between two bolts", "N/mm"),
+        parts(),
+        steps.plate_stiffness.to_vec(),
+    );
+    let count = result.loads.len();
+    let bolts = || Axis::numbered("Bolzen", "Bolt", count);
+    out.add(("load", "P_i", "Last je Bolzen", "Load of each bolt", "N"), vec![bolts()], result.loads.clone());
+    out.add(("bypass", "P_u", "Vorbeigeleitete Last", "Bypass load", "N"), vec![bolts()], result.bypass.clone());
+    out.one(("kte_loaded", "K_te", "Elastischer Kerbfaktor am belasteten Loch", "Elastic stress concentration at the loaded hole", ""), steps.kte_loaded);
+    out.one(("kte_open", "K_te", "Elastischer Kerbfaktor am offenen Loch", "Elastic stress concentration at the open hole", ""), steps.kte_open);
+    out.add(
+        ("ktc", "K_tc", "Kerbfaktor beim Versagen", "Stress concentration at failure", ""),
+        vec![Axis::new("Loch", "Hole", ["loaded", "open"])],
+        steps.ktc.to_vec(),
+    );
+    for check in &result.checks {
+        let label = match check.check {
+            BoltCheck::NetTension => ("stress_net", "σ_n", "Spannung im Nettoquerschnitt", "Net tension stress", "MPa"),
+            BoltCheck::Bearing => ("stress_bearing", "σ_b", "Lochleibung", "Bearing stress", "MPa"),
+            BoltCheck::Shearout => ("stress_shearout", "τ_s", "Schubspannung am Ausriss", "Shear-out stress", "MPa"),
+            BoltCheck::BoltShear => ("stress_shear", "τ_b", "Schubspannung im Bolzen", "Bolt shear stress", "MPa"),
+        };
+        out.add(label, vec![bolts()], check.stresses.clone());
+    }
+    let known: Vec<(&str, &Vec<f64>)> =
+        result.checks.iter().filter_map(|c| Some((c.check.code(), c.reserve_factors.as_ref()?))).collect();
+    if !known.is_empty() {
+        out.add(
+            ("rf", "RF", "Reservefaktoren", "Reserve factors", ""),
+            vec![bolts(), Axis::new("Nachweis", "Check", known.iter().map(|(code, _)| *code))],
+            (0..count).flat_map(|i| known.iter().map(move |(_, factors)| factors[i])).collect(),
+        );
+    }
+    out.quantities
+}
+
+pub(super) fn bonded_joint(input: &BondedJointInput, result: &BondedJointResult) -> Vec<Quantity> {
+    let mut out = Out::new("bond");
+    out.one(("input.load", "P", "Last je Breite", "Load per width", "N/mm"), input.load);
+    out.one(("input.overlap", "L", "Überlappungslänge", "Overlap length", "mm"), input.overlap);
+    out.one(("input.bond_thickness", "η", "Dicke der Klebschicht", "Thickness of the adhesive", "mm"), input.bond_thickness);
+    out.one(("input.adhesive_e", "E_a", "E-Modul des Klebstoffs", "Young's modulus of the adhesive", "MPa"), input.adhesive_e);
+    out.one(("input.adhesive_g", "G_a", "Schubmodul des Klebstoffs", "Shear modulus of the adhesive", "MPa"), input.adhesive_g);
+    out.one(("input.allow_shear", "τ_zul", "Zulässige Schubspannung", "Allowable shear stress", "MPa"), input.allow_shear);
+    out.one(("input.allow_peel", "σ_zul", "Zulässige Schälspannung", "Allowable peel stress", "MPa"), input.allow_peel);
+    match &result.steps {
+        bonded_joint::Steps::Single { a11, d11, e, xi, m0, v, beta, chi } => {
+            out.one(("a11", "a₁₁", "Dehnnachgiebigkeit eines Teils", "Extensional compliance of a part", "mm/N"), *a11);
+            out.one(("d11", "D₁₁", "Biegesteifigkeit eines Teils", "Bending stiffness of a part", "Nmm"), *d11);
+            out.one(("e", "e", "Hebelarm der Last", "Lever arm of the load", "mm"), *e);
+            out.one(("xi", "ξ", "Beiwert der Biegelinie", "Parameter of the deflection curve", "1/mm"), *xi);
+            out.one(("k", "k", "Momentenfaktor", "Moment factor", ""), result.moment_factor);
+            out.one(("m0", "M₀", "Moment am Überlappungsende", "Moment at the end of the overlap", "N"), *m0);
+            out.one(("v", "V", "Querkraft am Überlappungsende", "Shear force at the end of the overlap", "N/mm"), *v);
+            out.one(("beta", "β", "Abklingbeiwert der Schubspannung", "Decay parameter of the shear stress", "1/mm"), *beta);
+            out.one(("chi", "χ", "Abklingbeiwert der Schälspannung", "Decay parameter of the peel stress", "1/mm"), *chi);
+        }
+        bonded_joint::Steps::Double { stiffness, beta } => {
+            debug_assert_eq!(input.joint_type, LapType::Double);
+            out.add(
+                ("stiffness", "E t", "Dehnsteifigkeit eines äußeren und des halben mittleren Teils", "Extensional stiffness of an outer part and of half the middle one", "N/mm"),
+                vec![Axis::new("Teil", "Part", ["lap", "half middle"])],
+                stiffness.to_vec(),
+            );
+            out.one(("beta", "β", "Abklingbeiwert der Schubspannung", "Decay parameter of the shear stress", "1/mm"), *beta);
+        }
+    }
+    out.curve(("tau", "τ", "Schubspannung längs der Überlappung", "Shear stress along the overlap", ""), ["s [mm]", "tau [MPa]"], &result.positions, &result.shear);
+    if let Some(peel) = &result.peel {
+        out.curve(("sigma", "σ", "Schälspannung längs der Überlappung", "Peel stress along the overlap", ""), ["s [mm]", "sigma [MPa]"], &result.positions, peel);
+    }
+    out.one(("tau_mean", "τ_m", "Mittlere Schubspannung", "Mean shear stress", "MPa"), result.mean_shear);
+    out.one(("tau_max", "τ_max", "Größte Schubspannung", "Largest shear stress", "MPa"), result.max_shear);
+    out.one(("sigma_max", "σ_max", "Größte Schälspannung", "Largest peel stress", "MPa"), result.max_peel);
+    out.one(("rf_shear", "RF", "Reservefaktor Schub", "Reserve factor, shear", ""), result.shear_reserve);
+    out.one(("rf_peel", "RF", "Reservefaktor Schälen", "Reserve factor, peel", ""), result.peel_reserve);
+    out.quantities
+}
+
+pub(super) fn profile(input: &ProfileInput, result: &ProfileResult) -> Vec<Quantity> {
+    let mut out = Out::new("profile");
+    out.one(("input.web_height", "h", "Steghöhe", "Web height", "mm"), input.web_height);
+    out.one(("input.flange_width_top", "b_o", "Flanschbreite oben", "Upper flange width", "mm"), input.flange_width_top);
+    out.one(("input.flange_width_bottom", "b_u", "Flanschbreite unten", "Lower flange width", "mm"), input.flange_width_bottom);
+    out.one(("input.length", "L", "Länge", "Length", "mm"), input.length);
+    out.one(("input.fixity", "C", "Beiwert der Lagerung", "Fixity factor", ""), input.fixity);
+    out.one(("input.force_n", "N", "Normalkraft", "Normal force", "N"), input.force_n);
+    out.one(("input.moment_y", "M_y", "Moment um y", "Moment about y", "Nmm"), input.moment_y);
+    out.one(("input.moment_z", "M_z", "Moment um z", "Moment about z", "Nmm"), input.moment_z);
+    out.one(("input.torque", "T", "Torsionsmoment", "Torque", "Nmm"), input.torque);
+
+    let walls = || Axis::new("Wand", "Wall", result.walls.iter().map(|w| w.part.code()));
+    let columns = |labels: &[&str]| vec![walls(), Axis::new("Größe", "Quantity", labels.iter().copied())];
+    let given = |value: Option<f64>| value.unwrap_or(f64::NAN);
+    out.add(
+        ("wall", "", "Wände: Endpunkte und Dicke in mm, Nachgiebigkeiten in mm/N und 1/(N mm)", "Walls: end points and thickness in mm, compliances in mm/N and 1/(N mm)", ""),
+        columns(&["y1", "z1", "y2", "z2", "t", "a11", "a66", "d11", "d66"]),
+        result.walls.iter().zip(&result.steps).flat_map(|(w, s)| [w.y1, w.z1, w.y2, w.z2, w.thickness, s.a11, s.a66, s.d11, s.d66]).collect(),
+    );
+    out.one(("ea", "EA", "Dehnsteifigkeit", "Extensional stiffness", "N"), result.ea);
+    out.add(
+        ("centroid", "y_s, z_s", "Schwerpunkt", "Center of gravity", "mm"),
+        vec![Axis::new("Richtung", "Direction", ["y", "z"])],
+        vec![result.y, result.z],
+    );
+    out.one(("ei_y", "EI_y", "Biegesteifigkeit um y", "Bending stiffness about y", "Nmm^2"), result.ei_y);
+    out.one(("ei_z", "EI_z", "Biegesteifigkeit um z", "Bending stiffness about z", "Nmm^2"), result.ei_z);
+    out.one(("ei_yz", "EI_yz", "Gemischte Biegesteifigkeit", "Mixed bending stiffness", "Nmm^2"), result.ei_yz);
+    out.one(("ei_min", "EI_min", "Kleinste Biegesteifigkeit", "Smallest bending stiffness", "Nmm^2"), result.ei_min);
+    out.one(("gj", "GJ", "Torsionssteifigkeit", "Torsional stiffness", "Nmm^2"), result.gj);
+    out.one(("mass", "m", "Masse je Länge", "Mass per length", "t/mm"), result.mass);
+    out.one(("p_column", "P_k", "Knicklast", "Column buckling load", "N"), result.column_load);
+    out.add(
+        ("n_local", "n_cr", "Beullast der Wände, mit und ohne D₁₆ und D₂₆", "Buckling load of the walls, with and without D₁₆ and D₂₆", "N/mm"),
+        columns(&["n_local", "d16_d26_neglected"]),
+        result.walls.iter().zip(&result.steps).flat_map(|(w, s)| [given(w.buckling_load), given(s.orthotropic)]).collect(),
+    );
+    out.add(
+        ("wall_load", "n", "Kräfte je Breite in den Wänden", "Forces per width in the walls", "N/mm"),
+        columns(&["n1", "n2", "shear"]),
+        result.walls.iter().flat_map(|w| [w.n1, w.n2, w.shear]).collect(),
+    );
+    out.one(("rf_column", "RF", "Reservefaktor Knicken", "Reserve factor, column buckling", ""), result.column_reserve);
+    out.add(
+        ("rf", "RF", "Reservefaktoren der Wände", "Reserve factors of the walls", ""),
+        columns(&["local_buckling", "strength"]),
+        result.walls.iter().flat_map(|w| [given(w.buckling_reserve), given(w.strength_reserve)]).collect(),
+    );
+    let s = &result.stiffener;
+    out.add(
+        ("stiffener", "", "Ersatzwerte als Steife in N, mm und t", "Values as a stiffener in N, mm and t", ""),
+        vec![Axis::new(
+            "Größe",
+            "Quantity",
+            ["E", "G", "A", "I_own", "I_lower_side", "I_upper_side", "J", "rho", "z_lower_side", "z_upper_side"],
+        )],
+        vec![s.e, s.g, s.a, s.i_own, s.i(ProfileSide::Lower), s.i(ProfileSide::Upper), s.j, s.rho, s.lower, s.upper],
+    );
+    out.quantities
+}

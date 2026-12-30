@@ -48,11 +48,19 @@ fn plate(more: Value) -> Value {
     plate
 }
 
+macro_rules! detail {
+    ($call:ident) => {
+        |json| elamx_core::detail::requests::$call(json).map_err(|e| e.to_string())
+    };
+}
+
 /// Name, entry point, a valid request and the numbers every answer must have.
 fn entries() -> Vec<(&'static str, Entry, Value, &'static [&'static str])> {
     let of = |input: Value| json!({"laminate": laminate(), "materials": {"mat": material()}, "input": input});
     let strains = json!({"epsilon_x": 0.0, "epsilon_y": 0.0, "gamma_xy": 0.0, "kappa_x": 0.0, "kappa_y": 0.0, "kappa_xy": 0.0});
     let surface = json!([{"kind": "Surface", "name": "q", "force": 0.01}, {"kind": "Point", "name": "F", "x": 150.0, "y": 100.0, "force": 5.0}]);
+    let hole = |n_x: f64| json!({"geometry": {"shape": "circular", "a": 6.0}, "n_x": n_x, "n_y": 0.0, "n_xy": 0.0, "m_x": 0.0,
+        "m_y": 0.0, "m_xy": 0.0, "values": 20, "notch": {"strength0": 500.0, "method": "psc", "distance": 1.0, "width": 40.0}});
     let search = |optimizer: &str| {
         json!({"materials": {"mat": material()}, "optimizer": optimizer, "budget": 300,
                "genetic": {"parents": 6, "children": 6, "mutation_probability": 0.3, "shift_probability": 0.2,
@@ -72,6 +80,27 @@ fn entries() -> Vec<(&'static str, Entry, Value, &'static [&'static str])> {
         ("buckling", compute_buckling_impl, of(plate(json!({"n_x": -1.0, "n_y": 0.2, "n_xy": 0.5, "stiffeners_carry_load": true}))), &["/modes/0/shape/0/0"]),
         ("vibration", compute_vibration_impl, of(plate(json!({}))), &["/fundamental_frequency"]),
         ("deformation", compute_deformation_impl, of(plate(json!({"loads": surface, "max_displacement_z": 5.0}))), &["/max_deflection", "/coefficients/0/0"]),
+        ("notch", detail!(compute_notch), of(hole(1.0)), &["/strength", "/ratio", "/kt"]),
+        ("notch distance", detail!(calibrate_notch_distance), {
+            let mut request = of(hole(1.0));
+            request["measured"] = json!(300.0);
+            request
+        }, &[""]),
+        ("first ply failure", detail!(compute_first_ply_failure_stress),
+            json!({"laminate": laminate(), "materials": {"mat": material()}, "compression": false}), &[""]),
+        ("bolted joint", detail!(compute_bolted_joint), of(json!({"load": 5000.0, "bolts": 3, "diameter": 6.0, "shear_planes": 1,
+            "pitch_width": 30.0, "pitch_length": 30.0, "edge_distance": 20.0, "bolt_e": 110000.0, "fastener": "metal_bolted",
+            "partner": {"kind": "plate", "e": 70000.0, "t": 3.0}, "relief_c": 0.3, "allow_tension": 400.0, "allow_bearing": 500.0,
+            "allow_shearout": 80.0, "allow_bolt_shear": 600.0})), &["/critical/reserve_factor"]),
+        ("bonded joint", detail!(compute_bonded_joint), of(json!({"joint_type": "single", "load": 100.0, "overlap": 25.0,
+            "bond_thickness": 0.2, "adhesive_e": 2800.0, "adhesive_g": 1000.0, "allow_shear": 40.0, "allow_peel": 50.0})),
+            &["/max_shear", "/max_peel"]),
+        ("profile", detail!(compute_profile), of(json!({"shape": "i", "web_height": 60.0, "flange_width_top": 40.0,
+            "flange_width_bottom": 30.0, "length": 500.0, "fixity": 1.0, "force_n": -1000.0, "moment_y": 1000.0,
+            "moment_z": 0.0, "torque": 10.0})), &["/ea", "/ei_y", "/ei_z", "/gj", "/column_load"]),
+        ("profile as stiffener", detail!(profile_to_stiffener), json!({"section": {"e": 70000.0, "g": 27000.0, "rho": 1.6e-9,
+            "a": 100.0, "i_own": 5000.0, "j": 60.0, "lower": 10.0, "upper": 12.0}, "name": "s", "direction": "x",
+            "position": 50.0, "side": "lower", "extent": 200.0}), &["/e", "/i"]),
         ("cutout", compute_cutout_impl, of(json!({"geometry": {"shape": "rectangular", "a": 20.0, "b": 10.0, "terms": 4},
             "n_x": 100.0, "n_y": 0.0, "n_xy": 5.0, "m_x": 1.0, "m_y": 0.0, "m_xy": 0.0, "values": 20})), &[]),
         ("spring-in", compute_spring_in_impl, of(json!({"model": {"model": "enhanced_radford", "eps_circumferential": 0.0, "eps_thickness": -0.005},
@@ -197,6 +226,8 @@ fn every_calculation_has_raw_data() {
         ("cutout", "compute_cutout"), ("spring-in", "compute_spring_in"), ("body, material", "compute_failure_envelope"),
         ("body, laminate", "compute_laminate_envelope"), ("carpet", "compute_carpet_plot"), ("sweep", "compute_angle_sweep"),
         ("micromechanics", "resolve_micromechanics"), ("sequential", "optimize"),
+        ("notch", "compute_notch"), ("bolted joint", "compute_bolted_joint"), ("bonded joint", "compute_bonded_joint"),
+        ("profile", "compute_profile"),
     ];
     for (name, entry, mut request, _) in entries() {
         let Some((_, method)) = methods.iter().find(|(n, _)| *n == name) else { continue };

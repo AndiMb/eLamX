@@ -7,7 +7,7 @@
 //! a different criterion than the file asked for is a wrong answer that looks
 //! like a right one.
 
-use super::naming;
+use super::{details, naming};
 use super::{
     NamedBuckling, NamedCalculation, NamedDeformation, NamedLastPlyFailure, NamedPressureVessel,
     NamedCutout, NamedOptimization, NamedSpringIn, NamedVibration, Project, ProjectLaminate,
@@ -43,6 +43,8 @@ pub enum ReadError {
     NotANumber { context: String, text: String },
     /// A count, an index or a code that is a number but not a whole one.
     NotAWholeNumber { context: String, text: String },
+    /// A value of an input that nothing can be calculated with.
+    NotAllowed { context: String, text: String },
     /// Elements nested deeper than any eLamX file nests them.
     TooDeep { limit: usize },
     /// A criterion / D-matrix class name or edge-condition index the format
@@ -69,6 +71,9 @@ impl std::fmt::Display for ReadError {
             ReadError::NotAWholeNumber { context, text } => {
                 write!(f, "{context}: '{text}' ist keine ganze Zahl")
             }
+            ReadError::NotAllowed { context, text } => {
+                write!(f, "{context}: der Wert '{text}' ist nicht zulässig")
+            }
             ReadError::TooDeep { limit } => {
                 write!(f, "die Elemente sind tiefer als {limit} Ebenen verschachtelt")
             }
@@ -92,7 +97,7 @@ impl std::fmt::Display for ReadError {
 
 impl std::error::Error for ReadError {}
 
-type Result<T> = std::result::Result<T, ReadError>;
+pub(super) type Result<T> = std::result::Result<T, ReadError>;
 
 /// How deep an element may sit. eLamX's own files reach about eight levels
 /// (`<elamx>`, `<laminates>`, `<laminat>`, a module element, its constraint,
@@ -193,7 +198,7 @@ pub(super) fn whole_number(value: f64, context: &str, text: &str) -> Result<i64>
 }
 
 /// A whole, non-negative number from an element's text.
-fn count(node: Node, tag: &str, context: &str) -> Result<usize> {
+pub(super) fn count(node: Node, tag: &str, context: &str) -> Result<usize> {
     let value = number(node, tag, context)?;
     let context = format!("{context}, <{tag}>");
     let raw = text(node, tag).unwrap_or_default();
@@ -589,6 +594,9 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
     let mut vibrations = Vec::new();
     let mut spring_ins = Vec::new();
     let mut cutouts = Vec::new();
+    let mut bolted_joints = Vec::new();
+    let mut bonded_joints = Vec::new();
+    let mut profiles = Vec::new();
     let mut unsupported_modules = Vec::new();
 
     for element in node.children().filter(|n| n.is_element()) {
@@ -602,6 +610,9 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
             "vibration" => vibrations.push(read_vibration(element, &ctx)?),
             "springIn" => spring_ins.push(read_spring_in(element, &ctx)?),
             "cutout" => cutouts.push(read_cutout(element, &ctx)?),
+            "boltedjoint" => bolted_joints.push(details::read_bolted_joint(element, &ctx)?),
+            "bondedjoint" => bonded_joints.push(details::read_bonded_joint(element, &ctx)?),
+            "profile" => profiles.push(details::read_profile(element, &ctx)?),
             _ => unsupported_modules.push(raw(element)),
         }
     }
@@ -626,6 +637,9 @@ fn read_laminate(node: Node, materials: &HashSet<&str>) -> Result<ProjectLaminat
         vibrations,
         spring_ins,
         cutouts,
+        bolted_joints,
+        bonded_joints,
+        profiles,
         unsupported_modules,
     })
 }
@@ -979,6 +993,7 @@ fn read_cutout(node: Node, parent: &str) -> Result<NamedCutout> {
             m_y: number(node, "m_yy", &ctx)?,
             m_xy: number(node, "m_xy", &ctx)?,
             values: count(node, "val", &ctx)?,
+            notch: details::read_notch(node, &ctx)?,
         },
     })
 }
@@ -1232,11 +1247,11 @@ fn read_pressure_vessel(node: Node, parent: &str) -> Result<NamedPressureVessel>
 // Small helpers
 // ---------------------------------------------------------------------------
 
-fn child<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Node<'a, 'a>> {
+pub(super) fn child<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Node<'a, 'a>> {
     node.children().find(|n| n.has_tag_name(tag))
 }
 
-fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
+pub(super) fn attr<'a>(node: Node<'a, 'a>, name: &str) -> Option<&'a str> {
     node.attribute(name)
 }
 
@@ -1251,7 +1266,7 @@ fn boolean(node: Node, tag: &str) -> bool {
 }
 
 /// The text of the first such child, `None` when it is missing or empty.
-fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Cow<'a, str>> {
+pub(super) fn text<'a>(node: Node<'a, 'a>, tag: &str) -> Option<Cow<'a, str>> {
     child(node, tag).and_then(own_text)
 }
 
@@ -1292,7 +1307,7 @@ fn number(node: Node, tag: &str, context: &str) -> Result<f64> {
     parse_number(text(node, tag), tag, context)
 }
 
-fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> {
+pub(super) fn optional_number(node: Node, tag: &str, context: &str) -> Result<Option<f64>> {
     match text(node, tag) {
         None => Ok(None),
         some => parse_number(some, tag, context).map(Some),

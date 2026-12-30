@@ -30,8 +30,8 @@ pub const SECTIONS: [&str; 6] =
 /// Fields that are read, and written only where they say something. Absent
 /// from the rendering they are at their default and not lost. `wholed` is what
 /// `dmatrixservice` was before.
-const LEFT_OUT: [&str; 6] =
-    ["ansatz", "stiffenerLoad", "keepHygrothermalConstant", "deltat", "deltah", "wholed"];
+const LEFT_OUT: [&str; 7] =
+    ["notch_method", "ansatz", "stiffenerLoad", "keepHygrothermalConstant", "deltat", "deltah", "wholed"];
 
 /// Attributes that are written with a value of this crate's own because nothing
 /// computes with them. The file's is put back.
@@ -275,6 +275,9 @@ impl Finder<'_> {
                 "vibration" => &mut entry.vibrations[i].unknown,
                 "springIn" => &mut entry.spring_ins[i].unknown,
                 "cutout" => &mut entry.cutouts[i].unknown,
+                "boltedjoint" => &mut entry.bolted_joints[i].unknown,
+                "bondedjoint" => &mut entry.bonded_joints[i].unknown,
+                "profile" => &mut entry.profiles[i].unknown,
                 // A module kept as it stands.
                 _ => continue,
             };

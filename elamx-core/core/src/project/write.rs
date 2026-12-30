@@ -5,7 +5,7 @@
 //! eLamX 3.x itself writes, so that a file saved here is a small diff against
 //! the same file saved there - not a reformatting of the whole document.
 
-use super::naming;
+use super::{details, naming};
 use super::unknown::{self, Unknown};
 use super::web_extension::{
     collect_layer_criteria, to_cdata, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
@@ -216,6 +216,21 @@ fn write_laminate(
         let start = out.len();
         write_cutout(analysis, out);
         unknown::insert(out, start, Some(&analysis.unknown));
+    }
+    for joint in &entry.bolted_joints {
+        let start = out.len();
+        details::write_bolted_joint(joint, out);
+        unknown::insert(out, start, Some(&joint.unknown));
+    }
+    for joint in &entry.bonded_joints {
+        let start = out.len();
+        details::write_bonded_joint(joint, out);
+        unknown::insert(out, start, Some(&joint.unknown));
+    }
+    for profile in &entry.profiles {
+        let start = out.len();
+        details::write_profile(profile, out);
+        unknown::insert(out, start, Some(&profile.unknown));
     }
     for raw in &entry.unsupported_modules {
         out.push_str("            ");
@@ -504,6 +519,7 @@ fn write_cutout(analysis: &NamedCutout, out: &mut String) {
     }
     out.push_str("                </CutoutGeometry>
 ");
+    details::write_notch(&input.notch, out);
     out.push_str("            </cutout>
 ");
 }
@@ -819,7 +835,7 @@ pub(super) fn is_tag_name(name: &str) -> bool {
         && name.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c))
 }
 
-fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
+pub(super) fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
     const SPACES: &str = "                    ";
     out.push_str(&SPACES[..indent]);
     out.push('<');
@@ -833,7 +849,7 @@ fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
 
 /// Java's `Double.toString`, except that -0.0 is written as 0.0: the sign is
 /// noise in a diff.
-fn num(value: f64) -> String {
+pub(super) fn num(value: f64) -> String {
     if value == 0.0 {
         return "0.0".to_string();
     }
