@@ -10,7 +10,7 @@ use random::Random;
 use std::collections::HashMap;
 
 /// The criteria whose bodies have edges in the mesh.
-const CRITERIA: [&str; 18] = [
+const CRITERIA: [&str; 19] = [
     MAX_STRESS_ID,
     ANSYS_HASHIN_ID,
     CHRISTENSEN_ID,
@@ -29,6 +29,7 @@ const CRITERIA: [&str; 18] = [
     LS_DYNA_TSAI_WU_ID,
     LS_DYNA_DAIMLER_CAMANHO_ID,
     LS_DYNA_DAIMLER_PINHO_ID,
+    ZTL_ID,
 ];
 
 fn cfrp() -> Material {
@@ -234,6 +235,24 @@ fn no_body_is_worse_than_the_grid() {
             let (new, old) = [body(&id, &m, 1.0).unwrap(), grid].map(|b| deviation(criterion.as_ref(), &m, &b)).into();
             assert!(new <= old * (1.0 + 1.0e-9), "{id} {i}: {new} instead of {old}");
         }
+    }
+}
+
+/// The body of ZTL is an ellipsoid between two planes, and the axis of the fibre
+/// stress meets each plane on the rim of the cut.
+#[test]
+fn the_cut_ellipsoid_is_closer_than_the_grid_for_any_material() {
+    let criterion = &default_criterion_registry()[ZTL_ID];
+    let mut random = Random::new(3);
+    for i in 0..300 {
+        let mut m = random.material("m");
+        if i % 2 == 0 {
+            m.additional_values.insert("ztl.f12_star".into(), random.within(-0.95, 0.95));
+        }
+        let grid = FailureBody { patches: vec![failure_envelope(criterion.as_ref(), &m, 1.0).unwrap().points] };
+        let (new, old) = [body(ZTL_ID, &m, 1.0).unwrap(), grid].map(|b| deviation(criterion.as_ref(), &m, &b)).into();
+        assert!(new < old, "{i}: {new} instead of {old}");
+        check(ZTL_ID, &m, old);
     }
 }
 

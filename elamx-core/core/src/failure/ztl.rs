@@ -2,7 +2,7 @@
 //! possibly-governing fiber check).
 //! Reference: eLamX2/AdditionalFailureCriteria/src/de/elamx/laminate/addFailureCriteria/ZTL.java
 
-use super::{missing_strengths, quadratic, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
+use super::{missing_strengths, quadratic, BodyShape, Criterion, CriterionError, LayerContext, Parameters, ReserveFactorNote, Verdict};
 use crate::model::{Material, StressStrainState};
 
 pub const F12_STAR: &str = "ztl.f12_star";
@@ -10,6 +10,10 @@ pub const F12_STAR: &str = "ztl.f12_star";
 pub struct Ztl;
 
 impl Criterion for Ztl {
+    fn body_shape(&self) -> BodyShape {
+        BodyShape::CutEllipsoid
+    }
+
     fn parameters(&self) -> &'static [&'static str] {
         &[F12_STAR]
     }
