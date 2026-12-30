@@ -118,7 +118,7 @@ pub fn calculate(request: &SandwichRequest, progress: &mut dyn FnMut(f64) -> boo
     let in_plane = structure.membrane.iter().any(|v| *v != 0.0);
     // Shares of the time, roughly
     let (factor, buckling) = if in_plane { (0.35, 0.55) } else { (0.85, 0.0) };
-    let output = run(structure, &mut |stage, part| {
+    let mut output = run(structure, &mut |stage, part| {
         progress(match stage {
             Stage::Factor => factor * part,
             Stage::Buckling => factor + buckling * part,
@@ -128,12 +128,57 @@ pub fn calculate(request: &SandwichRequest, progress: &mut dyn FnMut(f64) -> boo
     if !finite(&output.displacement) || !finite(&output.face_strain) || !finite(&output.core_stress) || !finite(&output.strain) {
         return Err(SandwichError::Overflow);
     }
+    if input.structure == SandwichStructure::Bending {
+        rest_on_supports(&mut output, &refine(&x), &refine(&y), input.support_span);
+    }
     let calculation = Calculation { request, bottom, top, x, y, output, criteria: default_criterion_registry() };
     calculation.evaluate(factor + buckling, progress)
 }
 
 fn run(input: Input, progress: &mut dyn FnMut(Stage, f64) -> bool) -> Result<Output, SandwichError> {
     solve(input, progress).map_err(SandwichError::from)
+}
+
+/// Counts the displacements of a specimen from its supports, and their forces as
+/// reactions.
+///
+/// In the kernel the supports are pressures in equilibrium with the load, and
+/// three corners of the overhang hold the specimen without a force. That fixes
+/// a rigid motion nobody wants to see; the strains do not depend on it.
+fn rest_on_supports(output: &mut Output, x: &[f64], y: &[f64], span: f64) {
+    let (ni, nj) = (x.len(), y.len());
+    let w = |i: usize, j: usize| output.displacement[((MIDDLE * ni + i) * nj + j) * 3 + 2];
+    let (left, right) = (nearest(x, -span / 2.0), nearest(x, span / 2.0));
+    // w = a + b x + c y: none in the middle of either support, and on average
+    // over both no tilt to the side
+    let b = (w(right, nj / 2) - w(left, nj / 2)) / (x[right] - x[left]);
+    let a = w(left, nj / 2) - b * x[left];
+    let c = [left, right].map(|i| w(i, nj - 1) - w(i, 0)).iter().sum::<f64>() / 2.0 / (y[nj - 1] - y[0]);
+    let rest = |u: &mut [f64], [x, y, z]: [f64; 3]| {
+        u[0] += b * z;
+        u[1] += c * z;
+        u[2] -= a + b * x + c * y;
+    };
+
+    let (nodes, _) = output.raw.nodes.as_chunks::<3>();
+    let (low, high) = nodes.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p[2]), h.max(p[2])));
+    for (n, u) in output.displacement.chunks_exact_mut(3).enumerate() {
+        rest(u, [x[n / nj % ni], y[n % nj], [low, 0.0, high][n / nj / ni]]);
+    }
+    for (p, u) in nodes.iter().zip(output.raw.displacement.chunks_exact_mut(3)) {
+        rest(u, *p);
+    }
+    // The supports press on the lower side, the load on the upper one
+    let forces = output.raw.load.chunks_exact_mut(3).zip(output.raw.reaction.chunks_exact_mut(3));
+    for (_, (load, reaction)) in nodes.iter().zip(forces).filter(|(p, _)| p[2] == low) {
+        for (load, reaction) in load.iter_mut().zip(reaction) {
+            *reaction += std::mem::take(load);
+        }
+    }
+}
+
+fn nearest(lines: &[f64], position: f64) -> usize {
+    (0..lines.len()).min_by(|a, b| (lines[*a] - position).abs().total_cmp(&(lines[*b] - position).abs())).unwrap_or(0)
 }
 
 /// The mesh lines with the centres of the elements between them.
@@ -230,13 +275,8 @@ impl Calculation<'_> {
         let (ni, nj) = self.grid();
         let u = &self.output.displacement;
         if self.request.input.structure == SandwichStructure::Bending {
-            let x = refine(&self.x);
-            let at = |position: f64| {
-                let nearest = (0..ni).min_by(|a, b| (x[*a] - position).abs().total_cmp(&(x[*b] - position).abs())).unwrap_or(0);
-                self.middle(u, nearest, nj / 2)
-            };
-            let half = self.request.input.support_span / 2.0;
-            return at(0.0) - (at(-half) + at(half)) / 2.0;
+            // Counted from the supports already
+            return self.middle(u, nearest(&refine(&self.x), 0.0), nj / 2);
         }
         let all = (0..ni).flat_map(|i| (0..nj).map(move |j| (i, j)));
         all.map(|(i, j)| self.middle(u, i, j)).fold(0.0, |largest: f64, w| if w.abs() > largest.abs() { w } else { largest })
