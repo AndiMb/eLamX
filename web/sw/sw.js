@@ -105,16 +105,17 @@ self.addEventListener("fetch", (event) => {
   if (Object.hasOwn(FILES, file) || file.startsWith("assets/")) event.respondWith(answer(file, request));
 });
 
-async function dropOlder() {
+async function dropOlder(sender) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   const here = windows.filter((client) => client.url.startsWith(SCOPE.href));
-  // Another window may still run on what would be deleted.
-  if (here.length > 1 || self.registration.waiting || self.registration.installing) return;
+  // Another window may still run on what would be deleted. Not a matter of
+  // their number: a sender that reloads is missing from the list.
+  if (here.some((client) => client.id !== sender.id) || self.registration.waiting || self.registration.installing) return;
   for (const name of await ourCaches()) if (name !== CACHE) await caches.delete(name);
 }
 
 self.addEventListener("message", (event) => {
   if (event.data === "release") event.ports[0]?.postMessage(RELEASE);
   else if (event.data === "take over") event.waitUntil(self.skipWaiting());
-  else if (event.data === "started") event.waitUntil(dropOlder());
+  else if (event.data === "started") event.waitUntil(dropOlder(event.source));
 });
