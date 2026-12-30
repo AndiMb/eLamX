@@ -1,0 +1,126 @@
+# The web version as something that can be put on a server.
+#
+# It runs only when someone starts it, and what it makes is a download: the ZIP
+# is for a server of one's own. Putting it on GitHub Pages is a second decision
+# taken in the same form ("publish"), and it needs Pages switched on in the
+# repository's settings first - see "On a web server" in the README. Nothing is
+# ever published by a push or a tag.
+
+name: Web release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Also publish to GitHub Pages (everyone can then open it)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Cache cargo registry and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            elamx-core/target
+          key: wasm-${{ runner.os }}-${{ hashFiles('elamx-core/Cargo.lock') }}
+          restore-keys: wasm-${{ runner.os }}-
+
+      # The same fixed release as in ci.yml, checked against its digest.
+      - name: Install wasm toolchain
+        env:
+          WASM_PACK_VERSION: v0.15.0
+          WASM_PACK_SHA256: c09f971ecaed9a2efc80fdcea7a00ef6b53c7fadc8c57d1f61b53a6aa66b668a
+        run: |
+          rustup target add wasm32-unknown-unknown
+          archive="wasm-pack-${WASM_PACK_VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfL -o wasm-pack.tar.gz \
+            "https://github.com/wasm-bindgen/wasm-pack/releases/download/${WASM_PACK_VERSION}/${archive}.tar.gz"
+          echo "${WASM_PACK_SHA256}  wasm-pack.tar.gz" | sha256sum --check
+          tar xzf wasm-pack.tar.gz
+          install -m 755 "${archive}/wasm-pack" ~/.cargo/bin/wasm-pack
+          rm -rf wasm-pack.tar.gz "${archive}"
+
+      # What is published should have passed what CI asks for, whatever branch
+      # this was started on.
+      - name: Test the calculation core
+        working-directory: elamx-core
+        run: cargo test --workspace --locked
+
+      - name: Build the WASM core
+        working-directory: elamx-core/wasm
+        run: wasm-pack build --target web --out-dir ../../web/src/wasm-pkg -- --locked
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Lint, test and build
+        working-directory: web
+        run: |
+          npm run lint
+          npm test
+          npm run build
+
+      # From a plain server under /eLamX/, in the runner's Chrome: the first
+      # visit, without a network, and across an update.
+      - name: Check it the way it will be used
+        working-directory: web
+        run: npm run check:web
+
+      - name: Pack
+        run: |
+          version="$(node -p "require('./web/package.json').version")"
+          mkdir -p out/eLamX
+          cp -r web/dist/. out/eLamX/
+          (cd out && zip -qr "elamx-web-${version}.zip" eLamX && sha256sum "elamx-web-${version}.zip" > SHA256SUMS)
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: elamx-web
+          path: |
+            out/*.zip
+            out/SHA256SUMS
+          retention-days: 30
+          if-no-files-found: error
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+        if: inputs.publish
+        with:
+          path: web/dist
+
+  publish:
+    name: Publish to GitHub Pages
+    needs: build
+    # Only from the main branch, so that what everyone gets is what was merged.
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
