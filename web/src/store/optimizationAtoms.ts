@@ -99,7 +99,7 @@ export const optimizationInputAtom: WritableAtom<OptimizationSetup, [SetupUpdate
     const loads = loadCase && loadsOf(loadCase);
     if (!loads) return stored;
     const keep = loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {};
-    return { ...stored, constraints: [{ kind: "clt", loads, ...keep }] };
+    return { ...stored, constraints: [{ kind: "clt", loads, ...keep, ...(loadCase.transverse ? { transverse: loadCase.transverse } : {}) }] };
   },
   (get, set, update: SetupUpdate) =>
     set(storedInputAtom, typeof update === "function" ? update(get(optimizationInputAtom)) : update),

@@ -64,7 +64,8 @@ export function scaleLoads(constraint: ConstraintDto, factor: number): Constrain
     case "clt": {
       const loads = { ...constraint.loads };
       for (const key of Object.keys(loads) as (keyof typeof loads)[]) loads[key] *= factor;
-      return { ...constraint, loads };
+      const { transverse } = constraint;
+      return { ...constraint, loads, ...(transverse ? { transverse: { q_x: transverse.q_x * factor, q_y: transverse.q_y * factor } } : {}) };
     }
     case "buckling": {
       const { n_x, n_y, n_xy } = constraint.input;
@@ -93,11 +94,14 @@ export function scaleLoads(constraint: ConstraintDto, factor: number): Constrain
   }
 }
 
+/** Whether the shear between the plies counts as well. */
+const sheared = (c: ConstraintDto) => c.kind === "clt" && c.transverse !== undefined && (c.transverse.q_x !== 0 || c.transverse.q_y !== 0);
+
 /** A requirement without a load asks for nothing: every stack would do. */
 function isUnloaded(constraint: ConstraintDto): boolean {
   switch (constraint.kind) {
     case "clt":
-      return Object.values(constraint.loads).every((v) => v === 0);
+      return !sheared(constraint) && Object.values(constraint.loads).every((v) => v === 0);
     case "buckling":
       return constraint.input.n_x === 0 && constraint.input.n_y === 0 && constraint.input.n_xy === 0;
     case "deformation":
@@ -137,6 +141,10 @@ export function setupProblem(
   const criteria = [setup.criterion_id, ...(setup.extra_criteria ?? [])];
   if (material && judgesStrength && !criteria.every((c) => hasStrengthsFor(material, c))) {
     return { key: "comparison.opt.strengthMissing", params: { name: material.name } };
+  }
+  const given = (key: string) => (material?.additional_values[key] ?? 0) > 0;
+  if (material && setup.constraints.some(sheared) && !(given("interlaminar.r13") && given("interlaminar.r23"))) {
+    return { key: "strength.shear.missing", params: { names: material.name } };
   }
   return null;
 }

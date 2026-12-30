@@ -7,11 +7,7 @@
 // configured for, so it is complete whatever the screen shows.
 
 import { parseReserves } from "../reserve";
-import type { InterlaminarResult } from "../generated/InterlaminarResult";
-import type { StrengthResult } from "../generated/StrengthResult";
-import { withMiddles } from "../plyMiddles";
-import { strengthCase } from "../../store/detailAtoms";
-import type { TransverseForces } from "../generated/TransverseForces";
+import { shownPlaces } from "../plyMiddles";
 import { strengthVerdict, type StrengthVerdict } from "../strengthVerdict";
 import type {
   AngleSweepResponse,
@@ -52,8 +48,6 @@ import { ENVELOPE_QUALITY } from "../../store/failureBodyAtoms";
  *  a test. */
 export interface ReportCompute {
   compute_clt(request: string): Promise<string>;
-  compute_interlaminar_shear(request: string): Promise<string>;
-  compute_strength(request: string): Promise<string>;
   compute_angle_sweep(request: string, deltaAngleDeg: number): Promise<string>;
   compute_buckling(request: string): Promise<string>;
   compute_vibration(request: string): Promise<string>;
@@ -80,11 +74,8 @@ export interface LoadCaseResults {
   missingStrengths?: string[];
   /** What may be said about strength under this load case. */
   verdict?: StrengthVerdict;
-  /** Whether the middles of the plies were asked for and could be calculated;
-   *  then they are in `clt`. */
-  middles?: { checked: true } | { error: string };
-  /** The shear between the plies, where the load case has transverse forces. */
-  shear?: ModuleOutcome<TransverseForces, InterlaminarResult>;
+  /** Names of the materials without a strength the verdict needs. */
+  unjudged?: string[];
   /** The failure body of the governing ply under this load case, for its
    *  figure; null when there is none or it could not be computed. */
   failureBody?: CriticalFailureBody | null;
@@ -176,8 +167,7 @@ export interface ComparisonColumn {
   laminateName: string;
   loadCaseName: string;
   clt: CltResponse | null;
-  /** Names of the materials without a strength their criteria need. */
-  missingStrengths?: string[];
+  verdict?: StrengthVerdict;
 }
 
 export interface CollectedResults {
@@ -271,16 +261,24 @@ async function deflectionField(
   return optional<PlateFieldResponse>(() => compute.compute_deformation_field(JSON.stringify(request)));
 }
 
-/** A ply calculation, its reserves unknown where the strengths are missing. */
+/** A ply calculation, its reserves unknown where the strengths are missing,
+ *  and what it says about the strength. The middles of the plies are in the
+ *  tables where the page shows them. */
 async function solvePlies(
   compute: ReportCompute,
   request: object,
   materials: Record<string, MaterialDto>,
-  middles: StrengthResult["layers"] = [],
-): Promise<{ clt: CltResponse; missingStrengths: string[] }> {
+  middles = false,
+): Promise<{ clt: CltResponse; missingStrengths: string[]; unjudged: string[]; verdict: StrengthVerdict }> {
   const solved = parseReserves<CltResponse>(await compute.compute_clt(JSON.stringify(request)));
-  const { clt, missing } = withKnownReserves({ ...solved, layer_results: withMiddles(solved.layer_results, middles) }, materials);
-  return { clt, missingStrengths: namesOf(missing, materials) };
+  const verdict = strengthVerdict(solved, materials);
+  const { clt, missing } = withKnownReserves({ ...solved, layer_results: shownPlaces(solved.layer_results, verdict, middles) }, materials);
+  return {
+    clt,
+    verdict,
+    missingStrengths: namesOf(missing, materials),
+    unjudged: verdict.state === "missingStrengths" ? namesOf(verdict.materialIds, materials) : [],
+  };
 }
 
 function namesOf(ids: readonly string[], materials: Record<string, MaterialDto>): string[] {
@@ -326,7 +324,7 @@ export interface CollectOptions {
   studies?: StudyRunner;
   /** The one load the comparison's columns share, if they do. */
   comparisonLoad?: LoadCase | null;
-  /** Whether the page of a laminate counts the middles of its plies. */
+  /** Whether the page of a laminate shows the middles of its plies. */
   middles?: (laminateId: string) => boolean;
   /** Keys (`calculationsOf`, `loadCaseKey`) of what was ticked off. */
   without?: readonly string[];
@@ -360,16 +358,9 @@ export async function collectResults(
     for (const loadCase of kept) {
       try {
         const request = buildCltRequest(laminate, materials, loadCase);
-        const middle = middles?.(config.id)
-          ? await run<object, StrengthResult>(strengthCase({ laminate, materials }, loadCase), compute.compute_strength, { laminate, materials })
-          : undefined;
-        const { clt, missingStrengths } = await solvePlies(compute, request, materials, middle && "result" in middle ? middle.result.layers : []);
-        const failureBody = wants("layerResults") ? await criticalBody(clt, materials, compute, envelopes) : undefined;
-        const verdict = strengthVerdict(clt.layer_results, clt.layer_contributions, materials);
-        const shear = loadCase.transverse
-          ? await run<TransverseForces, InterlaminarResult>(loadCase.transverse, compute.compute_interlaminar_shear, { laminate, materials })
-          : undefined;
-        cases.push({ loadCase, active: loadCase.id === activeId, clt, missingStrengths, verdict, shear, failureBody, middles: middle && ("error" in middle ? { error: middle.error } : { checked: true }) });
+        const solved = await solvePlies(compute, request, materials, middles?.(config.id));
+        const failureBody = wants("layerResults") ? await criticalBody(solved.clt, materials, compute, envelopes) : undefined;
+        cases.push({ loadCase, active: loadCase.id === activeId, ...solved, failureBody });
       } catch (error) {
         cases.push({ loadCase, active: loadCase.id === activeId, clt: null, error: message(error) });
       }

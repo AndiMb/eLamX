@@ -10,7 +10,7 @@ import type { PointResult } from "../lib/study/evaluate";
 import { planStudy, type PlanMessages, type StudyPlan, type StudyProject } from "../lib/study/plan";
 import { BatchCancelled, batchClient, type BatchHandle } from "../lib/batchClient";
 import { projectSnapshotV2Atom, type ModuleInputs } from "./projectAtoms";
-import { studiesAtom, studyResultsFamily } from "./studyAtoms";
+import { studiesAtom, studyResultsFamily, type StudyRun } from "./studyAtoms";
 import { localeAtom, t } from "../i18n";
 
 
@@ -69,6 +69,24 @@ export const studyStaleFamily = atomFamily((id: string) =>
   }),
 );
 
+/** The results in the places of the current plan. Each is found by what it was
+ *  computed from, never by its position: after another choice of load cases
+ *  the first column may be another one. */
+function placed(run: StudyRun | null, plan: StudyPlan): (PointResult | undefined)[] {
+  const known = new Map(run?.keys.map((key, i) => [key, run.points[i]]));
+  return plan.keys.map((key) => known.get(key));
+}
+
+/** The last run as the page shows it. */
+export const studyShownFamily = atomFamily((id: string) =>
+  atom((get): StudyRun | null => {
+    const run = get(studyResultsFamily(id));
+    const plan = get(studyPlanFamily(id));
+    if (!run || !plan || run.hash === plan.hash) return run;
+    return { ...run, keys: plan.keys, points: placed(run, plan) };
+  }),
+);
+
 const running = new Map<string, BatchHandle>();
 
 /** Computes a study on the batch worker, point by point into its results. */
@@ -78,8 +96,10 @@ export const runStudyAtom = atom(null, async (get, set, id: string) => {
   running.get(id)?.cancel();
   const results = studyResultsFamily(id);
   const total = plan.points.length;
-  const points: (PointResult | undefined)[] = new Array(total);
-  set(results, { hash: plan.hash, status: "running", points, done: 0, total });
+  const { hash, keys } = plan;
+  // What is known already stays on screen while it is computed again.
+  const points = placed(get(results), plan);
+  set(results, { hash, keys, status: "running", points: [...points], done: 0, total });
   const started = performance.now();
   // Points arrive faster than a render is worth; the atom is written at most
   // every animation frame's worth of time.
@@ -112,13 +132,13 @@ export const runStudyAtom = atom(null, async (get, set, id: string) => {
     await handle.promise;
     dirty = true;
     flush(true);
-    set(results, { hash: plan.hash, status: "done", points: [...points], done: total, total, took: performance.now() - started });
+    set(results, { hash, keys, status: "done", points: [...points], done: total, total, took: performance.now() - started });
   } catch (error) {
     const current = get(results);
     if (error instanceof BatchCancelled) {
       if (running.get(id) === handle && current) set(results, { ...current, points: [...points], status: "cancelled" });
     } else {
-      set(results, { hash: plan.hash, status: "failed", points: [...points], done: current?.done ?? 0, total, error: String(error) });
+      set(results, { hash, keys, status: "failed", points: [...points], done: current?.done ?? 0, total, error: String(error) });
     }
   } finally {
     if (running.get(id) === handle) running.delete(id);

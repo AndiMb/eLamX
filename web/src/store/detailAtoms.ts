@@ -5,7 +5,6 @@
 // call into the core, a result that stays while the next one is on its way.
 import { atom, type Atom, type Getter } from "jotai";
 import { atomFamily } from "jotai-family";
-import { withMiddles } from "../lib/plyMiddles";
 import { isTube } from "../lib/isTube";
 import { loadableWithLastValue, staleOf, type Loadable } from "../lib/loadable";
 import { parseReserves } from "../lib/reserve";
@@ -15,11 +14,8 @@ import type { BondedJointResult } from "../lib/generated/BondedJointResult";
 import type { CornerResult } from "../lib/generated/CornerResult";
 import type { CouponResult } from "../lib/generated/CouponResult";
 import type { InterlaminarResult } from "../lib/generated/InterlaminarResult";
-import type { LayerResultDto } from "../lib/types";
-import type { LoadCasesResult } from "../lib/generated/LoadCasesResult";
 import type { NotchResult } from "../lib/generated/NotchResult";
 import type { ProfileResult } from "../lib/generated/ProfileResult";
-import type { StrengthResult } from "../lib/generated/StrengthResult";
 import type { TubeResult } from "../lib/generated/TubeResult";
 import { boltedJointKind } from "./analyses/boltedJoint";
 import { bondedJointKind } from "./analyses/bondedJoint";
@@ -27,8 +23,8 @@ import { profileKind } from "./analyses/profile";
 import { testEvaluationKind } from "./analyses/testEvaluation";
 import { listedInputFamily } from "./analysisAtoms";
 import { cutoutInputFamily } from "./cutoutAtoms";
-import { buildCltRequest, laminateDtoOf } from "./derivedAtoms";
-import { activeLoadCaseFamily, laminateConfigFamily, laminateExistsFamily, loadCasesOf, type LoadCase } from "./laminateAtoms";
+import { laminateDtoOf } from "./derivedAtoms";
+import { activeLoadCaseFamily, laminateConfigFamily, laminateExistsFamily } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { pressureVesselInputFamily } from "./pressureVesselAtoms";
 import { springInInputFamily } from "./springInAtoms";
@@ -125,55 +121,9 @@ export const cornerDetail = detail<CornerResult>(elamx.compute_corner_unfolding,
   return { laminate, materials, input };
 });
 
-const NO_FORCES = { q_x: 0, q_y: 0 };
-
 export const shearDetail = detail<InterlaminarResult>(elamx.compute_interlaminar_shear, (get, id) => {
   const { transverse } = get(activeLoadCaseFamily(id));
   if (!transverse) return null;
   const { laminate, materials } = laminatesRequest(get, id);
   return { laminate, materials, input: transverse };
-});
-
-/** A load case as `compute_strength` takes it. */
-export function strengthCase(request: Pick<ReturnType<typeof laminatesRequest>, "laminate" | "materials">, loadCase: LoadCase) {
-  const { loads, strains, use_strain } = buildCltRequest(request.laminate, request.materials, loadCase);
-  return {
-    name: loadCase.name,
-    loads,
-    strains,
-    use_strain,
-    keep_hygrothermal_constant: loadCase.keepHygrothermalConstant ?? false,
-    transverse: loadCase.transverse ?? NO_FORCES,
-  };
-}
-
-/** The open load case with the middle of every ply. */
-export const strengthDetail = detail<StrengthResult>(elamx.compute_strength, (get, id) => {
-  const request = laminatesRequest(get, id);
-  return { laminate: request.laminate, materials: request.materials, input: strengthCase(request, get(activeLoadCaseFamily(id))) };
-});
-
-/** Whether the middles of the plies were asked for: a request of its own, and
- *  only then. The table of the plies has the switch, the head answers for it. */
-export const plyMiddleFamily = atomFamily((_laminateId: string) => atom(false));
-
-/** Adds the middles to the plies, once they are there (`checked`); `pending`
- *  until then. A calculation that failed leaves the plies as they were. */
-export const withMiddlesFamily = atomFamily((laminateId: string) =>
-  atom((get) => {
-    if (!get(plyMiddleFamily(laminateId))) return { add: <T extends LayerResultDto>(layers: T[]) => layers, checked: false, pending: false };
-    const state = get(strengthDetail.result(laminateId));
-    const middles = state.state === "hasData" ? state.data?.layers : undefined;
-    return {
-      add: <T extends LayerResultDto>(layers: T[]) => (middles ? withMiddles(layers, middles) : layers),
-      checked: !!middles,
-      pending: state.state === "loading" || get(strengthDetail.stale(laminateId)),
-    };
-  }),
-);
-
-export const loadCasesDetail = detail<LoadCasesResult>(elamx.compute_load_cases, (get, id) => {
-  const request = laminatesRequest(get, id);
-  const cases = loadCasesOf(get(laminateConfigFamily(id)));
-  return { laminate: request.laminate, materials: request.materials, cases: cases.map((c) => strengthCase(request, c)) };
 });

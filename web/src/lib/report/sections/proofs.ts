@@ -235,10 +235,13 @@ function wallAnswer({ verdict, missing }: Wall, config: LaminateConfig, t: Detai
       return { reserve: null, complete: true, unloaded: true, detail: "" };
     case "missingStrengths":
       return { reserve: null, complete: false, detail: t("verdict.missingStrengths", { names: missing.join(", ") }) };
+    // A vessel's wall has no transverse forces.
+    case "noShear":
+      return { reserve: null, complete: false, detail: t("strength.shear.none") };
     case "notANumber":
       return { reserve: null, complete: false, detail: verdict.layerNumbers.map((nr) => plyName(nr, config, t)).join(", ") };
     default:
-      return { reserve: verdict.rf.minimal_reserve_factor, complete: true, detail: governingText(verdict, config, t, locale) };
+      return { reserve: verdict.reserve, complete: true, detail: governingText(verdict, config, t, locale) };
   }
 }
 

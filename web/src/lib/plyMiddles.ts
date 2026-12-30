@@ -1,13 +1,10 @@
-// The middles of the plies come from a calculation of their own (N4: the core
-// computes them); here they are put beside the surfaces. The page and the
-// report both do it here, so that they judge the same places.
-import type { MidPly } from "./generated/MidPly";
+// The middle of a ply always counts (./strengthVerdict). The tables and charts
+// of the plies show it when it is asked for, and when it governs: the page and
+// the report both decide that here.
+import type { StrengthVerdict } from "./strengthVerdict";
 import type { LayerResultDto } from "./types";
 
-export function withMiddles<T extends LayerResultDto>(layers: T[], middles: readonly { middle?: MidPly }[]): T[] {
-  if (middles.length !== layers.length) return layers;
-  return layers.map((layer, i) => {
-    const { middle } = middles[i];
-    return middle ? { ...layer, middle, failed: layer.failed || middle.rr.minimal_reserve_factor < 1 } : layer;
-  });
+export function shownPlaces(layers: LayerResultDto[], verdict: StrengthVerdict, asked: boolean): LayerResultDto[] {
+  if (asked || ("place" in verdict && verdict.place === "middle")) return layers;
+  return layers.map((layer) => ({ ...layer, middle: undefined }));
 }

@@ -107,8 +107,8 @@ describe("the checks in the report", () => {
     });
     const { blocks, collected } = await report(vessel(1), only);
     const [proof] = collected.laminates[0].proofs;
-    if (proof.proof !== "vessel" || !proof.wall || !("rf" in proof.wall.verdict)) throw new Error("no verdict");
-    const reserve = proof.wall.verdict.rf.minimal_reserve_factor;
+    if (proof.proof !== "vessel" || !proof.wall || !("reserve" in proof.wall.verdict)) throw new Error("no verdict");
+    const reserve = proof.wall.verdict.reserve;
     const part = under(blocks, "Drucktank");
     const rows = rowsOf(part);
     expect(rows["Nachweis"]).toBe(reserve < 1 ? "nicht erfüllt" : "erfüllt");

@@ -9,6 +9,6 @@ export const cutout: LaminateModule = {
   Summary: CutoutSummary,
   raw: {
     entry: "compute_cutout",
-    also: [{ entry: "compute_notch", label: "rawData.notch", active: (get, id) => get(cutoutInputFamily(id)).notch !== undefined }],
+    also: [{ entry: "compute_notch", label: "rawData.notch", active: (get, id) => get(cutoutInputFamily(id)).notch !== undefined, first: true }],
   },
 };

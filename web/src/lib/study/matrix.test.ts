@@ -5,11 +5,14 @@ import { defaultMaterial, type LayerRow } from "../constants";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import { defaultLaminateConfig, defaultLoadCase, type LaminateConfig } from "../../store/laminateAtoms";
 import { loadCoreInThread } from "../wasm";
-import { evaluatePoint, minReserveFactorOf } from "./evaluate";
+import { reserveOf, strengthVerdict } from "../strengthVerdict";
+import { evaluatePoint } from "./evaluate";
 import { defaultMatrix, type MatrixDef } from "./model";
 import { planMatrix, type MatrixLayout, type PlanMessages, type StudyProject } from "./plan";
 import { matrixTable } from "./tables";
 import type { CltResponse } from "../types";
+
+const minReserveFactorOf = (clt: CltResponse) => reserveOf(strengthVerdict(clt, { cfk: CFK, gfk: GFK }));
 
 const MESSAGES: PlanMessages = {
   lpfNeedsLoads: "lpf needs loads",
@@ -99,6 +102,15 @@ describe("the matrix", () => {
     const changed = { ...p.laminates[0], layers: p.laminates[0].layers.map((l) => ({ ...l, criterionId: "max_stress" as const })) };
     const direct = JSON.parse(core.compute_clt(JSON.stringify(buildCltRequest(laminateDtoOf(changed), { cfk: CFK }, p.laminates[0].loadCases[0]))));
     expect(evaluatePoint(core, plan.points[0])).toEqual({ ok: true, values: { min_rf: minReserveFactorOf(direct) } });
+  });
+
+  it("says that last ply failure leaves the transverse forces out", () => {
+    const p = project();
+    p.laminates[0].loadCases[1] = { ...p.laminates[0].loadCases[1], transverse: { q_x: 40, q_y: 0 } };
+    const said = (patch: Partial<MatrixDef>) => planMatrix(matrix({ laminates: ["a"], ...patch }), p, MESSAGES).problems.map((x) => x.kind);
+    expect(said({ output: "lpf" })).toEqual(["shearIgnored"]);
+    expect(said({})).toEqual([]);
+    expect(said({ output: "lpf", loadCases: [{ laminateId: "a", loadCaseId: "a-zug" }] })).toEqual([]);
   });
 
   it("leaves a gap with a reason where last ply failure cannot follow a prescribed strain", () => {

@@ -55,7 +55,7 @@ pub(crate) fn compute_raw_impl(method: &str, request_json: &str, options_json: &
         "compute_clt" => {
             let (r, input) = read::<CltRequest>(request_json)?;
             let quantities = raw_clt::clt(
-                &r.laminate, &r.materials, &criteria, &r.loads, &r.strains, &r.use_strain, r.keep_hygrothermal_constant,
+                &r.laminate, &r.materials, &criteria, &r.loads, &r.strains, &r.use_strain, r.keep_hygrothermal_constant, &r.transverse,
             )?;
             (input, compute_clt_impl(request_json)?, (quantities, Vec::new()))
         }

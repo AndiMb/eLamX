@@ -23,7 +23,7 @@ mod local_buckling;
 pub mod notch;
 pub mod ply_thickness;
 pub mod profile;
-mod raw;
+pub(crate) mod raw;
 pub mod requests;
 pub mod strength;
 pub mod tube;

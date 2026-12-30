@@ -15,6 +15,7 @@
 //! the reader reports what it could not use as an [`ImportNotice`] rather than
 //! quietly dropping it.
 
+use crate::detail::interlaminar::TransverseForces;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -463,6 +464,9 @@ pub struct SnapshotLoadCase {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
     pub keep_hygrothermal_constant: bool,
+    #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+    #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+    pub transverse: TransverseForces,
 }
 
 /// Something about the file the reader could not use, for the UI to tell the

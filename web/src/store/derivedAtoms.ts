@@ -156,6 +156,7 @@ export function buildCltRequest(
     strains,
     use_strain: loadCase.useStrain as CltRequest["use_strain"],
     ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
+    ...(loadCase.transverse ? { transverse: loadCase.transverse } : {}),
   };
 }
 
@@ -291,6 +292,16 @@ export const solvedStrainsFamily = atomFamily((laminateId: string) =>
 );
 export const layerResultsFamily = atomFamily((laminateId: string) =>
   selectFromResponse(laminateId, (r) => r.layer_results),
+);
+
+/** All that decides whether the load case holds - see lib/strengthVerdict. */
+export const strengthResultFamily = atomFamily((laminateId: string) =>
+  selectFromResponse(laminateId, ({ layer_results, layer_contributions, interlaminar, interlaminar_error }) => ({
+    layer_results,
+    layer_contributions,
+    interlaminar,
+    interlaminar_error,
+  })),
 );
 
 /** Whether the result shown is from before the last change. */

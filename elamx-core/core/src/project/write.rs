@@ -287,13 +287,16 @@ fn write_calculation(calculation: &NamedCalculation, out: &mut String) {
         escape(&calculation.name)
     ));
     write_clt_input(l, s, &calculation.use_strain, calculation.keep_hygrothermal_constant, out);
-    let TransverseForces { q_x, q_y } = calculation.transverse;
-    for (name, value) in [("q_x", q_x), ("q_y", q_y)] {
+    write_transverse(&calculation.transverse, out);
+    out.push_str("            </calculation>\n");
+}
+
+fn write_transverse(forces: &TransverseForces, out: &mut String) {
+    for (name, value) in [("q_x", forces.q_x), ("q_y", forces.q_y)] {
         if value != 0.0 {
             tag(out, 16, name, &num(value));
         }
     }
-    out.push_str("            </calculation>\n");
 }
 
 /// The Java name of a layer's first extra criterion, which eLamX 3.3 knows.
@@ -486,8 +489,9 @@ fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
         // are reused as they are.
         let mut body = String::new();
         match constraint {
-            Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant } => {
-                write_clt_input(loads, strains, use_strain, *keep_hygrothermal_constant, &mut body)
+            Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant, transverse } => {
+                write_clt_input(loads, strains, use_strain, *keep_hygrothermal_constant, &mut body);
+                write_transverse(transverse, &mut body);
             }
             Constraint::Buckling { input } => write_buckling_input(input, &mut body),
             Constraint::Deformation { input } => write_deformation_input(input, &mut body),

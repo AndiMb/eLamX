@@ -37,19 +37,20 @@ describe("raw data", () => {
     expect(rf).toBeLessThan(3);
   });
 
-  it("lists every ply at both surfaces, with the core's own numbers", async () => {
+  it("lists every ply at both surfaces and in the middle, with the core's own numbers", async () => {
     const { response } = await solve();
     const table = plyStateTable(response.layer_results, response.layer_contributions, {
       ...context,
       quantity: "stress",
       system: "local",
     });
-    expect(table.rows).toHaveLength(16);
+    expect(table.rows).toHaveLength(24);
     expect(table.rows[0].slice(4, 7)).toEqual(response.layer_results[0].sss_upper.stress);
-    expect(table.rows[1].slice(4, 7)).toEqual(response.layer_results[0].sss_lower.stress);
+    expect(table.rows[1].slice(4, 7)).toEqual(response.layer_results[0].middle!.sss.stress);
+    expect(table.rows[2].slice(4, 7)).toEqual(response.layer_results[0].sss_lower.stress);
     // The outer surfaces are at plus and minus half the thickness.
     expect(table.rows[0][3]).toBeCloseTo(0.5, 12);
-    expect(table.rows[15][3]).toBeCloseTo(-0.5, 12);
+    expect(table.rows[23][3]).toBeCloseTo(-0.5, 12);
   });
 
   it("gives the formulas of a laminate and of a buckling calculation", async () => {

@@ -109,6 +109,10 @@ export function planSweep(def: SweepDef, project: StudyProject, messages: PlanMe
   const points: PointTask[] = [];
   let costMs = 0;
   let capped = false;
+  if (calls.has("lpf")) {
+    const loadCase = base.loadCases.find((c) => c.id === def.loadCaseId) ?? loadCasesOf(base)[0];
+    if (loadCase.transverse) problems.push({ kind: "shearIgnored", loadCase });
+  }
   for (const y of ys) {
     for (const x of xs) {
       const at = sweepInputAt(def, project, x, y, messages);

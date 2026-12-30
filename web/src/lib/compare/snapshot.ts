@@ -11,8 +11,7 @@ import type { Snapshot } from "../generated/Snapshot";
 import type { CltRequest, CltResponse, MaterialDto } from "../types";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
-import { minReserveFactorOf } from "../study/evaluate";
-import { withKnownReserves } from "../knownReserves";
+import { reserveOf, strengthVerdict } from "../strengthVerdict";
 
 export type { Snapshot };
 export { withoutUnknownReserve } from "./knownFigures";
@@ -28,7 +27,7 @@ export function keyFiguresOf(
     if (value !== null && value !== undefined && Number.isFinite(value)) figures[key] = value;
   };
   if (clt) {
-    put("min_rf", minReserveFactorOf(withKnownReserves(clt, Object.fromEntries(materials.map((m) => [m.id, m]))).clt));
+    put("min_rf", reserveOf(strengthVerdict(clt, Object.fromEntries(materials.map((m) => [m.id, m])))));
     put("ex", clt.engineering_constants.ex_simple);
     put("ey", clt.engineering_constants.ey_simple);
     put("gxy", clt.engineering_constants.g_simple);
@@ -62,6 +61,7 @@ export function takeSnapshot(
       delta_t: loadCase.deltaT,
       delta_h: loadCase.deltaH,
       ...(loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {}),
+      ...(loadCase.transverse ? { transverse: { ...loadCase.transverse } } : {}),
     },
     key_figures: keyFigures,
   };
@@ -78,6 +78,7 @@ export function snapshotLoadCase(snapshot: Snapshot): LoadCase {
     deltaT: c.delta_t,
     deltaH: c.delta_h,
     ...(c.keep_hygrothermal_constant ? { keepHygrothermalConstant: true } : {}),
+    ...(c.transverse ? { transverse: { ...c.transverse } } : {}),
   };
 }
 

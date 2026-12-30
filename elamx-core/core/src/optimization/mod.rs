@@ -31,8 +31,9 @@ pub use evaluate::{Monitor, OptimizationProgress};
 pub use genetic::GeneticParameters;
 
 use crate::clt::{Loads, PressureVesselInput, Strains};
+use crate::detail::interlaminar::TransverseForces;
 use crate::failure::CriterionRegistry;
-use crate::model::Material;
+use crate::model::{Material, R13, R23};
 use crate::plate::{BucklingInput, DeformationInput};
 use evaluate::Evaluator;
 use std::collections::HashMap;
@@ -49,7 +50,8 @@ use std::collections::HashMap;
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Constraint {
     /// A load case the laminate has to carry: the reserve factor is the worst
-    /// ply's, over both surfaces.
+    /// place in any ply: the surfaces, the middle, and with transverse forces
+    /// the shear between the plies.
     Clt {
         loads: Loads,
         /// The strains prescribed where `use_strain` says so.
@@ -64,6 +66,10 @@ pub enum Constraint {
         #[serde(default)]
         #[cfg_attr(feature = "ts", ts(optional, as = "Option<bool>"))]
         keep_hygrothermal_constant: bool,
+        /// With them the shear between the plies counts as well.
+        #[serde(default, skip_serializing_if = "TransverseForces::is_zero")]
+        #[cfg_attr(feature = "ts", ts(optional, as = "Option<TransverseForces>"))]
+        transverse: TransverseForces,
     },
     /// A plate cut from the laminate has to not buckle under its load: the
     /// reserve factor is the smallest positive eigenvalue.
@@ -432,6 +438,9 @@ fn super_material(real: &Material) -> Material {
     m.r_nor_ten = r;
     m.set_r_nor_com(r);
     m.set_r_shear(2.0 * r / 3.0);
+    for key in [R13, R23] {
+        m.additional_values.insert(key.to_string(), r);
+    }
     m
 }
 
@@ -460,6 +469,13 @@ fn check(
         if !criteria.contains_key(id) {
             return Err(OptimizationError::UnknownCriterion { id: id.clone() });
         }
+    }
+    let sheared = |c: &Constraint| matches!(c, Constraint::Clt { transverse, .. } if !transverse.is_zero());
+    let material = &materials[&input.material_id];
+    let given = |key: &str| material.additional_values.get(key).is_some_and(|r| *r > 0.0);
+    if input.constraints.iter().any(sheared) && !(given(R13) && given(R23)) {
+        let message = format!("the transverse forces need the interlaminar shear strengths R13 and R23 of '{}'", material.name);
+        return Err(OptimizationError::BadConstraint { message });
     }
     Ok(())
 }
@@ -491,6 +507,7 @@ mod tests {
             strains: Strains::default(),
             use_strain: [false; 6],
             keep_hygrothermal_constant: false,
+            transverse: TransverseForces::default(),
         }
     }
 
@@ -1250,6 +1267,7 @@ mod tests {
             strains: Strains { epsilon_x: 0.1, ..Default::default() },
             use_strain: [true, false, false, false, false, false],
             keep_hygrothermal_constant: false,
+            transverse: TransverseForces::default(),
         }]);
         input.max_layers = 2000;
         for method in [Method::Sequential, Method::BranchAndBound, Method::Todoroki, Method::Genetic(&quick())] {
@@ -1318,6 +1336,31 @@ mod tests {
             worst_case(&[0.0, 90.0, 45.0], &base(vec![constraint]), &materials, true)
         };
         assert!((factor(true) - factor(false)).abs() > 0.01, "{} {}", factor(true), factor(false));
+    }
+
+    /// The reserve factor of a found stack is the one of the strength page.
+    #[test]
+    fn transverse_forces_count() {
+        let mut materials = carbon();
+        let cfk = materials.get_mut("cfk").unwrap();
+        cfk.additional_values.insert(R13.to_string(), 80.0);
+        cfk.additional_values.insert(R23.to_string(), 50.0);
+        // Few plies: the exact search grows with the angles to the power of them.
+        let forces = TransverseForces { q_x: 25.0, q_y: 0.0 };
+        let mut constraint = load_case(Loads { n_x: 10.0, ..Default::default() });
+        let Constraint::Clt { transverse, .. } = &mut constraint else { unreachable!() };
+        *transverse = forces;
+        let input = base(vec![constraint]);
+        let criteria = default_criterion_registry();
+        for method in [Method::Sequential, Method::BranchAndBound, Method::Todoroki, Method::Genetic(&quick())] {
+            let found = optimize(method, &input, &materials, &criteria, usize::MAX, &mut |_| true).unwrap();
+            let clt = build(&found.angles, &input, &materials, found.symmetric).unwrap();
+            let shear = crate::detail::interlaminar::calculate(&clt, &materials, &forces).unwrap();
+            let shear = shear.plies[shear.critical.unwrap()].reserve_factor.unwrap();
+            assert!(shear >= 1.0 - 1.0e-9 && (found.min_reserve_factor / shear - 1.0).abs() < 1.0e-9, "{method:?}: {found:?} {shear}");
+        }
+        let without = optimize(Method::Sequential, &input, &carbon(), &criteria, usize::MAX, &mut |_| true);
+        assert!(matches!(without, Err(OptimizationError::BadConstraint { .. })), "{without:?}");
     }
 
     /// Once before the search, not as a search in which every stack fails.

@@ -11,6 +11,8 @@
 import type { Locale, MessageKey, MessageParams } from "../../i18n";
 import { formatFixed, formatReserve, formatScientific, formatSignificant, formatSignificantBeside, isFiniteResult, NO_VALUE } from "../numberFormat";
 import type { EngineeringConstantsDto, LayerResultDto, MaterialDto } from "../types";
+import { governingSurface } from "../failureMetric";
+import { matrixCheck, matrixReserve } from "../tables";
 import { localQMatrix } from "../cltFormulas";
 
 export interface FormulaContext {
@@ -165,14 +167,14 @@ export function criterionMatrixFormula(layers: readonly LayerResultDto[], { t, l
       : Number.isFinite(value)
         ? num(formatReserve(value, RESERVE, locale))
         : "\\infty";
-  const values = example.by_criterion.map((b) =>
-    shown(Math.min(b.rr_lower.minimal_reserve_factor, b.rr_upper.minimal_reserve_factor)),
-  );
-  const governing = Math.min(example.rr_lower.minimal_reserve_factor, example.rr_upper.minimal_reserve_factor);
+  // As in the table, where the middle is part of it once it governs.
+  const values = example.by_criterion.map((b) => shown(matrixReserve(example, matrixCheck(b.id, b.level).key) ?? NaN));
+  const governing = governingSurface(example);
+  const places = ["criterionMatrix.word.bottom", ...(governing.position === "middle" ? (["strength.middle.side"] as const) : []), "criterionMatrix.word.top"] as const;
   return {
     title: t("criterionMatrix.howTitle"),
-    tex: `RF_{\\text{${t("criterionMatrix.word.layer")}}} = \\min_{k\\,\\in\\,\\text{${t("criterionMatrix.word.criteria")}}} \\min\\left(RF_k^{\\text{${t("criterionMatrix.word.bottom")}}},\\; RF_k^{\\text{${t("criterionMatrix.word.top")}}}\\right)`,
-    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${shown(governing)}`,
+    tex: `RF_{\\text{${t("criterionMatrix.word.layer")}}} = \\min_{k\\,\\in\\,\\text{${t("criterionMatrix.word.criteria")}}} \\min\\left(${places.map((place) => `RF_k^{\\text{${t(place)}}}`).join(",\\; ")}\\right)`,
+    substituted: `RF_{${example.layer_number}} = \\min\\left(${values.join(",\\; ")}\\right) = ${shown(governing.rf.minimal_reserve_factor)}`,
     note: t("criterionMatrix.howHint"),
   };
 }

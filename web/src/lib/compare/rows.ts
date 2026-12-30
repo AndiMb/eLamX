@@ -2,6 +2,7 @@
 // them tell the columns apart.
 import type { CompareColumn } from "../../store/comparisonColumns";
 import type { ModuleFigureId } from "../../store/moduleFigureAtoms";
+import { failedPlies, reserveOf } from "../strengthVerdict";
 import { compareValues, comparable, directionOf, type Verdict } from "./direction";
 
 export type CompareGroup = "result" | "modules" | "layup" | "stiffness" | "load";
@@ -28,12 +29,6 @@ const numeric = (key: string, group: CompareGroup, value: (c: CompareColumn) => 
 export const FIGURES: ModuleFigureId[] = ["bucklingFactor", "maxDeflection", "fundamentalFrequency", "lpfFirstMatrix", "lpfFinal"];
 export const STIFFNESSES = ["ex_simple", "ey_simple", "g_simple", "nuxy_simple"] as const;
 
-/** The reserve factor where one may be given: with a strength missing there
- *  is none, rather than the zero of the gap. */
-export function reserveOf(c: CompareColumn): number | null {
-  return c.verdict?.state === "holds" || c.verdict?.state === "fails" ? c.verdict.rf.minimal_reserve_factor : null;
-}
-
 /** Results first, then what may explain them. */
 export function compareRows(columns: readonly CompareColumn[]): CompareRow[] {
   const shown = FIGURES.filter((id) => columns.some((c) => id in c.figures));
@@ -41,12 +36,12 @@ export function compareRows(columns: readonly CompareColumn[]): CompareRow[] {
     {
       key: "verdict",
       group: "result",
-      same: (c) => (c.verdict?.state ?? "-") + (c.verdict?.state === "missingStrengths" ? c.missing.join() : ""),
+      same: (c) => (c.verdict?.state ?? "-") + (c.verdict?.state === "missingStrengths" ? c.verdict.materialIds.join() : ""),
       value: (c) => (c.verdict?.state === "holds" ? 1 : c.verdict?.state === "fails" ? 0 : null),
     },
-    numeric("minRf", "result", reserveOf),
+    numeric("minRf", "result", (c) => reserveOf(c.verdict)),
     numeric("failedPlies", "result", (c) =>
-      c.missing.length === 0 ? c.result?.layer_results.filter((l) => l.failed).length : null,
+      c.missing.length === 0 && c.unjudged.length === 0 && c.result ? failedPlies(c.result) : null,
     ),
     ...shown.map((id) => numeric(id, "modules", (c) => c.figures[id])),
     { key: "stack", group: "layup", same: (c) => c.notation },
@@ -61,6 +56,9 @@ export function compareRows(columns: readonly CompareColumn[]): CompareRow[] {
         same: (c) => `${c.useStrain[i] ? "e" : "n"}:${c.dofValues[i]}`,
       }),
     ),
+    ...(columns.some((c) => c.transverse)
+      ? [{ key: "transverse", group: "load" as const, same: (c: CompareColumn) => `${c.transverse?.q_x ?? 0}/${c.transverse?.q_y ?? 0}` }]
+      : []),
     { key: "hygrothermal", group: "load", same: (c) => `${c.deltaT}/${c.deltaH}/${Boolean(c.keepHygrothermalConstant)}` },
   ];
 }

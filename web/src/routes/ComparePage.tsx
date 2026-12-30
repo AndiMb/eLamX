@@ -28,12 +28,13 @@ import { keyFiguresOf, takeSnapshot, type Snapshot } from "../lib/compare/snapsh
 import {
   compareRows,
   differenceTo,
-  reserveOf,
   splitRows,
   STIFFNESSES,
   type CompareGroup,
   type CompareRow,
 } from "../lib/compare/rows";
+import { failedPlies, reserveOf } from "../lib/strengthVerdict";
+import { forcesText } from "../lib/strengthText";
 import type { Verdict } from "../lib/compare/direction";
 import { useIsMobile } from "../lib/useIsMobile";
 import { shortStackNotation } from "../lib/angleStack";
@@ -104,7 +105,7 @@ export function ComparePage() {
 function useLoadText() {
   const t = useT();
   const locale = useLocale();
-  return ({ dofValues, useStrain, deltaT, deltaH }: Pick<LoadCase, "dofValues" | "useStrain" | "deltaT" | "deltaH">) => {
+  return ({ dofValues, useStrain, deltaT, deltaH, transverse }: Pick<LoadCase, "dofValues" | "useStrain" | "deltaT" | "deltaH" | "transverse">) => {
     const parts = DOF_NAMES.flatMap((names, i) =>
       dofValues[i] === 0
         ? []
@@ -112,6 +113,7 @@ function useLoadText() {
           ? [`${symText(names.strain)} = ${formatScientific(dofValues[i], 3, locale)}`]
           : [`${symText(names.load)} = ${formatSignificant(dofValues[i], 6, locale)} ${i < 3 ? "N/mm" : "N"}`],
     );
+    if (transverse) parts.push(forcesText(transverse, locale));
     if (deltaT !== 0) parts.push(`ΔT = ${formatSignificant(deltaT, 6, locale)} K`);
     if (deltaH !== 0) parts.push(`Δc = ${formatSignificant(deltaH, 6, locale)} %`);
     return parts.join(", ") || t("comparison.strength.unloaded");
@@ -158,6 +160,7 @@ function ComparisonLoad({ columns }: { columns: CompareColumn[] }) {
 
 function CompareTable({ columns }: { columns: CompareColumn[] }) {
   const t = useT();
+  const locale = useLocale();
   const table = useRef<HTMLTableElement>(null);
   const isMobile = useIsMobile();
   const removeVariant = useSetAtom(removeVariantAtom);
@@ -166,6 +169,8 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
   // On a phone a row's name takes a line of its own, and the columns share
   // the whole width: beside the names not one number was on screen.
   const width = columns.length + (isMobile ? 0 : 1);
+  // One line per load case that the figures of last ply failure leave out.
+  const ignored = [...new Map(columns.filter((c) => c.transverse && (c.figures.lpfFinal != null || c.figures.lpfFirstMatrix != null)).map((c) => [c.loadCaseName, c])).values()];
   const computed = columns.every((c) => c.result || c.error);
 
   const body = (rows: CompareRow[]) =>
@@ -252,6 +257,11 @@ function CompareTable({ columns }: { columns: CompareColumn[] }) {
           )}
         </table>
       </div>
+      {ignored.map((column) => (
+        <p key={column.key} className="warning compare-legend">
+          <TriangleAlert size={14} aria-hidden="true" /> {t("strength.shear.ignored", { name: column.loadCaseName, forces: forcesText(column.transverse!, locale) })}
+        </p>
+      ))}
       <p className="hint compare-legend">{t(columns.length === 1 ? "comparison.one" : "comparison.legend")}</p>
     </Panel>
   );
@@ -291,6 +301,12 @@ function RowLabel({ row }: { row: CompareRow }) {
       return <Sym base="G" sub="xy" />;
     case "nuxy_simple":
       return <Sym base="ν" sub="xy" />;
+    case "transverse":
+      return (
+        <>
+          <Sym base="Q" sub="x" /> / <Sym base="Q" sub="y" />
+        </>
+      );
     default:
       return <>ΔT / Δc</>;
   }
@@ -350,18 +366,18 @@ function CellValue({ row, column }: { row: CompareRow; column: CompareColumn }):
         <>
           <span className="chip warn">{t("comparison.strength.unknown")}</span>
           {verdict.state === "missingStrengths" && (
-            <small className="compare-why">{t("comparison.unknown.why", { names: column.missing.join(", ") })}</small>
+            <small className="compare-why">{t("comparison.unknown.why", { names: column.unjudged.join(", ") })}</small>
           )}
         </>
       );
     }
     case "minRf": {
-      const min = reserveOf(column);
+      const min = reserveOf(column.verdict);
       return min === null ? NO_VALUE : <QuantityDisplay category="reserveFactor" value={min} />;
     }
     case "failedPlies":
-      return result && column.missing.length === 0
-        ? `${result.layer_results.filter((l) => l.failed).length} / ${result.layer_results.length}`
+      return result && column.missing.length === 0 && column.unjudged.length === 0
+        ? `${failedPlies(result)} / ${result.layer_results.length}`
         : NO_VALUE;
     case "stack":
       return <code>{column.notation}</code>;
@@ -371,6 +387,8 @@ function CellValue({ row, column }: { row: CompareRow; column: CompareColumn }):
       return <QuantityDisplay category="thickness" value={column.thickness} />;
     case "areaWeight":
       return column.areaWeight === null ? NO_VALUE : <QuantityDisplay category="arealMass" value={column.areaWeight} />;
+    case "transverse":
+      return `${formatFixed(column.transverse?.q_x ?? 0, 1, locale)} / ${formatFixed(column.transverse?.q_y ?? 0, 1, locale)}`;
     default:
       return `${formatFixed(column.deltaT, 1, locale)} / ${formatFixed(column.deltaH, 2, locale)}${column.keepHygrothermalConstant ? ` ${t("strength.keep.short")}` : ""}`;
   }

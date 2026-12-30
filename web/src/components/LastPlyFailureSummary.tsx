@@ -9,6 +9,8 @@ import {
 import { layerContributionsFamily } from "../store/derivedAtoms";
 import { materialsByIdAtom } from "../store/knownReservesAtoms";
 import { lpfVerdict } from "../lib/lpfVerdict";
+import { shearIgnored } from "../lib/strengthText";
+import { activeLoadCaseFamily } from "../store/laminateAtoms";
 import { QuantityDisplay } from "./QuantityDisplay";
 import { ResultLine } from "./ResultLine";
 import { failureModeLabel, useLocale, useT } from "../i18n";
@@ -29,7 +31,9 @@ export function LastPlyFailureSummary({ laminateId }: { laminateId: string }) {
   const plies = useAtomValue(layerContributionsFamily(laminateId));
   const materials = useAtomValue(materialsByIdAtom);
 
-  const scope = t("strength.lpf.scope");
+  const loadCase = useAtomValue(activeLoadCaseFamily(laminateId));
+
+  const scope = [t("strength.lpf.scope"), loadCase.transverse ? shearIgnored(loadCase, t, locale) : null].filter(Boolean).join(" ");
   if (error) return <ResultLine tone="fails" verdict={t("results.none")} detail={t("coreError.plain", { message: error })} scope={scope} />;
   if (state.state !== "hasData" || !plies) return null;
 

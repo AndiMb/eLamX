@@ -30,6 +30,8 @@ export interface StudyRun {
   /** Fingerprint of the points it computed - see `StudyPlan.hash`. */
   hash: string;
   status: "running" | "done" | "cancelled" | "failed";
+  /** The plan's `keys`, to find a point's result by. */
+  keys: string[];
   /** By point index; a hole is a point not computed yet. */
   points: (PointResult | undefined)[];
   done: number;

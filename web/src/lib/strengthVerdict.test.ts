@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasStrengthsFor, strengthVerdict } from "./strengthVerdict";
+import { failedPlies, hasStrengthsFor, reserveOf, strengthVerdict } from "./strengthVerdict";
 import { parseReserves } from "./reserve";
 import { defaultMaterial } from "./constants";
 import { CRITERIA, type CltResponse, type LayerResultDto, type MaterialDto } from "./types";
@@ -25,7 +25,7 @@ function ply(nr: number, lower: number, upper = lower, extra: Partial<LayerResul
   } as unknown as LayerResultDto;
 }
 const of = (layers: LayerResultDto[], materials: MaterialDto[] = [material], ids = layers.map(() => "m")) =>
-  strengthVerdict(layers, ids.map((material_id) => ({ material_id })), Object.fromEntries(materials.map((m) => [m.id, m])));
+  strengthVerdict({ layer_results: layers, layer_contributions: ids.map((material_id) => ({ material_id })) }, Object.fromEntries(materials.map((m) => [m.id, m])));
 
 describe("what is said about strength", () => {
   it("names the governing ply, and changes over at exactly 1", () => {
@@ -35,9 +35,9 @@ describe("what is said about strength", () => {
 
   it("names the middle of a ply where that is worse than its surfaces", () => {
     const middle = (value: number) => ({ middle: { rr: reserve(value), governing: "puck" } }) as unknown as Partial<LayerResultDto>;
-    expect(of([ply(1, 3, 3, middle(1.5)), ply(2, 2, 2, middle(2.5))])).toMatchObject({ state: "holds", layerNumber: 1, middle: true });
-    expect(of([ply(1, 3, 3, middle(0.9)), ply(2, 2, 2, middle(2))])).toMatchObject({ state: "fails", layerNumber: 1, middle: true });
-    expect(of([ply(1, 3, 3, middle(4)), ply(2, 2, 2, middle(2))])).not.toHaveProperty("middle");
+    expect(of([ply(1, 3, 3, middle(1.5)), ply(2, 2, 2, middle(2.5))])).toMatchObject({ state: "holds", layerNumber: 1, place: "middle" });
+    expect(of([ply(1, 3, 3, middle(0.9)), ply(2, 2, 2, middle(2))])).toMatchObject({ state: "fails", layerNumber: 1, place: "middle" });
+    expect(of([ply(1, 3, 3, middle(4)), ply(2, 2, 2, middle(2))])).toMatchObject({ place: "upper" });
     expect(of([ply(1, 3, 3, middle(NaN))]).state).not.toBe("holds");
   });
 
@@ -74,6 +74,38 @@ describe("what is said about strength", () => {
   });
 });
 
+describe("the shear between the plies", () => {
+  const known = (reserve_factor: number | null, strength_missing = false) => ({ reserve_factor, strength_missing });
+  const sheared = (layers: LayerResultDto[], plies: object[], extra: object = {}) =>
+    strengthVerdict(
+      { layer_results: layers, layer_contributions: layers.map(() => ({ material_id: "m" })), interlaminar: { plies: plies.map((p, i) => ({ layer_number: i + 1, ...p })) } as never, ...extra },
+      { m: material },
+    );
+
+  it("governs where it is worse than every ply, and only there", () => {
+    expect(sheared([ply(1, 3), ply(2, 2)], [known(1.5), known(1.5)])).toEqual({ state: "holds", reserve: 1.5, layerNumber: 1, place: "shear", mode: "", criterion: "" });
+    expect(sheared([ply(1, 3), ply(2, 2)], [known(0.9), known(0.8)])).toMatchObject({ state: "fails", reserve: 0.8, layerNumber: 2, place: "shear" });
+    expect(sheared([ply(1, 3), ply(2, 2)], [known(2), known(4)])).toMatchObject({ state: "holds", reserve: 2, layerNumber: 2, place: "upper" });
+  });
+
+  it("is a load of its own", () => {
+    expect(sheared([ply(1, Infinity)], [known(1.5)])).toMatchObject({ state: "holds", place: "shear" });
+    expect(sheared([ply(1, Infinity)], [known(null)])).toEqual({ state: "unloaded" });
+  });
+
+  it("is never positive where it is not known", () => {
+    expect(sheared([ply(1, 3)], [known(null, true)])).toEqual({ state: "missingStrengths", materialIds: ["m"], shear: true });
+    expect(sheared([ply(1, 0.5)], [known(null, true)])).toMatchObject({ state: "fails", reserve: 0.5 });
+    expect(reserveOf(sheared([ply(1, 3)], [], { interlaminar: undefined, interlaminar_error: { code: "stiffness" } }))).toBeNull();
+  });
+
+  it("counts among the plies that fail", () => {
+    const layers = [ply(1, 3), ply(2, 0.5, 0.5, { failed: true })];
+    expect(failedPlies({ layer_results: layers })).toBe(1);
+    expect(failedPlies({ layer_results: layers, interlaminar: { plies: [known(0.9), known(0.9)] } as never })).toBe(2);
+  });
+});
+
 describe("with the core's own answers", () => {
   const verdictOf = async (m: MaterialDto, criterion: string, load: number) => {
     const config = defaultLaminateConfig("l", "L", m.id);
@@ -81,7 +113,7 @@ describe("with the core's own answers", () => {
     const loadCase = { ...config.loadCases[0], dofValues: [load, 0, 0, 0, 0, 0] };
     const json = await elamx.compute_clt(JSON.stringify(buildCltRequest(laminateDtoOf(config), { [m.id]: m }, loadCase)));
     const clt = parseReserves<CltResponse>(json);
-    return strengthVerdict(clt.layer_results, clt.layer_contributions, { [m.id]: m });
+    return strengthVerdict(clt, { [m.id]: m });
   };
   const zero: MaterialDto = { ...material, r_par_ten: 0, r_par_com: 0, r_nor_ten: 0, r_nor_com: 0, r_shear: 0 };
 
