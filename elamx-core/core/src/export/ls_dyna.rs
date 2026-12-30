@@ -56,6 +56,12 @@ fn e(value: f64) -> String {
     pad_left(&java_exponential(value, 4), 10)
 }
 
+/// Poisson's ratio is the one number here that may be negative. The sign takes
+/// the place of a digit, or every field after it would shift by one.
+fn poisson(value: f64) -> String {
+    pad_left(&java_exponential(value, if value < 0.0 { 3 } else { 4 }), 10)
+}
+
 fn int(value: i64) -> String {
     pad_left(&value.to_string(), 10)
 }
@@ -114,9 +120,9 @@ fn mat22(material: &Material, number: i64, units: Units) -> String {
         e(units.density(material.rho)),
         e(units.stiffness(material.e_par)),
         e(units.stiffness(material.e_nor)),
-        e(material.nue21()),
-        e(material.nue21()),
-        e(material.nue21()),
+        poisson(material.nue21()),
+        poisson(material.nue21()),
+        poisson(material.nue21()),
     ));
     out.push_str("$      GAB       GBC       GCA     KFAIL      AOPT      MACF\n");
     out.push_str(&shear_line(material, units));
@@ -145,7 +151,7 @@ fn mat54_55(material: &Material, number: i64, units: Units, criterion: &str) -> 
         e(units.density(material.rho)),
         e(units.stiffness(material.e_par)),
         e(units.stiffness(material.e_nor)),
-        e(material.nue21()),
+        poisson(material.nue21()),
     ));
     out.push_str("$      GAB       GBC       GCA      (KF)      AOPT\n");
     out.push_str(&shear_line(material, units));
@@ -180,7 +186,7 @@ fn mat58(material: &Material, number: i64, units: Units) -> String {
         e(units.density(material.rho)),
         e(units.stiffness(material.e_par)),
         e(units.stiffness(material.e_nor)),
-        e(material.nue21()),
+        poisson(material.nue21()),
     ));
     out.push_str("$      GAB       GBC       GCA    SLIMT1    SLIMC1    SLIMT2    SLIMC2     SLIMS\n");
     out.push_str(&shear_line(material, units));

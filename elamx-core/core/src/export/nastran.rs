@@ -206,7 +206,10 @@ fn fixed_float(value: f64, digits: usize) -> String {
     }
 
     if value < 0.0 {
-        return format!("-{}", fixed_float(-value, digits - 1));
+        // The blanks go before the sign. eLamX leaves them behind it where the
+        // digits round up to a shorter exponent (-9.9961E-10), and Nastran
+        // cannot read "- 1.00-9".
+        return pad_left(&format!("-{}", fixed_float(-value, digits - 1).trim_start()), digits);
     }
 
     if value >= 1.0 {
@@ -232,22 +235,38 @@ fn fixed_float(value: f64, digits: usize) -> String {
         .skip(2)
         .take_while(|c| *c == '0')
         .count();
-    if digits as i64 - zeros as i64 - 1 < digits as i64 + 1 - 5 {
+    if digits as i64 - zeros as i64 - 1 < digits as i64 + 1 - 5 || digits <= 8 && zeros > 1 {
         return exponential(value, digits);
     }
     fixed
 }
 
-/// `%<digits>.<digits-6>E`, with fewer decimals where the exponent has three
-/// digits: one character too many would shift every field after it.
+/// With an exponent. Beside "E-06" a short field has room for one or two
+/// decimals only, so there the exponent loses its leading zeros and, where that
+/// is not enough, its E: Nastran reads 1.25-6 as 1.25E-6.
 fn exponential(value: f64, digits: usize) -> String {
-    let text = java_exponential_upper(value, digits - 6);
-    match text.len().checked_sub(digits) {
-        Some(over) if over > 0 && digits - 6 >= over => {
-            pad_left(&java_exponential_upper(value, digits - 6 - over), digits)
+    if digits > 12 {
+        let text = java_exponential_upper(value, digits - 6);
+        if text.len() == digits {
+            return text;
         }
-        _ => text,
     }
+    let shortest = java_double(value);
+    if shortest.contains('E') && shortest.len() <= digits {
+        return pad_left(&shortest, digits);
+    }
+    for decimals in (0..=digits).rev() {
+        let text = java_exponential_upper(value, decimals);
+        // Neither NaN nor infinity has one, and no field a place for them.
+        let Some((mantissa, exponent)) = text.split_once('E') else { break };
+        let exponent: i32 = exponent.parse().expect("written as an integer");
+        let point = if decimals == 0 { "." } else { "" };
+        let text = format!("{mantissa}{point}{exponent:+}");
+        if text.len() <= digits {
+            return pad_left(&text, digits);
+        }
+    }
+    shortest
 }
 
 pub(super) fn export(
@@ -397,6 +416,41 @@ mod tests {
             assert_eq!((data.len() - 8) % 16, 0, "{line:?}");
             assert!(data.len() <= 72, "{line:?}");
         }
+    }
+
+    /// Any number fits its field and reads back: in a short one to four digits,
+    /// or three beside a sign and an exponent of two digits.
+    #[test]
+    fn numbers_read_back_from_their_fields() {
+        let mut state = 1u64;
+        let mut next = || {
+            state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            (state >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let parse = |text: &str| -> f64 {
+            let text = text.trim();
+            let at = text.rfind(['+', '-']).filter(|i| *i > 0 && !text.contains('E'));
+            match at {
+                Some(i) => format!("{}E{}", &text[..i], &text[i..]).parse().unwrap_or_else(|_| panic!("{text:?}")),
+                None => text.parse().unwrap_or_else(|_| panic!("{text:?}")),
+            }
+        };
+        for (digits, tolerance) in [(8, 5.1e-3), (16, 1e-8)] {
+            for _ in 0..100_000 {
+                let sign = if next() < 0.5 { -1.0 } else { 1.0 };
+                let value = sign * 10f64.powf(30.0 * next() - 15.0);
+                let text = fixed_float(value, digits);
+                assert_eq!(text.len(), digits, "{value}: {text:?}");
+                assert!((parse(&text) - value).abs() <= value.abs() * tolerance, "{value}: {text:?}");
+            }
+            for value in [1e300, -1.234_567_890_123e-300, f64::MIN_POSITIVE, f64::MAX, 0.0, -0.0] {
+                assert_eq!(fixed_float(value, digits).len(), digits, "{value}");
+            }
+        }
+        assert_eq!(fixed_float(-1.2501e-6, 8), "-1.250-6");
+        assert_eq!(fixed_float(4.51234567e9, 8), "4.5123+9");
+        assert_eq!(fixed_float(-1.25e-6, 8), "-1.25E-6");
+        assert_eq!(fixed_float(-9.9961234e-10, 8), " -1.00-9");
     }
 
     /// The whole small-format deck, written out.
