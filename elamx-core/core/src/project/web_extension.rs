@@ -128,8 +128,14 @@ pub struct ReportTemplate {
     pub name: String,
     /// Section kinds in report order: `materials`, `laminate`, `abd`,
     /// `loadCases`, `layerResults`, `failureSequence`, `buckling`,
-    /// `vibration`, `deformation`, `comparison`.
+    /// `vibration`, `deformation`, `proofs`, `testEvaluation`, `comparison`,
+    /// `studies`.
     pub sections: Vec<String>,
+    /// Those ticked off. A kind in neither list is newer than the template,
+    /// and `None` a template from before there was this one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub left_out: Option<Vec<String>>,
     /// Laminate uuids; empty for every laminate.
     pub laminates: Vec<String>,
     /// `active` (each laminate's active load case) or `all`.
@@ -151,6 +157,7 @@ impl Default for ReportTemplate {
         ReportTemplate {
             name: String::new(),
             sections: Vec::new(),
+            left_out: None,
             laminates: Vec::new(),
             load_cases: "active".into(),
             detail: "results".into(),

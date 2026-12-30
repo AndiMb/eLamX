@@ -1,4 +1,4 @@
-// The checks of joints, profiles, holes, tubes and corners, calculated for the
+// The joints, profiles, holes, vessels and corners, calculated for the
 // report: which calculations are one, and what the core is asked for.
 //
 // Asked for as raw data: that has the ordinary answer in it and every single
@@ -24,7 +24,10 @@ import type { SpringInInput } from "../generated/SpringInInput";
 import type { TubeResult } from "../generated/TubeResult";
 import { isTube } from "../isTube";
 import type { ModuleType } from "../moduleRegistry";
-import type { MaterialDto } from "../types";
+import { knownReserves } from "../knownReserves";
+import { parseReserves } from "../reserve";
+import { strengthVerdict, type StrengthVerdict } from "../strengthVerdict";
+import type { CutoutResponse, LayerContributionDto, LayerResultDto, MaterialDto, PressureVesselResponse, SpringInResponse } from "../types";
 import type { WasmEntryPoint } from "../wasm.worker";
 
 export type Answer<R> = { result: R; quantities: Quantity[] } | { error: string };
@@ -39,12 +42,24 @@ interface ProofOf<P extends string, I, R> {
   answer: Answer<R>;
 }
 
+/** What the plies of a vessel's wall come to, as on its page. */
+export interface Wall {
+  verdict: StrengthVerdict;
+  /** With the reserves unknown where a strength is missing. */
+  layers: LayerResultDto[];
+  /** The materials without one. */
+  missing: string[];
+}
+
 export type Proof =
   | ProofOf<"boltedJoint", BoltedJointInput, BoltedJointResult>
   | ProofOf<"bondedJoint", BondedJointInput, BondedJointResult>
   | ProofOf<"profile", ProfileInput, ProfileResult>
+  | ProofOf<"cutout", CutoutInput, CutoutResponse>
   | ProofOf<"notch", CutoutInput, NotchResult>
+  | (ProofOf<"vessel", PressureVesselInput, PressureVesselResponse> & { wall?: Wall })
   | ProofOf<"tube", PressureVesselInput, TubeResult>
+  | ProofOf<"springIn", SpringInInput, SpringInResponse>
   | ProofOf<"corner", SpringInInput, CornerResult>;
 
 export type ProofId = Proof["proof"];
@@ -63,7 +78,8 @@ interface ProofKind {
 
 const always = () => true;
 
-/** In the order the report has them. */
+/** In the order the report has them. A calculation can be two of them: a
+ *  corner has its angle and its check. */
 const PROOFS: readonly ProofKind[] = [
   {
     id: "boltedJoint",
@@ -86,8 +102,11 @@ const PROOFS: readonly ProofKind[] = [
     method: "compute_profile",
     second: { field: "flange", of: ({ flange }: ProfileInput) => flange },
   },
+  { id: "cutout", kind: "cutout", applies: always, method: "compute_cutout" },
   { id: "notch", kind: "cutout", applies: (input) => Boolean((input as CutoutInput).notch), method: "compute_notch" },
+  { id: "vessel", kind: "pressureVessel", applies: (input) => !isTube(input as PressureVesselInput), method: "compute_pressure_vessel" },
   { id: "tube", kind: "pressureVessel", applies: (input) => isTube(input as PressureVesselInput), method: "compute_tube" },
+  { id: "springIn", kind: "springIn", applies: always, method: "compute_spring_in" },
   { id: "corner", kind: "springIn", applies: (input) => Boolean((input as SpringInInput).opening_moment), method: "compute_corner_unfolding" },
 ];
 
@@ -97,20 +116,14 @@ interface Calculation {
   input: unknown;
 }
 
-const kindOf = ({ kind, input }: Calculation) => PROOFS.find((p) => p.kind === kind && p.applies(input as object));
-
-/** Whether a calculation is a check the report has a part for. */
-export const isProof = (calculation: Calculation) => kindOf(calculation) !== undefined;
-
-/** Whether that part says all there is to it: the angle of a corner is a
- *  result of its own beside the check. */
-export const isCoveredByProof = (calculation: Calculation) => calculation.kind !== "springIn" && isProof(calculation);
+/** Whether the report has a part for a calculation among these. */
+export const isProof = ({ kind, input }: Calculation) => PROOFS.some((p) => p.kind === kind && p.applies(input as object));
 
 type RawCall = (method: WasmEntryPoint, request: string) => Promise<string>;
 
 async function ask<R>(compute: RawCall, method: WasmEntryPoint, request: object): Promise<Answer<R>> {
   try {
-    const { result, quantities } = JSON.parse(await compute(method, JSON.stringify(request))) as { result: R; quantities: Quantity[] };
+    const { result, quantities } = parseReserves<{ result: R; quantities: Quantity[] }>(await compute(method, JSON.stringify(request)));
     return { result, quantities };
   } catch (error) {
     return { error: error instanceof Error ? error.message : String(error) };
@@ -120,19 +133,32 @@ async function ask<R>(compute: RawCall, method: WasmEntryPoint, request: object)
 /** Several of a kind need a name each, if only their number. */
 const nameOf = (own: readonly { name: string }[], i: number) => (own.length > 1 ? own[i].name || `${i + 1}` : "");
 
-/** The checks among a laminate's calculations, one after the other. */
+function wallOf(layers: LayerResultDto[], pressure: number, plies: readonly LayerContributionDto[], materials: Record<string, MaterialDto>): Wall {
+  const known = knownReserves(layers, plies, materials);
+  return {
+    verdict: pressure === 0 ? { state: "unloaded" } : strengthVerdict(layers, plies, materials),
+    layers: known.layers,
+    missing: known.missing.map((id) => materials[id]?.name ?? "?"),
+  };
+}
+
+/** The checks among a laminate's calculations, one after the other. `plies`
+ *  are those of the laminate, for the strengths of a vessel's wall. */
 export async function solveProofs(
   calculations: readonly Calculation[],
   config: LaminateConfig,
   laminates: readonly LaminateConfig[],
   materials: Record<string, MaterialDto>,
   compute: RawCall,
+  plies: readonly LayerContributionDto[],
 ): Promise<Proof[]> {
   const laminate = laminateDtoOf(config);
   const solved: Proof[] = [];
-  for (const kind of PROOFS) {
-    const own = calculations.filter((c) => kindOf(c) === kind);
-    for (const [i, { input }] of own.entries()) {
+  // By calculation, so that the two results of one stand together.
+  for (const module of new Set(PROOFS.map((p) => p.kind))) {
+    const own = calculations.filter((c) => c.kind === module);
+    const asked = own.flatMap(({ input }, i) => PROOFS.filter((p) => p.kind === module && p.applies(input as object)).map((kind) => ({ kind, input, i })));
+    for (const { kind, input, i } of asked) {
       const id = kind.second?.of(input as never) ?? null;
       const second = id === null ? undefined : laminates.find((l) => l.id === id);
       const request = {
@@ -141,21 +167,30 @@ export async function solveProofs(
         input,
         ...(kind.second && { [kind.second.field]: second ? laminateDtoOf(second) : null }),
       };
+      const answer = await ask<PressureVesselResponse>(compute, kind.method, request);
+      const wall =
+        kind.id === "vessel" && "result" in answer
+          ? wallOf(answer.result.layer_results, (input as PressureVesselInput).pressure, plies, materials)
+          : undefined;
       solved.push({
         proof: kind.id,
         name: nameOf(own, i),
         input,
         other: id === null ? undefined : (second?.name ?? null),
-        answer: await ask(compute, kind.method, request),
-      } as Proof);
+        answer,
+        ...(wall && { wall }),
+      } as unknown as Proof);
     }
   }
   return solved;
 }
 
+/** Whether a series of tests has anything to evaluate. */
+export const hasTests = ({ input }: Pick<AnalysisEntry, "input">) => (input as CouponInput).values.trim() !== "";
+
 /** The project's series of tests that have values. */
 export async function solveTests(entries: readonly AnalysisEntry[], compute: RawCall): Promise<TestSeries[]> {
-  const own = (entries as AnalysisEntry<CouponInput>[]).filter(({ input }) => input.values.trim() !== "");
+  const own = (entries as AnalysisEntry<CouponInput>[]).filter(hasTests);
   const solved: TestSeries[] = [];
   for (const [i, { input }] of own.entries()) {
     solved.push({ proof: "testEvaluation", name: nameOf(own, i), input, answer: await ask(compute, "compute_coupon_test", { input }) });

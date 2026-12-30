@@ -10,7 +10,7 @@ import {
   type CutoutInputDto,
   type CutoutShapeId,
 } from "../lib/types";
-import { CUTOUT_QUANTITIES, cutoutExtremes, peakOf, type CutoutQuantity } from "../lib/cutoutExtremes";
+import { CUTOUT_QUANTITIES, CUTOUT_SIZES, cutoutExtremes, EDGE_NOISE, peakOf, type CutoutQuantity } from "../lib/cutoutExtremes";
 import { cutoutEdgeTable } from "../lib/tables/charts";
 import { CalculationPage, ResultValue, ResultValues } from "./CalculationPage";
 import { Info } from "./Info";
@@ -25,7 +25,7 @@ import { HowWasThisComputed } from "./HowWasThisComputed";
 import { formatSignificant, NO_VALUE } from "../lib/numberFormat";
 import { Panel } from "./Panel";
 import { TableActions } from "./TableActions";
-import { useLocale, useT, type MessageKey } from "../i18n";
+import { useLocale, useT } from "../i18n";
 
 // What a hole does to the load path.
 //
@@ -80,7 +80,7 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
   const updateGeometry = (patch: Partial<Record<"a" | "b" | "terms", number>>) => {
     setInput((current) => ({ ...current, geometry: { ...current.geometry, ...patch } }));
   };
-  const labels = SIZE_LABELS[input.geometry.shape];
+  const labels = CUTOUT_SIZES[input.geometry.shape];
 
   return (
     <CalculationPage>
@@ -248,19 +248,6 @@ export function CutoutModuleContent({ laminateId }: { laminateId: string }) {
     </CalculationPage>
   );
 }
-
-/** What the mapping of the edge leaves of a zero, as a fraction of the column's
- *  largest value: 1e-7 at a circle under n_x = 1. */
-const EDGE_NOISE = 1e-6;
-
-/** What the two sizes are, in eLamX's words: the full size of the hole, which
- *  its notch strength takes them for. The edge stresses do not depend on it. */
-const SIZE_LABELS = {
-  circular: ["strength.cutout.diameter", "strength.cutout.diameter"],
-  elliptical: ["strength.cutout.lengthX", "strength.cutout.lengthY"],
-  square: ["strength.cutout.length", "strength.cutout.length"],
-  rectangular: ["strength.cutout.length", "strength.cutout.depth"],
-} as const satisfies Record<CutoutShapeId, readonly [MessageKey, MessageKey]>;
 
 /**
  * Every fifteen degrees, whatever the sample count.

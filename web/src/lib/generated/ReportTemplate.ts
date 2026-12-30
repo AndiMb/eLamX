@@ -13,9 +13,15 @@ export type ReportTemplate = { name: string,
 /**
  * Section kinds in report order: `materials`, `laminate`, `abd`,
  * `loadCases`, `layerResults`, `failureSequence`, `buckling`,
- * `vibration`, `deformation`, `comparison`.
+ * `vibration`, `deformation`, `proofs`, `testEvaluation`, `comparison`,
+ * `studies`.
  */
 sections: Array<string>, 
+/**
+ * Those ticked off. A kind in neither list is newer than the template,
+ * and `None` a template from before there was this one.
+ */
+left_out?: Array<string>, 
 /**
  * Laminate uuids; empty for every laminate.
  */

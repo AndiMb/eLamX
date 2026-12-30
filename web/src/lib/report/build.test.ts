@@ -122,7 +122,7 @@ describe("the reference project's report", () => {
     ]);
   }, 120000);
 
-  test("has every calculation of a laminate, and names those it cannot show", async () => {
+  test("has every calculation of a laminate, and names those ticked off", async () => {
     const id = FULL.laminates[0];
     const reference = await importProject(REFERENCE);
     const project = { ...reference, cutouts: { ...reference.cutouts, [id]: defaultCutoutInput() } };
@@ -141,9 +141,12 @@ describe("the reference project's report", () => {
     for (const { name } of bucklings) expect(headings(full)).toContain(`${title}: ${name}`);
     // Every load case without having to ask for it.
     expect(headings(full).filter((h) => h.startsWith("Lagenergebnisse"))).toHaveLength(5);
-    expect(full.at(-1)).toEqual({ t: "paragraph", text: "Nicht im Bericht enthalten: Ausschnitt." });
-    // What is ticked off is out, and only that.
-    const less = headings(await report([bucklings[1].key]));
+    expect(headings(full)).toContain("Ausschnitt");
+    expect(full.some((b) => b.t === "paragraph" && b.text.startsWith("Nicht im Bericht"))).toBe(false);
+    // What is ticked off is out, only that, and named.
+    const rest = await report([bucklings[1].key]);
+    expect(rest.at(-1)).toEqual({ t: "paragraph", text: `Nicht im Bericht enthalten: Plattenbeulen: ${bucklings[1].name}.` });
+    const less = headings(rest);
     expect(less).not.toContain(`${title}: ${bucklings[1].name}`);
     expect(less).toHaveLength(headings(full).length - 1);
   }, 120000);
@@ -243,7 +246,7 @@ describe("the reference project's report", () => {
       },
     } });
     const doc = buildReport(template, collected, ctx, { projectName: "r", author: "", date: new Date(0), version: "t" });
-    const [section] = outline(doc);
+    const section = outline(doc).at(-1)!;
     expect(section.id).toBe("studies");
     expect(section.blocks).toEqual([
       "h2 Matrix",
@@ -258,7 +261,7 @@ describe("the reference project's report", () => {
     // Every matrix cell of the second laminate computed. The first has a ply
     // whose biaxial strength cannot be, so there is no smallest reserve -
     // except where its other plies fail already.
-    const matrix = doc.sections[0].blocks[2] as Extract<Block, { t: "table" }>;
+    const matrix = doc.sections.at(-1)!.blocks[2] as Extract<Block, { t: "table" }>;
     expect(matrix.table.rows.map(([, ...cells]) => cells.map((c) => c !== null))).toEqual([Array.from({ length: 8 }, (_, i) => i === 6), Array(8).fill(true)]);
   }, 120000);
 });

@@ -5,7 +5,10 @@ import type { TableModel } from "../../lib/export/table";
 import type { BoltCheckResult } from "../../lib/generated/BoltCheckResult";
 import type { BoltedJointResult } from "../../lib/generated/BoltedJointResult";
 import type { BondedJointResult } from "../../lib/generated/BondedJointResult";
+import type { CornerResult } from "../../lib/generated/CornerResult";
 import type { CouponResult } from "../../lib/generated/CouponResult";
+import type { NotchResult } from "../../lib/generated/NotchResult";
+import { formatSignificant } from "../../lib/numberFormat";
 import type { PressureVesselInput } from "../../lib/generated/PressureVesselInput";
 import type { ProfileInput } from "../../lib/generated/ProfileInput";
 import type { ProfileResult } from "../../lib/generated/ProfileResult";
@@ -44,6 +47,26 @@ export function bondedReserve(result: BondedJointResult, t: DetailT) {
 /** Which widths a shape has besides its web. */
 export const HAS_TOP: readonly ProfileShape[] = ["i", "c", "hat", "box"];
 export const HAS_BOTTOM: readonly ProfileShape[] = ["i", "c", "t", "l", "hat"];
+
+/** Null without a load. The core's own note says so then. */
+export function notchAnswer(result: NotchResult): ProofAnswer | null {
+  if (result.notes.some((note) => note.code === "no_load")) return null;
+  return { reserve: result.reserve_factor, complete: true, detail: "" };
+}
+
+/** Null where nothing pulls the plies apart. */
+export function cornerAnswer(result: CornerResult, t: DetailT, locale: string): ProofAnswer | null {
+  if (result.notes.some((note) => note.code === "corner_closing" || note.code === "corner_unloaded")) return null;
+  const at = result.radius !== null && result.layer_number !== null;
+  return {
+    reserve: result.reserve_factor,
+    complete: true,
+    detail: words(
+      at ? t("corner.where", { radius: formatSignificant(result.radius!, 4, locale), nr: result.layer_number! }) : null,
+      lacking(result.reserve_factor !== null, t),
+    ),
+  };
+}
 
 /** What decides, in words. */
 export function profileCritical(result: ProfileResult, t: DetailT): string | undefined {

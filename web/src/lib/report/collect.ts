@@ -32,7 +32,7 @@ import type { ProjectSnapshot } from "../projectFile";
 import { loadCasesOf, type LaminateConfig, type LoadCase } from "../../store/laminateAtoms";
 import { buildCltRequest, laminateDtoOf } from "../../store/derivedAtoms";
 import type { ReportTemplate, SectionKind } from "./model";
-import { isCoveredByProof, isProof, solveProofs, solveTests, type Proof, type TestSeries } from "./proofs";
+import { hasTests, isProof, solveProofs, solveTests, type Proof, type TestSeries } from "./proofs";
 import type { WasmEntryPoint } from "../wasm.worker";
 import type { ModuleType } from "../moduleRegistry";
 import { CARRIED, CARRIED_KINDS, type AnalysisEntry, type CarriedKind } from "../../store/analysisAtoms";
@@ -112,9 +112,9 @@ export interface LaminateResults {
   buckling: (Named & { outcome: ModuleOutcome<BucklingInputDto, BucklingResponse>; shape: number[][] | null })[];
   vibration: (Named & { outcome: ModuleOutcome<VibrationInputDto, VibrationResponse>; shape: number[][] | null })[];
   deformation: (Named & { outcome: ModuleOutcome<DeformationInputDto, DeformationResponse>; shape: PlateFieldResponse | null })[];
-  /** The checks of joints, profiles, holes, tubes and corners. */
+  /** The joints, profiles, holes, vessels and corners. */
   proofs: Proof[];
-  /** The laminate's calculations this report has no part for. */
+  /** The laminate's calculations that are not in this report. */
   notCovered: CalculationOf[];
 }
 
@@ -189,6 +189,8 @@ export interface CollectedResults {
   studies: CollectedStudy[];
   /** The project's series of tests. */
   tests: TestSeries[];
+  /** The project's own calculations that are not in this report. */
+  notCovered: Pick<CalculationOf, "kind" | "name">[];
 }
 
 /** How the report gets a study's results: its plan against the project, and
@@ -383,8 +385,15 @@ export async function collectResults(
       }
     }
     const plate = { laminate, materials };
+    const shown = new Set(reportedCalculations(project, config, template.sections).map((c) => c.key));
     const base = cases.find((c) => c.clt)?.clt ?? null;
     const calculations = calculationsOf(project, config).filter((c) => !without.has(c.key));
+    /** The laminate's plies, also where no load case is in the report. */
+    const plies = async () => {
+      if (base || !calculations.some((c) => c.kind === "pressureVessel")) return base?.layer_contributions ?? [];
+      const solved = await solvePlies(compute, buildCltRequest(laminate, materials, all[0]), materials).catch(() => null);
+      return solved?.clt.layer_contributions ?? [];
+    };
     /** Those of one kind that the template wants, one after the other. */
     const each = async <T>(kind: (typeof REPORTED_KINDS)[number], section: SectionKind, solve: (input: never) => Promise<T>) => {
       const solved: (T & Named)[] = [];
@@ -422,9 +431,9 @@ export async function collectResults(
         const outcome = await run<DeformationInputDto, DeformationResponse>(input, compute.compute_deformation, plate);
         return { outcome, shape: await deflectionField(plate, outcome, compute) };
       }),
-      proofs: wants("proofs") ? await solveProofs(calculations, config, project.laminates, materials, compute.compute_raw) : [],
-      // A check that is left out is named: nobody should take it for made.
-      notCovered: calculations.filter((c) => !(REPORTED_KINDS as readonly string[]).includes(c.kind) && !(wants("proofs") && isCoveredByProof(c))),
+      proofs: wants("proofs") ? await solveProofs(calculations, config, project.laminates, materials, compute.compute_raw, await plies()) : [],
+      // One that is left out is named: nobody should take it for made.
+      notCovered: calculationsOf(project, config).filter((c) => !shown.has(c.key) || without.has(c.key)),
     });
     onProgress?.(index + 1, configs.length);
   }
@@ -465,7 +474,12 @@ export async function collectResults(
 
   const tests = wants("testEvaluation") ? await solveTests(project.analyses?.testEvaluation ?? [], compute.compute_raw) : [];
 
+  const notCovered = (Object.entries(project.analyses ?? {}) as [ModuleType, AnalysisEntry[]][]).flatMap(([kind, entries]) => {
+    const missing = kind !== "testEvaluation" ? entries : wants(kind) ? [] : entries.filter(hasTests);
+    return missing.map(({ name }) => ({ kind, name }));
+  });
+
   // Only the materials the covered laminates use.
   const used = new Set(configs.flatMap((c) => c.layers.map((l) => l.materialId)));
-  return { materials: project.materials.filter((m) => used.has(m.id)), laminates, comparison, studies, tests };
+  return { materials: project.materials.filter((m) => used.has(m.id)), laminates, comparison, studies, tests, notCovered };
 }
