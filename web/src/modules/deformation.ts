@@ -1,8 +1,8 @@
-import { DeformationModuleContent } from "../components/DeformationModuleContent";
+import { lazyPage } from "../lib/lazyPage";
 import type { LaminateModule } from "./types";
 
 export const deformation: LaminateModule = {
   scope: "laminate",
-  Content: DeformationModuleContent,
+  Content: lazyPage(() => import("../components/DeformationModuleContent").then((m) => m.DeformationModuleContent)),
   raw: { entry: "compute_deformation" },
 };

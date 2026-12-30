@@ -6,7 +6,7 @@
 // slot replaces a waiting one instead of queueing behind it, and that a worker
 // that dies leaves neither an unsettled promise nor a dead object to post into.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { WasmRequest, WasmResponse } from "./wasm.worker";
+import type { WasmCore, WasmRequest, WasmResponse } from "./wasm.worker";
 
 class FakeWorker {
   static instances: FakeWorker[] = [];
@@ -14,13 +14,21 @@ class FakeWorker {
   onmessage: ((event: { data: WasmResponse }) => void) | null = null;
   onerror: (() => void) | null = null;
   readonly posted: WasmRequest[] = [];
+  /** The cores it was handed, which no queue is about. */
+  readonly cores: ArrayBuffer[] = [];
+  terminated = false;
 
   constructor() {
     FakeWorker.instances.push(this);
   }
 
-  postMessage(request: WasmRequest) {
-    this.posted.push(request);
+  postMessage(message: WasmRequest | WasmCore) {
+    if ("core" in message) this.cores.push(message.core);
+    else this.posted.push(message);
+  }
+
+  terminate() {
+    this.terminated = true;
   }
 
   /** Answers the request posted at `index`, as the real worker would. */
@@ -33,11 +41,15 @@ class FakeWorker {
   }
 }
 
+const CORE = new ArrayBuffer(8);
+const fetchCore = vi.fn();
+
 /** A fresh copy of the module: its queue is module state, not per-call. */
 async function freshModule() {
   FakeWorker.instances.length = 0;
   vi.resetModules();
   vi.stubGlobal("Worker", FakeWorker);
+  vi.stubGlobal("fetch", fetchCore);
   const { elamx } = await import("./wasm");
   return elamx;
 }
@@ -47,6 +59,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   vi.unstubAllGlobals();
+  fetchCore.mockReset().mockImplementation(async () => ({ ok: true, arrayBuffer: async () => CORE }));
 });
 
 describe("the queue in front of the worker", () => {
@@ -232,5 +245,34 @@ describe("a replaced worker", () => {
     expect(replacement.posted).toHaveLength(1);
     replacement.answer(0, "the real answer");
     await expect(afterwards).resolves.toBe("the real answer");
+  });
+});
+
+describe("the core's file", () => {
+  it("is fetched once and handed to every worker", async () => {
+    const elamx = await freshModule();
+    const lost = elamx.compute_clt("A", "lam-1");
+    await tick();
+    expect(FakeWorker.instances[0].cores).toEqual([CORE]);
+    FakeWorker.instances[0].die();
+    await expect(lost).rejects.toBe("calculation worker stopped");
+
+    void elamx.compute_clt("B", "lam-1");
+    await tick();
+    expect(FakeWorker.instances[1].cores).toEqual([CORE]);
+    expect(fetchCore).toHaveBeenCalledTimes(1);
+  });
+
+  it("that does not arrive fails the calculation, and is asked for again with the next", async () => {
+    fetchCore.mockResolvedValueOnce({ ok: false, status: 503, statusText: "Service Unavailable" });
+    const elamx = await freshModule();
+    await expect(elamx.compute_clt("A", "lam-1")).rejects.toMatch(/could not be loaded \(503/);
+    expect(FakeWorker.instances[0].terminated).toBe(true);
+
+    const again = elamx.compute_clt("A", "lam-1");
+    await tick();
+    expect(FakeWorker.instances[1].cores).toEqual([CORE]);
+    FakeWorker.instances[1].answer(0, "computed");
+    await expect(again).resolves.toBe("computed");
   });
 });

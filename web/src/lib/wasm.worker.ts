@@ -6,6 +6,7 @@
 // no state of its own beyond the module, because every entry point takes a
 // complete request as JSON and returns a complete response as JSON.
 import init, * as elamx from "../wasm-pkg/elamx_wasm.js";
+import { coreModule } from "./core/coreBinary";
 
 /** The entry points the app calls. Anything else is rejected by name rather
  *  than indexed blindly into the module. */
@@ -46,6 +47,12 @@ export interface WasmRequest {
   args: (string | number)[];
 }
 
+/** The first message: the file with the core. The page loads it, together with
+ *  the program, instead of the worker once that is running - see wasm.ts. */
+export interface WasmCore {
+  core: ArrayBuffer;
+}
+
 export type WasmResponse =
   | { id: number; ok: true; value: string }
   /** `trapped`: the module itself failed - a Rust panic or an out-of-bounds
@@ -54,11 +61,22 @@ export type WasmResponse =
    *  worker instead of sending it anything more. */
   | { id: number; ok: false; error: string; trapped: boolean };
 
-const ready = init().then(() => elamx);
+let receive: (core: ArrayBuffer) => void;
+const ready = new Promise<ArrayBuffer>((resolve) => (receive = resolve))
+  .then(coreModule)
+  .then((module_or_path) => init({ module_or_path }))
+  .then(() => elamx);
+// Every call that waits for it reports the failure; this only keeps one
+// nobody waited for from being called unhandled.
+ready.catch(() => {});
 
 const scope = self as unknown as DedicatedWorkerGlobalScope;
 
-scope.onmessage = async (event: MessageEvent<WasmRequest>) => {
+scope.onmessage = async (event: MessageEvent<WasmRequest | WasmCore>) => {
+  if ("core" in event.data) {
+    receive(event.data.core);
+    return;
+  }
   const { id, fn, args } = event.data;
   try {
     if (!(ENTRY_POINTS as readonly string[]).includes(fn)) {

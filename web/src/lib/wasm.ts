@@ -31,7 +31,8 @@
 //
 // Calls with no slot (import, export, an optimisation run) are never
 // superseded: they are one-shot user actions, not live recomputation.
-import type { WasmEntryPoint, WasmRequest, WasmResponse } from "./wasm.worker";
+import { coreModule, fetchCore } from "./core/coreBinary";
+import type { WasmCore, WasmEntryPoint, WasmRequest, WasmResponse } from "./wasm.worker";
 
 type Pending = { resolve: (value: string) => void; reject: (error: unknown) => void };
 
@@ -89,13 +90,12 @@ let fallback: Promise<typeof import("../wasm-pkg/elamx_wasm.js")> | null = null;
 function loadInThread() {
   if (!fallback) {
     fallback = import("../wasm-pkg/elamx_wasm.js").then(async (mod) => {
-      // wasm-bindgen's `--target web` init fetches the .wasm beside the JS.
-      // Under Node that fetch fails ("not implemented... yet..."), so the test
-      // suite could not call the core at all and every wasm-backed atom went
-      // unchecked. Reading the file and handing over the bytes is the same
-      // init, and it is what lets a store test compare against the real
-      // calculation instead of a stand-in for it.
-      await mod.default(isNode() ? { module_or_path: await readWasm() } : undefined);
+      // Under Node there is nothing to fetch from, and without the core the
+      // test suite would leave every wasm-backed atom unchecked. Reading the
+      // file and handing over the bytes is the same init, and it is what lets
+      // a store test compare against the real calculation instead of a
+      // stand-in for it.
+      await mod.default({ module_or_path: isNode() ? await readWasm() : await coreModule(await coreFile()) });
       return mod;
     });
   }
@@ -129,6 +129,30 @@ async function readWasm(): Promise<Uint8Array> {
     fileURLToPath: (url: URL) => string;
   };
   return readFile(fileURLToPath(new URL("../wasm-pkg/elamx_wasm_bg.wasm", import.meta.url)));
+}
+
+/** The core's file, fetched once and kept: a worker that replaces one that
+ *  trapped then starts from the same bytes, whatever the server or the
+ *  network has come to meanwhile. */
+let file: Promise<ArrayBuffer> | null = null;
+
+function coreFile(): Promise<ArrayBuffer> {
+  if (!file) {
+    file = fetchCore();
+    // Not kept when it failed: the next calculation tries again.
+    file.catch(() => (file = null));
+  }
+  return file;
+}
+
+/**
+ * Loads the core before anything asks for it.
+ *
+ * It is most of what a first visit downloads. Asked for with the first
+ * calculation, it would start only when the program has loaded, run and drawn.
+ */
+export function startCore() {
+  if (worker === null) worker = startWorker();
 }
 
 function startWorker(): Worker | null {
@@ -166,16 +190,27 @@ function startWorker(): Worker | null {
     // and panels stuck on "computing" - and `worker` is cleared, so the next
     // call builds a fresh one (or falls back in-thread) instead of posting
     // into the void, which would hang exactly as this is meant to prevent.
-    created.onerror = () => {
+    const stopped = (reason: string) => {
+      if (created !== worker) return;
       const stranded = [...pending.values(), ...queue.map((entry) => entry.waiting)];
       worker = null;
       inFlight = false;
       pending.clear();
       queue.length = 0;
       for (const group of stranded) {
-        for (const entry of group) entry.reject("calculation worker stopped");
+        for (const entry of group) entry.reject(reason);
       }
     };
+    created.onerror = () => stopped("calculation worker stopped");
+    coreFile().then(
+      (core) => {
+        if (created === worker) created.postMessage({ core } satisfies WasmCore);
+      },
+      (error: unknown) => {
+        stopped(error instanceof Error ? error.message : String(error));
+        created.terminate();
+      },
+    );
     return created;
   } catch {
     return null;
@@ -308,3 +343,18 @@ export const elamx = {
   /** Returns the deck as TEXT, not JSON - it is what the solver reads. */
   export_solver_deck: (request: string) => call("export_solver_deck", [request]),
 };
+
+/** Resolves when the first result has been drawn, or when none has come for a
+ *  while - a start on a page that calculates nothing. */
+export function afterFirstResult(giveUpMs = 15_000): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      stop();
+      // Past the drawing of it.
+      setTimeout(resolve, 500);
+    };
+    const timer = setTimeout(done, giveUpMs);
+    const stop = subscribeLastCalls(done);
+  });
+}
