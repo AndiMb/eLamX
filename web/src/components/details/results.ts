@@ -117,7 +117,7 @@ export function wallTable(result: ProfileResult, t: DetailT) {
     title: t("profile.out.title"),
     columns: [
       { key: "wall", label: t("profile.out.wall") },
-      { key: "ncrit", label: `${t("profile.out.local")} [N/mm]` },
+      { key: "ncrit", label: `${t("profile.out.local")} [N/mm]`, notation: true as const },
       { key: "rfb", label: t("profile.out.reserve.local"), category: "reserveFactor" as const },
       { key: "rfs", label: t("profile.out.reserve.strength"), category: "reserveFactor" as const },
     ],

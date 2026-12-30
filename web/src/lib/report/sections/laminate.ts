@@ -110,7 +110,7 @@ export function loadCasesSection(results: LaminateResults, ctx: ReportContext): 
   const { t } = ctx;
   return [
     { t: "heading", level: 2, text: t("report.section.loadCases") },
-    { t: "table", table: loadCasesTable(results.cases.map((c) => c.loadCase), t) },
+    { t: "table", table: loadCasesTable(results.cases.map((c) => c.loadCase), t, ctx.locale) },
     { t: "paragraph", text: t("report.loadCases.hint"), muted: true },
   ];
 }

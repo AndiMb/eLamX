@@ -8,7 +8,7 @@ import { useMemo } from "react";
 import { useAtomValue } from "jotai";
 import { CATEGORY_DEFINITIONS, unitLabel, type QuantityCategory } from "./units";
 import { formatConfigFamily, type FormatConfig } from "../store/formatAtoms";
-import { formatNumber, formatReserve, formatScientific } from "./numberFormat";
+import { formatEntered, formatNumber, formatReserve, formatScientific } from "./numberFormat";
 import { translate, useLocale, type Locale } from "../i18n";
 
 export interface QuantityFormat {
@@ -19,6 +19,9 @@ export interface QuantityFormat {
   convert: (value: number) => number;
   /** A canonical value, converted and formatted for display. */
   text: (value: number) => string;
+  /** The same for a number somebody entered: with more digits where the
+   *  setting would show another one, 0.1 for a pressure of 0.05. */
+  entered: (value: number) => string;
   /**
    * The same, but falling back to scientific notation outside the band where
    * a fixed-decimal setting still says anything.
@@ -49,11 +52,19 @@ export function createQuantityFormatter(
   const definition = CATEGORY_DEFINITIONS[category];
   const unit = definition.units?.find((u) => u.id === format.unitId) ?? null;
   const convert = (value: number) => (unit ? unit.fromCanonical(value) : value);
+  const loses = (shown: number) => {
+    const read = Number(format.notation === "scientific" ? shown.toExponential(format.decimals) : shown.toFixed(format.decimals));
+    return Math.abs(read - shown) > 1e-9 * Math.abs(shown);
+  };
   const write = category === "reserveFactor" ? formatReserve : formatNumber;
   return {
     unit: unit ? unitLabel(unit, (key) => translate(locale, key)) : null,
     convert,
     text: (value: number) => write(convert(value), format, locale),
+    entered: (value: number) => {
+      const shown = convert(value);
+      return Number.isFinite(shown) && loses(shown) ? formatEntered(shown, locale) : write(shown, format, locale);
+    },
     compact: (value: number) => {
       const shown = convert(value);
       const magnitude = Math.abs(shown);

@@ -1,10 +1,10 @@
 // The laminate as a plate: buckling, vibration, deflection - each only when
 // the laminate is configured for it.
 
-import { formatFixed, formatSignificant, formatScientific } from "../../numberFormat";
+import { formatEntered, formatFixed, formatSignificant, formatScientific } from "../../numberFormat";
 import { bucklingModesTable, vibrationModesTable } from "../../tables";
 import { bucklingFormula, deformationFormula, vibrationFormula } from "../../formulas";
-import { calculationTitle, derivation, quantity, type ReportContext } from "../context";
+import { calculationTitle, derivation, enteredLoads, enteredQuantity, quantity, type ReportContext } from "../context";
 import type { LaminateResults } from "../collect";
 import type { Block } from "../model";
 import type { MessageKey } from "../../../i18n";
@@ -27,7 +27,7 @@ interface PlateInput {
 function plateRows(input: PlateInput, ctx: ReportContext): [string, string][] {
   const { t } = ctx;
   return [
-    [t("report.plate.size"), `${quantity(ctx, "thickness", input.length)} × ${quantity(ctx, "thickness", input.width)}`],
+    [t("report.plate.size"), `${enteredQuantity(ctx, "thickness", input.length)} × ${enteredQuantity(ctx, "thickness", input.width)}`],
     [t("buckling.bcX"), t(`buckling.bc.${input.bc_x}` as MessageKey)],
     [t("buckling.bcY"), t(`buckling.bc.${input.bc_y}` as MessageKey)],
     [t("report.plate.terms"), `${input.m} × ${input.n}`],
@@ -97,7 +97,7 @@ function bucklingBlocks(results: LaminateResults, { name, outcome, shape }: Lami
   if ("error" in outcome) return [...blocks, { t: "paragraph", text: t("report.error", { message: outcome.error }) }];
   const { input, result } = outcome;
   const rows = plateRows(input, ctx);
-  rows.push([t("report.buckling.load"), `nx = ${input.n_x}, ny = ${input.n_y}, nxy = ${input.n_xy}`]);
+  rows.push([t("report.buckling.load"), enteredLoads(ctx, [["nx", input.n_x], ["ny", input.n_y], ["nxy", input.n_xy]])]);
   rows.push([
     t("buckling.loadFactor"),
     result.critical_factor === null ? "–" : formatSignificant(result.critical_factor, 5, locale),
@@ -105,7 +105,7 @@ function bucklingBlocks(results: LaminateResults, { name, outcome, shape }: Lami
   if (result.n_crit) {
     rows.push([
       t("report.buckling.nCrit"),
-      result.n_crit.map((v, i) => `n${["x", "y", "xy"][i]},crit = ${formatFixed(v, 3, locale)}`).join(", "),
+      result.n_crit.map((v, i) => `n${["x", "y", "xy"][i]},crit = ${formatFixed(v, 3, locale)}`).join(locale === "de" ? "; " : ", "),
     ]);
   }
   blocks.push({ t: "keyValue", rows });
@@ -169,7 +169,7 @@ function deformationBlocks(results: LaminateResults, { name, outcome, shape }: L
   const { input, result } = outcome;
   const rows = plateRows(input, ctx);
   rows.push(
-    [t("report.deformation.loads"), input.loads.map((l) => `${l.name}: ${l.force}`).join("; ") || "–"],
+    [t("report.deformation.loads"), input.loads.map((l) => `${l.name}: ${formatEntered(l.force, locale)}`).join("; ") || "–"],
     [t("report.deformation.max"), quantity(ctx, "thickness", result.max_deflection)],
     [
       t("deformation.maxAt"),
@@ -177,7 +177,7 @@ function deformationBlocks(results: LaminateResults, { name, outcome, shape }: L
     ],
   );
   if (input.max_displacement_z > 0) {
-    rows.push([t("deformation.allowable"), quantity(ctx, "thickness", input.max_displacement_z)]);
+    rows.push([t("deformation.allowable"), enteredQuantity(ctx, "thickness", input.max_displacement_z)]);
   }
   blocks.push({ t: "keyValue", rows });
   if (result.symmetry_warning) blocks.push({ t: "paragraph", text: t("buckling.symmetryWarning") });

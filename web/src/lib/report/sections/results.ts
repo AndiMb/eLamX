@@ -6,9 +6,9 @@ import { checkName, criterionName } from "../../types";
 import { criterionMatrixTable, hasCriterionMatrix, layerResultsTable, lpfPathTable, type LpfPathRow } from "../../tables";
 import { criterionMatrixFormula, lastPlyFailureFormula, sheetFormula } from "../../formulas";
 import { plyName } from "../../plyName";
-import { formatSignificant } from "../../numberFormat";
+import { formatEntered, formatSignificant } from "../../numberFormat";
 import { isNumber } from "../../chartPath";
-import { calculationTitle, derivation, quantity, type ReportContext } from "../context";
+import { calculationTitle, derivation, enteredLoads, quantity, type ReportContext } from "../context";
 import { shearTable, shearVerdict } from "../../details/shear";
 import { detailError, errorText, noteText } from "../../details/messages";
 import { translateDetail, type DetailT } from "../../../i18n/details";
@@ -60,7 +60,7 @@ function shearBlocks({ shear, clt, loadCase }: LoadCaseResults, ctx: ReportConte
   }
   const { result, input } = shear;
   const number = (value: number) => `${formatSignificant(value, 4, ctx.locale)} N/mm`;
-  const rows: [string, string][] = [["Qx, Qy", `${number(input.q_x)}, ${number(input.q_y)}`]];
+  const rows: [string, string][] = [["Qx, Qy", [input.q_x, input.q_y].map((q) => `${formatEntered(q, ctx.locale)} N/mm`).join(ctx.locale === "de" ? "; " : ", ")]];
   if (result.stiffness) {
     const [[h11, h12], [, h22]] = result.stiffness;
     rows.push(["H11, H22, H12", [h11, h22, h12].map(number).join(", ")]);
@@ -81,7 +81,9 @@ function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCon
   }
   const layers = lc.clt.layer_results;
   const missing = lc.missingStrengths ?? [];
-  const critical = criticalLayerIndex(layers);
+  // Without a load every ply holds alike, and none of them governs.
+  const unloaded = lc.verdict?.state === "unloaded";
+  const critical = unloaded ? -1 : criticalLayerIndex(layers);
   // With strengths missing, the smallest known reserve is the laminate's only
   // where it says "fails" already.
   const undetermined =
@@ -100,7 +102,10 @@ function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCon
     });
   }
   blocks.push(...strengthWithShear(lc, config, ctx));
-  if (undetermined && layers.length > 0) {
+  if (unloaded) {
+    const label = lc.shear ? reserveLabel : t("report.results.verdict");
+    blocks.push({ t: "keyValue", rows: [[label, translateDetail(ctx.locale, "report.proofs.unloaded")]] });
+  } else if (undetermined && layers.length > 0) {
     blocks.push({
       t: "keyValue",
       rows: [
@@ -159,7 +164,7 @@ function caseResults(lc: LoadCaseResults, config: LaminateConfig, ctx: ReportCon
   // how far - what the reserve factor alone does not say.
   const body = lc.failureBody;
   const governingPly = body ? layers[body.index] : undefined;
-  if (body && governingPly) {
+  if (body && governingPly && !unloaded) {
     blocks.push({
       t: "figure",
       caption: t("report.figure.failureBody", {
@@ -252,7 +257,7 @@ function failureSequence(
     rows: [
       [
         t("report.lpf.load"),
-        `nx = ${load.n_x}, ny = ${load.n_y}, nxy = ${load.n_xy}, mx = ${load.m_x}, my = ${load.m_y}, mxy = ${load.m_xy}`,
+        enteredLoads(ctx, [["nx", load.n_x], ["ny", load.n_y], ["nxy", load.n_xy], ["mx", load.m_x], ["my", load.m_y], ["mxy", load.m_xy]]),
       ],
       [t("lpf.rfIff"), rf(r.first_matrix_failure)],
       [t("lpf.rfFf"), rf(r.first_fibre_failure)],

@@ -27,14 +27,14 @@ import type { DetailNote } from "../../generated/DetailNote";
 import type { Quantity } from "../../generated/Quantity";
 import { hasEndCaps } from "../../isTube";
 import type { LaminateConfig } from "../../../store/laminateAtoms";
-import { formatSignificant, isFiniteResult } from "../../numberFormat";
+import { ENTERED_DIGITS, formatEntered, formatSignificant, isFiniteResult } from "../../numberFormat";
 import { plyName } from "../../plyName";
 import { cornerChange } from "../../springIn";
 import { governingText } from "../../strengthText";
 import { layerResultsTable } from "../../tables";
 import { CUTOUT_SHAPES, RADIUS_TYPES, SPRING_IN_MODELS, type CutoutGeometryDto, type CutoutInputDto, type CutoutPointDto } from "../../types";
 import type { CollectedResults, LaminateResults } from "../collect";
-import { calculationTitle, quantity, type ReportContext } from "../context";
+import { calculationTitle, enteredQuantity, quantity, type ReportContext } from "../context";
 import type { Block } from "../model";
 import type { Proof, ProofId, Wall } from "../proofs";
 
@@ -165,8 +165,8 @@ function say(proof: Proof, config: LaminateConfig, ctx: ReportContext): Said | n
       return {
         answer: wallAnswer(wall, config, t, locale),
         chosen: [
-          [t("parts.vessel.pressure"), quantity(ctx, "stress", input.pressure)],
-          [t("parts.vessel.radius"), `${quantity(ctx, "thickness", input.radius)} (${t(RADIUS_TYPES.find((r) => r.id === input.radius_type)!.labelKey)})`],
+          [t("parts.vessel.pressure"), enteredQuantity(ctx, "stress", input.pressure)],
+          [t("parts.vessel.radius"), `${enteredQuantity(ctx, "thickness", input.radius)} (${t(RADIUS_TYPES.find((r) => r.id === input.radius_type)!.labelKey)})`],
           [t("report.vessel.meanRadius"), quantity(ctx, "thickness", mean_radius)],
           [`nₓ (${t("vessel.axial")})`, flow(loads.n_x)],
           [`nᵧ (${t("vessel.hoop")})`, flow(loads.n_y)],
@@ -204,16 +204,16 @@ function say(proof: Proof, config: LaminateConfig, ctx: ReportContext): Said | n
       }
       chosen.push(
         [t("parts.springIn.model"), t(SPRING_IN_MODELS.find((m) => m.id === model.model)!.labelKey)],
-        [t("parts.springIn.angle"), quantity(ctx, "angle", input.angle)],
-        [t("parts.springIn.radius"), quantity(ctx, "thickness", input.radius)],
-        [t("report.springIn.temperatures"), `${quantity(ctx, "temperature", input.base_temp)} / ${quantity(ctx, "temperature", input.hardening_temp)}`],
-        [t("report.springIn.thickness"), quantity(ctx, "thermalExpansion", input.alphat_thick)],
+        [t("parts.springIn.angle"), enteredQuantity(ctx, "angle", input.angle)],
+        [t("parts.springIn.radius"), enteredQuantity(ctx, "thickness", input.radius)],
+        [t("report.springIn.temperatures"), `${enteredQuantity(ctx, "temperature", input.base_temp)} / ${enteredQuantity(ctx, "temperature", input.hardening_temp)}`],
+        [t("report.springIn.thickness"), enteredQuantity(ctx, "thermalExpansion", input.alphat_thick)],
         [t("springIn.alphaCircum"), quantity(ctx, "thermalExpansion", result.alpha_circumferential)],
         [t("parts.springIn.circum"), t(input.zero_deg_as_circum_dir ? "springIn.circumDirection.zero" : "springIn.circumDirection.ninety")],
       );
       if (model.model === "enhanced_radford") {
         const { eps_circumferential, eps_thickness } = model;
-        chosen.push([t("report.springIn.shrinkage"), `${formatSignificant(eps_circumferential, 5, locale)} / ${formatSignificant(eps_thickness, 5, locale)}`]);
+        chosen.push([t("report.springIn.shrinkage"), `${formatEntered(eps_circumferential, locale)} / ${formatEntered(eps_thickness, locale)}`]);
       }
       return { answer: null, chosen, tables: [], notes: [], scope: t("parts.springIn.scope") };
     }
@@ -255,13 +255,13 @@ function edgeLoad(points: readonly CutoutPointDto[], input: CutoutInputDto, t: D
 
 const appliedLoads = (input: CutoutInputDto, locale: Locale) =>
   CUTOUT_QUANTITIES.flatMap((q) =>
-    q.id !== "n_theta" && q.id !== "m_theta" && input[q.id] !== 0 ? [`${symbol(q)} = ${formatSignificant(input[q.id], 6, locale)} ${q.unit}`] : [],
+    q.id !== "n_theta" && q.id !== "m_theta" && input[q.id] !== 0 ? [`${symbol(q)} = ${formatEntered(input[q.id], locale)} ${q.unit}`] : [],
   ).join("; ");
 
 function cutoutSizes(geometry: CutoutGeometryDto, ctx: ReportContext): [string, string][] {
   const [a, b] = CUTOUT_SIZES[geometry.shape];
-  const rows: [string, string][] = [[ctx.t(a), quantity(ctx, "thickness", geometry.a)]];
-  if ("b" in geometry) rows.push([ctx.t(b), quantity(ctx, "thickness", geometry.b)]);
+  const rows: [string, string][] = [[ctx.t(a), enteredQuantity(ctx, "thickness", geometry.a)]];
+  if ("b" in geometry) rows.push([ctx.t(b), enteredQuantity(ctx, "thickness", geometry.b)]);
   return rows;
 }
 
@@ -297,24 +297,29 @@ function edgeTable(points: readonly CutoutPointDto[], t: DetailT, locale: Locale
 /** The title over what is missing of the project's own calculations. */
 export const othersTitle = (ctx: ReportContext) => translateDetail(ctx.locale, "report.others");
 
+/** An input with the digits it was entered with. Not every one says that it
+ *  is one, but a number of a few digits is no rounded result either. */
+const singleValue = (id: string, value: number, locale: Locale) =>
+  id.includes("input.") || Number(value.toPrecision(ENTERED_DIGITS)) === value ? formatEntered(value, locale) : formatSignificant(value, 5, locale);
+
 /** Every single value of a calculation, entered and calculated, in the units
  *  the core has them in - the raw data's first table, rounded. */
 function valuesTable(quantities: readonly Quantity[], title: string, ctx: ReportContext): TableModel {
   return {
     title,
     columns: [
-      { key: "name", label: ctx.t("raw.quantity") },
-      { key: "symbol", label: ctx.t("rawData.symbol") },
+      { key: "name", label: ctx.t("raw.quantity"), notation: true },
+      { key: "symbol", label: ctx.t("rawData.symbol"), notation: true },
       { key: "value", label: ctx.t("raw.value") },
       { key: "unit", label: ctx.t("raw.unit") },
     ],
     rows: quantities
       .filter((q) => q.axes.length === 0)
-      .map(({ name, symbol, values: [value], unit }) => [
+      .map(({ id, name, symbol, values: [value], unit }) => [
         name[ctx.locale],
         symbol,
-        value === null ? null : typeof value === "number" ? formatSignificant(value, 5, ctx.locale) : value.replace("-", "−").replace("Infinity", "∞"),
-        unit,
+        value === null ? null : typeof value === "number" ? singleValue(id, value, ctx.locale) : value.replace("-", "−").replace("Infinity", "∞"),
+        unit.replace("^2", "²").replace("^3", "³"),
       ]),
   };
 }

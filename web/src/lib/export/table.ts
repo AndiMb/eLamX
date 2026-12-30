@@ -9,7 +9,7 @@
 // is), at full precision unless asked for the display's rounding.
 
 import { createQuantityFormatter } from "../quantityFormat";
-import { formatFixed, formatSignificant, NO_VALUE, reserveDecimals } from "../numberFormat";
+import { formatEntered, formatFixed, formatSignificant, NO_VALUE, reserveDecimals } from "../numberFormat";
 import type { QuantityCategory } from "../units";
 import type { FormatConfig } from "../../store/formatAtoms";
 import type { Locale } from "../../i18n";
@@ -31,6 +31,12 @@ export interface Column {
    *  none, an angle one. Without it the screen shows four significant
    *  digits. Only the display uses it; a file gets every digit. */
   decimals?: number;
+  /** Numbers somebody entered: shown with more digits than the setting has
+   *  where it would show another number. Only for the display. */
+  entered?: true;
+  /** The label and the texts of the column are the program's own, with an
+   *  index written as in `K_t`; the report sets them. */
+  notation?: true;
 }
 
 /** A number in the core's canonical unit, a text, or nothing. */
@@ -200,7 +206,7 @@ export function toDisplayTable(
       const formatter = createQuantityFormatter(column.category, config, options.locale);
       return {
         header: formatter.unit ? `${column.label} [${formatter.unit}]` : column.label,
-        number: formatter.text,
+        number: column.entered ? formatter.entered : formatter.text,
       };
     }
     return {
@@ -208,7 +214,9 @@ export function toDisplayTable(
       number: (v: number) =>
         column.decimals !== undefined
           ? formatFixed(v, column.decimals, options.locale)
-          : formatSignificant(v, 4, options.locale),
+          : column.entered
+            ? formatEntered(v, options.locale)
+            : formatSignificant(v, 4, options.locale),
     };
   });
   return {

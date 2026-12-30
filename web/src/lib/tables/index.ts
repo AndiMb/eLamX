@@ -18,7 +18,7 @@ import {
   type MaterialDto,
 } from "../types";
 import { criticalLayerIndex, governingSurface, METRIC_LABEL_KEYS, PLACE_KEYS, toMetric, type FailureMetric } from "../failureMetric";
-import { blockScale, withoutNoise } from "../numberFormat";
+import { blockScale, formatEntered, withoutNoise } from "../numberFormat";
 import type { LaminateConfig, LoadCase } from "../../store/laminateAtoms";
 import { DOF_NAMES } from "../constants";
 import { checksOf } from "../criteriaList";
@@ -118,7 +118,9 @@ export function layerResultsTable(
 ): TableModel {
   const { metric, minOnly, t, locale } = options;
   const metricName = t(METRIC_LABEL_KEYS[metric]);
-  const critical = criticalLayerIndex(layers);
+  const smallest = criticalLayerIndex(layers);
+  // Without a load every ply holds alike, and none of them governs.
+  const critical = smallest >= 0 && governingSurface(layers[smallest]).rf.minimal_reserve_factor !== Infinity ? smallest : -1;
   const middles = layers.some((l) => l.middle);
   const mode = (name: string) => failureModeLabel(locale, name) || null;
   const status = (l: LayerResultDto) => {
@@ -331,16 +333,16 @@ export function materialsTable(materials: readonly MaterialDto[], t: Translate):
     title: t("report.section.materials"),
     columns: [
       { key: "name", label: t("report.material.name") },
-      { key: "e_par", label: "E∥", category: "stiffness" },
-      { key: "e_nor", label: "E⊥", category: "stiffness" },
-      { key: "nue12", label: "ν∥⊥", category: "poissonRatio" },
-      { key: "g", label: "G∥⊥", category: "stiffness" },
-      { key: "rho", label: "ρ", category: "density" },
-      { key: "r_par_ten", label: `R∥,${t("material.sym.tension")}`, category: "stress" },
-      { key: "r_par_com", label: `R∥,${t("material.sym.compression")}`, category: "stress" },
-      { key: "r_nor_ten", label: `R⊥,${t("material.sym.tension")}`, category: "stress" },
-      { key: "r_nor_com", label: `R⊥,${t("material.sym.compression")}`, category: "stress" },
-      { key: "r_shear", label: "R⊥∥", category: "stress" },
+      { key: "e_par", label: "E∥", category: "stiffness", entered: true },
+      { key: "e_nor", label: "E⊥", category: "stiffness", entered: true },
+      { key: "nue12", label: "ν∥⊥", category: "poissonRatio", entered: true },
+      { key: "g", label: "G∥⊥", category: "stiffness", entered: true },
+      { key: "rho", label: "ρ", category: "density", entered: true },
+      { key: "r_par_ten", label: `R∥,${t("material.sym.tension")}`, category: "stress", entered: true },
+      { key: "r_par_com", label: `R∥,${t("material.sym.compression")}`, category: "stress", entered: true },
+      { key: "r_nor_ten", label: `R⊥,${t("material.sym.tension")}`, category: "stress", entered: true },
+      { key: "r_nor_com", label: `R⊥,${t("material.sym.compression")}`, category: "stress", entered: true },
+      { key: "r_shear", label: "R⊥∥", category: "stress", entered: true },
     ],
     rows: materials.map((m) => [
       m.name,
@@ -371,8 +373,8 @@ export function layupTable(
       { key: "nr", label: t("layers.column.nr"), decimals: 0 },
       { key: "name", label: t("report.layup.name") },
       { key: "material", label: t("report.layup.material") },
-      { key: "angle", label: t("report.layup.angle"), category: "angle" },
-      { key: "thickness", label: t("report.layup.thickness"), category: "thickness" },
+      { key: "angle", label: t("report.layup.angle"), category: "angle", entered: true },
+      { key: "thickness", label: t("report.layup.thickness"), category: "thickness", entered: true },
       { key: "criteria", label: t("layerResults.criterion") },
     ],
     rows: config.layers.map((l, i) => [
@@ -388,20 +390,20 @@ export function layupTable(
 
 /** One row per load case, each degree of freedom as the load or the strain
  *  it prescribes. */
-export function loadCasesTable(cases: readonly LoadCase[], t: Translate): TableModel {
+export function loadCasesTable(cases: readonly LoadCase[], t: Translate, locale: Locale): TableModel {
   const forces = cases.some((c) => c.transverse);
   return {
     title: t("report.section.loadCases"),
     columns: [
       { key: "name", label: t("report.loadCase.name") },
-      ...DOF_NAMES.map((d, i) => ({ key: `dof${i}`, label: `${symText(d.load)} | ${symText(d.strain)}` })),
-      ...(forces ? ["Qx", "Qy"].map((label) => ({ key: label, label })) : []),
-      { key: "dt", label: "ΔT", category: "temperatureDelta" as const },
-      { key: "dh", label: "Δc", category: "percent" as const },
+      ...DOF_NAMES.map((d, i) => ({ key: `dof${i}`, label: `${symText(d.load)} | ${symText(d.strain)}`, entered: true as const })),
+      ...(forces ? ["Qx", "Qy"].map((label) => ({ key: label, label, entered: true as const })) : []),
+      { key: "dt", label: "ΔT", category: "temperatureDelta" as const, entered: true },
+      { key: "dh", label: "Δc", category: "percent" as const, entered: true },
     ],
     rows: cases.map((c) => [
       c.keepHygrothermalConstant ? `${c.name} (${t("strength.keep")})` : c.name,
-      ...c.dofValues.map((v, i) => (c.useStrain[i] ? `${symText(DOF_NAMES[i].strain)} = ${v}` : v)),
+      ...c.dofValues.map((v, i) => (c.useStrain[i] ? `${symText(DOF_NAMES[i].strain)} = ${formatEntered(v, locale)}` : v)),
       ...(forces ? [c.transverse?.q_x ?? 0, c.transverse?.q_y ?? 0] : []),
       c.deltaT,
       c.deltaH,

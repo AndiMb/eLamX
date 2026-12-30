@@ -180,6 +180,18 @@ export function formatSignificant(
   return numberFormatter(locale, { maximumSignificantDigits: digits }).format(value);
 }
 
+/** Digits nobody types more of: a number shown with them reads as the one
+ *  that was entered. The raw data has them all. */
+export const ENTERED_DIGITS = 7;
+
+export function formatEntered(value: number | null | undefined, locale: string): string {
+  const plain = formatSignificant(value, ENTERED_DIGITS, locale);
+  if (!isFiniteResult(value) || value === 0 || Math.abs(value) >= 1e-3 || plain.length <= 9) return plain;
+  // A strain of 0.0005 is short enough; one of seven digits is all zeros.
+  const [mantissa] = Number(value.toPrecision(ENTERED_DIGITS)).toExponential().split("e");
+  return formatScientific(value, mantissa.split(".")[1]?.length ?? 0, locale);
+}
+
 /**
  * Below this fraction of a matrix's largest entry, a value is the arithmetic's
  * own noise rather than a result: a balanced laminate's B matrix comes back as

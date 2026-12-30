@@ -38,7 +38,7 @@ import {
 import { useOrbitControls } from "../../lib/useOrbitControls";
 import { pickPlate } from "../../lib/gl/pick";
 import { useChartColors } from "../../lib/chartColors";
-import { formatSignificant } from "../../lib/numberFormat";
+import { formatEntered, formatSignificant } from "../../lib/numberFormat";
 import { BucklingPlate3D } from "./BucklingPlate3D";
 import {
   PlateViewOverlay,
@@ -463,7 +463,7 @@ export const PlateView3D = memo(function PlateView3D({
         scene,
         scale: factor,
         legend: legend ? plateImageLegend(legend, colors) : null,
-        captions: [captionLine, t("plate3d.export.size", { length, width })],
+        captions: [captionLine, t("plate3d.export.size", { length: formatEntered(length, locale), width: formatEntered(width, locale) })],
         style: {
           background: styles.backgroundColor,
           ink: styles.color,
@@ -476,7 +476,7 @@ export const PlateView3D = memo(function PlateView3D({
       requestRender();
       if (blob) await saveFile(blob, `${exportName ?? "plate"}-${factor}x.png`);
     },
-    [legend, colors, captionLine, exportName, length, width, t, requestRender],
+    [legend, colors, captionLine, exportName, length, width, t, requestRender, locale],
   );
 
   const updateProbe = (event: PointerEvent<HTMLCanvasElement>) => {

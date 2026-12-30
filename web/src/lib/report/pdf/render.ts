@@ -17,11 +17,12 @@
 
 import { jsPDF } from "jspdf";
 import { svg2pdf } from "svg2pdf.js";
-import { autoTable, type RowInput } from "jspdf-autotable";
+import { __createTable, autoTable, type CellHookData, type RowInput, type UserOptions } from "jspdf-autotable";
 import type { Block, ReportDoc } from "../model";
 import { toDisplayTable, type SerializeOptions } from "../../export/table";
 import type { Locale } from "../../../i18n";
 import { texToSvg } from "./math";
+import { notationPieces, rowsOnThisPage } from "./setting";
 
 /** The family name both weights are registered under. */
 export const FONT = "ElamxSans";
@@ -138,6 +139,13 @@ class Writer {
     if (this.y + height > this.bottom) this.newPage();
   }
 
+  /** Keeps a short paragraph on one page. */
+  together(text: string, size: number) {
+    this.font("normal", size);
+    const lines = (this.doc.splitTextToSize(text, this.width) as string[]).length;
+    if (lines <= 6) this.ensure(lines * size * PT * 1.35);
+  }
+
   /** Wrapped text at the current font; returns the height it took. */
   text(text: string, size: number, style: "normal" | "bold" = "normal", color = INK, indent = 0) {
     this.font(style, size, color);
@@ -152,13 +160,17 @@ class Writer {
   }
 }
 
-function heading(w: Writer, level: 1 | 2 | 3, label: string) {
+/** What has to fit under a heading: the longest table that is not divided,
+ *  with its title and header, else a few lines. */
+const UNDER_HEADING = { table: 48, other: 25 };
+
+function heading(w: Writer, level: 1 | 2 | 3, label: string, next: Block | undefined) {
   const { size, gap } = HEADING[level];
   const lineH = size * PT * 1.3;
   // Kept with what follows: a heading alone at the foot of a page is a
   // heading for the next page.
   if (w.y !== MARGIN.top) w.y += gap;
-  w.ensure(lineH + 25);
+  w.ensure(lineH + (next?.t === "table" ? UNDER_HEADING.table : UNDER_HEADING.other));
   if (level <= 2) w.toc.push({ level: level as 1 | 2, label, page: w.page, y: w.y });
   w.text(label, size, "bold");
   if (level === 1) {
@@ -179,6 +191,8 @@ function keyValue(w: Writer, rows: [string, string][]) {
     theme: "plain",
     styles: { font: FONT, fontStyle: "normal", fontSize: BODY_SIZE, cellPadding: { top: 0.8, bottom: 0.8, left: 0, right: 3 }, textColor: INK },
     columnStyles: { 0: { fontStyle: "bold", cellWidth: 52 } },
+    rowPageBreak: "avoid",
+    ...settingOf([]),
   });
   w.y = lastY(w) + 3;
 }
@@ -187,19 +201,29 @@ function lastY(w: Writer): number {
   return (w.doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY;
 }
 
+const CELL_PADDING = 1.2;
+const MIN_TABLE_SIZE = 5;
+
 function table(w: Writer, block: Extract<Block, { t: "table" }>, env: RenderEnv) {
   const shown = toDisplayTable(block.table, { locale: env.locale, formats: env.formats });
-  if (block.table.title) {
-    w.ensure(18);
-    w.text(block.table.title, BODY_SIZE, "bold");
-    w.y += 1;
-  }
   const columns = shown.headers.length;
   // A wide table is set smaller rather than broken across the page width.
-  const size = columns > 10 ? 6.5 : columns > 7 ? 7.5 : 8.5;
-  const columnStyles: Record<number, { halign?: "right"; cellWidth?: "wrap" }> = {};
+  let size = columns > 10 ? 6.5 : columns > 7 ? 7.5 : 8.5;
+  // Nor is a number broken over two lines: its first half reads as another
+  // one. Where they do not fit side by side the type gets smaller.
+  const longest = shown.headers.map((_, i) => {
+    const numbers = shown.rows.flatMap((row) => row[i].split(/\s+/).filter((word) => /\d/.test(word)));
+    w.font("normal", 1);
+    return Math.max(0, ...numbers.map((word) => w.doc.getTextWidth(word)));
+  });
+  const widths = () => longest.map((width) => width * size + 2 * CELL_PADDING + 0.2);
+  while (size > MIN_TABLE_SIZE && widths().reduce((a, b) => a + b, 0) > w.width) size -= 0.5;
+  const columnStyles: Record<number, { halign?: "right"; cellWidth?: "wrap"; minCellWidth?: number }> = {};
+  widths().forEach((minCellWidth, i) => {
+    if (longest[i] > 0) columnStyles[i] = { minCellWidth };
+  });
   shown.numeric.forEach((numeric, i) => {
-    if (numeric) columnStyles[i] = { halign: "right" };
+    if (numeric) columnStyles[i] = { ...columnStyles[i], halign: "right" };
   });
   // A ply or step number is never broken over two lines - the critical
   // ply's marker would otherwise push its number onto a second one.
@@ -208,13 +232,13 @@ function table(w: Writer, block: Extract<Block, { t: "table" }>, env: RenderEnv)
       columnStyles[i] = { ...columnStyles[i], cellWidth: "wrap" };
     }
   });
-  autoTable(w.doc, {
-    startY: w.y,
+  const set = settingOf(block.table.columns.map((column) => column.notation === true));
+  const options: UserOptions = {
     margin: { ...MARGIN },
     head: [shown.headers],
     body: shown.rows,
     theme: "grid",
-    styles: { font: FONT, fontStyle: "normal", fontSize: size, cellPadding: 1.2, textColor: INK, lineColor: RULE, lineWidth: 0.15 },
+    styles: { font: FONT, fontStyle: "normal", fontSize: size, cellPadding: CELL_PADDING, textColor: INK, lineColor: RULE, lineWidth: 0.15 },
     headStyles: { font: FONT, fontStyle: "bold", fillColor: HEAD_FILL, textColor: INK },
     columnStyles,
     // A number column's header sits over its numbers, at the right.
@@ -223,8 +247,86 @@ function table(w: Writer, block: Extract<Block, { t: "table" }>, env: RenderEnv)
     },
     // The header row is repeated on every page the table runs onto.
     showHead: "everyPage",
-  });
+    rowPageBreak: "avoid",
+    ...set,
+  };
+  // Laid out once to know its rows, then put where they fit.
+  const layout = __createTable(w.doc, options);
+  const heights = layout.body.map((row) => row.height);
+  const titleH = block.table.title ? BODY_SIZE * PT * 1.35 + 1 : 0;
+  const above = titleH + layout.getHeadHeight(layout.columns);
+  const emptyPage = w.bottom - MARGIN.top - above;
+  let room = w.bottom - w.y - above;
+  let here = rowsOnThisPage(heights, room, emptyPage);
+  if (here === 0 && heights.length > 0) {
+    w.newPage();
+    room = emptyPage;
+    here = rowsOnThisPage(heights, room, emptyPage);
+  }
+  if (block.table.title) {
+    w.text(block.table.title, BODY_SIZE, "bold");
+    w.y += 1;
+  }
+  // Rows kept for the next page: the margin that leaves them out holds for
+  // every page, so only where the next one is the last.
+  const sum = (rows: number[]) => rows.reduce((a, b) => a + b, 0);
+  const spare = Math.max(0, room - sum(heights.slice(0, here)) - 0.1);
+  const last = here < heights.length && sum(heights.slice(here)) <= emptyPage - spare;
+  autoTable(w.doc, { ...options, startY: w.y, margin: { ...MARGIN, bottom: MARGIN.bottom + (last ? spare : 0) } });
   w.y = lastY(w) + 4;
+}
+
+/** Index size and drop, and the bar over a mean, in parts of the type size. */
+const INDEX_SIZE = 0.72;
+const INDEX_DROP = 0.16;
+const BAR = { lower: 0.62, upper: 0.8, width: 0.05 };
+
+/** Sets the notation, indices in the marked columns only: the library writes plain text
+ *  only, so the cell's own is held back and drawn in pieces. */
+function settingOf(marked: boolean[]): Pick<UserOptions, "willDrawCell" | "didDrawCell"> {
+  let held: string[] | null = null;
+  let indices = false;
+  return {
+    willDrawCell: ({ cell, column }: CellHookData) => {
+      held = null;
+      indices = marked[column.index] ?? false;
+      if (!cell.text.some((line) => notationPieces(line, indices).some((p) => p.sub || p.bar))) return;
+      held = cell.text;
+      cell.text = [];
+    },
+    didDrawCell: ({ cell, doc }: CellHookData) => {
+      if (!held) return;
+      const pdf = doc as jsPDF;
+      cell.text = held;
+      const size = cell.styles.fontSize;
+      const em = size * PT;
+      const measured = held.map((line) =>
+        notationPieces(line, indices).map((piece) => {
+          pdf.setFontSize(piece.sub ? size * INDEX_SIZE : size);
+          return { ...piece, width: pdf.getTextWidth(piece.text) };
+        }),
+      );
+      const { x: anchor, y } = cell.getTextPos();
+      measured.forEach((pieces, i) => {
+        const width = pieces.reduce((a, p) => a + p.width, 0);
+        let x = cell.styles.halign === "right" ? anchor - width : anchor;
+        // The baseline the library uses for the cells beside it.
+        const baseline = y + em * 0.85 + i * em * pdf.getLineHeightFactor();
+        for (const piece of pieces) {
+          pdf.setFontSize(piece.sub ? size * INDEX_SIZE : size);
+          pdf.text(piece.text, x, baseline + (piece.sub ? em * INDEX_DROP : 0));
+          if (piece.bar) {
+            const top = baseline - em * (/[acemnorsuvwxz]/.test(piece.text) ? BAR.lower : BAR.upper);
+            pdf.setDrawColor(...INK).setLineWidth(em * BAR.width);
+            pdf.line(x + em * 0.04, top, x + piece.width - em * 0.04, top);
+          }
+          x += piece.width;
+        }
+      });
+      pdf.setFontSize(size).setDrawColor(...RULE).setLineWidth(0.15);
+      held = null;
+    },
+  };
 }
 
 async function figure(w: Writer, block: Extract<Block, { t: "figure" }>, env: RenderEnv) {
@@ -301,12 +403,13 @@ async function formula(w: Writer, block: Extract<Block, { t: "formula" }>, env: 
   w.y += 2.5;
 }
 
-async function blockOut(w: Writer, block: Block, env: RenderEnv, doc: ReportDoc) {
+async function blockOut(w: Writer, block: Block, next: Block | undefined, env: RenderEnv, doc: ReportDoc) {
   switch (block.t) {
     case "heading":
-      heading(w, block.level, block.text);
+      heading(w, block.level, block.text, next);
       return;
     case "paragraph":
+      w.together(block.text, BODY_SIZE);
       w.text(block.text, BODY_SIZE, "normal", block.muted ? MUTED : INK);
       w.y += 2;
       return;
@@ -474,14 +577,15 @@ export async function renderPdf(doc: ReportDoc, env: RenderEnv): Promise<Uint8Ar
   const total = doc.sections.length;
   for (const [index, section] of doc.sections.entries()) {
     w.newPage();
-    heading(w, 1, `${index + 1}  ${section.title}`);
+    heading(w, 1, `${index + 1}  ${section.title}`, section.blocks[0]);
     let sub = 0;
-    for (const block of section.blocks) {
+    for (const [i, block] of section.blocks.entries()) {
+      const next = section.blocks[i + 1];
       if (block.t === "heading" && block.level === 2) {
         sub += 1;
-        await blockOut(w, { ...block, text: `${index + 1}.${sub}  ${block.text}` }, env, doc);
+        await blockOut(w, { ...block, text: `${index + 1}.${sub}  ${block.text}` }, next, env, doc);
       } else {
-        await blockOut(w, block, env, doc);
+        await blockOut(w, block, next, env, doc);
       }
     }
     env.onProgress?.(index + 1, total);

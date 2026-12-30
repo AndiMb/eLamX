@@ -49,7 +49,7 @@ export function comparisonSection(collected: CollectedResults, ctx: ReportContex
         ec.g_simple,
         ec.nuxy_simple,
         undetermined ? t("strength.undetermined") : toMetric(governing.rf.minimal_reserve_factor, ctx.metric),
-        !undetermined ? String(c.clt.layer_results[critical].layer_number) : null,
+        !undetermined && Number.isFinite(governing.rf.minimal_reserve_factor) ? String(c.clt.layer_results[critical].layer_number) : null,
       ];
     }),
   };
