@@ -6,6 +6,9 @@ use crate::Error;
 
 const MAX_STEPS: usize = 250;
 const TOLERANCE: f64 = 1e-5;
+/// A positive factor worth knowing shows by this step. Under loads that only pull
+/// the iteration would otherwise go on to the end and find nothing.
+const GIVE_UP: usize = 60;
 
 /// Smallest positive factors of (K + lambda G) x = 0 with their shapes, at most
 /// `count`. Iterates for 1/lambda in the inner product of K.
@@ -57,6 +60,9 @@ pub fn buckling(
         let exhausted = norm <= 1e-12 * scale;
         if exhausted || step == limit || (step >= count + 4 && step % 3 == 0) {
             let (converged, enough) = ritz(&alpha, &beta, norm, count);
+            if step >= GIVE_UP && !enough && converged.is_empty() && !exhausted && !any_positive(&alpha, &beta) {
+                return Err(Error::NotConverged);
+            }
             if enough || exhausted || (step == limit && !converged.is_empty()) {
                 return Ok(converged.into_iter().map(|(theta, s)| (1.0 / theta, combine(&q, &s))).collect());
             }
@@ -64,6 +70,17 @@ pub fn buckling(
         beta.push(norm);
     }
     Err(Error::NotConverged)
+}
+
+/// Whether any eigenvalue of the tridiagonal matrix is positive: whether a pivot of
+/// its elimination is.
+fn any_positive(alpha: &[f64], beta: &[f64]) -> bool {
+    let mut pivot = alpha[0];
+    alpha[1..].iter().zip(beta).any(|(a, b)| {
+        let before = pivot;
+        pivot = a - b * b / before;
+        !(before < 0.0)
+    }) || !(pivot < 0.0)
 }
 
 type Pairs = Vec<(f64, Vec<f64>)>;

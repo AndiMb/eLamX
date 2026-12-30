@@ -18,7 +18,7 @@ mod lanczos;
 pub mod model;
 
 pub use element::{Material, Ply};
-pub use model::{solve, Edge, Input, Output, Pressure};
+pub use model::{solve, Edge, Input, Output, Pressure, Raw};
 
 /// Why there is no solution.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
