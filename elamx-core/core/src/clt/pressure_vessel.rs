@@ -84,9 +84,12 @@ pub struct PressureVesselResult {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum PressureVesselError {
-    /// A mean radius of zero or less is not a vessel; the hoop strain divides
-    /// by it.
+    /// An inner radius of zero or less is not a vessel: with a wall thicker
+    /// than the radius the load turns its sign or grows without bound. Holds
+    /// the inner radius.
     NonPositiveRadius(f64),
+    /// The pressure is not a finite number.
+    InvalidPressure(f64),
     Layer(LayerResultError),
 }
 
@@ -94,7 +97,10 @@ impl std::fmt::Display for PressureVesselError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PressureVesselError::NonPositiveRadius(r) => {
-                write!(f, "mean radius must be positive, got {r}")
+                write!(f, "the inner radius must be positive and finite, got {r}")
+            }
+            PressureVesselError::InvalidPressure(p) => {
+                write!(f, "the pressure is not a finite number: {p}")
             }
             PressureVesselError::Layer(e) => write!(f, "{e}"),
         }
@@ -118,8 +124,13 @@ pub fn calculate(
     input: &PressureVesselInput,
 ) -> Result<PressureVesselResult, PressureVesselError> {
     let mean_radius = input.mean_radius(lam.tges());
-    if !(mean_radius > 0.0) {
-        return Err(PressureVesselError::NonPositiveRadius(mean_radius));
+    let inner_radius = mean_radius - lam.tges() / 2.0;
+    // Not from the difference: for an inner radius it is rounded.
+    if !(mean_radius > lam.tges() / 2.0 && inner_radius.is_finite()) {
+        return Err(PressureVesselError::NonPositiveRadius(inner_radius));
+    }
+    if !input.pressure.is_finite() {
+        return Err(PressureVesselError::InvalidPressure(input.pressure));
     }
 
     let mut loads = Loads {

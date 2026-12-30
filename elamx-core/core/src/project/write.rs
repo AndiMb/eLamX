@@ -263,7 +263,19 @@ fn write_clt_input(
     keep_hygrothermal_constant: bool,
     out: &mut String,
 ) {
-    write_loads(l, 16, out);
+    // What could not be calculated is NaN. It is worked out again when the file
+    // is opened, and no program could read it there.
+    let solved = |v: f64| if v.is_nan() { 0.0 } else { v };
+    let l = Loads {
+        n_x: solved(l.n_x),
+        n_y: solved(l.n_y),
+        n_xy: solved(l.n_xy),
+        m_x: solved(l.m_x),
+        m_y: solved(l.m_y),
+        m_xy: solved(l.m_xy),
+        ..*l
+    };
+    write_loads(&l, 16, out);
     for (i, use_strain) in use_strain.iter().enumerate() {
         tag(out, 16, &format!("useStrain{i}"), &use_strain.to_string());
     }
@@ -280,7 +292,7 @@ fn write_clt_input(
         ("kappa_y", s.kappa_y),
         ("kappa_xy", s.kappa_xy),
     ] {
-        tag(out, 16, name, &num(value));
+        tag(out, 16, name, &num(solved(value)));
     }
 }
 

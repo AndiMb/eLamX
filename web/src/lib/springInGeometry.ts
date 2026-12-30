@@ -36,6 +36,7 @@ export type Outline = [number, number][];
  * over it.
  */
 const POINTS_PER_QUARTER = 20;
+const MAX_SEGMENTS = 1000;
 
 /**
  * One outline, at the given turn angle.
@@ -49,7 +50,10 @@ export function springInOutline({ angle, radius, thickness }: SpringInOutlineInp
 
   // At least one segment even for a zero angle, which is what `(int)(x) + 1`
   // gives in the Java and what keeps the loop below well defined.
-  const segments = Math.floor(sweep / (Math.PI / 2 / POINTS_PER_QUARTER)) + 1;
+  // Bounded, and by size alone: a negative angle bends the other way, and a
+  // mistyped one of a billion degrees must not freeze the page.
+  const segments =
+    Math.floor(Math.min(Math.abs(sweep) / (Math.PI / 2 / POINTS_PER_QUARTER), MAX_SEGMENTS)) + 1;
   const step = sweep / segments;
 
   // Both arcs share a centre - the outer surface is `thickness/2` outside the

@@ -212,13 +212,14 @@ pub enum SpringInError {
     /// Half the laminate is thicker than the bend radius, so the inner surface
     /// would have to curve the wrong way.
     RadiusTooSmall { radius: f64, half_thickness: f64 },
-    /// `1 + alpha_thick * delta_t` came out zero.
+    /// `1 + alpha_thick * delta_t` came out zero or less: the thickness would
+    /// have shrunk to nothing.
     ///
-    /// Only reachable with a through-thickness coefficient some thousand times
-    /// the physical one, but the Java divides by it unguarded and would report
-    /// an infinite angle.
+    /// Only reachable with a through-thickness coefficient some hundred times
+    /// the physical one. eLamX before 3.3 divided by it and reported an
+    /// infinite angle, or one of the wrong sign.
     DegenerateThermalTerm { alphat_thick: f64, delta_t: f64 },
-    /// `1 + eps_thickness` came out zero, for the same reason.
+    /// `1 + eps_thickness` came out zero or less, likewise.
     DegenerateChemicalTerm { eps_thickness: f64 },
     /// An input is not a finite number, or the result is not.
     NotFinite,
@@ -241,11 +242,11 @@ impl std::fmt::Display for SpringInError {
             ),
             SpringInError::DegenerateThermalTerm { alphat_thick, delta_t } => write!(
                 f,
-                "1 + alpha_thick * delta_T is zero (alpha_thick = {alphat_thick} 1/K, delta_T = {delta_t} K), so the model has no finite answer"
+                "1 + alpha_thick * delta_T is not positive: the thickness would shrink to nothing (alpha_thick = {alphat_thick} 1/K, delta_T = {delta_t} K), so the model has no finite answer"
             ),
             SpringInError::DegenerateChemicalTerm { eps_thickness } => write!(
                 f,
-                "1 + the through-thickness cure shrinkage is zero (eps = {eps_thickness}), so the model has no finite answer"
+                "1 + the through-thickness cure shrinkage is not positive: the thickness would shrink to nothing (eps = {eps_thickness}), so the model has no finite answer"
             ),
         }
     }
@@ -285,7 +286,7 @@ pub fn calculate(
     let delta_t = input.base_temp - input.hardening_temp;
 
     let denominator = 1.0 + input.alphat_thick * delta_t;
-    if denominator == 0.0 {
+    if denominator <= 0.0 {
         return Err(SpringInError::DegenerateThermalTerm {
             alphat_thick: input.alphat_thick,
             delta_t,
@@ -294,7 +295,7 @@ pub fn calculate(
     let thermal = (alpha_circumferential - input.alphat_thick) * delta_t / denominator;
 
     if let SpringInModel::EnhancedRadford { eps_thickness, .. } = input.model {
-        if 1.0 + eps_thickness == 0.0 {
+        if 1.0 + eps_thickness <= 0.0 {
             return Err(SpringInError::DegenerateChemicalTerm { eps_thickness });
         }
     }
