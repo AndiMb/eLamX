@@ -1,11 +1,15 @@
+import type { ReactNode } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { useParams } from "react-router-dom";
 import { Spline, Droplet } from "lucide-react";
 import { fibresAtom, matricesAtom, dependentMaterialsAtom } from "../store/micromechanicsAtoms";
-import { Quantity } from "../components/Quantity";
+import { CheckSummary, Property, PropertyList } from "../components/PropertyList";
+import { Info } from "../components/Info";
+import { Sym } from "../components/Sym";
 import { BackLink } from "../components/BackLink";
-import { useLocale, useT } from "../i18n";
-import { formatSignificant } from "../lib/numberFormat";
+import { useT, type MessageKey } from "../i18n";
+import { fibreChecks, matrixChecks } from "../lib/materialChecks";
+import type { QuantityCategory } from "../lib/units";
 import type { FibreDto, MatrixMaterialDto } from "../lib/types";
 
 // The fibre and the matrix pages.
@@ -33,31 +37,54 @@ export function FibrePage() {
   const rename = (name: string) =>
     setFibres((list) => list.map((f) => (f.id === fibre.id ? { ...f, name } : f)));
 
+  const checks = fibreChecks(fibre);
+  const row = (
+    key: Exclude<keyof typeof fibre, "id" | "name">,
+    name: MessageKey,
+    symbol: ReactNode,
+    category: QuantityCategory,
+    signed?: boolean,
+  ) => (
+    <Property
+      name={t(name)}
+      symbol={symbol}
+      category={category}
+      signed={signed}
+      value={fibre[key]}
+      onChange={(v) => update(key, v)}
+      check={checks.find((c) => c.field === key)}
+    />
+  );
+
   return (
     <>
       <BackLink to="/" label={t("tree.title")} />
       <h1 className="visually-hidden">{fibre.name}</h1>
+      <CheckSummary checks={checks} />
 
       <section className="panel">
         <h2>
           <Spline size={16} strokeWidth={1.75} />
           {t("fibre.properties")}
+          <Info about={t("fibre.properties")}>{t("fibre.hint")}</Info>
         </h2>
-        <p className="hint">{t("fibre.hint")}</p>
-        <label className="material-name compact">
-          {t("common.name")}
-          <input type="text" value={fibre.name} onChange={(e) => rename(e.target.value)} />
-        </label>
-        <div className="field-grid">
-          <Field label={<>E<sub>&#8741;</sub></>} category="stiffness" value={fibre.e_par} onChange={(v) => update("e_par", v)} />
-          <Field label={<>E<sub>&perp;</sub></>} category="stiffness" value={fibre.e_nor} onChange={(v) => update("e_nor", v)} />
-          <Field label={<>&nu;<sub>12</sub></>} category="poissonRatio" value={fibre.nue12} onChange={(v) => update("nue12", v)} />
-          <Field label={<>G</>} category="stiffness" value={fibre.g} onChange={(v) => update("g", v)} />
-          <Field label={<>&rho;</>} category="density" value={fibre.rho} onChange={(v) => update("rho", v)} />
-          <Field label={<>&alpha;<sub>T,&#8741;</sub></>} category="thermalExpansion" value={fibre.alpha_t_par} onChange={(v) => update("alpha_t_par", v)} />
-          <Field label={<>&alpha;<sub>T,&perp;</sub></>} category="thermalExpansion" value={fibre.alpha_t_nor} onChange={(v) => update("alpha_t_nor", v)} />
-          <Field label={<>&beta;<sub>&#8741;</sub></>} category="hygralExpansion" value={fibre.beta_par} onChange={(v) => update("beta_par", v)} />
-          <Field label={<>&beta;<sub>&perp;</sub></>} category="hygralExpansion" value={fibre.beta_nor} onChange={(v) => update("beta_nor", v)} />
+        <div className="constituent-groups">
+          <Group title={t("materialPage.general")}>
+            <NameRow value={fibre.name} onChange={rename} />
+            {row("rho", "materialPage.density", "ρ", "density")}
+          </Group>
+          <Group title={t("materialPage.stiffness")}>
+            {row("e_par", "materialPage.ePar", <Sym base="E" sub="∥" />, "stiffness")}
+            {row("e_nor", "materialPage.eNor", <Sym base="E" sub="⊥" />, "stiffness")}
+            {row("nue12", "materialPage.nue", <Sym base="ν" sub="∥⊥" />, "poissonRatio")}
+            {row("g", "materialPage.g", <Sym base="G" sub="∥⊥" />, "stiffness")}
+          </Group>
+          <Group title={t("materialPage.hygrothermal")}>
+            {row("alpha_t_par", "materialPage.alphaPar", <Sym base="α" sub="T,∥" />, "thermalExpansion", true)}
+            {row("alpha_t_nor", "materialPage.alphaNor", <Sym base="α" sub="T,⊥" />, "thermalExpansion", true)}
+            {row("beta_par", "materialPage.betaPar", <Sym base="β" sub="∥" />, "hygralExpansion", true)}
+            {row("beta_nor", "materialPage.betaNor", <Sym base="β" sub="⊥" />, "hygralExpansion", true)}
+          </Group>
         </div>
         <Dependents id={fibre.id} />
       </section>
@@ -67,7 +94,6 @@ export function FibrePage() {
 
 export function MatrixPage() {
   const t = useT();
-  const locale = useLocale();
   const { matrixId } = useParams<{ matrixId: string }>();
   const [matrices, setMatrices] = useAtom(matricesAtom);
   const matrix = matrices.find((m) => m.id === matrixId);
@@ -79,55 +105,79 @@ export function MatrixPage() {
   const rename = (name: string) =>
     setMatrices((list) => list.map((m) => (m.id === matrix.id ? { ...m, name } : m)));
 
+  const checks = matrixChecks(matrix);
+  const row = (
+    key: Exclude<keyof typeof matrix, "id" | "name">,
+    name: MessageKey,
+    symbol: ReactNode,
+    category: QuantityCategory,
+    signed?: boolean,
+  ) => (
+    <Property
+      name={t(name)}
+      symbol={symbol}
+      category={category}
+      signed={signed}
+      value={matrix[key]}
+      onChange={(v) => update(key, v)}
+      check={checks.find((c) => c.field === key)}
+    />
+  );
+
   const g = matrix.e / (2 * (1 + matrix.nue));
 
   return (
     <>
       <BackLink to="/" label={t("tree.title")} />
       <h1 className="visually-hidden">{matrix.name}</h1>
+      <CheckSummary checks={checks} />
 
       <section className="panel">
         <h2>
           <Droplet size={16} strokeWidth={1.75} />
           {t("matrix.properties")}
+          <Info about={t("matrix.properties")}>{t("matrix.hint")}</Info>
         </h2>
-        <p className="hint">{t("matrix.hint")}</p>
-        <label className="material-name compact">
-          {t("common.name")}
-          <input type="text" value={matrix.name} onChange={(e) => rename(e.target.value)} />
-        </label>
-        <div className="field-grid">
-          <Field label={<>E</>} category="stiffness" value={matrix.e} onChange={(v) => update("e", v)} />
-          <Field label={<>&nu;</>} category="poissonRatio" value={matrix.nue} onChange={(v) => update("nue", v)} />
-          <Field label={<>&rho;</>} category="density" value={matrix.rho} onChange={(v) => update("rho", v)} />
-          <Field label={<>&alpha;<sub>T</sub></>} category="thermalExpansion" value={matrix.alpha} onChange={(v) => update("alpha", v)} />
-          <Field label={<>&beta;</>} category="hygralExpansion" value={matrix.beta} onChange={(v) => update("beta", v)} />
+        <div className="constituent-groups">
+          <Group title={t("materialPage.general")}>
+            <NameRow value={matrix.name} onChange={rename} />
+            {row("rho", "materialPage.density", "ρ", "density")}
+          </Group>
+          <Group title={t("materialPage.stiffness")}>
+            {row("e", "materialPage.e", "E", "stiffness")}
+            {row("nue", "materialPage.nue", "ν", "poissonRatio")}
+            <Property name={t("materialPage.g")} symbol="G" category="stiffness" value={g} />
+            <p className="hint">G = E / (2 (1 + ν))</p>
+          </Group>
+          <Group title={t("materialPage.hygrothermal")}>
+            {row("alpha", "materialPage.alpha", <Sym base="α" sub="T" />, "thermalExpansion", true)}
+            {row("beta", "materialPage.beta", "β", "hygralExpansion", true)}
+          </Group>
         </div>
-        <p className="hint">
-          {t("matrix.derivedG", { value: formatSignificant(g, 5, locale) })}
-        </p>
         <Dependents id={matrix.id} />
       </section>
     </>
   );
 }
 
-function Field({
-  label,
-  category,
-  value,
-  onChange,
-}: {
-  label: React.ReactNode;
-  category: React.ComponentProps<typeof Quantity>["category"];
-  value: number;
-  onChange: (value: number) => void;
-}) {
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <label>
-      <span className="field-label">{label}</span>
-      <Quantity category={category} value={value} onChange={onChange} />
-    </label>
+    <section>
+      <h3>{title}</h3>
+      <PropertyList>{children}</PropertyList>
+    </section>
+  );
+}
+
+function NameRow({ value, onChange }: { value: string; onChange: (name: string) => void }) {
+  const t = useT();
+  return (
+    <div className="property">
+      <label className="property-row text">
+        <span className="property-name">{t("common.name")}</span>
+        <input className="property-text" type="text" value={value} onChange={(e) => onChange(e.target.value)} />
+      </label>
+    </div>
   );
 }
 
