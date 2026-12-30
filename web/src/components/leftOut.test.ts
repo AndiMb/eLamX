@@ -69,7 +69,7 @@ const render = (element: Parameters<typeof renderToStaticMarkup>[0]) =>
 
 async function page(id: string, moduleId: keyof typeof MODULE_VIEWS): Promise<string> {
   const Content = (MODULE_VIEWS[moduleId] as LaminateModule).Content!;
-  await vi.waitFor(() => expect(render(createElement(Content, { laminateId: id } as never))).not.toContain(translate("de", "offline.loadingPage" as never)));
+  await vi.waitFor(() => expect(render(createElement(Content, { laminateId: id } as never))).not.toContain(translate("de", "offline.loadingPage" as never)), 20_000);
   return render(createElement(Content, { laminateId: id } as never));
 }
 

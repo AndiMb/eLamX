@@ -158,7 +158,7 @@ describe("the address of a calculation", () => {
   it("keeps what is typed when the first digit adds the calculation", async () => {
     await act(async () => void (await go("/modules/sandwich")));
     const input = () => page.querySelector<HTMLInputElement>("input[inputmode=decimal]")!;
-    for (let i = 0; i < 100 && !input(); i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+    for (let i = 0; i < 1000 && !input(); i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
     const field = input();
     await act(async () => field.focus());
     const before = field.value;

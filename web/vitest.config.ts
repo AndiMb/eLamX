@@ -23,5 +23,9 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     setupFiles: ["./src/test/setup.ts"],
+    // The first test of a file loads its pages, which takes a small build
+    // server longer than the usual five seconds.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

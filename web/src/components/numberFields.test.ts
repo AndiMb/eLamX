@@ -41,7 +41,7 @@ beforeEach(async () => {
   root = createRoot(page);
   const { Content } = MODULE_VIEWS.buckling as LaminateModule;
   // The page is a file of its own and is fetched first.
-  for (let i = 0; i < 200 && !page.querySelector("label"); i++) {
+  for (let i = 0; i < 2000 && !page.querySelector("label"); i++) {
     await act(async () => {
       root.render(
         createElement(
