@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createStore } from "jotai";
 import { materialsAtom } from "./materialsAtoms";
 import {
+  cancelOptimizationAtom,
   DEFAULT_BUDGET,
   defaultGeneticParameters,
   defaultOptimizationInput,
+  geneticParametersAtom,
   optimizationInputAtom,
   optimizationStateAtom,
   optimizerAtom,
@@ -37,6 +39,39 @@ describe("the optimisation on the batch worker", () => {
       ),
     );
     expect(state.result).toEqual(direct);
+  });
+
+  it("blames the generations, not the full search, when the genetic one runs out", async () => {
+    const store = createStore();
+    const material = defaultMaterial();
+    store.set(materialsAtom, [material]);
+    store.set(optimizationInputAtom, defaultOptimizationInput(material.id));
+    store.set(optimizerAtom, "genetic");
+    store.set(geneticParametersAtom, { ...defaultGeneticParameters(), max_generations: 100_000 });
+    await store.set(runOptimizationAtom);
+    const { status, error } = store.get(optimizationStateAtom);
+    expect(status).toBe("failed");
+    expect(error).toMatch(/Generationen/);
+    expect(error).not.toMatch(/vollständige Suche/);
+  });
+
+  it("does not pass an earlier answer off as the best of a cancelled search", async () => {
+    const store = createStore();
+    const material = defaultMaterial();
+    store.set(materialsAtom, [material]);
+    store.set(optimizationInputAtom, defaultOptimizationInput(material.id));
+    store.set(optimizerAtom, "sequential");
+    await store.set(runOptimizationAtom);
+    const first = store.get(optimizationStateAtom);
+    const second = store.set(runOptimizationAtom);
+    store.set(cancelOptimizationAtom);
+    await second;
+    expect(store.get(optimizationStateAtom)).toEqual({
+      status: "cancelled",
+      result: first.result,
+      outcome: first.outcome,
+      took: first.took,
+    });
   });
 
   it("reports a search the core refuses as failed", async () => {

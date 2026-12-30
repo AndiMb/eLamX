@@ -1,0 +1,160 @@
+import {
+  BOUNDARY_CONDITIONS,
+  RADIUS_TYPES,
+  type BoundaryConditionId,
+  type ConstraintDto,
+  type RadiusTypeId,
+} from "../lib/types";
+import type { ReactNode } from "react";
+import { SafeNumberInput } from "./SafeNumberInput";
+import { Quantity } from "./Quantity";
+import { Sym } from "./Sym";
+import { useT } from "../i18n";
+
+const LOADS = [
+  ["n_x", "n", "x", "N/mm"],
+  ["n_y", "n", "y", "N/mm"],
+  ["n_xy", "n", "xy", "N/mm"],
+  ["m_x", "m", "x", "N"],
+  ["m_y", "m", "y", "N"],
+  ["m_xy", "m", "xy", "N"],
+  ["delta_t", "ΔT", "", "K"],
+  ["delta_h", "Δc", "", undefined],
+] as const;
+
+function Field({ label, children }: { label: ReactNode; children: ReactNode }) {
+  return (
+    <label>
+      <span className="field-label">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** The fields of one requirement of the optimisation, by kind. */
+export function ConstraintEditor({
+  constraint,
+  onChange,
+}: {
+  constraint: ConstraintDto;
+  onChange: (next: ConstraintDto) => void;
+}) {
+  const t = useT();
+
+  if (constraint.kind === "clt") {
+    return (
+      <div className="field-grid">
+        {LOADS.map(([key, base, sub, unit]) => (
+          <Field key={key} label={<Sym base={base} sub={sub} />}>
+            <SafeNumberInput
+              signed
+              unit={unit}
+              value={constraint.loads[key]}
+              onChange={(v) => onChange({ ...constraint, loads: { ...constraint.loads, [key]: v } })}
+            />
+          </Field>
+        ))}
+      </div>
+    );
+  }
+
+  if (constraint.kind === "pressure_vessel") {
+    const set = (patch: Partial<typeof constraint.input>) =>
+      onChange({ ...constraint, input: { ...constraint.input, ...patch } });
+    return (
+      <div className="field-grid">
+        <Field label={t("vessel.pressure")}>
+          <SafeNumberInput unit="MPa" value={constraint.input.pressure} onChange={(pressure) => set({ pressure })} />
+        </Field>
+        <Field label={t("comparison.opt.radius")}>
+          <Quantity category="thickness" value={constraint.input.radius} onChange={(radius) => set({ radius })} />
+        </Field>
+        <label className="wide">
+          <span className="field-label">{t("vessel.radiusType")}</span>
+          <select
+            value={constraint.input.radius_type}
+            onChange={(e) => set({ radius_type: e.target.value as RadiusTypeId })}
+          >
+            {RADIUS_TYPES.map((r) => (
+              <option key={r.id} value={r.id}>
+                {t(r.labelKey)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    );
+  }
+
+  // Buckling and deformation share their plate geometry and edges.
+  const plate = constraint.input;
+  const setPlate = (patch: Record<string, unknown>) =>
+    onChange({ ...constraint, input: { ...plate, ...patch } } as ConstraintDto);
+  const edges = (key: "bc_x" | "bc_y") => (
+    <select value={plate[key]} onChange={(e) => setPlate({ [key]: e.target.value as BoundaryConditionId })}>
+      {BOUNDARY_CONDITIONS.map((bc) => (
+        <option key={bc} value={bc}>
+          {bc}: {t(`buckling.bc.${bc}`)}
+        </option>
+      ))}
+    </select>
+  );
+
+  return (
+    <div className="field-grid">
+      <Field label="a (x)">
+        <Quantity category="thickness" value={plate.length} onChange={(v) => setPlate({ length: v })} />
+      </Field>
+      <Field label="b (y)">
+        <Quantity category="thickness" value={plate.width} onChange={(v) => setPlate({ width: v })} />
+      </Field>
+      <Field label={t("buckling.bcX")}>{edges("bc_x")}</Field>
+      <Field label={t("buckling.bcY")}>{edges("bc_y")}</Field>
+      {constraint.kind === "buckling" ? (
+        (["n_x", "n_y", "n_xy"] as const).map((key) => (
+          <Field key={key} label={<Sym base="n" sub={key.slice(2)} />}>
+            <SafeNumberInput signed unit="N/mm" value={constraint.input[key]} onChange={(v) => setPlate({ [key]: v })} />
+          </Field>
+        ))
+      ) : (
+        <>
+          <DeflectionLoad constraint={constraint} setPlate={setPlate} />
+          <Field label={<Sym base="w" sub="zul" />}>
+            <Quantity
+              category="thickness"
+              value={constraint.input.max_displacement_z}
+              onChange={(v) => setPlate({ max_displacement_z: v })}
+            />
+          </Field>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One pressure can be typed in here. Loads taken over from a laminate may be
+ *  several, or points, and are then left as they are. */
+function DeflectionLoad({
+  constraint,
+  setPlate,
+}: {
+  constraint: Extract<ConstraintDto, { kind: "deformation" }>;
+  setPlate: (patch: Record<string, unknown>) => void;
+}) {
+  const t = useT();
+  const { loads } = constraint.input;
+  const only = loads[0];
+  if (loads.length > 1 || only?.kind === "Point") {
+    return <p className="hint">{t("comparison.opt.loads", { count: loads.length })}</p>;
+  }
+  return (
+    <Field label="q">
+      <SafeNumberInput
+        signed
+        unit="MPa"
+        value={only?.force ?? 0}
+        onChange={(force) => setPlate({ loads: [{ kind: "Surface", name: only?.name ?? "q", force }] })}
+      />
+    </Field>
+  );
+}

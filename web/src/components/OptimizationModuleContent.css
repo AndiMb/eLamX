@@ -1,0 +1,157 @@
+.search-question {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: var(--s-3);
+}
+
+.search-add,
+.search-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.search-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.search-angles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 7rem);
+  gap: var(--s-2);
+  margin-bottom: var(--s-3);
+}
+
+.search-angles input,
+.search-angles select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.search-angles .search-line {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.search-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: var(--control-h);
+  cursor: pointer;
+}
+
+.search-check input {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+/* The input card scrolls on a desktop; the button stays in sight there. */
+.search-action {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: var(--s-2) 0;
+  background: var(--surface);
+}
+
+.search-action .search-line {
+  margin: 0 0 var(--s-2);
+}
+
+.search-run {
+  width: 100%;
+  justify-content: center;
+}
+
+.search-result .button-row + .hint {
+  margin-top: var(--s-3);
+}
+
+.search-advanced {
+  margin-top: var(--s-3);
+  border-top: 1px solid var(--border);
+}
+
+.search-advanced > summary {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.search-advanced > summary::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--s-2) 0 4px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.search-advanced[open] > summary::before {
+  transform: rotate(45deg);
+}
+
+.search-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  margin: 0 0 var(--s-2);
+}
+
+.search-line svg {
+  flex: 0 0 auto;
+  margin-top: 2px;
+}
+
+.search-line.warn {
+  color: var(--warn);
+}
+
+.search-line.danger {
+  color: var(--danger);
+}
+
+.search-line.ok svg {
+  color: var(--ok);
+}
+
+.search-stack {
+  margin: 0 0 var(--s-3);
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.search-running-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+}
+
+.search-running progress {
+  width: 100%;
+}
+
+@media (max-width: 1023px) {
+  .search-check,
+  .search-advanced > summary {
+    min-height: var(--touch-min);
+  }
+
+  /* The page scrolls as one, over a navigation bar. */
+  .search-action {
+    position: static;
+  }
+}
