@@ -1,14 +1,15 @@
 import { useRef } from "react";
 import { useAtomValue } from "jotai";
 import { TriangleAlert, X } from "lucide-react";
-import { layerContributionsFamily, layerResultsFamily } from "../store/derivedAtoms";
+import { layerContributionsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily } from "../store/knownReservesAtoms";
 import { failureBodyKey, loadableFailureBodyFamily } from "../store/failureBodyAtoms";
 import { layerStiffnessKey, loadableLayerStiffnessFamily } from "../store/layerStiffnessAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { CRITERIA, ISOTROPIC_CRITERIA, isIsotropic, type CriterionId } from "../lib/types";
 import { formatScientific } from "../lib/numberFormat";
 import { FailureBody3D, type StressMarker } from "./charts/FailureBody3D";
-import { QuantityDisplay } from "./QuantityDisplay";
+import { ReserveValue } from "./ReserveValue";
 import { failureModeLabel, useLocale, useT } from "../i18n";
 import { TableActions } from "./TableActions";
 import { domTableModel } from "../lib/export/domTable";
@@ -30,7 +31,7 @@ export function LayerDetailPanel({
   const t = useT();
   const locale = useLocale();
   const stressTable = useRef<HTMLTableElement>(null);
-  const results = useAtomValue(layerResultsFamily(laminateId));
+  const results = useAtomValue(knownReservesFamily(laminateId))?.layers;
   const contributions = useAtomValue(layerContributionsFamily(laminateId));
   const materials = useAtomValue(materialsAtom);
 
@@ -62,7 +63,8 @@ export function LayerDetailPanel({
       reserveFactor: result.rr_lower.minimal_reserve_factor,
       label: t("common.bottom"),
     },
-  ];
+    // Without a reserve the point would be drawn as one that holds.
+  ].filter((marker) => !Number.isNaN(marker.reserveFactor));
 
   return (
     <section className="panel layer-detail">
@@ -151,7 +153,7 @@ export function LayerDetailPanel({
                     <td key={i}>{formatScientific(value, 3, locale)}</td>
                   ))}
                   <td>
-                    <QuantityDisplay category="reserveFactor" value={rf.minimal_reserve_factor} />
+                    <ReserveValue value={rf.minimal_reserve_factor} />
                   </td>
                   <td>{failureModeLabel(locale, rf.failure_name) || "–"}</td>
                 </tr>

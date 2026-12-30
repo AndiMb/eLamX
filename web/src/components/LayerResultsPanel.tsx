@@ -1,13 +1,15 @@
 import { Fragment, memo, useEffect, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import { Crosshair } from "lucide-react";
-import { layerContributionsFamily, layerResultsFamily } from "../store/derivedAtoms";
+import { layerContributionsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily, materialsByIdAtom } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { criterionName } from "../lib/types";
 import { criticalLayerIndex, governingSurface, isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
 import { formatSignificant, matrixScale, withoutNoise } from "../lib/numberFormat";
 import { plyStateTable } from "../lib/rawData";
 import { QuantityDisplay } from "./QuantityDisplay";
+import { ReserveValue } from "./ReserveValue";
 import { LayerDetailPanel } from "./LayerDetailPanel";
 import { MetricToggle } from "./MetricToggle";
 import { CriterionMatrix } from "./CriterionMatrix";
@@ -28,7 +30,8 @@ const SYMBOLS = { stress: ["σ∥", "σ⊥", "τ"], strain: ["ε∥", "ε⊥", "
 export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
-  const results = useAtomValue(layerResultsFamily(laminateId));
+  const known = useAtomValue(knownReservesFamily(laminateId));
+  const materials = useAtomValue(materialsByIdAtom);
   const contributions = useAtomValue(layerContributionsFamily(laminateId));
   const metric = useAtomValue(failureMetricAtom);
   const [quantity, setQuantity] = useState<"stress" | "strain">("stress");
@@ -40,6 +43,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
     if (selected !== null) detail.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
+  const results = known?.layers;
   if (!results || !contributions || results.length === 0) return null;
   const critical = criticalLayerIndex(results);
   const scale = matrixScale(results.flatMap((r) => [r.sss_upper[quantity], r.sss_lower[quantity]]));
@@ -99,7 +103,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                   const rf = side === "upper" ? r.rr_upper : r.rr_lower;
                   const state = side === "upper" ? r.sss_upper : r.sss_lower;
                   const shown = toMetric(rf.minimal_reserve_factor, metric);
-                  const decides = index === critical && side === governing;
+                  const decides = index === critical && side === governing && !Number.isNaN(rf.minimal_reserve_factor);
                   const className = [
                     side,
                     decides ? "critical" : null,
@@ -137,7 +141,7 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
                       ))}
                       <td className={isFailing(shown, metric) ? "num metric-value failing" : "num metric-value"}>
                         {decides && <Crosshair size={13} aria-label={t("layerResults.critical")} />}
-                        <QuantityDisplay category="reserveFactor" value={shown} />
+                        <ReserveValue value={shown} />
                       </td>
                       <td className="wide-only">{failureModeLabel(locale, rf.failure_name) || "–"}</td>
                       <td className="wide-only widest-only">
@@ -151,6 +155,9 @@ export const LayerResultsPanel = memo(function LayerResultsPanel({ laminateId }:
           })}
         </tbody>
       </table>
+      {known.missing.length > 0 && (
+        <p className="hint">{t("verdict.missingStrengths", { names: known.missing.map((id) => materials[id]?.name ?? "?").join(", ") })}</p>
+      )}
       <p className="hint">{t("layerResults.hint")}</p>
       <CriterionMatrix laminateId={laminateId} />
       <div ref={detail}>

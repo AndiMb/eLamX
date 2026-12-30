@@ -2,11 +2,11 @@ import { memo } from "react";
 import { criterionMatrixFormula, howProps } from "../lib/formulas";
 import { useAtomValue } from "jotai";
 import { CircleDot } from "lucide-react";
-import { layerResultsFamily } from "../store/derivedAtoms";
+import { knownReservesFamily } from "../store/knownReservesAtoms";
 import { failureMetricAtom } from "../store/settingsAtoms";
 import { criterionName, type LayerResultDto } from "../lib/types";
 import { isFailing, METRIC_LABEL_KEYS, toMetric } from "../lib/failureMetric";
-import { QuantityDisplay } from "./QuantityDisplay";
+import { ReserveValue } from "./ReserveValue";
 import { HowWasThisComputed } from "./HowWasThisComputed";
 import { useLocale, useT } from "../i18n";
 import { criterionMatrixTable } from "../lib/tables";
@@ -40,7 +40,7 @@ function governingOf(layer: LayerResultDto): string {
 export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { laminateId: string }) {
   const t = useT();
   const locale = useLocale();
-  const layerResults = useAtomValue(layerResultsFamily(laminateId));
+  const layerResults = useAtomValue(knownReservesFamily(laminateId))?.layers;
   const metric = useAtomValue(failureMetricAtom);
   if (!layerResults || !layerResults.some((l) => l.by_criterion.length > 0)) return null;
 
@@ -98,7 +98,7 @@ export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { l
                       );
                     }
                     const shown = toMetric(rf, metric);
-                    const isGoverning = id === governs;
+                    const isGoverning = id === governs && !Number.isNaN(rf);
                     const classes = ["numeric", isGoverning ? "governing" : null, isFailing(shown, metric) ? "failing" : null]
                       .filter(Boolean)
                       .join(" ");
@@ -107,7 +107,7 @@ export const CriterionMatrix = memo(function CriterionMatrix({ laminateId }: { l
                         {isGoverning && (
                           <CircleDot size={11} className="governing-mark" aria-label={t("criterionMatrix.governing")} />
                         )}
-                        <QuantityDisplay category="reserveFactor" value={shown} />
+                        <ReserveValue value={shown} />
                       </td>
                     );
                   })}
