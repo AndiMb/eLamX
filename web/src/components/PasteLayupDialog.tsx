@@ -33,6 +33,13 @@ const ERROR_KEYS: Record<LayupError, MessageKey> = {
   count: "paste.error.count",
 };
 
+/** Ids for the preview: the same ones at every render, unlike those of the
+ *  plies that are applied. */
+function numberedIds(): () => string {
+  let n = 0;
+  return () => `preview-${n++}`;
+}
+
 /**
  * What a paste would insert, shown before it happens (F1.4): how many plies
  * and how thick, what could not be read, and - for material names this
@@ -87,13 +94,12 @@ export function PasteLayupDialog({
   const symmetricChoice = parsed?.symmetric ? keepSymmetric && laminateEmpty : false;
   let preview: { layers: LayerRow[]; newMaterials: MaterialDto[] } | null = null;
   if (parsed) {
-    let n = 0;
     preview = resolvePaste(parsed, {
       materials,
       defaults,
       mapping: effectiveMapping,
       keepSymmetric: symmetricChoice,
-      newId: () => `preview-${n++}`,
+      newId: numberedIds(),
       plyName: (i) => t("default.layerName", { nr: i + 1 }),
     });
   }
