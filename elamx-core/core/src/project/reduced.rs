@@ -426,6 +426,8 @@ fn read_laminate(
                     target.bucklings.push(NamedBuckling {
                         name: format!("{analysis_name} Dtilde-option"),
                         input: BucklingInput {
+                            ansatz: crate::plate::Ansatz::Beam,
+                            stiffeners_carry_load: false,
                             d_matrix: DMatrixKind::DTilde,
                             ..input
                         },
@@ -526,6 +528,8 @@ fn read_buckling(
     case.require(3)?;
     let mut given = Vec::new();
     let mut input = BucklingInput {
+        ansatz: crate::plate::Ansatz::Beam,
+        stiffeners_carry_load: false,
         n_x: case.loads.n_x,
         n_y: case.loads.n_y,
         n_xy: case.loads.n_xy,

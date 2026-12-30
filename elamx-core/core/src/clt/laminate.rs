@@ -407,10 +407,7 @@ impl CltLaminate {
 
     /// Mass moments of inertia, only defined for symmetric laminates (matches
     /// the Java original, which returns `null` otherwise).
-    pub fn mass_moments(&self) -> Option<MassMoments> {
-        if !self.is_symmetric {
-            return None;
-        }
+    pub fn mass_moments(&self) -> MassMoments {
         let mut i0 = 0.0;
         let mut i1 = 0.0;
         let mut i2 = 0.0;
@@ -422,7 +419,7 @@ impl CltLaminate {
             i1 += temp * zm;
             i2 += temp * (t * t / 12.0 + zm * zm);
         }
-        Some(MassMoments { i0, i1, i2 })
+        MassMoments { i0, i1, i2 }
     }
 }
 

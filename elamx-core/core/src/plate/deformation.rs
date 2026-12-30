@@ -9,12 +9,12 @@
 //! unlike a buckling mode, which only has a shape.
 
 use super::boundary::{Ansatz, Boundary, BoundaryCondition};
-use super::boundary_tables::MAX_TERMS;
 use super::dmatrix::DMatrixKind;
-use super::ritz::{add_plate_stiffness, surface, SurfaceScale};
-use super::stiffener::{add_stiffener_stiffness, Stiffener};
+use super::ritz::{assemble, plate_stiffness, surface, SurfaceScale};
+use super::stiffener::{stiffness_terms, Stiffener};
+use super::system::{shape_rows, PlateError, PlateGeometry, RitzBlocks};
 use crate::clt::CltLaminate;
-use crate::mathtools;
+use crate::mathtools::{EigenError, SquareMatrix};
 use serde::{Deserialize, Serialize};
 
 /// A load acting normal to the plate.
@@ -105,6 +105,11 @@ pub struct DeformationInput {
     /// Ritz terms in x and y.
     pub m: usize,
     pub n: usize,
+    /// Which shape functions carry the deflection. Files and requests written
+    /// before there was a choice are calculated with the beam modes they were
+    /// made for.
+    #[serde(default)]
+    pub ansatz: Ansatz,
     pub d_matrix: DMatrixKind,
     pub loads: Vec<NamedLoad>,
     /// Beam stiffeners glued to the plate - see plate::stiffener. Defaulted on
@@ -112,11 +117,6 @@ pub struct DeformationInput {
     /// still reads as a plate without any.
     #[serde(default)]
     pub stiffeners: Vec<Stiffener>,
-    /// Which functions the deflection is made of. Requests and files from
-    /// before the choice existed mean the beam functions.
-    #[serde(default)]
-    #[cfg_attr(feature = "ts", ts(optional, as = "Option<Ansatz>"))]
-    pub ansatz: Ansatz,
     /// The deflection this plate is allowed, in mm.
     ///
     /// Nothing in the deformation analysis itself reads it - it is a limit, not
@@ -131,21 +131,54 @@ pub struct DeformationInput {
     pub max_displacement_z: f64,
 }
 
+impl DeformationInput {
+    /// Where the point loads act, from the plate's centre.
+    fn point_loads(&self) -> Vec<[f64; 2]> {
+        self.loads
+            .iter()
+            .filter_map(|load| match load.load {
+                TransverseLoad::Point { x, y, .. } => Some([x, y]),
+                TransverseLoad::Surface { .. } => None,
+            })
+            .collect()
+    }
+
+    fn geometry<'a>(&'a self, point_loads: &'a [[f64; 2]]) -> PlateGeometry<'a> {
+        PlateGeometry {
+            length: self.length,
+            width: self.width,
+            bc_x: self.bc_x,
+            bc_y: self.bc_y,
+            ansatz: self.ansatz,
+            stiffeners: &self.stiffeners,
+            point_loads,
+        }
+    }
+
+    /// The shape functions coefficients of m x n terms belong to.
+    pub(super) fn boundaries(&self, m: usize, n: usize) -> Result<(Boundary, Boundary), PlateError> {
+        let points = self.point_loads();
+        let geometry = self.geometry(&points);
+        geometry.check(m, n)?;
+        Ok(geometry.boundaries(m, n))
+    }
+}
+
 impl Default for DeformationInput {
     fn default() -> Self {
-        // Mirrors DeformationInput's Java constructor, with one surface load
-        // so that the analysis has something to do.
+        // What a new analysis starts with, plus one surface load so that it
+        // has something to do.
         DeformationInput {
             length: 500.0,
             width: 500.0,
             bc_x: BoundaryCondition::SimplySimply,
             bc_y: BoundaryCondition::SimplySimply,
-            m: 10,
-            n: 10,
+            m: Ansatz::Legendre.default_terms(),
+            n: Ansatz::Legendre.default_terms(),
+            ansatz: Ansatz::Legendre,
             d_matrix: DMatrixKind::Standard,
             loads: vec![NamedLoad::surface("q", 0.01)],
             stiffeners: Vec::new(),
-            ansatz: Ansatz::Beam,
             max_displacement_z: 0.0,
         }
     }
@@ -170,93 +203,125 @@ pub struct DeformationResult {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DeformationError {
-    TermCountOutOfRange { m: usize, n: usize, max: usize },
-    NonPositiveDimensions { length: f64, width: f64 },
+    Plate(PlateError),
     /// No load at all: the plate simply does not move, and reporting a field
     /// of zeros as a result would suggest it was computed from something.
     NoLoad,
+    /// A load or its position is infinite or not a number.
+    LoadNotFinite,
     /// The stiffness matrix could not be factorised - a plate whose edges are
     /// all free has rigid-body motions and no unique deflection.
     Singular,
+    Solver(EigenError),
 }
 
 impl std::fmt::Display for DeformationError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DeformationError::TermCountOutOfRange { m, n, max } => {
-                write!(f, "term counts m={m}, n={n} must be within 1..={max}")
-            }
-            DeformationError::NonPositiveDimensions { length, width } => {
-                write!(f, "plate dimensions must be positive, got {length} x {width}")
-            }
+            DeformationError::Plate(e) => write!(f, "{e}"),
             DeformationError::NoLoad => write!(f, "no transverse load acts on the plate"),
+            DeformationError::LoadNotFinite => {
+                write!(f, "a load or its position is not a finite number")
+            }
             DeformationError::Singular => {
                 write!(f, "the plate is not supported enough to have a unique deflection")
             }
+            DeformationError::Solver(e) => write!(f, "{e}"),
         }
     }
 }
 
 impl std::error::Error for DeformationError {}
 
+impl From<PlateError> for DeformationError {
+    fn from(e: PlateError) -> Self {
+        DeformationError::Plate(e)
+    }
+}
+
 /// Grid resolution of the sampled deflection field.
 const SURFACE_SAMPLES: usize = 41;
+
+/// A plate under its loads, ready for one laminate after the other - see
+/// [`super::buckling::BucklingProblem`].
+pub struct DeformationProblem<'a> {
+    input: &'a DeformationInput,
+    bx: Boundary,
+    by: Boundary,
+    blocks: RitzBlocks,
+    load: Vec<f64>,
+}
+
+impl<'a> DeformationProblem<'a> {
+    pub fn new(input: &'a DeformationInput) -> Result<Self, DeformationError> {
+        let points = input.point_loads();
+        let geometry = input.geometry(&points);
+        geometry.check(input.m, input.n)?;
+        if geometry.is_movable() {
+            return Err(PlateError::Movable.into());
+        }
+        let finite = input.loads.iter().all(|load| match load.load {
+            TransverseLoad::Surface { force } => force.is_finite(),
+            TransverseLoad::Point { x, y, force } => x.is_finite() && y.is_finite() && force.is_finite(),
+        });
+        if !finite {
+            return Err(DeformationError::LoadNotFinite);
+        }
+        let (bx, by) = geometry.boundaries(input.m, input.n);
+        let mut load = vec![0.0; input.m * input.n];
+        for named in &input.loads {
+            named.load.add(&mut load, input.m, input.n, &bx, &by);
+        }
+        if load.iter().all(|v| *v == 0.0) {
+            return Err(DeformationError::NoLoad);
+        }
+        let blocks = RitzBlocks::new(&geometry, &bx, &by);
+        Ok(DeformationProblem { input, bx, by, blocks, load })
+    }
+
+    /// The stiffness matrix K of `K a = f`.
+    pub fn stiffness(&self, laminate: &CltLaminate) -> SquareMatrix {
+        let mut terms = plate_stiffness(&self.input.d_matrix.matrix(laminate), &self.bx, &self.by);
+        terms.extend(stiffness_terms(&self.input.stiffeners, &self.bx, &self.by));
+        assemble(&terms, self.input.m, self.input.n)
+    }
+
+    /// The load vector f.
+    pub fn load(&self) -> &[f64] {
+        &self.load
+    }
+
+    pub fn calculate(&self, laminate: &CltLaminate) -> Result<DeformationResult, DeformationError> {
+        let solution = self.blocks.solve(&self.stiffness(laminate), &self.load).map_err(|e| match e {
+            EigenError::NotPositiveDefinite { .. } => DeformationError::Singular,
+            other => DeformationError::Solver(other),
+        })?;
+        Ok(evaluate(laminate, self.input, shape_rows(&solution, self.input.n), &self.bx, &self.by))
+    }
+}
 
 /// Solves `K a = f` for the plate's deflection under `input`.
 pub fn calculate(
     laminate: &CltLaminate,
     input: &DeformationInput,
 ) -> Result<DeformationResult, DeformationError> {
-    if input.m < 1 || input.n < 1 || input.m > MAX_TERMS || input.n > MAX_TERMS {
-        return Err(DeformationError::TermCountOutOfRange {
-            m: input.m,
-            n: input.n,
-            max: MAX_TERMS,
-        });
-    }
-    if !(input.length > 0.0) || !(input.width > 0.0) {
-        return Err(DeformationError::NonPositiveDimensions {
-            length: input.length,
-            width: input.width,
-        });
-    }
-    if input.loads.is_empty() {
-        return Err(DeformationError::NoLoad);
-    }
+    DeformationProblem::new(input)?.calculate(laminate)
+}
 
-    let bx = Boundary::new(input.bc_x, input.length);
-    let by = Boundary::new(input.bc_y, input.width);
-    let size = input.m * input.n;
-
-    let d = input.d_matrix.matrix(laminate);
-    let mut k = vec![vec![0.0; size]; size];
-    add_plate_stiffness(&mut k, &d, input.m, input.n, &bx, &by);
-    add_stiffener_stiffness(&mut k, &input.stiffeners, input.m, input.n, &bx, &by);
-
-    let mut f = vec![0.0; size];
-    for load in &input.loads {
-        load.load.add(&mut f, input.m, input.n, &bx, &by);
-    }
-    if f.iter().all(|v| *v == 0.0) {
-        return Err(DeformationError::NoLoad);
-    }
-
-    let solution = mathtools::solve_ab_cholesky(&k, &f);
-    if solution.iter().any(|v| !v.is_finite()) {
-        return Err(DeformationError::Singular);
-    }
-
-    // Back into the (i in x, j in y) grid the shared evaluator expects.
-    let coefficients: Vec<Vec<f64>> = (0..input.m)
-        .map(|i| (0..input.n).map(|j| solution[i * input.n + j]).collect())
-        .collect();
-
+/// The deflection surface and its extremes from the solved coefficients.
+fn evaluate(
+    laminate: &CltLaminate,
+    input: &DeformationInput,
+    coefficients: Vec<Vec<f64>>,
+    bx: &Boundary,
+    by: &Boundary,
+) -> DeformationResult {
     let field = surface(
         &coefficients,
         input.length,
         input.width,
-        &bx,
-        &by,
+        bx,
+        by,
         SURFACE_SAMPLES,
         SURFACE_SAMPLES,
         SurfaceScale::Absolute,
@@ -278,14 +343,14 @@ pub fn calculate(
         }
     }
 
-    Ok(DeformationResult {
+    DeformationResult {
         coefficients,
         surface: field,
         max_deflection,
         max_at,
         min_deflection,
         symmetry_warning: input.d_matrix.needs_symmetric_laminate() && !laminate.is_symmetric(),
-    })
+    }
 }
 
 #[cfg(test)]
@@ -323,104 +388,44 @@ mod tests {
             m: 12,
             n: 12,
             d_matrix: DMatrixKind::Standard,
+            ansatz: Ansatz::Legendre,
             loads: vec![load],
             stiffeners: Vec::new(),
             max_displacement_z: 0.0,
-        ..Default::default()
         }
     }
 
-    /// How much of the `wx` cancellation actually reaches a reported number.
-    ///
-    /// The accuracy note on `Boundary::wx` measures the SHAPE FUNCTIONS: for a
-    /// clamped edge the far-edge value degrades from about term 10, reaching
-    /// the size of the function itself by term 20. What it does not say is how
-    /// much of that survives into a field, because the Ritz coefficients
-    /// weight the terms and fall off with the term index. That was left
-    /// unmeasured when the shape functions were deliberately kept as they are;
-    /// this is the measurement.
-    ///
-    /// The probe is the clamped edge itself, where the plate cannot move and
-    /// cannot tilt: every millimetre and every radian reported there is
-    /// contamination. Two orders are measured because each derivative
-    /// multiplies the high terms by cv/a, and the curvatures - and through
-    /// them every layer stress the module reports - are one order further up
-    /// again.
-    ///
-    /// Measured on Windows/MSVC:
-    ///
-    /// | terms | w / w_max | a * w_x / w_max |
-    /// | --- | --- | --- |
-    /// | 10 (the default) | 2e-7 | 6e-6 |
-    /// | 20 (the maximum) | 4e-5 | 1e-3 |
-    ///
-    /// So the default is clean, and even at the maximum the deflection is
-    /// unaffected in any digit a reader sees. The slope is about thirty times
-    /// worse than the deflection, which puts the curvature - one order further
-    /// again - at a few percent at 20 terms and at a few parts in ten thousand
-    /// at 10. That is the answer to the
-    /// question the decision left open: keeping the shape functions costs
-    /// nothing at the term counts anyone uses.
-    ///
-    /// The numbers are cancellation noise, so none of them is portable; a
-    /// build whose sinh/cosh round differently lands within an order of
-    /// magnitude. The bounds below are loose on purpose - they are here to
-    /// catch the day the noise stops being noise.
+    /// A clamped plate must show no deflection and no slope at its edge, with
+    /// both families and at every number of terms.
     #[test]
-    fn the_shape_function_noise_that_reaches_the_field_is_small() {
-        for (terms, deflection_bound, slope_bound) in [(10, 1e-6, 1e-4), (MAX_TERMS, 1e-3, 1e-2)] {
-            let (deflection, slope) = clamped_edge_residuals(terms);
-            println!("{terms} terms: w = {deflection:e}, a*w_x = {slope:e}");
-            assert!(deflection < deflection_bound, "{terms} terms: w = {deflection:e}");
-            assert!(slope < slope_bound, "{terms} terms: a*w_x = {slope:e}");
-        }
-    }
-
-    /// What a clamped plate reports at its own clamped edge, where both should
-    /// be zero, relative to the deflection it actually has.
-    fn clamped_edge_residuals(terms: usize) -> (f64, f64) {
+    fn a_clamped_edge_stays_where_it_is() {
         let plate = isotropic_plate(0.5, 4);
-        let input = DeformationInput {
-            bc_x: BoundaryCondition::ClampedClamped,
-            bc_y: BoundaryCondition::ClampedClamped,
-            m: terms,
-            n: terms,
-            ..simply_supported(NamedLoad::surface("q", 0.01))
-        };
-        let result = calculate(&plate, &input).unwrap();
-        let peak = result.max_deflection.abs().max(result.min_deflection.abs());
-
-        let rows = result.surface.len();
-        let cols = result.surface[0].len();
-        let mut edge: f64 = 0.0;
-        for row in 0..rows {
-            edge = edge.max(result.surface[row][0].abs());
-            edge = edge.max(result.surface[row][cols - 1].abs());
+        for (ansatz, terms) in
+            [(Ansatz::Beam, 10), (Ansatz::Beam, 20), (Ansatz::Legendre, 12), (Ansatz::Legendre, 20)]
+        {
+            let input = DeformationInput {
+                bc_x: BoundaryCondition::ClampedClamped,
+                bc_y: BoundaryCondition::ClampedClamped,
+                m: terms,
+                n: terms,
+                ansatz,
+                ..simply_supported(NamedLoad::surface("q", 0.01))
+            };
+            let result = calculate(&plate, &input).unwrap();
+            let peak = result.max_deflection.abs().max(result.min_deflection.abs());
+            let (bx, by) = input.boundaries(terms, terms).unwrap();
+            for (derivative, scale) in [(Derivative::Value, 1.0), (Derivative::First, input.length)] {
+                let field = derivative_field(
+                    &result.coefficients, input.length, input.width, &bx, &by,
+                    SURFACE_SAMPLES, SURFACE_SAMPLES, derivative, Derivative::Value,
+                );
+                for row in &field {
+                    for value in [row[0], row[SURFACE_SAMPLES - 1]] {
+                        assert!((value * scale).abs() < 1e-10 * peak, "{ansatz:?} {terms}: {value:e}");
+                    }
+                }
+            }
         }
-        for col in 0..cols {
-            edge = edge.max(result.surface[0][col].abs());
-            edge = edge.max(result.surface[rows - 1][col].abs());
-        }
-
-        let bx = Boundary::new(input.bc_x, input.length);
-        let by = Boundary::new(input.bc_y, input.width);
-        let slope = derivative_field(
-            &result.coefficients,
-            input.length,
-            input.width,
-            &bx,
-            &by,
-            SURFACE_SAMPLES,
-            SURFACE_SAMPLES,
-            Derivative::First,
-            Derivative::Value,
-        );
-        let mut edge_slope: f64 = 0.0;
-        for row in slope.iter() {
-            edge_slope = edge_slope.max(row[0].abs()).max(row[cols - 1].abs());
-        }
-
-        (edge / peak, edge_slope * input.length / peak)
     }
 
     #[test]
@@ -531,10 +536,14 @@ mod tests {
         let b = NamedLoad::point("F", 0.0, 0.0, 100.0);
         let both = DeformationInput {
             loads: vec![a.clone(), b.clone()],
+            ansatz: Ansatz::Beam,
             ..simply_supported(a.clone())
         };
-        let sum = calculate(&plate, &simply_supported(a)).unwrap().max_deflection
-            + calculate(&plate, &simply_supported(b)).unwrap().max_deflection;
+        // With polynomials a point load brings a section limit of its own, so
+        // the separate solutions would come from other shape functions.
+        let alone = |load| DeformationInput { ansatz: Ansatz::Beam, ..simply_supported(load) };
+        let sum = calculate(&plate, &alone(a)).unwrap().max_deflection
+            + calculate(&plate, &alone(b)).unwrap().max_deflection;
         // Both peak at the centre, so the peaks add too.
         let combined = calculate(&plate, &both).unwrap().max_deflection;
         assert!((combined - sum).abs() < 1e-6 * sum);
@@ -547,11 +556,11 @@ mod tests {
 
         assert!(matches!(
             calculate(&plate, &DeformationInput { m: 0, ..base.clone() }),
-            Err(DeformationError::TermCountOutOfRange { .. })
+            Err(DeformationError::Plate(PlateError::TermCountOutOfRange { .. }))
         ));
         assert!(matches!(
             calculate(&plate, &DeformationInput { length: 0.0, ..base.clone() }),
-            Err(DeformationError::NonPositiveDimensions { .. })
+            Err(DeformationError::Plate(PlateError::NonPositiveDimensions { .. }))
         ));
         assert!(matches!(
             calculate(&plate, &DeformationInput { loads: vec![], ..base.clone() }),
