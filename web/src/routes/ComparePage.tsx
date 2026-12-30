@@ -1,8 +1,9 @@
 import { useRef, type ReactNode } from "react";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
-import { ArrowDown, ArrowUp, Camera, ChevronDown, ChevronRight, Pin, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, ChevronDown, ChevronRight, Pin, Trash2, TriangleAlert, X } from "lucide-react";
 import {
   addSnapshotAtom,
+  comparisonLoadChoiceAtom,
   comparisonVariantsAtom,
   compareShowAllRowsAtom,
   MAX_VARIANTS,
@@ -15,11 +16,11 @@ import {
   toggleVariantAtom,
   type Variant,
 } from "../store/comparisonAtoms";
-import { compareColumnsAtom, type CompareColumn } from "../store/comparisonColumns";
+import { compareColumnsAtom, comparisonLoadAtom, type CompareColumn } from "../store/comparisonColumns";
 import { figureKey, moduleFigureFamily, MODULE_FIGURES, type ModuleFigureId } from "../store/moduleFigureAtoms";
-import { buildCltRequest, laminateDtoOf } from "../store/derivedAtoms";
+import { buildCltRequest, laminateDtoOf, loadCaseByIdFamily } from "../store/derivedAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
-import { laminateConfigFamily, laminateIdsAtom, loadCasesOf } from "../store/laminateAtoms";
+import { laminateConfigFamily, laminateIdsAtom, loadCasesOf, type LoadCase } from "../store/laminateAtoms";
 import { historyStep } from "../lib/history";
 import { parseReserves } from "../lib/reserve";
 import { elamx } from "../lib/wasm";
@@ -38,12 +39,14 @@ import { useIsMobile } from "../lib/useIsMobile";
 import { shortStackNotation } from "../lib/angleStack";
 import { DOF_NAMES } from "../lib/constants";
 import type { CltResponse } from "../lib/types";
-import { formatFixed, formatScientific, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
+import { formatFixed, formatScientific, formatSignificant, isFiniteResult, NO_VALUE } from "../lib/numberFormat";
+import { Field, FieldSelect } from "../components/Field";
 import { Panel } from "../components/Panel";
 import { Info } from "../components/Info";
 import { TableActions } from "../components/TableActions";
 import { domTableModel } from "../lib/export/domTable";
 import { QuantityDisplay } from "../components/QuantityDisplay";
+import { symText } from "../lib/symbols";
 import { Sym } from "../components/Sym";
 import { useLocale, useT, type MessageKey } from "../i18n";
 import "./ComparePage.css";
@@ -82,9 +85,66 @@ export function ComparePage() {
     <>
       <h1 className="visually-hidden">{t("compare.title")}</h1>
       <VariantPicker />
+      {columns.length > 0 && <ComparisonLoad columns={columns} />}
       {columns.length === 0 ? <p className="empty-note">{t("comparison.empty")}</p> : <CompareTable columns={columns} />}
       <SnapshotList />
     </>
+  );
+}
+
+/** A load case in a line: what is not zero, or that there is nothing. */
+function useLoadText() {
+  const t = useT();
+  const locale = useLocale();
+  return ({ dofValues, useStrain, deltaT, deltaH }: Pick<LoadCase, "dofValues" | "useStrain" | "deltaT" | "deltaH">) => {
+    const parts = DOF_NAMES.flatMap((names, i) =>
+      dofValues[i] === 0
+        ? []
+        : useStrain[i]
+          ? [`${symText(names.strain)} = ${formatScientific(dofValues[i], 3, locale)}`]
+          : [`${symText(names.load)} = ${formatSignificant(dofValues[i], 6, locale)} ${i < 3 ? "N/mm" : "N"}`],
+    );
+    if (deltaT !== 0) parts.push(`ΔT = ${formatSignificant(deltaT, 6, locale)} K`);
+    if (deltaH !== 0) parts.push(`Δc = ${formatSignificant(deltaH, 6, locale)} %`);
+    return parts.join(", ") || t("comparison.strength.unloaded");
+  };
+}
+
+/** The load the columns are compared under. It is the same for all of them,
+ *  or a difference would say as much about the loads as about the stacks. */
+function ComparisonLoad({ columns }: { columns: CompareColumn[] }) {
+  const t = useT();
+  const text = useLoadText();
+  const store = useStore();
+  const common = useAtomValue(comparisonLoadAtom);
+  const choose = useSetAtom(comparisonLoadChoiceAtom);
+  const ids = useAtomValue(laminateIdsAtom);
+  const unequal = new Set(columns.map(text)).size > 1;
+  return (
+    <div className="compare-load">
+      <Field label={t("comparison.load")}>
+        <FieldSelect value={common?.id ?? "own"} onChange={(e) => choose(e.target.value)}>
+          {ids.map((id) => {
+            const config = store.get(laminateConfigFamily(id));
+            return (
+              <optgroup key={id} label={config.name}>
+                {loadCasesOf(config).map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {`${c.name}: ${text(c)}`}
+                  </option>
+                ))}
+              </optgroup>
+            );
+          })}
+          <option value="own">{t("comparison.load.own")}</option>
+        </FieldSelect>
+      </Field>
+      {unequal && (
+        <p className="warning" role="status">
+          <TriangleAlert size={16} aria-hidden="true" /> {t("comparison.load.unequal")}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -343,7 +403,7 @@ function usePin() {
   const locale = useLocale();
   return async (laminateId: string, loadCaseId: string) => {
     const config = store.get(laminateConfigFamily(laminateId));
-    const loadCase = loadCasesOf(config).find((c) => c.id === loadCaseId) ?? loadCasesOf(config)[0];
+    const loadCase = store.get(loadCaseByIdFamily(loadCaseId)) ?? loadCasesOf(config)[0];
     const materials = store.get(materialsAtom);
     let clt: CltResponse | null = null;
     try {
@@ -371,6 +431,7 @@ function usePin() {
 function ColumnHeader({ column, first, onRemove }: { column: CompareColumn; first: boolean; onRemove: () => void }) {
   const t = useT();
   const pin = usePin();
+  const common = useAtomValue(comparisonLoadAtom);
   const { variant } = column;
   return (
     <div className="compare-head">
@@ -378,8 +439,7 @@ function ColumnHeader({ column, first, onRemove }: { column: CompareColumn; firs
         {variant.snapshotId && <Camera size={12} aria-label={t("compare.snapshot")} />} {column.laminateName}
       </span>
       <span className="compare-sub">
-        {column.loadCaseName}
-        {first && ` · ${t("comparison.reference")}`}
+        {[common ? null : column.loadCaseName, first ? t("comparison.reference") : null].filter(Boolean).join(" · ")}
       </span>
       {column.error && (
         <span className="compare-column-error" role="alert" title={column.error}>
@@ -391,7 +451,7 @@ function ColumnHeader({ column, first, onRemove }: { column: CompareColumn; firs
           <button
             type="button"
             className="icon-button"
-            onClick={() => void pin(variant.laminateId, variant.loadCaseId)}
+            onClick={() => void pin(variant.laminateId, common?.id ?? variant.loadCaseId)}
             title={t("compare.snapshot.pin")}
             aria-label={t("compare.snapshot.pin")}
           >
@@ -433,6 +493,17 @@ function LaminateTicks({ id }: { id: string }) {
   const t = useT();
   const config = useAtomValue(laminateConfigFamily(id));
   const pin = usePin();
+  const own = useAtomValue(comparisonLoadAtom) === null;
+  const chosen = useAtomValue(comparisonVariantsAtom).find((v) => v.laminateId === id && !v.snapshotId);
+  // Under one load a laminate is one column, whichever of its load cases it
+  // was ticked with.
+  if (!own || loadCasesOf(config).length === 1) {
+    return (
+      <div className="compare-leaf">
+        <Tick variant={chosen ?? { laminateId: id, loadCaseId: loadCasesOf(config)[0].id }} label={config.name} />
+      </div>
+    );
+  }
   return (
     <fieldset>
       <legend>{config.name}</legend>

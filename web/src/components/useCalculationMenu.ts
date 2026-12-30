@@ -1,5 +1,5 @@
 import { useSetAtom } from "jotai";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { addLoadCaseAtom } from "../store/laminateAtoms";
 import { addAnalysisAtom, isAnalysisKind } from "../store/analysisAtoms";
 import { historyStep } from "../lib/history";
@@ -13,6 +13,9 @@ import { useT } from "../i18n";
 export function useCalculationMenu(laminateId: string): MenuItem[] {
   const t = useT();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // On the page itself the new one becomes the address (see useOpenEntry).
+  const open = (path: string) => pathname !== path && navigate(path);
   const add = useSetAtom(addAnalysisAtom);
   const addLoadCase = useSetAtom(addLoadCaseAtom);
   const others = availableModules("laminate").filter((mod) => mod.id !== "clt");
@@ -25,7 +28,7 @@ export function useCalculationMenu(laminateId: string): MenuItem[] {
       icon: MODULE_REGISTRY.clt.icon,
       onSelect: () => {
         addLoadCase(laminateId);
-        navigate(modulePath(MODULE_REGISTRY.clt, laminateId));
+        open(modulePath(MODULE_REGISTRY.clt, laminateId));
       },
     },
     ...others.filter((mod) => isAnalysisKind(mod.id)).map((mod): MenuItem => ({
@@ -36,7 +39,7 @@ export function useCalculationMenu(laminateId: string): MenuItem[] {
       group: mod.groupKey && t(mod.groupKey),
       onSelect: () => {
         historyStep(t("calculation.add"), () => add({ kind: mod.id, ownerId: laminateId, label: t(mod.labelKey) }));
-        navigate(modulePath(mod, laminateId));
+        open(modulePath(mod, laminateId));
       },
     })),
     ...others.filter((mod) => !isAnalysisKind(mod.id)).map((mod): MenuItem => ({

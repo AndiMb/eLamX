@@ -49,7 +49,7 @@ import type { NamedSandwich } from "./generated/NamedSandwich";
 import type { SavedDraping } from "./generated/SavedDraping";
 import {
   defaultLaminateConfig,
-  defaultLoadCase,
+  unsavedLoadCaseId,
   type LaminateConfig,
   type LoadCase,
 } from "../store/laminateAtoms";
@@ -272,6 +272,7 @@ function resolveVariant(
   }
   const laminate = laminates.find((l) => l.id === variant.laminate_uuid);
   if (!laminate) return null;
+  if (laminate.loadCases.length === 0) return { laminateId: laminate.id, loadCaseId: unsavedLoadCaseId(laminate.id) };
   const atIndex = laminate.loadCases[variant.load_case_index];
   if (atIndex && atIndex.name === variant.load_case_name) {
     return { laminateId: laminate.id, loadCaseId: atIndex.id };
@@ -290,6 +291,7 @@ function toFileVariant(variant: Variant, laminates: LaminateConfig[], snapshots:
       : null;
   }
   const laminate = laminates.find((l) => l.id === variant.laminateId);
+  if (laminate?.loadCases.length === 0) return { laminate_uuid: laminate.id, load_case_index: 0, load_case_name: "" };
   const index = laminate?.loadCases.findIndex((c) => c.id === variant.loadCaseId) ?? -1;
   if (!laminate || index < 0) return null;
   return {
@@ -385,8 +387,8 @@ export async function importProject(
     const [springIn, ...extraSpringIns] = entry.spring_ins ?? [];
     const [cutout, ...extraCutouts] = entry.cutouts ?? [];
 
-    // Every <calculation> becomes a load case, in file order. A file with none
-    // still opens - it gets the default case, the same one a new laminate has.
+    // Every <calculation> becomes a load case, in file order. A laminate with
+    // none keeps none (see loadCasesOf).
     const loadCases: LoadCase[] = entry.calculations.map((calculation, i) => ({
       id: crypto.randomUUID(),
       name: calculation.name || `${i + 1}`,
@@ -420,7 +422,7 @@ export async function importProject(
       // A file's load case may prescribe strains for some degrees of freedom
       // and loads for the others, so the stored value per DOF comes from
       // whichever of the two that flag selects (see loadCases above).
-      loadCases: loadCases.length > 0 ? loadCases : [defaultLoadCase("1")],
+      loadCases,
       carryOver: {
         bucklingName: buckling?.name,
         lastPlyFailureName: lastPlyFailure?.name,

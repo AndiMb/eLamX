@@ -232,11 +232,16 @@ export function modulesOfScope(scope: ModuleScope): ModuleDefinition[] {
   return MODULE_LIST.filter((mod) => mod.scope === scope);
 }
 
+/** Which of several calculations of a kind an address means, counted from 1. */
+export const ENTRY_PARAM = "nr";
+
 /**
  * Where a module lives. The owner id is the laminate or material the module is
- * about; a project module has none.
+ * about; a project module has none. `index` is for one of several calculations
+ * of the kind; without it the page keeps the one that was open.
  */
-export function modulePath(mod: ModuleDefinition, ownerId?: string): string {
+export function modulePath(mod: ModuleDefinition, ownerId?: string, index?: number): string {
+  if (index !== undefined) return `${modulePath(mod, ownerId)}?${ENTRY_PARAM}=${index + 1}`;
   switch (mod.scope) {
     case "laminate":
       return `/laminates/${ownerId}/modules/${mod.id}`;

@@ -18,10 +18,11 @@ import { laminateRequestFamily } from "./derivedAtoms";
 
 // Mirrors elamx-core's PressureVesselInput::default, which mirrors the Java
 // field initialisers - except for the radius, where 1 mm is a placeholder
-// rather than a vessel. 200 mm is a tube someone might actually wind.
+// rather than a vessel, and the pressure, which is for the user to enter.
+// 200 mm is a tube someone might actually wind.
 export function defaultPressureVesselInput(): PressureVesselInputDto {
   return {
-    pressure: 0.5,
+    pressure: 0,
     radius: 200,
     radius_type: "Mean",
   };

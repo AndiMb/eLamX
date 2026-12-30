@@ -38,6 +38,7 @@ import {
   loadCasesOf,
   type LaminateConfig,
   type LoadCase,
+  laminateIdsAtom,
 } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { snapshotsAtom } from "./comparisonAtoms";
@@ -175,7 +176,19 @@ const SNAPSHOT_KEY = "snapshot";
 
 /** The key of any comparison column, a laminate's or a snapshot's. */
 export const columnKey = (variant: { laminateId: string; loadCaseId: string; snapshotId?: string }) =>
-  variant.snapshotId ? `${SNAPSHOT_KEY}|${variant.snapshotId}` : variantKey(variant.laminateId, variant.loadCaseId);
+  variant.snapshotId ? `${SNAPSHOT_KEY}|${variant.snapshotId}|${variant.loadCaseId}` : variantKey(variant.laminateId, variant.loadCaseId);
+
+/** A load case of any laminate by its id: the comparison puts one load on
+ *  several laminates. */
+export const loadCaseByIdFamily = atomFamily((loadCaseId: string) =>
+  atom((get): LoadCase | null => {
+    for (const id of get(laminateIdsAtom)) {
+      const found = loadCasesOf(get(laminateConfigFamily(id))).find((c) => c.id === loadCaseId);
+      if (found) return found;
+    }
+    return null;
+  }),
+);
 
 /** A CLT result for ANY of a laminate's load cases, not just the active one.
  *
@@ -185,17 +198,18 @@ export const columnKey = (variant: { laminateId: string; loadCaseId: string; sna
  *  switched the active case in another tab of the app. */
 export const variantResponseFamily = atomFamily((key: string) =>
   atom<Promise<CltResponse | null>>(async (get) => {
-    const [laminateId, loadCaseId] = key.split("|");
+    const [laminateId, loadCaseId, commonId] = key.split("|");
     if (laminateId === SNAPSHOT_KEY) {
       // A snapshot's column: computed from the snapshot's own copies, so it
       // answers the same after the laminate is changed or deleted.
       const snapshot = get(snapshotsAtom).find((s) => s.id === loadCaseId);
       if (!snapshot) return null;
-      const json = await elamx.compute_clt(JSON.stringify(snapshotCltRequest(snapshot)), key);
+      const common = commonId ? get(loadCaseByIdFamily(commonId)) : null;
+      const own = snapshotCltRequest(snapshot);
+      const json = await elamx.compute_clt(JSON.stringify(common ? buildCltRequest(own.laminate, own.materials, common) : own), key);
       return parseReserves<CltResponse>(json);
     }
-    const config = get(laminateConfigFamily(laminateId));
-    const loadCase = loadCasesOf(config).find((c) => c.id === loadCaseId);
+    const loadCase = get(loadCaseByIdFamily(loadCaseId));
     if (!loadCase) return null;
 
     const { laminate, materials } = get(laminateRequestFamily(laminateId));

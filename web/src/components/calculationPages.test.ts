@@ -7,7 +7,7 @@ import { defaultMaterial } from "../lib/constants";
 import type { Loadable } from "../lib/loadable";
 import type { MaterialDto } from "../lib/types";
 import { cltStaleFamily, layerResultsFamily } from "../store/derivedAtoms";
-import { defaultLaminateConfig, laminateConfigFamily } from "../store/laminateAtoms";
+import { defaultLaminateConfig, defaultLoadCase, laminateConfigFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
 import { cutoutInputFamily, cutoutStaleFamily } from "../store/cutoutAtoms";
 import { deformationInputFamily, deformationStaleFamily } from "../store/deformationAtoms";
@@ -15,7 +15,7 @@ import { deckStaleFamily, solverSettingsAtom } from "../store/exportAtoms";
 import { envelopeChoiceFamily, laminateEnvelopeRayKey, loadableLaminateEnvelopeRayFamily } from "../store/laminateEnvelopeAtoms";
 import { lastPlyFailureInputFamily, lastPlyFailureStaleFamily } from "../store/lastPlyFailureAtoms";
 import { pressureVesselInputFamily, pressureVesselStaleFamily } from "../store/pressureVesselAtoms";
-import { springInStaleFamily } from "../store/springInAtoms";
+import { springInInputFamily, springInStaleFamily } from "../store/springInAtoms";
 import { vibrationStaleFamily } from "../store/vibrationAtoms";
 import { MODULE_VIEWS, type LaminateModule } from "../modules";
 import { de } from "../i18n/de";
@@ -47,6 +47,7 @@ function laminate(material: Partial<MaterialDto> = {}, angles = [0, 90]): Store 
   store.set(materialsAtom, [{ ...defaultMaterial(), id: "m", name: "CFK", ...material }]);
   store.set(laminateConfigFamily(ID), {
     ...defaultLaminateConfig(ID, "L", ""),
+    loadCases: [{ ...defaultLoadCase("1"), dofValues: [1000, 0, 0, 0, 0, 0] }],
     symmetric: true,
     layers: angles.map((angle, i) => ({
       id: `l${i}`,
@@ -281,6 +282,21 @@ describe("spring-in and export", () => {
     const { line } = await rendered(laminate(), "springIn", springInStaleFamily(ID));
     expect(line).toContain("°");
     expect(line).not.toMatch(HOLDS);
+  });
+  // A turn of 90.42° is a corner of 89.58°: to say "90.42°" alone sends the
+  // correction of the tool the wrong way.
+  it("says whether the corner closes or opens, and to what inner angle", async () => {
+    const store = laminate({ alpha_t_par: 0, alpha_t_nor: 0 });
+    store.sub(springInInputFamily(ID), () => {});
+    store.set(springInInputFamily(ID), (c) => ({ ...c, angle: 60, alphat_thick: 3e-5, base_temp: 20, hardening_temp: 180 }));
+    const closing = await rendered(store, "springIn", springInStaleFamily(ID));
+    expect(closing.line).toMatch(/schließt sich um 0,2\d+°/);
+    expect(closing.line).toMatch(/Innenwinkel 119,7\d*°/);
+    expect(closing.page).not.toContain("60,2");
+    store.set(springInInputFamily(ID), (c) => ({ ...c, hardening_temp: -140 }));
+    const opening = await rendered(store, "springIn", springInStaleFamily(ID));
+    expect(opening.line).toMatch(/öffnet sich um 0,2\d+°/);
+    expect(opening.line).toMatch(/Innenwinkel 120,2\d*°/);
   });
   it("names the solver and offers copy and download", async () => {
     const store = laminate();

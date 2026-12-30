@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { ArrowDown, ArrowUp, ArrowUpDown, ClipboardCopy, ClipboardPaste, Copy, Layers, ListChecks, MoreVertical, RotateCw, Trash2 } from "lucide-react";
 import { laminateConfigFamily, laminateExistsFamily } from "../store/laminateAtoms";
 import { materialsAtom } from "../store/materialsAtoms";
@@ -51,12 +51,12 @@ import { checksOf, withChecks, withPrimary, type CriterionCheck } from "../lib/c
 import { useT } from "../i18n";
 
 export function LaminatePage() {
-  const t = useT();
   const { laminateId } = useParams<{ laminateId: string }>();
   const exists = useAtomValue(laminateExistsFamily(laminateId ?? ""));
 
   if (!laminateId || !exists) {
-    return <p className="empty-note">{t("laminate.notFound")}</p>;
+    // Undone, deleted, or of a project that was closed: on to what is there.
+    return <Navigate to="/" replace />;
   }
   return <LaminateEditor id={laminateId} />;
 }

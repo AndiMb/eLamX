@@ -4,7 +4,7 @@
 import { formatFixed, formatSignificant, formatScientific } from "../../numberFormat";
 import { bucklingModesTable, vibrationModesTable } from "../../tables";
 import { bucklingFormula, deformationFormula, vibrationFormula } from "../../formulas";
-import { derivation, quantity, type ReportContext } from "../context";
+import { calculationTitle, derivation, quantity, type ReportContext } from "../context";
 import type { LaminateResults } from "../collect";
 import type { Block } from "../model";
 import type { MessageKey } from "../../../i18n";
@@ -88,10 +88,12 @@ function plateFigure(
 }
 
 export function bucklingSection(results: LaminateResults, ctx: ReportContext): Block[] {
+  return results.buckling.flatMap((calculation) => bucklingBlocks(results, calculation, ctx));
+}
+
+function bucklingBlocks(results: LaminateResults, { name, outcome, shape }: LaminateResults["buckling"][number], ctx: ReportContext): Block[] {
   const { t, locale } = ctx;
-  const outcome = results.buckling;
-  if (!outcome) return [];
-  const blocks: Block[] = [{ t: "heading", level: 2, text: t("report.section.buckling") }];
+  const blocks: Block[] = [{ t: "heading", level: 2, text: calculationTitle(t("report.section.buckling"), name) }];
   if ("error" in outcome) return [...blocks, { t: "paragraph", text: t("report.error", { message: outcome.error }) }];
   const { input, result } = outcome;
   const rows = plateRows(input, ctx);
@@ -113,7 +115,6 @@ export function bucklingSection(results: LaminateResults, ctx: ReportContext): B
     .filter((v) => v >= 0 && Number.isFinite(v))
     .slice(0, 10);
   if (eigenvalues.length > 0) blocks.push({ t: "table", table: bucklingModesTable(eigenvalues, t) });
-  const shape = results.shapes?.buckling;
   if (shape && eigenvalues.length > 0) {
     blocks.push(
       plateFigure(results, input, shape, {
@@ -131,10 +132,12 @@ export function bucklingSection(results: LaminateResults, ctx: ReportContext): B
 }
 
 export function vibrationSection(results: LaminateResults, ctx: ReportContext): Block[] {
+  return results.vibration.flatMap((calculation) => vibrationBlocks(results, calculation, ctx));
+}
+
+function vibrationBlocks(results: LaminateResults, { name, outcome, shape }: LaminateResults["vibration"][number], ctx: ReportContext): Block[] {
   const { t, locale } = ctx;
-  const outcome = results.vibration;
-  if (!outcome) return [];
-  const blocks: Block[] = [{ t: "heading", level: 2, text: t("report.section.vibration") }];
+  const blocks: Block[] = [{ t: "heading", level: 2, text: calculationTitle(t("report.section.vibration"), name) }];
   if ("error" in outcome) return [...blocks, { t: "paragraph", text: t("report.error", { message: outcome.error }) }];
   const { input, result } = outcome;
   const rows = plateRows(input, ctx);
@@ -142,7 +145,6 @@ export function vibrationSection(results: LaminateResults, ctx: ReportContext): 
   blocks.push({ t: "keyValue", rows });
   const frequencies = result.modes.map((m) => m.frequency).slice(0, 10);
   if (frequencies.length > 1) blocks.push({ t: "table", table: vibrationModesTable(frequencies, t) });
-  const shape = results.shapes?.vibration;
   if (shape && frequencies.length > 0) {
     blocks.push(
       plateFigure(results, input, shape, {
@@ -157,10 +159,12 @@ export function vibrationSection(results: LaminateResults, ctx: ReportContext): 
 }
 
 export function deformationSection(results: LaminateResults, ctx: ReportContext): Block[] {
+  return results.deformation.flatMap((calculation) => deformationBlocks(results, calculation, ctx));
+}
+
+function deformationBlocks(results: LaminateResults, { name, outcome, shape }: LaminateResults["deformation"][number], ctx: ReportContext): Block[] {
   const { t, locale } = ctx;
-  const outcome = results.deformation;
-  if (!outcome) return [];
-  const blocks: Block[] = [{ t: "heading", level: 2, text: t("report.section.deformation") }];
+  const blocks: Block[] = [{ t: "heading", level: 2, text: calculationTitle(t("report.section.deformation"), name) }];
   if ("error" in outcome) return [...blocks, { t: "paragraph", text: t("report.error", { message: outcome.error }) }];
   const { input, result } = outcome;
   const rows = plateRows(input, ctx);
@@ -177,12 +181,11 @@ export function deformationSection(results: LaminateResults, ctx: ReportContext)
   }
   blocks.push({ t: "keyValue", rows });
   if (result.symmetry_warning) blocks.push({ t: "paragraph", text: t("buckling.symmetryWarning") });
-  const field = results.shapes?.deflection;
-  if (field) {
+  if (shape) {
     // The deflection cannot carry holes - only a failure criterion refuses
     // to answer - so a null would be a bug in the core, drawn as flat.
-    const surface = field.values.map((row) => row.map((v) => v ?? 0));
-    const bounds = scaleBounds("diverging", field.min, field.max);
+    const surface = shape.values.map((row) => row.map((v) => v ?? 0));
+    const bounds = scaleBounds("diverging", shape.min, shape.max);
     const format = createQuantityFormatter("thickness", ctx.formats("thickness"), locale);
     blocks.push(
       plateFigure(results, input, surface, {
@@ -194,7 +197,7 @@ export function deformationSection(results: LaminateResults, ctx: ReportContext)
           unit: format.unit || null,
           ticks: legendTicks(bounds).map(({ t: at, value }) => ({ t: at, text: format.compact(value) })),
           anchor: anchorFraction("diverging", bounds),
-          range: `${format.compact(field.min)} … ${format.compact(field.max)}`,
+          range: `${format.compact(shape.min)} … ${format.compact(shape.max)}`,
           kind: "diverging",
         },
         caption: t("report.figure.deflection"),

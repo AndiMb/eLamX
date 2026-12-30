@@ -13,6 +13,13 @@ import { translate, type MessageKey, type MessageParams } from "../i18n";
 import type { Quantity } from "./generated/Quantity";
 import type { RawData } from "./generated/RawData";
 import type { TableModel } from "./export/table";
+import { emptyLoads } from "./types";
+
+/** The default search, with a load to carry. */
+const underTension = (materialId: string) => ({
+  ...defaultOptimizationInput(materialId),
+  constraints: [{ kind: "clt" as const, loads: { ...emptyLoads(), n_x: 1000 } }],
+});
 
 const t = (key: MessageKey, params?: MessageParams) => translate("de", key, params);
 const material = defaultMaterial();
@@ -113,7 +120,7 @@ describe("what the raw data are asked about", () => {
   it("includes the last search, run again off the interactive worker", async () => {
     const store = createStore();
     store.set(materialsAtom, [material]);
-    store.set(optimizationInputAtom, defaultOptimizationInput(material.id));
+    store.set(optimizationInputAtom, underTension(material.id));
     await store.set(runOptimizationAtom);
     const request = String(lastCall("optimize", "")?.args[0]);
     const again = await batchClient.run({ kind: "call", fn: "compute_raw", args: ["optimize", request, "{}"] }).promise;

@@ -17,8 +17,7 @@ import { elamx } from "../lib/wasm";
 import { laminateRequestFamily } from "./derivedAtoms";
 
 // Mirrors elamx-core's DeformationInput::default, which mirrors the Java one -
-// with a surface load already in place, so the module has something to show
-// the moment it is opened.
+// with a surface load in place whose size is left to enter.
 export function defaultDeformationInput(): DeformationInputDto {
   return {
     length: 500,
@@ -29,7 +28,7 @@ export function defaultDeformationInput(): DeformationInputDto {
     n: 20,
     ansatz: "legendre",
     d_matrix: "standard",
-    loads: [{ kind: "Surface", name: "q", force: 0.01 }],
+    loads: [{ kind: "Surface", name: "q", force: 0 }],
     stiffeners: [],
     max_displacement_z: 0,
   };
@@ -110,8 +109,8 @@ export const addDeformationLoadAtom = atom(
     const nr = input.loads.length + 1;
     const load: NamedLoadDto =
       kind === "Surface"
-        ? { kind: "Surface", name: `q${nr}`, force: 0.01 }
-        : { kind: "Point", name: `F${nr}`, x: 0, y: 0, force: 100 };
+        ? { kind: "Surface", name: `q${nr}`, force: 0 }
+        : { kind: "Point", name: `F${nr}`, x: 0, y: 0, force: 0 };
     set(deformationInputFamily(laminateId), { ...input, loads: [...input.loads, load] });
   },
 );

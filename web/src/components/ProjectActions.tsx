@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { useNavigate } from "react-router-dom";
 import { startedAtom } from "../store/workspaceAtoms";
-import { FolderOpen, Save } from "lucide-react";
+import { FolderOpen, Save, Undo2 } from "lucide-react";
 import { downloadProject, exportProject, importProject } from "../lib/projectFile";
 import type { ProjectFormat } from "../lib/projectFile";
 import { desktop, type DesktopProject } from "../lib/desktop";
 import { registerCommand } from "../lib/commands";
+import { historyAtom, historyStep, undoProject } from "../lib/history";
 import type { ImportNotice } from "../lib/webExtension";
 import { criterionName } from "../lib/types";
 import {
@@ -106,11 +107,23 @@ export function ProjectActions() {
   const loadProject = useSetAtom(loadProjectAtom);
   const newProject = useSetAtom(newProjectAtom);
   const setStarted = useSetAtom(startedAtom);
+  const store = useStore();
   const navigate = useNavigate();
   const [projectName, setProjectName] = useAtom(projectNameAtom);
   const [filePath, setFilePath] = useAtom(projectFilePathAtom);
   const [error, setError] = useState<string | null>(null);
   const [notices, setNotices] = useAtom(importNoticesAtom);
+  // What was just opened, for as long as that is the last step taken: the work
+  // it replaced is one press away.
+  const history = useAtomValue(historyAtom);
+  const [openedAt, setOpenedAt] = useState<{ text: string; depth: number } | null>(null);
+  const setOpened = useCallback((text: string) => setOpenedAt({ text, depth: store.get(historyAtom)?.past.length ?? 0 }), [store]);
+  useEffect(() => {
+    if (!openedAt) return;
+    const timer = setTimeout(() => setOpenedAt(null), 12_000);
+    return () => clearTimeout(timer);
+  }, [openedAt]);
+  const opened = openedAt && history && openedAt.depth > 0 && history.past.length === openedAt.depth ? openedAt.text : null;
   const [busy, setBusy] = useState(false);
   const shell = desktop();
 
@@ -125,7 +138,9 @@ export function ProjectActions() {
       setBusy(true);
       setError(null);
       try {
-        loadProject(await importProject(project.xml, formatOf(project.name)));
+        const read = await importProject(project.xml, formatOf(project.name));
+        historyStep(t("history.label.opened"), () => loadProject(read));
+        setOpened(t("project.opened", { name: project.name }));
         setProjectName(project.name);
         setFilePath(project.filePath ?? null);
         // The page may be about a laminate of the project just closed.
@@ -137,7 +152,7 @@ export function ProjectActions() {
         setBusy(false);
       }
     },
-    [loadProject, setProjectName, setFilePath, setStarted, navigate],
+    [loadProject, setOpened, setProjectName, setFilePath, setStarted, navigate, t],
   );
 
   const openFromBrowser = async (file: File) =>
@@ -185,14 +200,12 @@ export function ProjectActions() {
   );
 
   const startNew = useCallback(() => {
-    // Asked, because it is the one change undo cannot take back: a new
-    // project starts a new history.
-    if (!window.confirm(t("command.newProject.confirm"))) return;
     setError(null);
-    newProject();
+    historyStep(t("command.newProject"), () => newProject());
+    setOpened(t("project.started"));
     setStarted(true);
     navigate("/");
-  }, [newProject, setStarted, navigate, t]);
+  }, [newProject, setOpened, setStarted, navigate, t]);
 
   // The file actions as commands, so a shortcut, the native menu and the
   // buttons all run the same code. In the shell the menu has the accelerators
@@ -294,15 +307,23 @@ export function ProjectActions() {
           <span>{t("topbar.save")}</span>
         </button>
       </div>
-      {notices.length > 0 && !error && (
+      {(notices.length > 0 || opened) && !error && (
         // What was read but could not be used. Not an error - the project is
         // open - but nothing the user should find out about by its absence.
         <div className="project-error project-notice" role="status">
-          <strong>{t("project.notices.title")}</strong>
+          {opened && (
+            <span className="project-opened">
+              {opened}{" "}
+              <button type="button" onClick={() => undoProject()}>
+                <Undo2 size={16} aria-hidden="true" /> {t("command.undo")}
+              </button>
+            </span>
+          )}
+          {notices.length > 0 && <strong>{t("project.notices.title")}</strong>}
           {notices.map((notice, i) => (
             <span key={i}>{noticeText(notice, t)}</span>
           ))}
-          <button type="button" onClick={() => setNotices([])}>
+          <button type="button" onClick={() => (setNotices([]), setOpenedAt(null))}>
             {t("project.dismiss")}
           </button>
         </div>

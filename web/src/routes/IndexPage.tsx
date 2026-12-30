@@ -4,7 +4,6 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { ProjectTree } from "../components/ProjectTree";
 import { addLaminateAtom } from "../store/laminateAtoms";
-import { materialsAtom } from "../store/materialsAtoms";
 import { placeAtom, startedAtom } from "../store/workspaceAtoms";
 import { MODULE_REGISTRY, modulePath } from "../lib/moduleRegistry";
 import { useIsNarrow } from "../lib/useIsMobile";
@@ -23,7 +22,6 @@ export function IndexPage() {
   const narrow = useIsNarrow();
   const place = useAtomValue(placeAtom);
   const started = useAtomValue(startedAtom);
-  const materials = useAtomValue(materialsAtom);
   const addLaminate = useSetAtom(addLaminateAtom);
   const [exampleShown, setExampleShown] = useAtom(exampleShownAtom);
 
@@ -45,7 +43,7 @@ export function IndexPage() {
   return (
     <div className="empty-state">
       <p>{t("start.noLaminate")}</p>
-      <button type="button" className="primary" onClick={() => navigate(`/laminates/${addLaminate(materials[0]?.id ?? "")}`)}>
+      <button type="button" className="primary" onClick={() => navigate(`/laminates/${addLaminate()}`)}>
         <Plus size={16} /> {t("laminate.add")}
       </button>
     </div>

@@ -7,8 +7,8 @@
 // is why the result lives in its own atom rather than being derived from the
 // input.
 import type { Unknown } from "../lib/generated/Unknown";
-import { atom } from "jotai";
-import { atomWithStorage, createJSONStorage } from "jotai/utils";
+import { atom, type WritableAtom } from "jotai";
+import { atomWithStorage, createJSONStorage, RESET } from "jotai/utils";
 import type {
   ConstraintDto,
   GeneticParametersDto,
@@ -25,6 +25,10 @@ import { search, type Ask, type SearchOutcome } from "../lib/optimization/search
 import { setupProblem, type OptimizationSetup } from "../lib/optimization/setup";
 import { elamx } from "../lib/wasm";
 import { t } from "../i18n";
+import { emptyLoads } from "../lib/types";
+import { isStored } from "./analysisAtoms";
+import { storedPlaceAtom } from "./lastPlace";
+import { activeLoadCaseFamily, laminateIdsAtom, loadsOf } from "./laminateAtoms";
 import { materialsAtom } from "./materialsAtoms";
 import { effectiveRuleSettingsAtom } from "./stackingRuleAtoms";
 
@@ -42,28 +46,9 @@ export function defaultOptimizationInput(materialId: string): OptimizationInputD
     material_id: materialId,
     criterion_id: "puck",
     extra_criteria: [],
-    constraints: [{ kind: "clt", loads: emptyLoads(1000) }],
+    constraints: [defaultConstraint("clt")],
     symmetric: false,
     max_layers: 200,
-  };
-}
-
-function emptyLoads(n_x: number) {
-  return {
-    n_x,
-    n_y: 0,
-    n_xy: 0,
-    m_x: 0,
-    m_y: 0,
-    m_xy: 0,
-    delta_t: 0,
-    delta_h: 0,
-    nt_x: 0,
-    nt_y: 0,
-    nt_xy: 0,
-    mt_x: 0,
-    mt_y: 0,
-    mt_xy: 0,
   };
 }
 
@@ -92,11 +77,32 @@ const json = createJSONStorage<OptimizationSetup>(() => localStorage);
  *  edited or a file filled it - which is the real question a save asks. */
 export const OPTIMIZATION_STORAGE_KEY = "elamx.optimization";
 
-export const optimizationInputAtom = atomWithStorage<OptimizationSetup>(
+const storedInputAtom = atomWithStorage<OptimizationSetup>(
   OPTIMIZATION_STORAGE_KEY,
   defaultOptimizationInput(""),
   json,
   { getOnInit: true },
+);
+
+type SetupUpdate = OptimizationSetup | typeof RESET | ((previous: OptimizationSetup) => OptimizationSetup);
+
+/** The search as it is set up. Until something is changed it asks for a stack
+ *  under the load case last looked at. */
+export const optimizationInputAtom: WritableAtom<OptimizationSetup, [SetupUpdate], void> = atom(
+  (get): OptimizationSetup => {
+    const stored = get(storedInputAtom);
+    if (isStored(OPTIMIZATION_STORAGE_KEY)) return stored;
+    const ids = get(laminateIdsAtom);
+    const last = get(storedPlaceAtom)?.laminateId;
+    const id = last && ids.includes(last) ? last : ids[0];
+    const loadCase = id === undefined ? null : get(activeLoadCaseFamily(id));
+    const loads = loadCase && loadsOf(loadCase);
+    if (!loads) return stored;
+    const keep = loadCase.keepHygrothermalConstant ? { keep_hygrothermal_constant: true } : {};
+    return { ...stored, constraints: [{ kind: "clt", loads, ...keep }] };
+  },
+  (get, set, update: SetupUpdate) =>
+    set(storedInputAtom, typeof update === "function" ? update(get(optimizationInputAtom)) : update),
 );
 
 export const optimizerAtom = atomWithStorage<OptimizerKindId>(
@@ -335,18 +341,19 @@ export const cancelOptimizationAtom = atom(null, () => {
   stop(runningSearch);
 });
 
-/** A constraint of the given kind, at its own defaults. */
+/** A constraint of the given kind, at its own defaults. The load is for the
+ *  user to enter. */
 export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
   switch (kind) {
     case "clt":
-      return { kind, loads: emptyLoads(1000) };
+      return { kind, loads: emptyLoads() };
     case "buckling":
       return {
         kind,
         input: {
           length: 500,
           width: 500,
-          n_x: -1,
+          n_x: 0,
           n_y: 0,
           n_xy: 0,
           bc_x: "SS",
@@ -371,7 +378,7 @@ export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
           n: 20,
           ansatz: "legendre",
           d_matrix: "standard",
-          loads: [{ kind: "Surface", name: "q", force: 0.01 }],
+          loads: [{ kind: "Surface", name: "q", force: 0 }],
           stiffeners: [],
           max_displacement_z: 5,
         },
@@ -379,7 +386,7 @@ export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
     case "pressure_vessel":
       return {
         kind,
-        input: { pressure: 0.5, radius: 250, radius_type: "Inner" },
+        input: { pressure: 0, radius: 250, radius_type: "Inner" },
       };
     case "tube":
       return {
@@ -388,7 +395,7 @@ export function defaultConstraint(kind: ConstraintDto["kind"]): ConstraintDto {
           pressure: 0,
           radius: 50,
           radius_type: "Mean",
-          axial_force: -10000,
+          axial_force: 0,
           bending_moment: 0,
           torque: 0,
           length: 500,

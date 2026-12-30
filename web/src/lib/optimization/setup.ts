@@ -93,6 +93,24 @@ export function scaleLoads(constraint: ConstraintDto, factor: number): Constrain
   }
 }
 
+/** A requirement without a load asks for nothing: every stack would do. */
+function isUnloaded(constraint: ConstraintDto): boolean {
+  switch (constraint.kind) {
+    case "clt":
+      return Object.values(constraint.loads).every((v) => v === 0);
+    case "buckling":
+      return constraint.input.n_x === 0 && constraint.input.n_y === 0 && constraint.input.n_xy === 0;
+    case "deformation":
+      return constraint.input.loads.every((l) => l.force === 0);
+    case "pressure_vessel":
+      return constraint.input.pressure === 0;
+    case "tube": {
+      const { pressure, axial_force = 0, bending_moment = 0, torque = 0 } = constraint.input;
+      return [pressure, axial_force, bending_moment, torque].every((v) => v === 0);
+    }
+  }
+}
+
 export interface SetupProblem {
   key: MessageKey;
   params?: MessageParams;
@@ -105,6 +123,7 @@ export function setupProblem(
   materials: readonly MaterialDto[],
 ): SetupProblem | null {
   if (setup.constraints.length === 0) return { key: "comparison.opt.requirements.none" };
+  if (setup.constraints.some(isUnloaded)) return { key: "comparison.opt.loadMissing" };
   if (setup.angles.length === 0) return { key: "comparison.opt.angles.empty" };
   if (!(setup.thickness > 0)) return { key: "comparison.opt.thickness" };
   const min = isSymmetric(setup, optimizer) ? 2 : 1;
