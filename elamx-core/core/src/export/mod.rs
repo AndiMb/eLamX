@@ -17,6 +17,7 @@
 mod abaqus;
 mod ansys;
 mod java_number;
+pub(crate) use java_number::java_double;
 mod ls_dyna;
 mod nastran;
 
@@ -28,18 +29,6 @@ use crate::model::{Laminate, Material};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-/// Where the reference plane sits relative to the stack, which every solver
-/// spells differently and all four offer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
-#[serde(rename_all = "snake_case")]
-pub enum Offset {
-    Top,
-    #[default]
-    Mid,
-    Bot,
-}
-
 /// What to put in the deck beyond the elastic constants.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export, export_to = "../../../web/src/lib/generated/"))]
@@ -50,7 +39,6 @@ pub struct ExportOptions {
     pub hygrothermal: bool,
     /// The strengths, as the solver's own allowables.
     pub strength: bool,
-    pub offset: Offset,
 }
 
 /// Which solver the deck is for, with the options only that solver has.
@@ -100,42 +88,71 @@ pub(crate) struct ExportLayer {
     pub material_number: usize,
 }
 
-/// The stack as the deck sees it, and the distinct materials in it.
+/// The stack as the deck sees it.
+pub(crate) struct Stack {
+    /// From the BOTTOM up, which is how all four solvers read a layup, while
+    /// eLamX's first layer is the top one at z = +t/2. With the element normal
+    /// along eLamX's z axis both sides have the same ABD matrix.
+    pub layers: Vec<ExportLayer>,
+    pub thickness: f64,
+    /// The laminate's own offset: where its midplane lies relative to the
+    /// reference plane, in mm.
+    pub offset: f64,
+}
+
+/// What the deck says about how its layers are to be read.
+pub(crate) fn layer_order_comment(sign: &str) -> String {
+    format!(
+        "{sign} Layers from bottom to top. The element normal must point along the z axis of eLamX,\n{sign} whose first layer is the top one.\n"
+    )
+}
+
+/// The stack and the distinct materials in it, numbered in the order the
+/// stored layers name them.
 ///
-/// Both come from `Laminate::all_layers`, so a symmetric laminate is unfolded
-/// and an inverted one reversed before anything is written - a solver has no
-/// notion of a stored half.
+/// The plies come from `Laminate::all_layers`, so a symmetric laminate is
+/// unfolded and an inverted one reversed before anything is written - a solver
+/// has no notion of a stored half.
 pub(crate) fn resolve<'a>(
     laminate: &Laminate,
     materials: &'a HashMap<String, Material>,
-) -> Result<(Vec<ExportLayer>, Vec<&'a Material>), ExportError> {
+) -> Result<(Stack, Vec<&'a Material>), ExportError> {
     let mut distinct: Vec<&Material> = Vec::new();
     let mut layers = Vec::new();
 
-    for resolved in laminate.all_layers() {
-        let material = materials.get(resolved.material_id).ok_or_else(|| {
+    // By id, not by value: two materials with the same numbers are still two
+    // materials, and the Java compares object identity here.
+    let mut number_of = |id: &str| -> Result<usize, ExportError> {
+        let material = materials.get(id).ok_or_else(|| {
             ExportError(format!(
-                "Das Laminat verweist auf das Material '{}', das nicht übergeben wurde",
-                resolved.material_id
+                "Das Laminat verweist auf das Material '{id}', das nicht übergeben wurde"
             ))
         })?;
-        // By id, not by value: two materials with the same numbers are still
-        // two materials, and the Java compares object identity here.
-        let number = match distinct.iter().position(|m| m.id == material.id) {
+        Ok(match distinct.iter().position(|m| m.id == material.id) {
             Some(index) => index + 1,
             None => {
                 distinct.push(material);
                 distinct.len()
             }
-        };
+        })
+    };
+    for layer in &laminate.layers {
+        number_of(&layer.material_id)?;
+    }
+    for resolved in laminate.all_layers() {
         layers.push(ExportLayer {
             angle_deg: resolved.angle,
             thickness: resolved.thickness,
-            material_number: number,
+            material_number: number_of(resolved.material_id)?,
         });
     }
+    layers.reverse();
+    let thickness: f64 = layers.iter().map(|l| l.thickness).sum();
+    if !(thickness > 0.0 && thickness.is_finite() && laminate.offset.is_finite()) {
+        return Err(ExportError("the laminate has no layers with a thickness".to_string()));
+    }
 
-    Ok((layers, distinct))
+    Ok((Stack { layers, thickness, offset: laminate.offset }, distinct))
 }
 
 /// Whether a material may be written as an isotropic card.
@@ -148,11 +165,6 @@ pub(crate) fn is_isotropic_enough(material: &Material) -> bool {
         && (1.0 - material.e_par / (2.0 * (1.0 + material.nue12) * material.g)).abs() <= 0.01
 }
 
-/// The total thickness of the expanded stack.
-pub(crate) fn total_thickness(layers: &[ExportLayer]) -> f64 {
-    layers.iter().map(|l| l.thickness).sum()
-}
-
 /// Writes the deck: materials first, layup second.
 pub fn export(
     laminate: &Laminate,
@@ -160,17 +172,17 @@ pub fn export(
     target: ExportTarget,
     options: ExportOptions,
 ) -> Result<String, ExportError> {
-    let (layers, distinct) = resolve(laminate, materials)?;
+    let (stack, distinct) = resolve(laminate, materials)?;
     Ok(match target {
-        ExportTarget::Nastran { format } => nastran::export(&layers, &distinct, options, format),
-        ExportTarget::Abaqus => abaqus::export(&layers, &distinct, options),
-        ExportTarget::Ansys { layout } => ansys::export(&layers, &distinct, options, layout),
+        ExportTarget::Nastran { format } => nastran::export(&stack, &distinct, options, format),
+        ExportTarget::Abaqus => abaqus::export(&stack, &distinct, options),
+        ExportTarget::Ansys { layout } => ansys::export(&stack, &distinct, options, layout),
         ExportTarget::LsDyna {
             card,
             mass,
             length,
             time,
-        } => ls_dyna::export(&layers, &distinct, card, mass, length, time),
+        } => ls_dyna::export(&stack, &distinct, card, mass, length, time),
     })
 }
 
@@ -234,16 +246,36 @@ pub(crate) mod tests {
     #[test]
     fn the_symmetric_stack_is_unfolded_before_anything_is_written() {
         let (laminate, materials) = laminate_and_materials();
-        let (layers, distinct) = resolve(&laminate, &materials).unwrap();
+        let (stack, distinct) = resolve(&laminate, &materials).unwrap();
 
-        assert_eq!(layers.len(), 5);
-        let angles: Vec<f64> = layers.iter().map(|l| l.angle_deg).collect();
+        assert_eq!(stack.layers.len(), 5);
+        let angles: Vec<f64> = stack.layers.iter().map(|l| l.angle_deg).collect();
         assert_eq!(angles, vec![0.0, 45.0, -45.0, 45.0, 0.0]);
-        let numbers: Vec<usize> = layers.iter().map(|l| l.material_number).collect();
+        let numbers: Vec<usize> = stack.layers.iter().map(|l| l.material_number).collect();
         assert_eq!(numbers, vec![1, 1, 2, 1, 1]);
         assert_eq!(distinct.len(), 2);
         assert_eq!(distinct[0].id, "m-cfk");
-        assert_eq!(total_thickness(&layers), 0.75);
+        assert_eq!(stack.thickness, 0.75);
+    }
+
+    /// The solvers stack from the bottom, eLamX from the top.
+    #[test]
+    fn the_layers_run_from_the_bottom_up() {
+        let (mut laminate, materials) = laminate_and_materials();
+        laminate.symmetric = false;
+        let angles = |laminate: &Laminate| -> Vec<f64> {
+            resolve(laminate, &materials).unwrap().0.layers.iter().map(|l| l.angle_deg).collect()
+        };
+        assert_eq!(angles(&laminate), vec![-45.0, 45.0, 0.0]);
+        laminate.invert_z = true;
+        assert_eq!(angles(&laminate), vec![0.0, 45.0, -45.0]);
+    }
+
+    #[test]
+    fn a_stack_without_thickness_is_an_error() {
+        let (mut laminate, materials) = laminate_and_materials();
+        laminate.layers.clear();
+        assert!(resolve(&laminate, &materials).is_err());
     }
 
     #[test]

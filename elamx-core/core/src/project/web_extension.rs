@@ -16,6 +16,7 @@
 //! quietly dropping it.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// The `schema` this build writes and the only one it interprets.
 ///
@@ -394,6 +395,24 @@ pub enum ImportNotice {
     /// An extra criterion this build does not know - written by a newer one.
     /// Dropped from the layer; the layer's other criteria stay.
     UnknownLayerCriterion { laminate: String, layer: String, criterion: String },
+    /// An element (`name`) or attribute (`@name`) this build does not know,
+    /// inside something it reads. Saving keeps it, no calculation uses it.
+    KeptElement {
+        /// The tag it stands in, e.g. `buckling`.
+        parent: String,
+        element: String,
+    },
+    /// The same where there is nothing to keep it in: the reduced input is
+    /// never written back, and of two web extensions only one counts.
+    IgnoredElement {
+        /// The tag it stands in, e.g. `buckling`.
+        parent: String,
+        element: String,
+    },
+    /// A material of a class this build does not know, read as an ordinary one.
+    UnknownMaterialClass { material: String, class: String },
+    /// A laminate whose id another one has already; it got a new one.
+    DuplicateLaminateId { laminate: String },
 }
 
 /// Why a layer's extra criteria were dropped.
@@ -431,9 +450,19 @@ pub(super) fn apply_layer_criteria(
     entries: Vec<LayerCriteriaEntry>,
     notices: &mut Vec<ImportNotice>,
 ) {
+    // Found through maps: a project with extra criteria on every layer would
+    // otherwise be searched from the start for each of them.
+    let mut laminate_of: HashMap<String, usize> = HashMap::new();
+    let mut layer_of: HashMap<(usize, String), usize> = HashMap::new();
+    for (l, entry) in laminates.iter().enumerate() {
+        laminate_of.entry(entry.laminate.id.clone()).or_insert(l);
+        for (i, layer) in entry.laminate.layers.iter().enumerate() {
+            layer_of.entry((l, layer.id.clone())).or_insert(i);
+        }
+    }
     for entry in entries {
-        let laminate = laminates.iter_mut().find(|l| l.laminate.id == entry.laminate_uuid);
-        let Some(laminate) = laminate else {
+        let index = laminate_of.get(&entry.laminate_uuid).copied();
+        let Some(index) = index else {
             notices.push(ImportNotice::StaleLayerCriteria {
                 laminate: entry.laminate_uuid,
                 layer: None,
@@ -442,9 +471,10 @@ pub(super) fn apply_layer_criteria(
             });
             continue;
         };
+        let laminate = &mut laminates[index];
         let laminate_name = laminate.laminate.name.clone();
-        let Some(layer) = laminate.laminate.layers.iter_mut().find(|l| l.id == entry.layer_uuid)
-        else {
+        let position = layer_of.get(&(index, entry.layer_uuid.clone())).copied();
+        let Some(layer) = position.map(|i| &mut laminate.laminate.layers[i]) else {
             notices.push(ImportNotice::StaleLayerCriteria {
                 laminate: laminate_name,
                 layer: None,

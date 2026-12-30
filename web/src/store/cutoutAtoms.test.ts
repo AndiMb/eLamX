@@ -89,10 +89,10 @@ describe("the cutout module against the real core", () => {
     expect(square.peak_n_theta / 100).toBeGreaterThan(3);
   });
 
-  it("reports the reason rather than a number where the theory breaks down", async () => {
+  it("averages over a double root instead of dividing by it", async () => {
     const store = storeWith({ geometry: { shape: "circular", a: 5 }, n_x: 100 });
-    // A quasi-isotropic UNSYMMETRIC stack: two characteristic roots coincide
-    // and the coupled solution has nothing to say. eLamX answers 4e12.
+    // A quasi-isotropic UNSYMMETRIC stack: two characteristic roots coincide,
+    // where eLamX up to 3.2 answered 4e12.
     store.set(materialsAtom, [
       { ...defaultMaterial(), id: "iso", e_par: 141000, e_nor: 9340, nue12: 0.35, g: 4500 },
     ]);
@@ -100,7 +100,9 @@ describe("the cutout module against the real core", () => {
       ...defaultLaminateConfig(ID, "L", ""),
       layers: [layer(0, "a"), { ...layer(45, "b") }, { ...layer(-45, "c") }, { ...layer(90, "d") }],
     });
-    await expect(store.get(cutoutResponseFamily(ID))).rejects.toThrow(/coincide/);
+    const result = await store.get(cutoutResponseFamily(ID));
+    expect(Number.isFinite(result.peak_n_theta)).toBe(true);
+    expect(Math.abs(result.peak_n_theta / 100)).toBeLessThan(10);
   });
 });
 

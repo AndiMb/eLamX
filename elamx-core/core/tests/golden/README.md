@@ -433,7 +433,8 @@ criterion results each way were equal to 2e-14.
 ## Not covered by the batch mode
 
 eLamX's batch mode implements `BatchRunService` for three modules only: the CLT
-calculation, buckling, and last-ply-failure. Everything else in the original
+calculation, buckling, and last-ply-failure. Holes, spring-in, micromechanics and
+the solver decks are compared through a dump instead, see the end of this file. Everything else in the original
 (pressure vessel, spring-in, cutouts, optimization, deformation, vibration) has
 no batch output of its own - though the general output turned out to print more
 than expected: its `Material data :` block gives every ply's E11, E22, v12 and
@@ -447,3 +448,42 @@ GUI by hand, but not by this suite. Their INPUTS still belong in the reference
 file even so: a `<deformation>` or `<vibration>` element that this crate writes
 wrongly would stop the Java program from opening the file at all, and the
 rewrite check above catches that.
+
+## Holes, spring-in, micromechanics and decks
+
+`java/DumpExtras.java` calls eLamX 3.3's own classes and writes four files, which
+`tests/java_extras.rs` reads:
+
+| File | Content | Agreement |
+|---|---|---|
+| `java/cutout_java.txt` | 80 holes (20 laminates, four shapes), 25 points each | 2.3e-8 of the largest value |
+| `java/micro_springin_java.txt` | 40 spring-in cases, both models | 1e-12 |
+| `java/micro_java.txt` | seven models, four pairings, five fibre fractions | 1e-12 |
+| `java/export_java.txt` | 60 decks: three laminates, ten formats, with and without strengths | character by character |
+
+The cases are random with a fixed seed and are written into the files with their
+results, so the test needs no second list of inputs. To run it again, put the
+module jars of a built suite and the `lib`, `core` and `modules` jars of the
+NetBeans platform on the class path:
+
+    javac -cp "$CP" -d out DumpExtras.java
+    java -Djava.awt.headless=true -cp "$CP" DumpExtras .
+
+The stack trace about the "jar protocol" on the way is the platform's and harmless.
+
+`robust_project.rs` holds an ignored test that writes 20 random projects, and
+rewrites any files named in `ELAMX_REWRITE`, for the batch mode to read
+(`ELAMX_WRITE_TO=dir cargo test --test robust_project write_projects -- --ignored`).
+eLamX 3.3 reads all of them, and gives the same output for its example files and
+for their rewritten copies.
+
+`java/all_fields_java.elamx` is a project with every module and every optional
+field away from its default, written by eLamX 3.3.0: `ResaveProject.java` loads
+a project and saves it into an empty file. The one it was given is `full.elamx`,
+which the ignored test `write_projects_for_the_java_batch` writes. Compile it
+like `DumpExtras.java`; on the class path it also needs the platform's
+`core/org-openide-filesystems.jar` instead of `core/*`, and a file
+`META-INF/services/org.openide.filesystems.Repository` with the line
+`ResaveProject$Layers`. Loading loses what eLamX itself does not read: the
+stiffeners inside the constraints of an optimisation, and source, basis and
+condition of a material.

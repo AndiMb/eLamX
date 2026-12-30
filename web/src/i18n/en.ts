@@ -186,6 +186,14 @@ export const en = {
     "A layer with extra criteria ({criteria}) no longer exists in “{laminate}”, probably deleted in eLamX 3.x. The extra criteria were dropped.",
   "project.notice.unknownLayerCriterion":
     "Layer “{layer}” in “{laminate}”: this version does not know the extra criterion “{criterion}”; it was removed.",
+  "project.notice.keptElement":
+    "This version does not know “{element}” in <{parent}>. It is not taken into account, but kept on saving.",
+  "project.notice.ignoredElement":
+    "This version does not know <{element}> in <{parent}>. It is not taken into account and is lost on saving.",
+  "project.notice.unknownMaterialClass":
+    "The material “{material}” is of a kind this version does not know ({class}). It is treated as an ordinary material.",
+  "project.notice.duplicateLaminateId":
+    "The laminate “{laminate}” had the same id as another one and was given a new one.",
 
   "nav.laminates": "Laminates",
   "nav.laminate": "Laminate",
@@ -831,10 +839,6 @@ export const en = {
   "export.input.title": "Output",
   "export.preview.title": "Preview",
   "export.solver": "Solver",
-  "export.offset": "Reference plane",
-  "export.offset.top": "Top surface",
-  "export.offset.mid": "Mid-plane",
-  "export.offset.bot": "Bottom surface",
   "export.hygrothermal": "Thermal and hygroscopic expansion",
   "export.strength": "Strengths",
   "export.download": "Download",
@@ -1101,7 +1105,7 @@ export const en = {
   // --- Material database ---------------------------------------------------
   "catalog.open": "From the database",
   "catalog.title": "Material database",
-  "catalog.intro": "The collection eLamX ships with: 33 plies from the literature, each named after its fibre and matrix. Pick one or more to adopt them as materials of this project — they are ordinary materials afterwards and can be edited.",
+  "catalog.intro": "The collection eLamX ships with: 33 plies from the literature and 23 mean values from the public NCAMP reports, each named after its fibre and matrix. Pick one or more to adopt them as materials of this project — they are ordinary materials afterwards and can be edited.",
   "catalog.search": "Search",
   "catalog.search.placeholder": "fibre, matrix or name, e.g. AS4 or PEEK",
   "catalog.kind": "Form",

@@ -95,4 +95,12 @@ additional_values: { [key in string]: number },
  * when the fibre, the matrix, the volume fraction or a model changes -
  * not on every read.
  */
-micro: MicroMechanics | null, };
+micro: MicroMechanics | null, 
+/**
+ * What a data sheet says about the ply in words, by its tag in the file:
+ * `source`, `basis` (`mean`, `A`, `B` or free text) and `condition` in
+ * the first place, then `fibreName`, `matrixName` and whatever else a
+ * catalogue file describes. Nothing computes with it; it is kept so that
+ * a value can be traced after the ply has left the catalogue.
+ */
+notes?: { [key in string]: string }, };

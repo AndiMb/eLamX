@@ -992,14 +992,8 @@ fn resolve_micromechanics_impl(request_json: &str) -> Result<String, String> {
     let request: MicroMechanicsRequest =
         serde_json::from_str(request_json).map_err(|e| e.to_string())?;
     let mut materials = request.materials;
-    micromechanics::resolve(&mut materials, &request.fibres, &request.matrices).map_err(
-        |missing| {
-            format!(
-                "Material '{}': {} '{}' fehlt",
-                missing.material, missing.kind, missing.id
-            )
-        },
-    )?;
+    micromechanics::resolve(&mut materials, &request.fibres, &request.matrices)
+        .map_err(|e| e.to_string())?;
     serde_json::to_string(&materials).map_err(|e| e.to_string())
 }
 
@@ -1899,6 +1893,41 @@ mod tests {
         assert_eq!(import_elamx_impl(&xml).unwrap(), json);
     }
 
+    /// The way the app takes, with an attribute and an element nobody knows on
+    /// everything the app has a shape of its own for. The core's own tests do
+    /// it for every element (`keep_unknown.rs`).
+    #[test]
+    fn unknown_fields_survive_the_json_boundary() {
+        let mut xml = include_str!("../../core/tests/golden/java/all_fields_java.elamx").to_string();
+        let tags = [
+            "elamx", "laminates", "laminate", "layer", "materials", "material", "fibres", "fibre",
+            "matrices", "matrix", "calculation", "buckling", "lastplyfailure", "pressurevessel",
+            "deformation", "vibration", "springIn", "cutout", "optimizations", "optimization",
+            "Stiffener", "minimalReserverFactorCalculator",
+        ];
+        for tag in tags {
+            for end in [" ", ">"] {
+                xml = xml.replace(&format!("<{tag}{end}"), &format!("<{tag} erfunden=\"{tag}\"{end}"));
+            }
+            xml = xml.replace(&format!("</{tag}>"), &format!("<neu_{tag}>1</neu_{tag}></{tag}>"));
+        }
+        let json = import_elamx_impl(&xml).unwrap();
+        let written = export_elamx_impl(&json).unwrap();
+        for tag in tags {
+            for text in [format!("erfunden=\"{tag}\""), format!("<neu_{tag}>1</neu_{tag}>")] {
+                let count = xml.matches(&text).count();
+                assert!(count > 0, "{text}");
+                assert_eq!(written.matches(&text).count(), count, "{text}");
+            }
+        }
+        let parsed: serde_json::Value = serde_json::from_str(&json).unwrap();
+        assert!(parsed["import_notices"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|n| n["kind"] == "kept_element"));
+    }
+
     /// The export's request shape, which is the part a typo breaks silently:
     /// the target is a tagged union and the options are flat beside it.
     #[test]
@@ -1918,7 +1947,7 @@ mod tests {
             "laminate": laminate,
             "materials": materials,
             "target": { "solver": "nastran", "format": "small" },
-            "options": { "hygrothermal": false, "strength": false, "offset": "mid" },
+            "options": { "hygrothermal": false, "strength": false },
         });
         let deck = export_solver_deck_impl(&request.to_string()).expect("Nastran-Deck");
         assert!(deck.starts_with("MAT8"), "{deck}");
@@ -1928,11 +1957,11 @@ mod tests {
             "laminate": laminate,
             "materials": materials,
             "target": { "solver": "abaqus" },
-            "options": { "hygrothermal": false, "strength": true, "offset": "top" },
+            "options": { "hygrothermal": false, "strength": true },
         });
         let deck = export_solver_deck_impl(&abaqus.to_string()).expect("Abaqus-Deck");
         assert!(deck.contains("*FAIL STRESS"), "{deck}");
-        assert!(deck.contains(" OFFSET=SPOS"), "{deck}");
+        assert!(deck.contains("** Layers from bottom to top."), "{deck}");
     }
 
     #[test]
@@ -1942,10 +1971,10 @@ mod tests {
                           "with_middle_layer": false, "invert_z": false, "offset": 0.0 },
             "materials": {},
             "target": { "solver": "abaqus" },
-            "options": { "hygrothermal": false, "strength": false, "offset": "mid" },
+            "options": { "hygrothermal": false, "strength": false },
         });
-        // An empty stack is a deck with no plies, not an error.
-        assert!(export_solver_deck_impl(&request.to_string()).is_ok());
+        // An empty stack is no shell, and the offset ratio would divide by zero.
+        assert!(export_solver_deck_impl(&request.to_string()).is_err());
         assert!(export_solver_deck_impl("not json").is_err());
     }
 
@@ -1984,7 +2013,8 @@ mod tests {
     <laminate name="L" offset="0.0" symmetric="false" with_middle_layer="false" invert_z="false">
       <layer name="1"><angle>0.0</angle><material>UD</material></layer>
       <layer name="2"><angle>90.0</angle><material>UD</material></layer>
-      <loadcase name="LC"><n_x>100.0</n_x><ul_factor>1.5</ul_factor></loadcase>
+      <loadcase name="LC"><n_x>100.0</n_x><n_y>0</n_y><n_xy>0</n_xy>
+        <m_x>0</m_x><m_y>0</m_y><m_xy>0</m_xy><ul_factor>1.5</ul_factor></loadcase>
       <calculation name="C"><loadcase>LC</loadcase></calculation>
       <lastplyfailure name="LPF" degrade_all_on_fibre_failure="true">
         <loadcase>LC</loadcase><degradationFactor>1.0E-6</degradationFactor>
@@ -2004,6 +2034,8 @@ mod tests {
             laminate["last_ply_failures"][0]["input"]["degrade_all_on_fibre_failure"],
             true
         );
+        // eLamX has no default for a load, and says so.
+        assert!(import_elamxb_impl(&xml.replace("<n_y>0</n_y>", "")).is_err());
         assert!(import_elamxb_impl("<nope").is_err());
     }
 

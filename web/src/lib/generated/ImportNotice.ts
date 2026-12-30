@@ -17,4 +17,12 @@ layer: string | null, reason: StaleLayerCriteriaReason,
 /**
  * The criteria that were dropped.
  */
-extra: Array<string>, } | { "kind": "unknown_layer_criterion", laminate: string, layer: string, criterion: string, };
+extra: Array<string>, } | { "kind": "unknown_layer_criterion", laminate: string, layer: string, criterion: string, } | { "kind": "kept_element", 
+/**
+ * The tag it stands in, e.g. `buckling`.
+ */
+parent: string, element: string, } | { "kind": "ignored_element", 
+/**
+ * The tag it stands in, e.g. `buckling`.
+ */
+parent: string, element: string, } | { "kind": "unknown_material_class", material: string, class: string, } | { "kind": "duplicate_laminate_id", laminate: string, };

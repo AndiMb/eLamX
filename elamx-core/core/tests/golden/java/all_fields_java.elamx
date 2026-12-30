@@ -1,0 +1,888 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<elamx version="1">
+    <laminates>
+        <laminate invert_z="true" name="  Rand   0" offset="1.0094057335266622" symmetric="true" uuid="16758727-ecaf-49b6-8aaf-679c859acd7a" with_middle_layer="true">
+            <layer name="Lage 0" uuid="47a9dc67-5fac-4099-80f3-9545b4ca73e0">
+                <thickness>0.2136914885160638</thickness>
+                <angle>90.0</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <layer name="Lage 1" uuid="d2c61eeb-1187-4f90-8575-02155aa328d5">
+                <thickness>0.21312473567319484</thickness>
+                <angle>0.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <layer name="Lage 2" uuid="dc3320bb-63be-4ce4-8b55-45a342c10ffb">
+                <thickness>0.22991697500342914</thickness>
+                <angle>90.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.TsaiWu</criterion>
+            </layer>
+            <layer name="Lage 3" uuid="e31d5ce0-83f2-4af6-8109-60baae695761">
+                <thickness>0.25011442006654205</thickness>
+                <angle>45.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.MaxStress</criterion>
+            </layer>
+            <layer name="Lage 4" uuid="bcf35b6d-ba40-4c7c-81a8-c9572ddea951">
+                <thickness>0.11936047517049819</thickness>
+                <angle>0.0</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <lastplyfailure name="LPF 0">
+                <n_x>222.24837858287333</n_x>
+                <n_y>109.89947903012785</n_y>
+                <n_xy>-42.098533053471684</n_xy>
+                <m_x>-2.936971393278278</m_x>
+                <m_y>7.159888818682511</m_y>
+                <m_xy>-0.6206492104274188</m_xy>
+                <degradationFactor>0.001</degradationFactor>
+                <degradeAllOnFibreFailure>true</degradeAllOnFibreFailure>
+                <epsilon_crit>0.003</epsilon_crit>
+                <j_a>0.5120856289411387</j_a>
+                <deltat>-134.3305585493808</deltat>
+                <deltah>0.004232905382559901</deltah>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+            </lastplyfailure>
+            <calculation name="B0">
+                <n_x>-406.0947992363815</n_x>
+                <n_y>142.3837910177984</n_y>
+                <n_xy>68.76089571506802</n_xy>
+                <m_x>-9.997716352251791</m_x>
+                <m_y>-3.8263127617071486</m_y>
+                <m_xy>2.3612983532082445</m_xy>
+                <deltat>16.25173760937588</deltat>
+                <deltah>0.004619364076732469</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>9.806021391428753E-4</epsilon_x>
+                <epsilon_y>2.8057095220495546E-4</epsilon_y>
+                <gamma_xy>-9.413653043751262E-4</gamma_xy>
+                <kappa_x>6.956104141174643E-5</kappa_x>
+                <kappa_y>8.19519301166873E-5</kappa_y>
+                <kappa_xy>-2.2768883562769942E-5</kappa_xy>
+            </calculation>
+            <calculation name="B1">
+                <n_x>-26.10053217446182</n_x>
+                <n_y>25.035066638419806</n_y>
+                <n_xy>38.746869439091284</n_xy>
+                <m_x>4.804049666217869</m_x>
+                <m_y>9.402571300575207</m_y>
+                <m_xy>-0.22741691709237521</m_xy>
+                <deltat>-100.78873614275902</deltat>
+                <deltah>0.003950942233190765</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>-5.222054411883632E-4</epsilon_x>
+                <epsilon_y>-3.549921498292094E-4</epsilon_y>
+                <gamma_xy>-5.158126585420968E-4</gamma_xy>
+                <kappa_x>4.042036240566496E-6</kappa_x>
+                <kappa_y>1.7350678907886887E-5</kappa_y>
+                <kappa_xy>-8.436828986354896E-5</kappa_xy>
+            </calculation>
+            <cutout name="Loch">
+                <n_xx>16.646612479068892</n_xx>
+                <n_yy>84.08464290584038</n_yy>
+                <n_xy>-83.47044903759131</n_xy>
+                <m_xx>-2.0572468446970626</m_xx>
+                <m_yy>-0.07540430497481765</m_yy>
+                <m_xy>-3.0972335643915034</m_xy>
+                <val>338</val>
+                <CutoutGeometry classname="de.elamx.clt.plate.AdditionalCutoutGeometries.RectangularCutoutGeometry" name="Rectangular cutout">
+                    <A>7.338769166773941</A>
+                    <B>1.2533479047187812</B>
+                    <Terme>7</Terme>
+                </CutoutGeometry>
+            </cutout>
+            <buckling name="Beulen 0">
+                <n_x>0.719797798638047</n_x>
+                <n_y>-1.2501045623384313</n_y>
+                <n_xy>0.6467176492708304</n_xy>
+                <length>552.0011320201236</length>
+                <width>529.2660164633837</width>
+                <bcx>5</bcx>
+                <bcy>4</bcy>
+                <m>2</m>
+                <n>4</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.DtildeDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <stiffenerLoad>true</stiffenerLoad>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="  Rand  ">
+                    <position>100.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="Zeile&#10;zwei&#9;Tab">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+            </buckling>
+            <deformation name="Verformung">
+                <length>608.4762775466361</length>
+                <width>392.85428337937356</width>
+                <bcx>5</bcx>
+                <bcy>1</bcy>
+                <m>3</m>
+                <n>2</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.DtildeDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <maxDisplacement>2.1350749141780208</maxDisplacement>
+                <pointload name="F">
+                    <xposition>100.0</xposition>
+                    <yposition>80.0</yposition>
+                    <force>-1.4090809862980933</force>
+                </pointload>
+                <surfaceLoad_const_full name="">
+                    <force>0.04517629830906868</force>
+                </surfaceLoad_const_full>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="日本語 &#128512;">
+                    <position>100.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="Laminat 1">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+            </deformation>
+            <vibration name="Schwingung">
+                <length>500.0</length>
+                <width>500.0</width>
+                <bcx>5</bcx>
+                <bcy>0</bcy>
+                <m>3</m>
+                <n>6</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.StandardDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <Stiffener classname="de.elamx.clt.plateui.stiffenerui.DefaultStiffenerProperties" name="]]&gt; &lt;!-- x --&gt;">
+                    <position>100.0</position>
+                    <direction>2</direction>
+                    <E>70000.0</E>
+                    <I>781.1864704184635</I>
+                    <G>26000.0</G>
+                    <J>40.79243361441792</J>
+                    <Rho>2.7E-9</Rho>
+                    <A>20.245660816300774</A>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="Größe &amp; Co. &lt;2&gt;">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+            </vibration>
+            <pressurevessel name="Tank">
+                <pressure>2.380063766365689</pressure>
+                <radius>372.4257952036586</radius>
+                <radiustype>4</radiustype>
+            </pressurevessel>
+            <springIn name="Spring-In">
+                <alphat_thick>3.0E-5</alphat_thick>
+                <angle>142.3555282347132</angle>
+                <baseTemp>25.0</baseTemp>
+                <hardeningTemp>180.0</hardeningTemp>
+                <radius>10.0</radius>
+                <useAutoCalcAlphat_thick>false</useAutoCalcAlphat_thick>
+                <zeroDegAsCircumDir>true</zeroDegAsCircumDir>
+                <SpringInModel classname="de.elamx.clt.springin.SimpleRadfordSpringInModel" name="Simple Radford Model"/>
+            </springIn>
+        </laminate>
+        <laminate invert_z="true" name="Laminat 1 1" offset="-0.6087230981241278" symmetric="true" uuid="b9cde21b-0cc7-40d7-81aa-761b2a513f71" with_middle_layer="true">
+            <layer name="Lage 0" uuid="23870c60-f820-4e86-86c4-652cd8d99f06">
+                <thickness>0.21338014403602534</thickness>
+                <angle>0.0</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <layer name="Lage 1" uuid="8b6a77fc-dfd4-4c07-8e6a-752fda6b11ae">
+                <thickness>0.14851044266320843</thickness>
+                <angle>90.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <layer name="Lage 2" uuid="34b8f365-1077-4780-8ac5-04cbe741cfba">
+                <thickness>0.12544936666128104</thickness>
+                <angle>45.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <layer name="Lage 3" uuid="7d350fc5-c573-4d38-8970-8e3232afcee9">
+                <thickness>0.13745218528949524</thickness>
+                <angle>90.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.failure.Puck</criterion>
+            </layer>
+            <lastplyfailure name="LPF 0">
+                <n_x>-23.477650602035</n_x>
+                <n_y>-158.37214161325744</n_y>
+                <n_xy>-26.243028948425334</n_xy>
+                <m_x>-1.2981503767435676</m_x>
+                <m_y>-8.431928752387787</m_y>
+                <m_xy>3.7066578051179597</m_xy>
+                <degradationFactor>0.001</degradationFactor>
+                <degradeAllOnFibreFailure>true</degradeAllOnFibreFailure>
+                <epsilon_crit>0.003</epsilon_crit>
+                <j_a>0.5812716897520125</j_a>
+                <deltat>-5.63047109172922</deltat>
+                <deltah>9.152316190827347E-5</deltah>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+            </lastplyfailure>
+            <calculation name="B0">
+                <n_x>-169.89059318775668</n_x>
+                <n_y>-197.81435220796425</n_y>
+                <n_xy>-94.38686345190801</n_xy>
+                <m_x>-6.103550207631896</m_x>
+                <m_y>-4.746556176175785</m_y>
+                <m_xy>1.4169433373769476</m_xy>
+                <deltat>-94.50465912785401</deltat>
+                <deltah>0.0030978372171471015</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>5.623582726570924E-4</epsilon_x>
+                <epsilon_y>-4.984503563731062E-4</epsilon_y>
+                <gamma_xy>5.327334865700484E-4</gamma_xy>
+                <kappa_x>3.3285605333795585E-5</kappa_x>
+                <kappa_y>1.97538606052476E-5</kappa_y>
+                <kappa_xy>4.326917374023426E-5</kappa_xy>
+            </calculation>
+            <calculation name="B1">
+                <n_x>269.55813920847004</n_x>
+                <n_y>-143.23698086735482</n_y>
+                <n_xy>-65.72978139819628</n_xy>
+                <m_x>-8.55177150189106</m_x>
+                <m_y>-4.920404652874217</m_y>
+                <m_xy>-0.43597477658867945</m_xy>
+                <deltat>-70.23547720428815</deltat>
+                <deltah>0.009667671801109527</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>8.085438397085788E-4</epsilon_x>
+                <epsilon_y>-2.4274051773603294E-4</epsilon_y>
+                <gamma_xy>-7.010262402698335E-5</gamma_xy>
+                <kappa_x>4.38389328667273E-5</kappa_x>
+                <kappa_y>-2.8996500999644214E-6</kappa_y>
+                <kappa_xy>3.508669084567042E-6</kappa_xy>
+            </calculation>
+            <cutout name="Loch">
+                <n_xx>79.18224658324547</n_xx>
+                <n_yy>93.7357589828062</n_yy>
+                <n_xy>-16.090604988648295</n_xy>
+                <m_xx>-6.410950920767419</m_xx>
+                <m_yy>1.741755349235067</m_yy>
+                <m_xy>7.048026702681028</m_xy>
+                <val>300</val>
+                <CutoutGeometry classname="de.elamx.clt.plate.AdditionalCutoutGeometries.SquareCutoutGeometry" name="Square cutout">
+                    <A>2.433383417623049</A>
+                    <Terme>5</Terme>
+                </CutoutGeometry>
+            </cutout>
+            <buckling name="Beulen 0">
+                <n_x>0.17528301689427472</n_x>
+                <n_y>-0.7573486906450735</n_y>
+                <n_xy>-0.30767674392759936</n_xy>
+                <length>746.5463607237785</length>
+                <width>248.20161039051382</width>
+                <bcx>0</bcx>
+                <bcy>4</bcy>
+                <m>4</m>
+                <n>2</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.SpecialOrthotropicDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <stiffenerLoad>true</stiffenerLoad>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="]]&gt; &lt;!-- x --&gt;">
+                    <position>100.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="日本語 &#128512;">
+                    <position>150.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+            </buckling>
+            <deformation name="Verformung">
+                <length>364.8538178241182</length>
+                <width>482.47303871874385</width>
+                <bcx>1</bcx>
+                <bcy>5</bcy>
+                <m>6</m>
+                <n>4</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.SpecialOrthotropicDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <maxDisplacement>0.24275628547049122</maxDisplacement>
+                <pointload name="F">
+                    <xposition>100.0</xposition>
+                    <yposition>80.0</yposition>
+                    <force>2.211761836032366</force>
+                </pointload>
+                <surfaceLoad_const_full name="日本語 &#128512;">
+                    <force>0.004301014242751805</force>
+                </surfaceLoad_const_full>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="日本語 &#128512;">
+                    <position>100.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plateui.stiffenerui.DefaultStiffenerProperties" name="  Rand  ">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <E>70000.0</E>
+                    <I>1327.0585882249027</I>
+                    <G>26000.0</G>
+                    <J>80.8130777956107</J>
+                    <Rho>2.7E-9</Rho>
+                    <A>62.25292814820424</A>
+                </Stiffener>
+            </deformation>
+            <vibration name="Schwingung">
+                <length>500.0</length>
+                <width>500.0</width>
+                <bcx>2</bcx>
+                <bcy>0</bcy>
+                <m>2</m>
+                <n>5</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.StandardDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="Zeile&#10;zwei&#9;Tab">
+                    <position>100.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plateui.stiffenerui.DefaultStiffenerProperties" name="">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <E>70000.0</E>
+                    <I>2449.4795088379865</I>
+                    <G>26000.0</G>
+                    <J>36.30285025550571</J>
+                    <Rho>2.7E-9</Rho>
+                    <A>41.25335262116082</A>
+                </Stiffener>
+            </vibration>
+            <pressurevessel name="Tank">
+                <pressure>4.853682242115258</pressure>
+                <radius>572.024981832433</radius>
+                <radiustype>4</radiustype>
+            </pressurevessel>
+            <springIn name="Spring-In">
+                <alphat_thick>3.0E-5</alphat_thick>
+                <angle>10.437036694239499</angle>
+                <baseTemp>25.0</baseTemp>
+                <hardeningTemp>180.0</hardeningTemp>
+                <radius>10.0</radius>
+                <useAutoCalcAlphat_thick>false</useAutoCalcAlphat_thick>
+                <zeroDegAsCircumDir>true</zeroDegAsCircumDir>
+                <SpringInModel classname="de.elamx.clt.springin.SimpleRadfordSpringInModel" name="Simple Radford Model"/>
+            </springIn>
+        </laminate>
+        <laminate invert_z="true" name="Laminat 1 2" offset="1.565466805038957" symmetric="true" uuid="21b083be-abac-4c2f-8b0c-f0e6df78b62b" with_middle_layer="true">
+            <layer name="Lage 0" uuid="0db1af5f-3738-44cd-87d3-dddfb38bbd27">
+                <thickness>0.18362568106226407</thickness>
+                <angle>45.0</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.failure.Puck</criterion>
+            </layer>
+            <layer name="Lage 1" uuid="041fe2b3-75fd-4453-8d9e-3131d2308a8d">
+                <thickness>0.2876381543485238</thickness>
+                <angle>17.25</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.TsaiWu</criterion>
+            </layer>
+            <layer name="Lage 2" uuid="29636a12-b4d8-4920-825c-07d6dd746c92">
+                <thickness>0.25543533680884983</thickness>
+                <angle>90.0</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.failure.Puck</criterion>
+            </layer>
+            <layer name="Lage 3" uuid="2ca4570c-c99d-4374-8c6b-4f009b4c9fac">
+                <thickness>0.27080954595679163</thickness>
+                <angle>45.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.MaxStress</criterion>
+            </layer>
+            <layer name="Lage 4" uuid="a73f10da-05b0-4455-8bdc-55f016f1759b">
+                <thickness>0.12006308239655157</thickness>
+                <angle>-45.0</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.Hashin</criterion>
+            </layer>
+            <layer name="Lage 5" uuid="db7cc1ee-2c7f-4e2f-8eb9-f7a3a76adfce">
+                <thickness>0.13493003967390582</thickness>
+                <angle>0.0</angle>
+                <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+                <criterion>de.elamx.laminate.failure.Puck</criterion>
+            </layer>
+            <layer name="Lage 6" uuid="73360061-39b6-4f99-8f86-945ff35705cf">
+                <thickness>0.2119347859881676</thickness>
+                <angle>17.25</angle>
+                <material>0b331645-cd27-4ff6-878a-6c67e8190977</material>
+                <criterion>de.elamx.laminate.addFailureCriteria.TsaiWu</criterion>
+            </layer>
+            <lastplyfailure name="LPF 0">
+                <n_x>195.75001138474033</n_x>
+                <n_y>-104.3612537677396</n_y>
+                <n_xy>-7.77849497565073</n_xy>
+                <m_x>-9.01382816220413</m_x>
+                <m_y>2.867399751153748</m_y>
+                <m_xy>2.3549541915427783</m_xy>
+                <degradationFactor>0.001</degradationFactor>
+                <degradeAllOnFibreFailure>true</degradeAllOnFibreFailure>
+                <epsilon_crit>0.003</epsilon_crit>
+                <j_a>0.5835245041410697</j_a>
+                <deltat>83.79032712351975</deltat>
+                <deltah>0.003614416793911942</deltah>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+            </lastplyfailure>
+            <calculation name="B0">
+                <n_x>-286.9090854531687</n_x>
+                <n_y>-156.84836148739566</n_y>
+                <n_xy>-46.498927104654506</n_xy>
+                <m_x>2.832180838110654</m_x>
+                <m_y>-5.511985972201381</m_y>
+                <m_xy>1.5457654333629653</m_xy>
+                <deltat>47.82835364843217</deltat>
+                <deltah>0.007812049016553439</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>-2.3989815814385088E-4</epsilon_x>
+                <epsilon_y>-5.687814213092028E-4</epsilon_y>
+                <gamma_xy>-3.042677908368681E-4</gamma_xy>
+                <kappa_x>-5.681292692488445E-5</kappa_x>
+                <kappa_y>1.9310889732301482E-5</kappa_y>
+                <kappa_xy>6.069154602017267E-5</kappa_xy>
+            </calculation>
+            <calculation name="B1">
+                <n_x>-470.51038831807244</n_x>
+                <n_y>-139.85668681802915</n_y>
+                <n_xy>-89.09070464257458</n_xy>
+                <m_x>-0.40370819339559283</m_x>
+                <m_y>-9.871822279306961</m_y>
+                <m_xy>-0.27027289012782774</m_xy>
+                <deltat>-105.7502585293085</deltat>
+                <deltah>0.0030149904140356143</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>-4.7994087830522194E-4</epsilon_x>
+                <epsilon_y>-6.430221136633034E-4</epsilon_y>
+                <gamma_xy>7.349253695930491E-4</gamma_xy>
+                <kappa_x>5.528560883699838E-5</kappa_x>
+                <kappa_y>-7.129238900629217E-5</kappa_y>
+                <kappa_xy>6.1575480619093E-5</kappa_xy>
+            </calculation>
+            <cutout name="Loch">
+                <n_xx>35.549849244274924</n_xx>
+                <n_yy>46.47315410485609</n_yy>
+                <n_xy>11.687134367886728</n_xy>
+                <m_xx>6.164034119089106</m_xx>
+                <m_yy>-5.3782269844878305</m_yy>
+                <m_xy>4.929037842572496</m_xy>
+                <val>548</val>
+                <CutoutGeometry classname="de.elamx.clt.plate.AdditionalCutoutGeometries.EllipticalCutoutGeometry" name="Elliptic cutout">
+                    <A>8.119559762346436</A>
+                    <B>1.8170842172011257</B>
+                </CutoutGeometry>
+            </cutout>
+            <buckling name="Beulen 0">
+                <n_x>0.6271756048304464</n_x>
+                <n_y>0.01516208074991754</n_y>
+                <n_xy>-0.25875900076118397</n_xy>
+                <length>351.22062788460283</length>
+                <width>689.8657244227509</width>
+                <bcx>5</bcx>
+                <bcy>4</bcy>
+                <m>3</m>
+                <n>2</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.StandardDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <stiffenerLoad>true</stiffenerLoad>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.I_StiffenerProperties" name="">
+                    <position>100.0</position>
+                    <direction>1</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="Größe &amp; Co. &lt;2&gt;">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+            </buckling>
+            <deformation name="Verformung">
+                <length>638.9660130197271</length>
+                <width>315.37601222648084</width>
+                <bcx>5</bcx>
+                <bcy>4</bcy>
+                <m>4</m>
+                <n>3</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.DtildeDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <maxDisplacement>2.676859434039703</maxDisplacement>
+                <pointload name="F">
+                    <xposition>100.0</xposition>
+                    <yposition>80.0</yposition>
+                    <force>5.063207544682221</force>
+                </pointload>
+                <surfaceLoad_const_full name="Zeile&#10;zwei&#9;Tab">
+                    <force>0.025025169786567276</force>
+                </surfaceLoad_const_full>
+                <Stiffener classname="de.elamx.clt.plateui.stiffenerui.DefaultStiffenerProperties" name="日本語 &#128512;">
+                    <position>100.0</position>
+                    <direction>2</direction>
+                    <E>70000.0</E>
+                    <I>2009.3098668306438</I>
+                    <G>26000.0</G>
+                    <J>64.48413847082026</J>
+                    <Rho>2.7E-9</Rho>
+                    <A>19.52671578884008</A>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="]]&gt; &lt;!-- x --&gt;">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+            </deformation>
+            <vibration name="Schwingung">
+                <length>500.0</length>
+                <width>500.0</width>
+                <bcx>2</bcx>
+                <bcy>0</bcy>
+                <m>3</m>
+                <n>5</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.StandardDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <Stiffener classname="de.elamx.clt.plate.AdditionalStiffeners.T_StiffenerProperties" name="  Rand  ">
+                    <position>100.0</position>
+                    <direction>2</direction>
+                    <w1>20.0</w1>
+                    <t1>2.0</t1>
+                    <w2>15.0</w2>
+                    <t2>1.5</t2>
+                    <E>70000.0</E>
+                    <G>26000.0</G>
+                    <Rho>2.7E-9</Rho>
+                </Stiffener>
+                <Stiffener classname="de.elamx.clt.plateui.stiffenerui.DefaultStiffenerProperties" name="Zeile&#10;zwei&#9;Tab">
+                    <position>150.0</position>
+                    <direction>2</direction>
+                    <E>70000.0</E>
+                    <I>4322.136846301479</I>
+                    <G>26000.0</G>
+                    <J>97.74617186132896</J>
+                    <Rho>2.7E-9</Rho>
+                    <A>68.77831524120133</A>
+                </Stiffener>
+            </vibration>
+            <pressurevessel name="Tank">
+                <pressure>2.411468260443194</pressure>
+                <radius>699.1995346715112</radius>
+                <radiustype>1</radiustype>
+            </pressurevessel>
+            <springIn name="Spring-In">
+                <alphat_thick>3.0E-5</alphat_thick>
+                <angle>36.52450899362396</angle>
+                <baseTemp>25.0</baseTemp>
+                <hardeningTemp>180.0</hardeningTemp>
+                <radius>10.0</radius>
+                <useAutoCalcAlphat_thick>false</useAutoCalcAlphat_thick>
+                <zeroDegAsCircumDir>true</zeroDegAsCircumDir>
+                <SpringInModel classname="de.elamx.clt.springin.SimpleRadfordSpringInModel" name="Simple Radford Model"/>
+            </springIn>
+        </laminate>
+    </laminates>
+    <materials>
+        <material class="de.elamx.micromechanics.MicroMechanicMaterial" name="  Rand  " uuid="0b331645-cd27-4ff6-878a-6c67e8190977">
+            <fibre>910a2dec-5cc1-4bee-8c67-eb8da1658eec</fibre>
+            <matrix>71bb54d8-b5b9-4c34-8280-4d0bff901502</matrix>
+            <phi>0.6469695149606266</phi>
+            <Epar>150438.2419083339</Epar>
+            <Enor>16205.30668902126</Enor>
+            <nue12>0.23169601889918237</nue12>
+            <G>2772.9120336668266</G>
+            <G13>2772.9120336668266</G13>
+            <G23>1663.7472202000959</G23>
+            <rho>1.588181708976376E-9</rho>
+            <alphaTPar>7.230588617038204E-6</alphaTPar>
+            <alphaTNor>4.272133993533936E-5</alphaTNor>
+            <betaPar>0.006685734656042366</betaPar>
+            <betaNor>0.44473131386348286</betaNor>
+            <RParTen>2270.448126208334</RParTen>
+            <RParCom>854.5408023106545</RParCom>
+            <RNorTen>72.49884233857529</RNorTen>
+            <RNorCom>273.78178842478064</RNorCom>
+            <RShear>132.32644487127448</RShear>
+            <Epar_micromechmodel>de.elamx.micromechanics.addmicromechanicmodels.HalpinTsai</Epar_micromechmodel>
+            <Enor_micromechmodel>de.elamx.micromechanics.addmicromechanicmodels.HopkinsChamis</Enor_micromechmodel>
+            <Nue12_micromechmodel>de.elamx.micromechanics.models.ManualInputDummyModel</Nue12_micromechmodel>
+            <G_micromechmodel>de.elamx.micromechanics.models.ManualInputDummyModel</G_micromechmodel>
+            <Rho_micromechmodel>de.elamx.micromechanics.addmicromechanicmodels.Abolinsh</Rho_micromechmodel>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.alp>1.0</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.alp>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g1c>0.28</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g1c>
+            <de.elamx.laminate.failure.Puck.lambda_min>0.5</de.elamx.laminate.failure.Puck.lambda_min>
+            <de.elamx.laminate.addFailureCriteria.TsaiWu.f12star>-0.5</de.elamx.laminate.addFailureCriteria.TsaiWu.f12star>
+            <de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.alp0>53.0</de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.alp0>
+            <de.elamx.laminate.failure.Puck.pspd>0.3</de.elamx.laminate.failure.Puck.pspd>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNAChangChang.beta>0.0</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNAChangChang.beta>
+            <de.elamx.laminate.addFailureCriteria.ZTL.f12star>-0.5</de.elamx.laminate.addFailureCriteria.ZTL.f12star>
+            <de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g1c>0.28</de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g1c>
+            <de.elamx.laminate.addFailureCriteria.Rotem.rmt>50.0</de.elamx.laminate.addFailureCriteria.Rotem.rmt>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.f12star>-0.5</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.f12star>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.eps_x>0.003</de.elamx.laminate.addFailureCriteria.MaxStrain.eps_x>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.eps_y>0.003</de.elamx.laminate.addFailureCriteria.MaxStrain.eps_y>
+            <de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.f12star>-0.5</de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.f12star>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu.beta>0.0</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu.beta>
+            <de.elamx.laminate.addFailureCriteria.Rotem.rmc>50.0</de.elamx.laminate.addFailureCriteria.Rotem.rmc>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.gamma_xy>0.006</de.elamx.laminate.addFailureCriteria.MaxStrain.gamma_xy>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g2c>0.79</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g2c>
+            <de.elamx.laminate.addFailureCriteria.FMC.muesp>0.15</de.elamx.laminate.addFailureCriteria.FMC.muesp>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.sigbiax>0.0</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.sigbiax>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.global_lokal>0.3</de.elamx.laminate.addFailureCriteria.MaxStrain.global_lokal>
+            <de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g2c>0.79</de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g2c>
+            <de.elamx.laminate.failure.Puck.pspz>0.35</de.elamx.laminate.failure.Puck.pspz>
+            <de.elamx.laminate.addFailureCriteria.Rotem.em>4500.0</de.elamx.laminate.addFailureCriteria.Rotem.em>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho.alp0>53.0</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho.alp0>
+            <de.elamx.laminate.addFailureCriteria.FMC.m>3.1</de.elamx.laminate.addFailureCriteria.FMC.m>
+            <de.elamx.laminate.failure.Puck.a0>0.5</de.elamx.laminate.failure.Puck.a0>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.R23>150.0</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.R23>
+            <de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.sigbiax>0.0</de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.sigbiax>
+        </material>
+        <material class="de.elamx.laminate.DefaultMaterial" name="Größe &amp; Co. &lt;2&gt;" uuid="491718de-3da8-4cb4-8796-435c8e746167">
+            <Epar>159246.6848643257</Epar>
+            <Enor>7914.192797113765</Enor>
+            <nue12>0.25902369925047675</nue12>
+            <G>4051.757798773075</G>
+            <G13>4051.757798773075</G13>
+            <G23>2431.054679263845</G23>
+            <rho>1.3340699782811022E-9</rho>
+            <alphaTPar>7.968856417049098E-6</alphaTPar>
+            <alphaTNor>3.726819893522354E-5</alphaTNor>
+            <betaPar>0.008843245635397899</betaPar>
+            <betaNor>0.1263840772582306</betaNor>
+            <RParTen>703.5366350086521</RParTen>
+            <RParCom>1243.8199273838065</RParCom>
+            <RNorTen>29.84871095504417</RNorTen>
+            <RNorCom>157.38227096474782</RNorCom>
+            <RShear>45.26913011286654</RShear>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.alp>1.0</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.alp>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g1c>0.28</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g1c>
+            <de.elamx.laminate.failure.Puck.lambda_min>0.5</de.elamx.laminate.failure.Puck.lambda_min>
+            <de.elamx.laminate.addFailureCriteria.TsaiWu.f12star>-0.5</de.elamx.laminate.addFailureCriteria.TsaiWu.f12star>
+            <de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.alp0>53.0</de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.alp0>
+            <de.elamx.laminate.failure.Puck.pspd>0.3</de.elamx.laminate.failure.Puck.pspd>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNAChangChang.beta>0.0</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNAChangChang.beta>
+            <de.elamx.laminate.addFailureCriteria.ZTL.f12star>-0.5</de.elamx.laminate.addFailureCriteria.ZTL.f12star>
+            <de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g1c>0.28</de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g1c>
+            <de.elamx.laminate.addFailureCriteria.Rotem.rmt>50.0</de.elamx.laminate.addFailureCriteria.Rotem.rmt>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.f12star>-0.5</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.f12star>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.eps_x>0.003</de.elamx.laminate.addFailureCriteria.MaxStrain.eps_x>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.eps_y>0.003</de.elamx.laminate.addFailureCriteria.MaxStrain.eps_y>
+            <de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.f12star>-0.5</de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.f12star>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu.beta>0.0</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNATsaiWu.beta>
+            <de.elamx.laminate.addFailureCriteria.Rotem.rmc>50.0</de.elamx.laminate.addFailureCriteria.Rotem.rmc>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.gamma_xy>0.006</de.elamx.laminate.addFailureCriteria.MaxStrain.gamma_xy>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g2c>0.79</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerCamanho.g2c>
+            <de.elamx.laminate.addFailureCriteria.FMC.muesp>0.15</de.elamx.laminate.addFailureCriteria.FMC.muesp>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.sigbiax>0.0</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskTsaiWu.sigbiax>
+            <de.elamx.laminate.addFailureCriteria.MaxStrain.global_lokal>0.3</de.elamx.laminate.addFailureCriteria.MaxStrain.global_lokal>
+            <de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g2c>0.79</de.elamx.laminate.addFailureCriteriaAnsys.AnsysLaRC03.g2c>
+            <de.elamx.laminate.failure.Puck.pspz>0.35</de.elamx.laminate.failure.Puck.pspz>
+            <de.elamx.laminate.addFailureCriteria.Rotem.em>4500.0</de.elamx.laminate.addFailureCriteria.Rotem.em>
+            <de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho.alp0>53.0</de.elamx.laminate.addFailureCriteriaLSDYNA.LSDYNADaimlerPinho.alp0>
+            <de.elamx.laminate.addFailureCriteria.FMC.m>3.1</de.elamx.laminate.addFailureCriteria.FMC.m>
+            <de.elamx.laminate.failure.Puck.a0>0.5</de.elamx.laminate.failure.Puck.a0>
+            <de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.R23>150.0</de.elamx.laminate.addFailureCriteriaAutodesk.AutodeskHashin.R23>
+            <de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.sigbiax>0.0</de.elamx.laminate.addFailureCriteriaAbaqus.AbaqusTsaiWu.sigbiax>
+        </material>
+    </materials>
+    <fibres>
+        <fibre class="de.elamx.micromechanics.Fiber" name="Faser" uuid="910a2dec-5cc1-4bee-8c67-eb8da1658eec">
+            <Epar>230000.0</Epar>
+            <Enor>77825.20651900972</Enor>
+            <nue12>0.25</nue12>
+            <G>16108.980426394302</G>
+            <G13>0.0</G13>
+            <G23>0.0</G23>
+            <rho>1.8E-9</rho>
+            <alphaTPar>-5.0E-7</alphaTPar>
+            <alphaTNor>1.0E-5</alphaTNor>
+            <betaPar>0.0</betaPar>
+            <betaNor>0.0</betaNor>
+        </fibre>
+    </fibres>
+    <matrices>
+        <matrix class="de.elamx.micromechanics.Matrix" name="Harz" uuid="71bb54d8-b5b9-4c34-8280-4d0bff901502">
+            <E>4632.0460602925195</E>
+            <nue>0.35</nue>
+            <rho>1.2E-9</rho>
+            <alpha>5.0E-5</alpha>
+            <beta>0.3</beta>
+        </matrix>
+    </matrices>
+    <optimizations>
+        <optimization name="Laminat 1">
+            <angletype>0</angletype>
+            <optimizer>de.elamx.clt.optimization.hauffe.HauffeOptimizer</optimizer>
+            <thickness>0.125</thickness>
+            <material>491718de-3da8-4cb4-8796-435c8e746167</material>
+            <criterion>de.elamx.laminate.failure.Puck</criterion>
+            <symmetriclaminat>true</symmetriclaminat>
+            <angles number="4">
+                <angle0>0.0</angle0>
+                <angle1>45.0</angle1>
+                <angle2>-45.0</angle2>
+                <angle3>90.0</angle3>
+            </angles>
+            <minimalReserverFactorCalculator classname="de.elamx.clt.optimization.MinimalReserveFactorImplementation">
+                <n_x>-356.7602861604886</n_x>
+                <n_y>-100.834974538434</n_y>
+                <n_xy>23.105253105693734</n_xy>
+                <m_x>2.398434969322178</m_x>
+                <m_y>-3.5189710861083263</m_y>
+                <m_xy>4.69239266703174</m_xy>
+                <deltat>-129.88091077738721</deltat>
+                <deltah>0.005179915150900245</deltah>
+                <useStrain0>true</useStrain0>
+                <useStrain1>true</useStrain1>
+                <useStrain2>true</useStrain2>
+                <useStrain3>true</useStrain3>
+                <useStrain4>true</useStrain4>
+                <useStrain5>true</useStrain5>
+                <keepHygrothermalConstant>true</keepHygrothermalConstant>
+                <epsilon_x>4.1987562244731754E-4</epsilon_x>
+                <epsilon_y>-7.928338262480752E-4</epsilon_y>
+                <gamma_xy>-7.213676270154045E-4</gamma_xy>
+                <kappa_x>-6.442438613129615E-5</kappa_x>
+                <kappa_y>-4.3492552445992086E-5</kappa_y>
+                <kappa_xy>-8.413290135143221E-6</kappa_xy>
+            </minimalReserverFactorCalculator>
+            <minimalReserverFactorCalculator classname="de.elamx.clt.plate.MinimalBucklingReserveFactorImpl">
+                <n_x>-0.3229404095460955</n_x>
+                <n_y>-1.5010518220875406</n_y>
+                <n_xy>0.7822088932736262</n_xy>
+                <length>303.07543521744424</length>
+                <width>539.9338833344859</width>
+                <bcx>4</bcx>
+                <bcy>3</bcy>
+                <m>3</m>
+                <n>3</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.DtildeDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <stiffenerLoad>true</stiffenerLoad>
+            </minimalReserverFactorCalculator>
+            <minimalReserverFactorCalculator classname="de.elamx.clt.plate.MinimalDeformationReserveFactorImpl">
+                <length>566.22384707418</length>
+                <width>734.0569800918987</width>
+                <bcx>2</bcx>
+                <bcy>4</bcy>
+                <m>5</m>
+                <n>4</n>
+                <dmatrixservice>de.elamx.clt.plate.dmatrix.StandardDMatrixServiceImpl</dmatrixservice>
+                <ansatz>LEGENDRE</ansatz>
+                <maxDisplacement>4.846644097838608</maxDisplacement>
+                <pointload name="F">
+                    <xposition>100.0</xposition>
+                    <yposition>80.0</yposition>
+                    <force>2.5211202804366746</force>
+                </pointload>
+                <surfaceLoad_const_full name="Zeile&#10;zwei&#9;Tab">
+                    <force>0.03240661954371567</force>
+                </surfaceLoad_const_full>
+            </minimalReserverFactorCalculator>
+            <minimalReserverFactorCalculator classname="de.elamx.clt.pressurevessel.optimization.MinimalReserveFactorImplementation">
+                <pressure>11.23828432096954</pressure>
+                <radius>726.7598025372524</radius>
+                <radiustype>2</radiustype>
+            </minimalReserverFactorCalculator>
+        </optimization>
+    </optimizations>
+</elamx>

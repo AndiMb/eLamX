@@ -6,6 +6,7 @@
 //! the same file saved there - not a reformatting of the whole document.
 
 use super::naming;
+use super::unknown::{self, Unknown};
 use super::web_extension::{
     collect_layer_criteria, to_cdata, WebExtension, WEB_EXTENSION_SCHEMA, WEB_EXTENSION_TAG,
 };
@@ -13,63 +14,65 @@ use super::{
     NamedBuckling, NamedCalculation, NamedDeformation, NamedLastPlyFailure, NamedPressureVessel,
     NamedCutout, NamedOptimization, NamedSpringIn, NamedVibration, Project, ProjectLaminate,
 };
-use crate::clt::{Loads, PressureVesselInput, RadiusType};
-use crate::plate::{BucklingInput, DeformationInput, Stiffener, StiffenerGeometry, TransverseLoad};
+use crate::clt::{Loads, PressureVesselInput, RadiusType, Strains};
+use crate::export::java_double;
+use crate::plate::{Ansatz, BucklingInput, DeformationInput, Stiffener, StiffenerGeometry, TransverseLoad};
 use crate::micromechanics::{Fibre, MatrixMaterial};
 use crate::model::{Laminate, Material};
 use crate::cutout::CutoutGeometry;
 use crate::optimization::Constraint;
 use crate::spring_in::SpringInModel;
+use std::collections::BTreeMap;
 
 /// Serialises a project to `.elamx` XML.
 pub fn write_elamx(project: &Project) -> String {
     let mut out = String::with_capacity(8 * 1024);
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    let root = out.len();
     out.push_str(&format!("<elamx version=\"{}\">\n", escape(&project.version)));
+    unknown::insert_attributes(&mut out, root, project.unknown.get("elamx"));
 
-    out.push_str("    <laminates>\n");
-    for entry in &project.laminates {
-        write_laminate(entry, &mut out);
-    }
-    out.push_str("    </laminates>\n");
-
-    out.push_str("    <materials>\n");
-    for material in &project.materials {
-        write_material(material, &mut out);
-    }
-    out.push_str("    </materials>\n");
-
-    // After `<materials>`, which is the order eLamX 3.x writes them in, and
-    // only when there is something to write: an empty `<fibres/>` in a project
-    // that never had one would be a diff against the desktop for nothing.
-    if !project.fibres.is_empty() {
-        out.push_str("    <fibres>
-");
+    // `<fibres>` and what follows only when there is something to write: an
+    // empty one in a project that never had it would be a diff against the
+    // desktop for nothing. The order is the one eLamX 3.x writes.
+    section(project, "laminates", true, &mut out, |out| {
+        for entry in &project.laminates {
+            write_laminate(entry, &project.unknown, out);
+        }
+    });
+    let with_id = |out: &mut String, start: usize, tag: &str, id: &str| {
+        if !project.unknown.is_empty() {
+            unknown::insert(out, start, project.unknown.get(&unknown::key(tag, id)));
+        }
+    };
+    section(project, "materials", true, &mut out, |out| {
+        for material in &project.materials {
+            let start = out.len();
+            write_material(material, out);
+            with_id(out, start, "material", &material.id);
+        }
+    });
+    section(project, "fibres", !project.fibres.is_empty(), &mut out, |out| {
         for fibre in &project.fibres {
-            write_fibre(fibre, &mut out);
+            let start = out.len();
+            write_fibre(fibre, out);
+            with_id(out, start, "fibre", &fibre.id);
         }
-        out.push_str("    </fibres>
-");
-    }
-    if !project.matrices.is_empty() {
-        out.push_str("    <matrices>
-");
+    });
+    section(project, "matrices", !project.matrices.is_empty(), &mut out, |out| {
         for matrix in &project.matrices {
-            write_matrix(matrix, &mut out);
+            let start = out.len();
+            write_matrix(matrix, out);
+            with_id(out, start, "matrix", &matrix.id);
         }
-        out.push_str("    </matrices>
-");
-    }
-
-    // Sections the reader kept verbatim, in the order the file had them -
-    // after `<materials>`, which is where eLamX 3.x writes them.
-    if !project.optimizations.is_empty() {
-        out.push_str("    <optimizations>\n");
+    });
+    section(project, "optimizations", !project.optimizations.is_empty(), &mut out, |out| {
         for optimization in &project.optimizations {
-            write_optimization(optimization, &mut out);
+            let start = out.len();
+            write_optimization(optimization, out);
+            unknown::insert(out, start, Some(&optimization.unknown));
         }
-        out.push_str("    </optimizations>\n");
-    }
+    });
 
     // Only when there is something in it, so a project that uses no web-only
     // feature is written exactly as eLamX 3.x would write it. And not at all
@@ -107,8 +110,36 @@ pub fn write_elamx(project: &Project) -> String {
     out
 }
 
-fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
+/// One of the sections this crate knows, with what the file has on the section
+/// itself.
+fn section(
+    project: &Project,
+    tag: &str,
+    needed: bool,
+    out: &mut String,
+    content: impl FnOnce(&mut String),
+) {
+    let unknown = project.unknown.get(tag);
+    if !needed && unknown.is_none() {
+        return;
+    }
+    let start = out.len();
+    out.push_str(&format!("    <{tag}>\n"));
+    unknown::insert_attributes(out, start, unknown);
+    content(out);
+    for element in unknown.iter().flat_map(|u| &u.elements) {
+        out.push_str(&format!("        {}\n", element.xml));
+    }
+    out.push_str(&format!("    </{tag}>\n"));
+}
+
+fn write_laminate(
+    entry: &ProjectLaminate,
+    unknown_by_key: &BTreeMap<String, Unknown>,
+    out: &mut String,
+) {
     let lam: &Laminate = &entry.laminate;
+    let start = out.len();
     out.push_str(&format!(
         "        <laminate invert_z=\"{}\" name=\"{}\" offset=\"{}\" symmetric=\"{}\" uuid=\"{}\" with_middle_layer=\"{}\">\n",
         lam.invert_z,
@@ -118,8 +149,10 @@ fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
         escape(&lam.id),
         lam.with_middle_layer,
     ));
+    unknown::insert_attributes(out, start, unknown_by_key.get(&unknown::key("laminate", &lam.id)));
 
     for layer in &lam.layers {
+        let start = out.len();
         out.push_str(&format!(
             "            <layer name=\"{}\" uuid=\"{}\">\n",
             escape(&layer.name),
@@ -138,31 +171,51 @@ fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
             .unwrap_or_else(|| naming::criterion_to_java(crate::failure::PUCK_ID).unwrap());
         tag(out, 16, "criterion", criterion);
         out.push_str("            </layer>\n");
+        if !unknown_by_key.is_empty() {
+            let key = unknown::layer_key(&lam.id, &layer.id);
+            unknown::insert(out, start, unknown_by_key.get(&key));
+        }
     }
 
     for calculation in &entry.calculations {
+        let start = out.len();
         write_calculation(calculation, out);
+        unknown::insert(out, start, Some(&calculation.unknown));
     }
     for buckling in &entry.bucklings {
+        let start = out.len();
         write_buckling(buckling, out);
+        unknown::insert(out, start, Some(&buckling.unknown));
     }
     for analysis in &entry.last_ply_failures {
+        let start = out.len();
         write_last_ply_failure(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.pressure_vessels {
+        let start = out.len();
         write_pressure_vessel(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.deformations {
+        let start = out.len();
         write_deformation(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.vibrations {
+        let start = out.len();
         write_vibration(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.spring_ins {
+        let start = out.len();
         write_spring_in(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for analysis in &entry.cutouts {
+        let start = out.len();
         write_cutout(analysis, out);
+        unknown::insert(out, start, Some(&analysis.unknown));
     }
     for raw in &entry.unsupported_modules {
         out.push_str("            ");
@@ -174,9 +227,6 @@ fn write_laminate(entry: &ProjectLaminate, out: &mut String) {
 }
 
 /// The load tags a `<calculation>` carries.
-///
-/// Its own function because the optimisation's CLT constraint carries exactly
-/// the same set - the Java writes both with one `storeInput`.
 fn write_loads(l: &Loads, indent: usize, out: &mut String) {
     for (name, value) in [
         ("n_x", l.n_x),
@@ -199,9 +249,28 @@ fn write_calculation(calculation: &NamedCalculation, out: &mut String) {
         "            <calculation name=\"{}\">\n",
         escape(&calculation.name)
     ));
+    write_clt_input(l, s, &calculation.use_strain, calculation.keep_hygrothermal_constant, out);
+    out.push_str("            </calculation>\n");
+}
+
+/// The tags a `<calculation>` carries, shared with the optimisation's CLT
+/// constraint: eLamX writes and reads both with one function, and refuses the
+/// file when a strain is missing.
+fn write_clt_input(
+    l: &Loads,
+    s: &Strains,
+    use_strain: &[bool; 6],
+    keep_hygrothermal_constant: bool,
+    out: &mut String,
+) {
     write_loads(l, 16, out);
-    for (i, use_strain) in calculation.use_strain.iter().enumerate() {
+    for (i, use_strain) in use_strain.iter().enumerate() {
         tag(out, 16, &format!("useStrain{i}"), &use_strain.to_string());
+    }
+    // Only when it is on, as eLamX does: otherwise the file stays readable
+    // for, and the same as from, a version before 3.3.
+    if keep_hygrothermal_constant {
+        tag(out, 16, "keepHygrothermalConstant", "true");
     }
     for (name, value) in [
         ("epsilon_x", s.epsilon_x),
@@ -213,7 +282,13 @@ fn write_calculation(calculation: &NamedCalculation, out: &mut String) {
     ] {
         tag(out, 16, name, &num(value));
     }
-    out.push_str("            </calculation>\n");
+}
+
+/// Only when it is not the beam's, which a file that says nothing means.
+fn write_ansatz(ansatz: Ansatz, out: &mut String) {
+    if ansatz != Ansatz::Beam {
+        tag(out, 16, "ansatz", naming::ansatz_to_java(ansatz));
+    }
 }
 
 /// The tags a `<buckling>` carries, shared with the optimisation constraint.
@@ -228,6 +303,10 @@ fn write_buckling_input(b: &BucklingInput, out: &mut String) {
     tag(out, 16, "m", &b.m.to_string());
     tag(out, 16, "n", &b.n.to_string());
     tag(out, 16, "dmatrixservice", naming::d_matrix_to_java(b.d_matrix));
+    write_ansatz(b.ansatz, out);
+    if b.stiffeners_carry_load {
+        tag(out, 16, "stiffenerLoad", "true");
+    }
     write_stiffeners(&b.stiffeners, out);
 }
 
@@ -265,6 +344,16 @@ fn write_last_ply_failure(analysis: &NamedLastPlyFailure, out: &mut String) {
     );
     tag(out, 16, "epsilon_crit", &num(input.epsilon_crit));
     tag(out, 16, "j_a", &num(input.j_a));
+    // eLamX 3.3 added these three and writes them only when they say something.
+    if input.loads.delta_t != 0.0 {
+        tag(out, 16, "deltat", &num(input.loads.delta_t));
+    }
+    if input.loads.delta_h != 0.0 {
+        tag(out, 16, "deltah", &num(input.loads.delta_h));
+    }
+    if input.keep_hygrothermal_constant {
+        tag(out, 16, "keepHygrothermalConstant", "true");
+    }
     out.push_str("            </lastplyfailure>\n");
 }
 
@@ -281,6 +370,7 @@ fn write_vibration(analysis: &NamedVibration, out: &mut String) {
     tag(out, 16, "m", &input.m.to_string());
     tag(out, 16, "n", &input.n.to_string());
     tag(out, 16, "dmatrixservice", naming::d_matrix_to_java(input.d_matrix));
+    write_ansatz(input.ansatz, out);
     write_stiffeners(&input.stiffeners, out);
     out.push_str("            </vibration>\n");
 }
@@ -336,7 +426,9 @@ fn write_optimization(optimization: &NamedOptimization, out: &mut String) {
         // are reused as they are.
         let mut body = String::new();
         match constraint {
-            Constraint::Clt { loads, .. } => write_loads(loads, 16, &mut body),
+            Constraint::Clt { loads, strains, use_strain, keep_hygrothermal_constant } => {
+                write_clt_input(loads, strains, use_strain, *keep_hygrothermal_constant, &mut body)
+            }
             Constraint::Buckling { input } => write_buckling_input(input, &mut body),
             Constraint::Deformation { input } => write_deformation_input(input, &mut body),
             Constraint::PressureVessel { input } => write_pressure_vessel_input(input, &mut body),
@@ -472,6 +564,7 @@ fn write_deformation_input(input: &DeformationInput, out: &mut String) {
     tag(out, 16, "m", &input.m.to_string());
     tag(out, 16, "n", &input.n.to_string());
     tag(out, 16, "dmatrixservice", naming::d_matrix_to_java(input.d_matrix));
+    write_ansatz(input.ansatz, out);
     // eLamX writes this on every deformation element, used or not.
     tag(out, 16, "maxDisplacement", &num(input.max_displacement_z));
 
@@ -581,8 +674,8 @@ fn write_matrix(matrix: &MatrixMaterial, out: &mut String) {
 
 fn write_material(material: &Material, out: &mut String) {
     let class = match material.micro {
-        Some(_) => "de.elamx.micromechanics.MicroMechanicMaterial",
-        None => "de.elamx.laminate.DefaultMaterial",
+        Some(_) => naming::MICRO_MATERIAL,
+        None => naming::MATERIAL,
     };
     out.push_str(&format!(
         "        <material class=\"{class}\" name=\"{}\" uuid=\"{}\">\n",
@@ -621,16 +714,14 @@ fn write_material(material: &Material, out: &mut String) {
         tag(out, 12, name, &num(value));
     }
 
-    // The model choice, after the values it produced. No `rho_micromechmodel`:
-    // the original writes none, so one written here would be a tag eLamX
-    // ignores and this crate would then read back as something the desktop
-    // never stored.
+    // The model choice, after the values it produced.
     if let Some(micro) = &material.micro {
         for (name, model) in [
             ("Epar_micromechmodel", micro.e_par_model),
             ("Enor_micromechmodel", micro.e_nor_model),
             ("Nue12_micromechmodel", micro.nue12_model),
             ("G_micromechmodel", micro.g_model),
+            ("Rho_micromechmodel", micro.rho_model),
         ] {
             tag(out, 12, name, naming::micro_model_to_java(model));
         }
@@ -644,7 +735,14 @@ fn write_material(material: &Material, out: &mut String) {
         // Keys this crate does not know were read from the file under their
         // Java name and go back out unchanged.
         let java = naming::additional_value_to_java(key).unwrap_or(key.as_str());
-        tag(out, 12, java, &num(*value));
+        if is_tag_name(java) {
+            tag(out, 12, java, &num(*value));
+        }
+    }
+    for (name, text) in &material.notes {
+        if is_tag_name(name) {
+            tag(out, 12, name, &escape(text));
+        }
     }
 
     out.push_str("        </material>\n");
@@ -702,8 +800,16 @@ fn write_stiffeners(stiffeners: &[Stiffener], out: &mut String) {
     }
 }
 
+/// Whether a key can stand as an element name. Everything read from a file
+/// can; one that cannot would make the whole project unreadable.
+pub(super) fn is_tag_name(name: &str) -> bool {
+    name.starts_with(|c: char| c.is_alphabetic() || c == '_')
+        && name.chars().all(|c| c.is_alphanumeric() || "_-.".contains(c))
+}
+
 fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
-    out.push_str(&" ".repeat(indent));
+    const SPACES: &str = "                    ";
+    out.push_str(&SPACES[..indent]);
     out.push('<');
     out.push_str(name);
     out.push('>');
@@ -713,19 +819,13 @@ fn tag(out: &mut String, indent: usize, name: &str, value: &str) {
     out.push_str(">\n");
 }
 
-/// Java's `Double.toString` for the values eLamX writes: whole numbers keep a
-/// trailing `.0`, everything else prints as short as round-trips exactly.
-/// Rust's own `{}` already produces the shortest round-tripping form, so only
-/// the integral case needs help.
+/// Java's `Double.toString`, except that -0.0 is written as 0.0: the sign is
+/// noise in a diff.
 fn num(value: f64) -> String {
     if value == 0.0 {
-        // Keeps -0.0 from printing as "-0.0", which is noise in a diff.
         return "0.0".to_string();
     }
-    if value.fract() == 0.0 && value.abs() < 1e16 {
-        return format!("{value:.1}");
-    }
-    format!("{value}")
+    java_double(value)
 }
 
 pub(super) fn escape(text: &str) -> String {
@@ -737,6 +837,10 @@ pub(super) fn escape(text: &str) -> String {
             '>' => out.push_str("&gt;"),
             '"' => out.push_str("&quot;"),
             '\'' => out.push_str("&apos;"),
+            // As they stand, the reader of an attribute sees a blank for each.
+            '\n' | '\r' | '\t' => out.push_str(&format!("&#{};", c as u32)),
+            // Characters XML has no way to write; one would spoil the file.
+            c if c < ' ' || c == '\u{FFFE}' || c == '\u{FFFF}' => {}
             _ => out.push(c),
         }
     }

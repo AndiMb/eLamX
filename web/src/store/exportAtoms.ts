@@ -13,9 +13,9 @@ import type { ExportOptionsDto, ExportTargetDto, SolverId } from "../lib/types";
 import { elamx } from "../lib/wasm";
 import { namedLaminateRequestFamily } from "./derivedAtoms";
 
-/** eLamX's own starting point: the middle plane, no expansion, no strengths. */
+/** eLamX's own starting point: no expansion, no strengths. */
 export function defaultExportOptions(): ExportOptionsDto {
-  return { hygrothermal: false, strength: false, offset: "mid" };
+  return { hygrothermal: false, strength: false };
 }
 
 /**

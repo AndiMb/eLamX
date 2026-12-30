@@ -23,10 +23,7 @@ matrix_id: string,
  */
 phi: number, 
 /**
- * Not stored in the `.elamx` file: `MicroMechanicMaterialLoadSaveImpl`
- * writes a model tag for the other four and none for the density, so a
- * saved and reopened material is back on the constructor's choice. Kept
- * here because the running program does have the choice; the writer
- * documents why it does not travel.
+ * Files from before eLamX 3.3 do not carry it; they mean the rule of
+ * mixtures.
  */
 rho_model: Model, e_par_model: Model, e_nor_model: Model, nue12_model: Model, g_model: Model, };

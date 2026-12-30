@@ -35,6 +35,7 @@ import {
 import type { ComparisonVariant } from "./generated/ComparisonVariant";
 import type { ImportNotice as CoreImportNotice } from "./generated/ImportNotice";
 import type { WebExtension } from "./generated/WebExtension";
+import type { Unknown } from "./generated/Unknown";
 import type { RuleSettings } from "./generated/RuleSettings";
 import type { Variant } from "../store/comparisonAtoms";
 import { fromFileStudy, toFileStudy, type DroppedStudyRef, type StudyDef } from "./study/model";
@@ -61,6 +62,10 @@ interface ProjectDto {
    *  this app does not touch, carried so that saving a desktop project does
    *  not delete work the desktop put there. */
   unsupported_sections?: unknown[];
+  /** Attributes and elements the core does not know on the root, the sections
+   *  and everything with an id, by a key of its own. Carried like the
+   *  sections; `unknown` on an analysis is the same for that analysis. */
+  unknown?: Record<string, Unknown>;
   /** `<webExtension>`: what only this app uses, read by the core. */
   web_extension?: WebExtension | null;
   /** What the core could not use - filled on read, ignored on write. */
@@ -106,41 +111,50 @@ interface CalculationDto {
   loads: Record<string, number>;
   strains: Record<string, number>;
   use_strain: boolean[];
+  keep_hygrothermal_constant?: boolean;
+  unknown?: Unknown;
 }
 
 interface BucklingEntryDto {
   name: string;
   input: BucklingInputDto;
+  unknown?: Unknown;
 }
 
 interface LastPlyFailureEntryDto {
   name: string;
   input: LastPlyFailureInputDto;
+  unknown?: Unknown;
 }
 
 interface PressureVesselEntryDto {
   name: string;
   input: PressureVesselInputDto;
+  unknown?: Unknown;
 }
 
 interface DeformationEntryDto {
   name: string;
   input: DeformationInputDto;
+  unknown?: Unknown;
 }
 
 interface VibrationEntryDto {
   name: string;
   input: VibrationInputDto;
+  unknown?: Unknown;
 }
 
 interface SpringInEntryDto {
   name: string;
   input: SpringInInputDto;
+  unknown?: Unknown;
 }
 
 interface CutoutEntryDto {
   name: string;
   input: CutoutInputDto;
+  unknown?: Unknown;
 }
 
 /** The optimisation is the one module that hangs off the project rather than
@@ -153,6 +167,7 @@ interface OptimizationEntryDto {
   optimizer: OptimizerKindId;
   angle_type: number;
   input: OptimizationInputDto;
+  unknown?: Unknown;
 }
 
 /** A whole session: what a file turns into on open, and what a save turns
@@ -181,6 +196,9 @@ export interface ProjectSnapshot {
   version: string;
   /** Project-level sections carried through untouched - see ProjectDto. */
   unsupportedSections: unknown[];
+  /** What the core does not know inside what it does - see ProjectDto.
+   *  Optional so that a snapshot written before it existed still reads. */
+  unknown?: Record<string, Unknown>;
   /** The comparison page's columns. In the file since `<webExtension>`
    *  gave them a place; before that they lived in browser storage only. */
   comparison: Variant[];
@@ -340,6 +358,8 @@ export async function importProject(
       useStrain: [...calculation.use_strain],
       deltaT: calculation.loads.delta_t ?? 0,
       deltaH: calculation.loads.delta_h ?? 0,
+      ...(calculation.keep_hygrothermal_constant ? { keepHygrothermalConstant: true } : {}),
+      ...(calculation.unknown ? { unknown: calculation.unknown } : {}),
     }));
 
     const config: LaminateConfig = {
@@ -371,6 +391,13 @@ export async function importProject(
         vibrationName: vibration?.name,
         springInName: springIn?.name,
         cutoutName: cutout?.name,
+        bucklingUnknown: buckling?.unknown,
+        lastPlyFailureUnknown: lastPlyFailure?.unknown,
+        pressureVesselUnknown: pressureVessel?.unknown,
+        deformationUnknown: deformation?.unknown,
+        vibrationUnknown: vibration?.unknown,
+        springInUnknown: springIn?.unknown,
+        cutoutUnknown: cutout?.unknown,
         extraVibrations,
         extraSpringIns,
         extraCutouts,
@@ -432,6 +459,7 @@ export async function importProject(
     extraOptimizations,
     version: project.version,
     unsupportedSections: project.unsupported_sections ?? [],
+    unknown: project.unknown ?? {},
     comparison,
     snapshots,
     studies,
@@ -447,6 +475,7 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
   const project: ProjectDto = {
     version: snapshot.version || "1",
     unsupported_sections: snapshot.unsupportedSections,
+    unknown: snapshot.unknown ?? {},
     web_extension: toWebExtension(snapshot),
     materials: snapshot.materials,
     fibres: snapshot.fibres,
@@ -471,7 +500,14 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
           if (loadCase.useStrain[i]) strains[STRAIN_FIELDS[i]] = value;
           else loads[LOAD_FIELDS[i]] = value;
         });
-        return { name: loadCase.name, loads, strains, use_strain: [...loadCase.useStrain] };
+        return {
+          name: loadCase.name,
+          loads,
+          strains,
+          use_strain: [...loadCase.useStrain],
+          keep_hygrothermal_constant: loadCase.keepHygrothermalConstant ?? false,
+          unknown: loadCase.unknown,
+        };
       });
 
       const buckling = snapshot.bucklings[config.id];
@@ -503,40 +539,40 @@ export async function exportProject(snapshot: ProjectSnapshot): Promise<string> 
         calculations,
         bucklings: [
           ...(buckling
-            ? [{ name: carry.bucklingName ?? "Plattenbeulen", input: buckling }]
+            ? [{ name: carry.bucklingName ?? "Plattenbeulen", input: buckling, unknown: carry.bucklingUnknown }]
             : []),
           ...((carry.extraBucklings ?? []) as BucklingEntryDto[]),
         ],
         last_ply_failures: [
           ...(lastPlyFailure
-            ? [{ name: carry.lastPlyFailureName ?? "Last Ply Failure", input: lastPlyFailure }]
+            ? [{ name: carry.lastPlyFailureName ?? "Last Ply Failure", input: lastPlyFailure, unknown: carry.lastPlyFailureUnknown }]
             : []),
           ...((carry.extraLastPlyFailures ?? []) as LastPlyFailureEntryDto[]),
         ],
         pressure_vessels: [
           ...(pressureVessel
-            ? [{ name: carry.pressureVesselName ?? "Drucktank", input: pressureVessel }]
+            ? [{ name: carry.pressureVesselName ?? "Drucktank", input: pressureVessel, unknown: carry.pressureVesselUnknown }]
             : []),
           ...((carry.extraPressureVessels ?? []) as PressureVesselEntryDto[]),
         ],
         deformations: [
           ...(deformation
-            ? [{ name: carry.deformationName ?? "Plattenverformung", input: deformation }]
+            ? [{ name: carry.deformationName ?? "Plattenverformung", input: deformation, unknown: carry.deformationUnknown }]
             : []),
           ...((carry.extraDeformations ?? []) as DeformationEntryDto[]),
         ],
         vibrations: [
           ...(vibration
-            ? [{ name: carry.vibrationName ?? "Plattenschwingung", input: vibration }]
+            ? [{ name: carry.vibrationName ?? "Plattenschwingung", input: vibration, unknown: carry.vibrationUnknown }]
             : []),
           ...((carry.extraVibrations ?? []) as VibrationEntryDto[]),
         ],
         spring_ins: [
-          ...(springIn ? [{ name: carry.springInName ?? "Spring-In", input: springIn }] : []),
+          ...(springIn ? [{ name: carry.springInName ?? "Spring-In", input: springIn, unknown: carry.springInUnknown }] : []),
           ...((carry.extraSpringIns ?? []) as SpringInEntryDto[]),
         ],
         cutouts: [
-          ...(cutout ? [{ name: carry.cutoutName ?? "Ausschnitt", input: cutout }] : []),
+          ...(cutout ? [{ name: carry.cutoutName ?? "Ausschnitt", input: cutout, unknown: carry.cutoutUnknown }] : []),
           ...((carry.extraCutouts ?? []) as CutoutEntryDto[]),
         ],
         unsupported_modules: carry.unsupportedModules ?? [],

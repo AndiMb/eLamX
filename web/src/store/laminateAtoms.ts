@@ -12,6 +12,7 @@
 // Every atom here is persisted. Each laminate gets its own storage key rather
 // than one blob for the whole project, so saving stays proportional to what
 // actually changed - editing one laminate does not rewrite the others.
+import type { Unknown } from "../lib/generated/Unknown";
 import { atom } from "jotai";
 import { atomWithStorage, createJSONStorage } from "jotai/utils";
 import { atomFamily } from "jotai-family";
@@ -48,6 +49,14 @@ export interface CarryOver {
   springInName?: string;
   /** Name of the cutout analysis its input came from. */
   cutoutName?: string;
+  /** What the file has on each of these analyses beyond their input. */
+  bucklingUnknown?: Unknown;
+  lastPlyFailureUnknown?: Unknown;
+  pressureVesselUnknown?: Unknown;
+  deformationUnknown?: Unknown;
+  vibrationUnknown?: Unknown;
+  springInUnknown?: Unknown;
+  cutoutUnknown?: Unknown;
   extraBucklings?: unknown[];
   extraLastPlyFailures?: unknown[];
   extraPressureVessels?: unknown[];
@@ -74,6 +83,11 @@ export interface LoadCase {
   useStrain: boolean[];
   deltaT: number;
   deltaH: number;
+  /** Whether the reserve factors apply to the mechanical loads only. Absent
+   *  means no, as in a file from before eLamX 3.3. */
+  keepHygrothermalConstant?: boolean;
+  /** What the file has on this calculation and nobody here knows. */
+  unknown?: Unknown;
 }
 
 export function defaultLoadCase(name: string): LoadCase {

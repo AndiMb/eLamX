@@ -13,7 +13,40 @@
 
 use crate::failure;
 use crate::micromechanics::Model;
-use crate::plate::{BoundaryCondition, DMatrixKind};
+use crate::plate::{Ansatz, BoundaryCondition, DMatrixKind};
+
+/// Classes eLamX has renamed: `(name in the file, name today)`.
+///
+/// It keeps WRITING the old one, so that older versions read new files, and
+/// reads both (`SavedClass` there, 0fac04c).
+const ALIASES: &[(&str, &str)] = &[(
+    "de.elamx.clt.optimization.MinimalReserveFactorImplementation",
+    "de.elamx.clt.reservefactor.MinimalReserveFactorImplementation",
+)];
+
+/// The name a class has in the file, whichever of its names is given.
+fn saved_name(java: &str) -> &str {
+    ALIASES.iter().find(|(_, today)| *today == java).map_or(java, |(saved, _)| *saved)
+}
+
+pub(super) const MATERIAL: &str = "de.elamx.laminate.DefaultMaterial";
+pub(super) const MICRO_MATERIAL: &str = "de.elamx.micromechanics.MicroMechanicMaterial";
+
+/// Whether a `<material>` is of one of the two kinds this crate knows.
+pub fn is_material_class(java: &str) -> bool {
+    [MATERIAL, MICRO_MATERIAL].contains(&java)
+}
+
+/// Shape functions of a plate, by the name of the Java enum constant.
+const ANSATZ: [(Ansatz, &str); 2] = [(Ansatz::Beam, "BEAM"), (Ansatz::Legendre, "LEGENDRE")];
+
+pub fn ansatz_from_java(java: &str) -> Option<Ansatz> {
+    ANSATZ.iter().find(|(_, j)| *j == java).map(|(a, _)| *a)
+}
+
+pub fn ansatz_to_java(ansatz: Ansatz) -> &'static str {
+    ANSATZ.iter().find(|(a, _)| *a == ansatz).map_or("BEAM", |(_, j)| *j)
+}
 
 /// Failure criteria: `(core id, Java class name)`.
 ///
@@ -289,6 +322,7 @@ pub fn optimizer_to_java(code: &str) -> Option<&'static str> {
 }
 
 pub fn constraint_from_java(java: &str) -> Option<&'static str> {
+    let java = saved_name(java);
     CONSTRAINTS.iter().find(|(_, j)| *j == java).map(|(c, _)| *c)
 }
 
@@ -335,6 +369,14 @@ mod tests {
             assert_eq!(stiffener_profile_to_java(code), Some(*java));
             assert_eq!(stiffener_profile_from_java(java), Some(*code));
         }
+        for (ansatz, java) in ANSATZ {
+            assert_eq!(ansatz_to_java(ansatz), java);
+            assert_eq!(ansatz_from_java(java), Some(ansatz));
+        }
+        // Both names of the moved class are read, the old one is written.
+        let moved = "de.elamx.clt.reservefactor.MinimalReserveFactorImplementation";
+        assert_eq!(constraint_from_java(moved), Some("clt"));
+        assert_eq!(constraint_to_java("clt"), Some(ALIASES[0].0));
         for (index, bc) in BOUNDARY.iter().enumerate() {
             assert_eq!(boundary_to_index(*bc), index);
             assert_eq!(boundary_from_index(index), Some(*bc));

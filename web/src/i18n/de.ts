@@ -181,6 +181,14 @@ export const de: Messages = {
     "In „{laminate}“ gibt es eine Lage mit Zusatzkriterien ({criteria}) nicht mehr, vermutlich in eLamX 3.x gelöscht. Die Zusatzkriterien wurden verworfen.",
   "project.notice.unknownLayerCriterion":
     "Lage „{layer}“ in „{laminate}“: Das Zusatzkriterium „{criterion}“ kennt diese Version nicht; es wurde entfernt.",
+  "project.notice.keptElement":
+    "Die Angabe „{element}“ in <{parent}> kennt diese Version nicht. Sie wird nicht berücksichtigt, bleibt aber beim Speichern erhalten.",
+  "project.notice.ignoredElement":
+    "Die Angabe <{element}> in <{parent}> kennt diese Version nicht. Sie wird nicht berücksichtigt und geht beim Speichern verloren.",
+  "project.notice.unknownMaterialClass":
+    "Das Material „{material}“ ist von einer Art, die diese Version nicht kennt ({class}). Es wird als gewöhnliches Material behandelt.",
+  "project.notice.duplicateLaminateId":
+    "Das Laminat „{laminate}“ hatte dieselbe Kennung wie ein anderes und hat eine neue erhalten.",
 
   "nav.laminates": "Laminate",
   "nav.laminate": "Laminat",
@@ -814,10 +822,6 @@ export const de: Messages = {
   "export.input.title": "Ausgabe",
   "export.preview.title": "Vorschau",
   "export.solver": "Solver",
-  "export.offset": "Bezugsebene",
-  "export.offset.top": "Oberseite",
-  "export.offset.mid": "Mittelebene",
-  "export.offset.bot": "Unterseite",
   "export.hygrothermal": "Wärmeausdehnung und Quellen",
   "export.strength": "Festigkeiten",
   "export.download": "Herunterladen",
@@ -1080,7 +1084,7 @@ export const de: Messages = {
   // --- Materialdatenbank ---------------------------------------------------
   "catalog.open": "Aus der Datenbank",
   "catalog.title": "Materialdatenbank",
-  "catalog.intro": "Die mitgelieferte Sammlung aus eLamX: 33 Einzelschichten aus der Literatur, benannt nach Faser und Matrix. Wähle eine oder mehrere aus, um sie als eigene Materialien in dieses Projekt zu übernehmen — danach sind sie ganz normal änderbar.",
+  "catalog.intro": "Die mitgelieferte Sammlung aus eLamX: 33 Einzelschichten aus der Literatur und 23 Mittelwerte aus den öffentlichen NCAMP-Berichten, benannt nach Faser und Matrix. Wähle eine oder mehrere aus, um sie als eigene Materialien in dieses Projekt zu übernehmen — danach sind sie ganz normal änderbar.",
   "catalog.search": "Suche",
   "catalog.search.placeholder": "Faser, Matrix oder Name, z. B. AS4 oder PEEK",
   "catalog.kind": "Halbzeug",

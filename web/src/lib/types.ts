@@ -51,7 +51,6 @@ import type { OptimizationResult as GenOptimizationResult } from "./generated/Op
 import type { OptimizerKind as GenOptimizerKind } from "./generated/OptimizerKind";
 import type { ExportOptions as GenExportOptions } from "./generated/ExportOptions";
 import type { ExportTarget as GenExportTarget } from "./generated/ExportTarget";
-import type { Offset as GenOffset } from "./generated/Offset";
 import type { CarpetPlot as GenCarpetPlot } from "./generated/CarpetPlot";
 import type { CarpetCurve as GenCarpetCurve } from "./generated/CarpetCurve";
 import type { CarpetValue as GenCarpetValue } from "./generated/CarpetValue";
@@ -121,7 +120,6 @@ export type ExportOptionsDto = GenExportOptions;
 export type ExportTargetDto = GenExportTarget;
 /** Which solver a deck is for. The tag of `ExportTargetDto`, on its own. */
 export type SolverId = GenExportTarget["solver"];
-export type OffsetId = GenOffset;
 export type CarpetPlotDto = GenCarpetPlot;
 export type CarpetCurveDto = GenCarpetCurve;
 export type CarpetValueId = GenCarpetValue;

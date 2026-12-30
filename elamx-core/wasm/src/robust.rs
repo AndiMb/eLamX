@@ -81,6 +81,15 @@ fn entries() -> Vec<(&'static str, Entry, Value, &'static [&'static str])> {
         ("body, laminate", compute_laminate_envelope_impl, of(json!({"kind": "final", "alpha_steps": 8, "beta_steps": 8})), &[]),
         ("carpet", compute_carpet_plot_impl, json!({"material": material(), "value": "ex"}), &[]),
         ("ply stiffness", compute_layer_stiffness_impl, json!({"material": material(), "angle_deg": 30.0}), &[]),
+        ("micromechanics", resolve_micromechanics_impl, {
+            let mut made = material();
+            made["micro"] = json!({"fibre_id": "f", "matrix_id": "m", "phi": 0.6, "rho_model": "rule_of_mixture", "e_par_model": "rule_of_mixture",
+                "e_nor_model": "halpin_tsai", "nue12_model": "halpin_tsai", "g_model": "halpin_tsai"});
+            json!({"materials": [made],
+                "fibres": [{"id": "f", "name": "F", "e_par": 230000.0, "e_nor": 15000.0, "nue12": 0.2, "g": 15000.0, "g13": 0.0, "g23": 0.0,
+                    "rho": 1.8e-9, "alpha_t_par": 0.0, "alpha_t_nor": 0.0, "beta_par": 0.0, "beta_nor": 0.0}],
+                "matrices": [{"id": "m", "name": "M", "e": 3500.0, "nue": 0.35, "rho": 1.2e-9, "alpha": 0.0, "beta": 0.0}]})
+        }, &["/0/e_par", "/0/g"]),
         ("sweep", |r| compute_angle_sweep_impl(r, 15.0), json!({"laminate": laminate(), "materials": {"mat": material()}}), &[]),
         ("sequential", searching, search("sequential"), &["/min_reserve_factor", "/thickness"]),
         ("branch and bound", searching, search("exhaustive"), &["/min_reserve_factor"]),
@@ -93,7 +102,7 @@ fn entries() -> Vec<(&'static str, Entry, Value, &'static [&'static str])> {
 /// ask regularly whether it may go on.
 fn searching(request: &str) -> Result<String, String> {
     let start = Instant::now();
-    optimize_impl(request, &mut |_| start.elapsed() < Duration::from_millis(300))
+    optimize_impl(request, &mut |_| start.elapsed() < Duration::from_millis(100))
 }
 
 /// The paths of all values inside `value`.
@@ -187,7 +196,7 @@ fn every_calculation_has_raw_data() {
         ("buckling", "compute_buckling"), ("vibration", "compute_vibration"), ("deformation", "compute_deformation"),
         ("cutout", "compute_cutout"), ("spring-in", "compute_spring_in"), ("body, material", "compute_failure_envelope"),
         ("body, laminate", "compute_laminate_envelope"), ("carpet", "compute_carpet_plot"), ("sweep", "compute_angle_sweep"),
-        ("sequential", "optimize"),
+        ("micromechanics", "resolve_micromechanics"), ("sequential", "optimize"),
     ];
     for (name, entry, mut request, _) in entries() {
         let Some((_, method)) = methods.iter().find(|(n, _)| *n == name) else { continue };
